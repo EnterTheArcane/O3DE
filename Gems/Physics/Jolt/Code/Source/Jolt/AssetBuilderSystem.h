@@ -14,5 +14,5 @@
 namespace Jolt
 {
     [[nodiscard]]
-    AZStd::unique_ptr<ISystem> CreateAssetBuilderSystem();
+    JOLT_API AZStd::unique_ptr<ISystem> CreateAssetBuilderSystem();
 } // namespace Jolt
