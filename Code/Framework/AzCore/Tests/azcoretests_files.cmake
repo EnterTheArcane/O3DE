@@ -171,6 +171,7 @@ set(FILES
     Math/VectorNPerformanceTests.cpp
     Math/PackedVectorTest.cpp
     Memory/AllocatorBenchmarks.cpp
+    Memory/ChildAllocator.cpp
     Memory/MimallocAllocator.cpp
     Memory/LeakDetection.cpp
     Memory.cpp
