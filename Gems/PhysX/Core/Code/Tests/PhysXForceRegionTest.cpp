@@ -13,6 +13,7 @@
 #include <StaticRigidBodyComponent.h>
 
 #include <PhysX/ForceRegionComponentBus.h>
+#include <PhysX/ColliderShapeBus.h>
 
 #include <LmbrCentral/Shape/SplineComponentBus.h>
 
@@ -274,6 +275,34 @@ namespace PhysX
         };
         ForceRegionMagnitudeChecker magnitudeChecker;
         TestForceVolume<ColliderType>(sceneHandle, forceType);
+    }
+
+    TEST_F(PhysXForceRegionTest, ForceRegion_CompoundColliderAabbIncludesSecondShape)
+    {
+        auto entity = AZStd::make_unique<AZ::Entity>("CompoundForceRegion");
+        entity->CreateComponent<AzFramework::TransformComponent>();
+
+        auto firstCollider = AZStd::make_shared<Physics::ColliderConfiguration>();
+        firstCollider->m_isTrigger = true;
+        auto firstShape = AZStd::make_shared<BoxColliderComponent::Configuration>();
+        firstShape->m_dimensions = AZ::Vector3::CreateOne();
+
+        auto secondCollider = AZStd::make_shared<Physics::ColliderConfiguration>(*firstCollider);
+        secondCollider->m_position = AZ::Vector3(10.0f, 0.0f, 0.0f);
+        auto secondShape = AZStd::make_shared<BoxColliderComponent::Configuration>();
+        secondShape->m_dimensions = AZ::Vector3(4.0f, 4.0f, 4.0f);
+
+        auto collider = entity->CreateComponent<BoxColliderComponent>();
+        collider->SetShapeConfigurationList({ { firstCollider, firstShape }, { secondCollider, secondShape } });
+        entity->CreateComponent<StaticRigidBodyComponent>();
+        entity->Init();
+        entity->Activate();
+
+        AZ::Aabb bounds = AZ::Aabb::CreateNull();
+        ColliderShapeRequestBus::EventResult(bounds, entity->GetId(), &ColliderShapeRequests::GetColliderShapeAabb);
+        EXPECT_TRUE(bounds.Contains(AZ::Vector3::CreateZero()));
+        EXPECT_TRUE(bounds.Contains(AZ::Vector3(12.0f, 0.0f, 0.0f)));
+        EXPECT_FALSE(bounds.Contains(AZ::Vector3(13.0f, 0.0f, 0.0f)));
     }
 
     TEST_F(PhysXForceRegionTest, ForceRegion_WorldSpaceForce_EntityVelocityZPositive)
