@@ -9,10 +9,14 @@
 #include <AZTestShared/Utils/Utils.h>
 #include <AzCore/Component/ComponentApplicationBus.h>
 #include <AzCore/Component/Entity.h>
+#include <AzCore/Component/TransformBus.h>
 #include <AzCore/IO/ByteContainerStream.h>
+#include <AzCore/IO/GenericStreams.h>
+#include <AzCore/Serialization/DataPatch.h>
 #include <AzCore/Serialization/Json/JsonSerialization.h>
 #include <AzCore/Serialization/Utils.h>
 #include <AzFramework/Components/TransformComponent.h>
+#include <PhysX/HeightFieldAsset.h>
 #include <PhysX/MathConversion.h>
 #include <PhysX/SystemComponentBus.h>
 #include <Source/ArticulationLinkComponent.h>
@@ -385,6 +389,117 @@ namespace PhysX
         EXPECT_EQ(roundTrip->m_sensorConfigs.size(), 1);
     }
 
+    TEST_F(PhysXUpgradeTest, ArticulationMotorVersion2_LoadsCurrentAndLegacyLimits)
+    {
+        AZ::SerializeContext version2Context;
+        AZ::Entity::Reflect(&version2Context);
+        version2Context.Class<ArticulationJointMotorProperties>()->Version(2)
+            ->Field("UseMotor", &ArticulationJointMotorProperties::m_useMotor)
+            ->Field("ForceLimit", &ArticulationJointMotorProperties::m_driveForceLimit)
+            ->Field("Stiffness", &ArticulationJointMotorProperties::m_driveStiffness)
+            ->Field("Damping", &ArticulationJointMotorProperties::m_driveDamping)
+            ->Field("LegacyImpulseLimit", &ArticulationJointMotorProperties::m_legacyDriveImpulseLimit);
+
+        ArticulationJointMotorProperties original;
+        original.m_driveForceLimit = 150.0f;
+        original.m_legacyDriveImpulseLimit = 2.5f;
+        AZStd::vector<AZ::u8> buffer;
+        AZ::IO::ByteContainerStream stream(&buffer);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(stream, AZ::DataStream::ST_BINARY, &original, &version2Context));
+        stream.Seek(0, AZ::IO::GenericStream::ST_SEEK_BEGIN);
+        AZStd::unique_ptr<ArticulationJointMotorProperties> restored(
+            AZ::Utils::LoadObjectFromStream<ArticulationJointMotorProperties>(stream));
+        ASSERT_NE(restored, nullptr);
+        EXPECT_FLOAT_EQ(restored->m_driveForceLimit, 150.0f);
+        ASSERT_TRUE(restored->m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*restored->m_legacyDriveImpulseLimit, 2.5f);
+    }
+
+    TEST_F(PhysXUpgradeTest, LegacyMotorBinaryPatchPreservesChildImpulseOverride)
+    {
+        AZ::SerializeContext oldContext;
+        AZ::DataPatch::Reflect(&oldContext);
+        oldContext.Class<ArticulationJointMotorProperties>()->Version(1)
+            ->Field("UseMotor", &ArticulationJointMotorProperties::m_useMotor)
+            ->Field("ForceLimit", &ArticulationJointMotorProperties::m_driveForceLimit)
+            ->Field("Stiffness", &ArticulationJointMotorProperties::m_driveStiffness)
+            ->Field("Damping", &ArticulationJointMotorProperties::m_driveDamping);
+        AZ::SerializeContext currentContext;
+        AZ::DataPatch::Reflect(&currentContext);
+        ArticulationJointMotorProperties::Reflect(&currentContext);
+
+        ArticulationJointMotorProperties parent;
+        parent.m_useMotor = true;
+        parent.m_driveForceLimit = 2.5f;
+        auto child = parent;
+        child.m_driveForceLimit = 7.0f;
+        AZ::DataPatch patch;
+        ASSERT_TRUE(patch.Create(&parent, &child, {}, {}, &oldContext));
+
+        AZStd::vector<AZ::u8> patchBytes;
+        AZ::IO::ByteContainerStream patchStream(&patchBytes);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(patchStream, AZ::DataStream::ST_BINARY, &patch, &oldContext));
+        patchStream.Seek(0, AZ::IO::GenericStream::ST_SEEK_BEGIN);
+        AZStd::unique_ptr<AZ::DataPatch> restoredPatch(AZ::Utils::LoadObjectFromStream<AZ::DataPatch>(patchStream, &currentContext));
+        ASSERT_NE(restoredPatch, nullptr);
+
+        AZStd::vector<AZ::u8> parentBytes;
+        AZ::IO::ByteContainerStream parentStream(&parentBytes);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(parentStream, AZ::DataStream::ST_BINARY, &parent, &oldContext));
+        parentStream.Seek(0, AZ::IO::GenericStream::ST_SEEK_BEGIN);
+        AZStd::unique_ptr<ArticulationJointMotorProperties> restoredParent(
+            AZ::Utils::LoadObjectFromStream<ArticulationJointMotorProperties>(parentStream, &currentContext));
+        ASSERT_NE(restoredParent, nullptr);
+        AZStd::unique_ptr<ArticulationJointMotorProperties> restoredChild(restoredPatch->Apply(restoredParent.get(), &currentContext));
+        ASSERT_NE(restoredChild, nullptr);
+        ASSERT_TRUE(restoredChild->m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*restoredChild->m_legacyDriveImpulseLimit, 7.0f);
+        EXPECT_FLOAT_EQ(restoredChild->m_driveForceLimit, 2.5f);
+    }
+
+    TEST_F(PhysXUpgradeTest, Version2MotorBinaryPatchUpdatesCurrentForceLimit)
+    {
+        AZ::SerializeContext version2Context;
+        AZ::DataPatch::Reflect(&version2Context);
+        version2Context.Class<ArticulationJointMotorProperties>()->Version(2)
+            ->Field("UseMotor", &ArticulationJointMotorProperties::m_useMotor)
+            ->Field("ForceLimit", &ArticulationJointMotorProperties::m_driveForceLimit)
+            ->Field("Stiffness", &ArticulationJointMotorProperties::m_driveStiffness)
+            ->Field("Damping", &ArticulationJointMotorProperties::m_driveDamping)
+            ->Field("LegacyImpulseLimit", &ArticulationJointMotorProperties::m_legacyDriveImpulseLimit);
+        AZ::SerializeContext currentContext;
+        AZ::DataPatch::Reflect(&currentContext);
+        ArticulationJointMotorProperties::Reflect(&currentContext);
+
+        ArticulationJointMotorProperties parent;
+        parent.m_driveForceLimit = 150.0f;
+        parent.m_legacyDriveImpulseLimit = 2.5f;
+        auto child = parent;
+        child.m_driveForceLimit = 200.0f;
+        AZ::DataPatch patch;
+        ASSERT_TRUE(patch.Create(&parent, &child, {}, {}, &version2Context));
+
+        AZStd::vector<AZ::u8> patchBytes;
+        AZ::IO::ByteContainerStream patchStream(&patchBytes);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(patchStream, AZ::DataStream::ST_BINARY, &patch, &version2Context));
+        patchStream.Seek(0, AZ::IO::GenericStream::ST_SEEK_BEGIN);
+        AZStd::unique_ptr<AZ::DataPatch> restoredPatch(AZ::Utils::LoadObjectFromStream<AZ::DataPatch>(patchStream, &currentContext));
+        ASSERT_NE(restoredPatch, nullptr);
+
+        AZStd::vector<AZ::u8> parentBytes;
+        AZ::IO::ByteContainerStream parentStream(&parentBytes);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(parentStream, AZ::DataStream::ST_BINARY, &parent, &version2Context));
+        parentStream.Seek(0, AZ::IO::GenericStream::ST_SEEK_BEGIN);
+        AZStd::unique_ptr<ArticulationJointMotorProperties> restoredParent(
+            AZ::Utils::LoadObjectFromStream<ArticulationJointMotorProperties>(parentStream, &currentContext));
+        ASSERT_NE(restoredParent, nullptr);
+        AZStd::unique_ptr<ArticulationJointMotorProperties> restoredChild(restoredPatch->Apply(restoredParent.get(), &currentContext));
+        ASSERT_NE(restoredChild, nullptr);
+        EXPECT_FLOAT_EQ(restoredChild->m_driveForceLimit, 200.0f);
+        ASSERT_TRUE(restoredChild->m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*restoredChild->m_legacyDriveImpulseLimit, 2.5f);
+    }
+
     TEST_F(PhysXUpgradeTest, LegacyMotorJson_IsDetectedAndNewDefaultsRemainCurrent)
     {
         rapidjson::Document legacy;
@@ -433,6 +548,65 @@ namespace PhysX
         EXPECT_FALSE(restored.m_motorConfiguration.HasLegacyDriveImpulseLimit());
     }
 
+    TEST_F(PhysXUpgradeTest, MotorJsonPartialLoadsUseSuppliedSchema)
+    {
+        ArticulationJointMotorProperties motor;
+        motor.m_useMotor = true;
+        motor.m_driveForceLimit = 37.0f;
+        rapidjson::Document currentUpdate;
+        currentUpdate.Parse(R"({"ForceLimitNewtons":23.0})");
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(motor, currentUpdate).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(motor.m_driveForceLimit, 23.0f);
+        EXPECT_FALSE(motor.HasLegacyDriveImpulseLimit());
+
+        rapidjson::Document firstLegacy;
+        firstLegacy.Parse(R"({"ForceLimit":2.5})");
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(motor, firstLegacy).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(motor.m_driveForceLimit, 2.5f);
+        ASSERT_TRUE(motor.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*motor.m_legacyDriveImpulseLimit, 2.5f);
+
+        rapidjson::Document secondLegacy;
+        secondLegacy.Parse(R"({"ForceLimit":7.0})");
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(motor, secondLegacy).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(motor.m_driveForceLimit, 7.0f);
+        ASSERT_TRUE(motor.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*motor.m_legacyDriveImpulseLimit, 7.0f);
+
+        rapidjson::Document previousSchema;
+        previousSchema.Parse(R"({"ForceLimit":150.0,"LegacyImpulseLimit":2.5})");
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(motor, previousSchema).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(motor.m_driveForceLimit, 150.0f);
+        ASSERT_TRUE(motor.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*motor.m_legacyDriveImpulseLimit, 2.5f);
+
+        previousSchema.Parse(R"({"ForceLimit":150.0,"LegacyImpulseLimit":null})");
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(motor, previousSchema).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FALSE(motor.HasLegacyDriveImpulseLimit());
+
+        motor.m_driveForceLimit = 37.0f;
+        motor.m_legacyDriveImpulseLimit = 2.5f;
+        rapidjson::Document dampingUpdate;
+        dampingUpdate.Parse(R"({"Damping":7.0})");
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(motor, dampingUpdate).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(motor.m_driveForceLimit, 37.0f);
+        EXPECT_FLOAT_EQ(motor.m_driveDamping, 7.0f);
+        ASSERT_TRUE(motor.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*motor.m_legacyDriveImpulseLimit, 2.5f);
+    }
+
     TEST_F(PhysXUpgradeTest, LegacyPrefabMotorOverrideRemainsMarkedAfterParentRetuning)
     {
         rapidjson::Document legacyParent;
@@ -458,6 +632,158 @@ namespace PhysX
         EXPECT_FLOAT_EQ(variant.m_motorConfiguration.m_driveForceLimit, 150.0f);
         ASSERT_TRUE(variant.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
         EXPECT_FLOAT_EQ(*variant.m_motorConfiguration.m_legacyDriveImpulseLimit, 7.0f);
+    }
+
+    TEST_F(PhysXUpgradeTest, LegacyPrefabMotorOverrideStaysActiveAfterUnrelatedParentEdit)
+    {
+        rapidjson::Document oldParent;
+        oldParent.Parse(R"({"Motor configuration":{"UseMotor":true,"ForceLimit":2.5}})");
+        rapidjson::Document oldChild;
+        oldChild.CopyFrom(oldParent, oldChild.GetAllocator());
+        oldChild["Motor configuration"]["ForceLimit"].SetFloat(7.0f);
+        rapidjson::Document patch;
+        ASSERT_EQ(
+            AZ::JsonSerialization::CreatePatch(patch, patch.GetAllocator(), oldParent, oldChild, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+
+        ArticulationLinkConfiguration parent;
+        ASSERT_EQ(AZ::JsonSerialization::Load(parent, oldParent).GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
+        parent.m_mass = 4.0f;
+        rapidjson::Document savedParent;
+        AZ::JsonSerializerSettings keepDefaults;
+        keepDefaults.m_keepDefaults = true;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Store(savedParent, savedParent.GetAllocator(), parent, keepDefaults).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_EQ(
+            AZ::JsonSerialization::ApplyPatch(savedParent, savedParent.GetAllocator(), patch, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+
+        ArticulationLinkConfiguration variant;
+        ASSERT_EQ(AZ::JsonSerialization::Load(variant, savedParent).GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(variant.m_motorConfiguration.m_driveForceLimit, 7.0f);
+        ASSERT_TRUE(variant.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*variant.m_motorConfiguration.m_legacyDriveImpulseLimit, 7.0f);
+
+        parent.m_motorConfiguration.m_driveForceLimit = 150.0f;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Store(savedParent, savedParent.GetAllocator(), parent, keepDefaults).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_EQ(
+            AZ::JsonSerialization::ApplyPatch(savedParent, savedParent.GetAllocator(), patch, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_EQ(AZ::JsonSerialization::Load(variant, savedParent).GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(variant.m_motorConfiguration.m_driveForceLimit, 150.0f);
+        ASSERT_TRUE(variant.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*variant.m_motorConfiguration.m_legacyDriveImpulseLimit, 7.0f);
+    }
+
+    TEST_F(PhysXUpgradeTest, LegacyNestedPrefabMotorEnableRetainsDefaultImpulseLimit)
+    {
+        rapidjson::Document oldParent;
+        oldParent.Parse(R"({"Motor configuration":{"UseMotor":false,"ForceLimit":1.0,"Stiffness":1.0,"Damping":1.0}})");
+        rapidjson::Document oldChild;
+        oldChild.CopyFrom(oldParent, oldChild.GetAllocator());
+        oldChild["Motor configuration"]["UseMotor"].SetBool(true);
+        rapidjson::Document patch;
+        ASSERT_EQ(
+            AZ::JsonSerialization::CreatePatch(patch, patch.GetAllocator(), oldParent, oldChild, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_EQ(patch.Size(), 1);
+
+        rapidjson::Document oldDiskParent;
+        oldDiskParent.Parse(R"({"Mass":3.0})");
+        ArticulationLinkConfiguration parent;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(parent, oldDiskParent).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_TRUE(parent.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*parent.m_motorConfiguration.m_legacyDriveImpulseLimit, 1.0f);
+
+        AZ::JsonSerializerSettings keepDefaults;
+        keepDefaults.m_keepDefaults = true;
+        rapidjson::Document hydratedParent;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Store(hydratedParent, hydratedParent.GetAllocator(), parent, keepDefaults).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_EQ(
+            AZ::JsonSerialization::ApplyPatch(hydratedParent, hydratedParent.GetAllocator(), patch, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+
+        ArticulationLinkConfiguration child;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(child, hydratedParent).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_TRUE(child.m_motorConfiguration.m_useMotor);
+        ASSERT_TRUE(child.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*child.m_motorConfiguration.m_legacyDriveImpulseLimit, 1.0f);
+
+        ArticulationLinkConfiguration current;
+        rapidjson::Document currentDisk;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Store(currentDisk, currentDisk.GetAllocator(), current).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_TRUE(currentDisk.HasMember("Motor configuration"));
+        ArticulationLinkConfiguration currentReloaded;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(currentReloaded, currentDisk).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FALSE(currentReloaded.m_motorConfiguration.HasLegacyDriveImpulseLimit());
+    }
+
+    TEST_F(PhysXUpgradeTest, PartialArticulationJsonUpdatePreservesCurrentMotor)
+    {
+        ArticulationLinkConfiguration configuration;
+        configuration.m_motorConfiguration.m_useMotor = true;
+        configuration.m_motorConfiguration.m_driveForceLimit = 37.0f;
+        configuration.m_motorConfiguration.m_legacyDriveImpulseLimit = 2.5f;
+        rapidjson::Document massUpdate;
+        massUpdate.Parse(R"({"Mass":2.0})");
+
+        ASSERT_EQ(
+            AZ::JsonSerialization::Load(configuration, massUpdate).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(configuration.m_mass, 2.0f);
+        EXPECT_TRUE(configuration.m_motorConfiguration.m_useMotor);
+        EXPECT_FLOAT_EQ(configuration.m_motorConfiguration.m_driveForceLimit, 37.0f);
+        ASSERT_TRUE(configuration.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*configuration.m_motorConfiguration.m_legacyDriveImpulseLimit, 2.5f);
+    }
+
+    TEST_F(PhysXUpgradeTest, CurrentMotorPrefabEditUpdatesForceLimit)
+    {
+        AZ::SerializeContext* context = nullptr;
+        AZ::ComponentApplicationBus::BroadcastResult(context, &AZ::ComponentApplicationRequests::GetSerializeContext);
+        ASSERT_NE(context, nullptr);
+        const auto* motorClass = context->FindClassData(azrtti_typeid<ArticulationJointMotorProperties>());
+        ASSERT_NE(motorClass, nullptr);
+        bool reflectedCurrentLimit = false;
+        for (const auto& field : motorClass->m_elements)
+        {
+            if (field.m_nameCrc == AZ_CRC_CE("ForceLimitNewtons"))
+            {
+                reflectedCurrentLimit = true;
+            }
+        }
+        ASSERT_TRUE(reflectedCurrentLimit);
+
+        ArticulationLinkConfiguration parent;
+        parent.m_motorConfiguration.m_driveForceLimit = 150.0f;
+        rapidjson::Document savedParent;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Store(savedParent, savedParent.GetAllocator(), parent).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+        ASSERT_TRUE(savedParent["Motor configuration"].HasMember("ForceLimitNewtons"));
+        rapidjson::Document editPatch;
+        editPatch.Parse(R"([{"op":"replace","path":"/Motor configuration/ForceLimitNewtons","value":7.0}])");
+        ASSERT_EQ(
+            AZ::JsonSerialization::ApplyPatch(savedParent, savedParent.GetAllocator(), editPatch, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            AZ::JsonSerializationResult::Processing::Completed);
+
+        ArticulationLinkConfiguration variant;
+        ASSERT_EQ(AZ::JsonSerialization::Load(variant, savedParent).GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
+        EXPECT_FLOAT_EQ(variant.m_motorConfiguration.m_driveForceLimit, 7.0f);
+        EXPECT_FALSE(variant.m_motorConfiguration.HasLegacyDriveImpulseLimit());
     }
 
     TEST_F(PhysXUpgradeTest, MotorJson_PreservesZeroAndRejectsInvalidLegacyValues)
