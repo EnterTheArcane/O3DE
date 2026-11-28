@@ -239,6 +239,30 @@ namespace PhysX
         heightfield->release();
     }
 
+    TEST_F(PhysXUpgradeTest, HeightfieldAssetSave_ReportsPartialWrite)
+    {
+        physx::PxHeightFieldSample samples[9]{};
+        samples[4].height = 5;
+        physx::PxHeightField* heightfield = nullptr;
+        SystemRequestsBus::BroadcastResult(heightfield, &SystemRequests::CreateHeightField, samples, size_t{ 3 }, size_t{ 3 });
+        ASSERT_NE(heightfield, nullptr);
+
+        AZ::Data::Asset<Pipeline::HeightFieldAsset> asset =
+            AZ::Data::AssetManager::Instance().CreateAsset<Pipeline::HeightFieldAsset>(AZ::Data::AssetId(AZ::Uuid::CreateRandom()));
+        ASSERT_TRUE(asset);
+        asset->SetHeightField(heightfield);
+
+        AZ::Data::AssetHandler* handler = AZ::Data::AssetManager::Instance().GetHandler(asset.GetType());
+        ASSERT_NE(handler, nullptr);
+
+        AZ::u8 buffer[4096]{};
+        AZ::IO::MemoryStream fullStream(buffer, sizeof(buffer), 0);
+        ASSERT_TRUE(handler->SaveAssetData(asset, &fullStream));
+
+        AZ::IO::MemoryStream shortStream(buffer, fullStream.GetLength() - 1, 0);
+        EXPECT_FALSE(handler->SaveAssetData(asset, &shortStream));
+    }
+
     TEST_F(PhysXUpgradeTest, IncomingJointForces_UseChildJointFrameAndSurviveReactivation)
     {
         CreateArticulation();

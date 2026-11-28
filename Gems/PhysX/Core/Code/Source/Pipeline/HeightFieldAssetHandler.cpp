@@ -199,12 +199,10 @@ namespace PhysX::Pipeline
         header.m_assetDataSize = static_cast<AZ::u32>(writer.getSize() + 2 * sizeof(float));
 
         PhysX::StreamWrapper writerStream(stream);
-        writerStream.write(&header, sizeof(header));
-        writerStream.write(&physXHeightFieldAsset->m_minHeight, sizeof(physXHeightFieldAsset->m_minHeight));
-        writerStream.write(&physXHeightFieldAsset->m_maxHeight, sizeof(physXHeightFieldAsset->m_maxHeight));
-        writerStream.write(writer.getData(), writer.getSize());
-
-        return true;
+        return writerStream.write(&header, sizeof(header)) == sizeof(header)
+            && writerStream.write(&physXHeightFieldAsset->m_minHeight, sizeof(physXHeightFieldAsset->m_minHeight)) == sizeof(physXHeightFieldAsset->m_minHeight)
+            && writerStream.write(&physXHeightFieldAsset->m_maxHeight, sizeof(physXHeightFieldAsset->m_maxHeight)) == sizeof(physXHeightFieldAsset->m_maxHeight)
+            && writerStream.write(writer.getData(), writer.getSize()) == writer.getSize();
     }
 
     void HeightFieldAssetHandler::DestroyAsset(AZ::Data::AssetPtr ptr)
