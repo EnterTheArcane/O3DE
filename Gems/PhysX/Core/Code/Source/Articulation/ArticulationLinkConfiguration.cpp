@@ -18,19 +18,36 @@
 #include <AzFramework/Translation/TranslationDef.h>
 #include <cmath>
 
+namespace AZ
+{
+    AZ_TYPE_INFO_TEMPLATE_WITH_NAME_IMPL(SerializeContext::DataPatchTypeUpgrade, "DataPatchTypeUpgrade", "{E5A2F519-261C-4B81-925F-3730D363AB9C}", AZ_TYPE_INFO_CLASS, AZ_TYPE_INFO_CLASS);
+    AZ_RTTI_NO_TYPE_INFO_IMPL((SerializeContext::DataPatchTypeUpgrade, AZ_TYPE_INFO_CLASS, AZ_TYPE_INFO_CLASS), DataPatchUpgrade);
+}
+
 namespace PhysX
 {
     namespace
     {
         bool MotorVersionConverter(AZ::SerializeContext& context, AZ::SerializeContext::DataElementNode& element)
         {
-            float oldLimit = 1.0f;
             const int index = element.FindElement(AZ_CRC_CE("ForceLimit"));
-            if (index >= 0 && !element.GetSubElement(index).GetData(oldLimit))
+            if (element.GetVersion() <= 1)
             {
-                return false;
+                float oldLimit = 1.0f;
+                if (index >= 0 && !element.GetSubElement(index).GetData(oldLimit))
+                {
+                    return false;
+                }
+                if (element.AddElementWithData(context, "LegacyImpulseLimit", AZStd::optional<float>{ oldLimit }) < 0)
+                {
+                    return false;
+                }
             }
-            return element.AddElementWithData(context, "LegacyImpulseLimit", AZStd::optional<float>{ oldLimit }) >= 0;
+            if (index >= 0)
+            {
+                element.GetSubElement(index).SetName("ForceLimitNewtons");
+            }
+            return true;
         }
 
         class JsonArticulationMotorSerializer final : public AZ::BaseJsonSerializer
@@ -54,6 +71,12 @@ namespace PhysX
                         "Motor settings must be a JSON object.");
                 }
                 auto* motor = static_cast<ArticulationJointMotorProperties*>(output);
+                const ArticulationJointMotorProperties defaults;
+                const bool wasDefaultMotor = !motor->m_useMotor
+                    && motor->m_driveForceLimit == defaults.m_driveForceLimit
+                    && motor->m_driveStiffness == defaults.m_driveStiffness
+                    && motor->m_driveDamping == defaults.m_driveDamping
+                    && !motor->HasLegacyDriveImpulseLimit();
                 AZ::JsonSerializationResult::ResultCode result(AZ::JsonSerializationResult::Tasks::ReadField);
                 result.Combine(ContinueLoadingFromJsonObjectField(&motor->m_useMotor, azrtti_typeid<bool>(), input, "UseMotor", context));
                 const auto forceLimitNewtons = input.FindMember("ForceLimitNewtons");
@@ -73,17 +96,29 @@ namespace PhysX
                 }
                 const auto legacy = input.FindMember("LegacyImpulseLimit");
                 const auto oldForceLimit = input.FindMember("ForceLimit");
-                if (forceLimitNewtons != input.MemberEnd() && oldForceLimit != input.MemberEnd() && oldForceLimit->value.IsNumber())
+                if (oldForceLimit != input.MemberEnd() && oldForceLimit->value.IsNumber()
+                && (forceLimitNewtons != input.MemberEnd() || legacy == input.MemberEnd()))
                 {
                     float oldLimit = 0.0f;
                     result.Combine(ContinueLoadingFromJsonObjectField(&oldLimit, azrtti_typeid<float>(), input, "ForceLimit", context));
+                    if (forceLimitNewtons != input.MemberEnd()
+                        && legacy != input.MemberEnd()
+                        && legacy->value.IsNumber()
+                        && motor->m_driveForceLimit == legacy->value.GetFloat())
+                    {
+                        motor->m_driveForceLimit = oldLimit;
+                    }
                     motor->m_legacyDriveImpulseLimit = oldLimit;
                 }
                 else if (legacy == input.MemberEnd())
                 {
-                    if (!motor->m_legacyDriveImpulseLimit)
+                    if (forceLimitNewtons == input.MemberEnd() && wasDefaultMotor)
                     {
                         motor->m_legacyDriveImpulseLimit = motor->m_driveForceLimit;
+                    }
+                    else if (forceLimitNewtons != input.MemberEnd())
+                    {
+                        motor->m_legacyDriveImpulseLimit.reset();
                     }
                 }
                 else if (legacy->value.IsNull())
@@ -138,6 +173,47 @@ namespace PhysX
                 output.AddMember("LegacyImpulseLimit", AZStd::move(legacy), context.GetJsonAllocator());
                 result.Combine(AZ::JsonSerializationResult::ResultCode(AZ::JsonSerializationResult::Tasks::WriteValue, AZ::JsonSerializationResult::Outcomes::Success));
                 return context.Report(result, "Stored articulation motor settings.");
+            }
+        };
+
+        class JsonArticulationLinkConfigurationSerializer final : public AZ::BaseJsonSerializer
+        {
+        public:
+            AZ_RTTI(JsonArticulationLinkConfigurationSerializer, "{5FEC89CB-BD70-49C4-B113-D884A43E9A68}", AZ::BaseJsonSerializer);
+            AZ_CLASS_ALLOCATOR(JsonArticulationLinkConfigurationSerializer, AZ::SystemAllocator);
+
+            OperationFlags GetOperationsFlags() const override
+            {
+                return OperationFlags::ManualDefault;
+            }
+
+            AZ::JsonSerializationResult::Result Load(
+                void* output,
+                const AZ::Uuid& typeId,
+                const rapidjson::Value& input,
+                AZ::JsonDeserializerContext& context) override
+            {
+                auto result = AZ::BaseJsonSerializer::Load(output, typeId, input, context);
+                if (result.GetResultCode().GetProcessing() == AZ::JsonSerializationResult::Processing::Completed && input.IsObject())
+                {
+                    const auto motor = input.FindMember("Motor configuration");
+                    if (motor == input.MemberEnd() || (motor->value.IsObject() && motor->value.ObjectEmpty()))
+                    {
+                        auto* configuration = static_cast<ArticulationLinkConfiguration*>(output);
+                        const ArticulationJointMotorProperties defaults;
+                        auto& motorConfiguration = configuration->m_motorConfiguration;
+                        if (!motorConfiguration.m_useMotor
+                            && motorConfiguration.m_driveForceLimit == defaults.m_driveForceLimit
+                            && motorConfiguration.m_driveStiffness == defaults.m_driveStiffness
+                            && motorConfiguration.m_driveDamping == defaults.m_driveDamping
+                            && !motorConfiguration.HasLegacyDriveImpulseLimit())
+                        {
+                            // Old prefabs omitted the default impulse limit, including when a nested patch later enables the motor.
+                            motorConfiguration.m_legacyDriveImpulseLimit = defaults.m_driveForceLimit;
+                        }
+                    }
+                }
+                return result;
             }
         };
     }
@@ -195,12 +271,19 @@ namespace PhysX
         if (auto* serializeContext = azrtti_cast<AZ::SerializeContext*>(context))
         {
             serializeContext->Class<ArticulationJointMotorProperties>()
-                ->Version(2, &MotorVersionConverter)
+                ->Version(3, &MotorVersionConverter)
                 ->Field("UseMotor", &ArticulationJointMotorProperties::m_useMotor)
-                ->Field("ForceLimit", &ArticulationJointMotorProperties::m_driveForceLimit)
+                ->Field("ForceLimitNewtons", &ArticulationJointMotorProperties::m_driveForceLimit)
                 ->Field("Stiffness", &ArticulationJointMotorProperties::m_driveStiffness)
                 ->Field("Damping", &ArticulationJointMotorProperties::m_driveDamping)
-                ->Field("LegacyImpulseLimit", &ArticulationJointMotorProperties::m_legacyDriveImpulseLimit);
+                ->Field("LegacyImpulseLimit", &ArticulationJointMotorProperties::m_legacyDriveImpulseLimit)
+                ->NameChange(1, 3, "ForceLimit", "LegacyImpulseLimit")
+                ->TypeChange("ForceLimit", 1, 3,
+                    AZStd::function<AZStd::optional<float>(const float&)>(
+                        [](const float& value) { return AZStd::optional<float>(value); }))
+                // DataPatch requires a type upgrade to route a field name upgrade from version 2.
+                ->TypeChange("ForceLimit", 2, 3, AZStd::function<float(const float&)>([](const float& value) { return value; }))
+                ->NameChange(2, 3, "ForceLimit", "ForceLimitNewtons");
 
 
             if (auto* editContext = serializeContext->GetEditContext())
@@ -319,6 +402,10 @@ namespace PhysX
                 ->Field("Sensor Configuration", &ArticulationLinkConfiguration::m_sensorConfigs)
                 ->Field("Offset", &ArticulationLinkConfiguration::m_offset);
         }
+        else if (auto* jsonContext = azrtti_cast<AZ::JsonRegistrationContext*>(context))
+        {
+            jsonContext->Serializer<JsonArticulationLinkConfigurationSerializer>()->HandlesType<ArticulationLinkConfiguration>();
+        }
     }
 
     bool ArticulationLinkConfiguration::IsNotRootArticulation() const
@@ -344,6 +431,10 @@ namespace PhysX
         [[maybe_unused]] AZ::EntityId entityId) const
     {
 #if defined(AZ_ENABLE_TRACING)
+        if (!HasLegacySettings())
+        {
+            return;
+        }
         const auto id = entityId.ToString();
         AZ_Warning("PhysX", m_sensorConfigs.empty(),
             "Articulation link '%s' (%s) retains obsolete sensor settings. Update callers to incoming joint force/torque, then clear Legacy PhysX Settings.",
