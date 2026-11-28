@@ -463,49 +463,50 @@ namespace PhysX
 
         PHYSX_SCENE_READ_LOCK(GetScene());
 
-        if (m_pxShape->getGeometry().getType() == physx::PxGeometryType::eTRIANGLEMESH)
+        const auto& pxGeometry = m_pxShape->getGeometry();
+        if (pxGeometry.getType() == physx::PxGeometryType::eTRIANGLEMESH)
         {
-            const auto& geometry = static_cast<const physx::PxTriangleMeshGeometry&>(m_pxShape->getGeometry());
+            const auto& geometry = static_cast<const physx::PxTriangleMeshGeometry&>(pxGeometry);
             if (geometry.triangleMesh && geometry.isValid())
             {
                 Utils::Geometry::GetTriangleMeshGeometry(geometry, vertices, indices);
             }
         }
-        else if (m_pxShape->getGeometry().getType() == physx::PxGeometryType::eCONVEXMESH)
+        else if (pxGeometry.getType() == physx::PxGeometryType::eCONVEXMESH)
         {
-            const auto& geometry = static_cast<const physx::PxConvexMeshGeometry&>(m_pxShape->getGeometry());
+            const auto& geometry = static_cast<const physx::PxConvexMeshGeometry&>(pxGeometry);
             if (geometry.convexMesh && geometry.isValid())
             {
                 Utils::Geometry::GetConvexMeshGeometry(geometry, vertices, indices);
             }
         }
-        else if (m_pxShape->getGeometry().getType() == physx::PxGeometryType::eHEIGHTFIELD)
+        else if (pxGeometry.getType() == physx::PxGeometryType::eHEIGHTFIELD)
         {
-            const auto& geometry = static_cast<const physx::PxHeightFieldGeometry&>(m_pxShape->getGeometry());
+            const auto& geometry = static_cast<const physx::PxHeightFieldGeometry&>(pxGeometry);
             if (geometry.heightField && geometry.isValid())
             {
                 Utils::Geometry::GetHeightFieldGeometry(geometry, vertices, indices, optionalBounds);
             }
         }
-        else if (m_pxShape->getGeometry().getType() == physx::PxGeometryType::eBOX)
+        else if (pxGeometry.getType() == physx::PxGeometryType::eBOX)
         {
-            const auto& geometry = static_cast<const physx::PxBoxGeometry&>(m_pxShape->getGeometry());
+            const auto& geometry = static_cast<const physx::PxBoxGeometry&>(pxGeometry);
             if (geometry.isValid())
             {
                 Utils::Geometry::GetBoxGeometry(geometry, vertices, indices);
             }
         }
-        else if (m_pxShape->getGeometry().getType() == physx::PxGeometryType::eSPHERE)
+        else if (pxGeometry.getType() == physx::PxGeometryType::eSPHERE)
         {
-            const auto& geometry = static_cast<const physx::PxSphereGeometry&>(m_pxShape->getGeometry());
+            const auto& geometry = static_cast<const physx::PxSphereGeometry&>(pxGeometry);
             if (geometry.isValid())
             {
                 Utils::Geometry::GetSphereGeometry(geometry, vertices, indices, ShapeConstants::NumStacks, ShapeConstants::NumSlices);
             }
         }
-        else if (m_pxShape->getGeometry().getType() == physx::PxGeometryType::eCAPSULE)
+        else if (pxGeometry.getType() == physx::PxGeometryType::eCAPSULE)
         {
-            const auto& geometry = static_cast<const physx::PxCapsuleGeometry&>(m_pxShape->getGeometry());
+            const auto& geometry = static_cast<const physx::PxCapsuleGeometry&>(pxGeometry);
             if (geometry.isValid())
             {
                 Utils::Geometry::GetCapsuleGeometry(geometry, vertices, indices, ShapeConstants::NumStacks, ShapeConstants::NumSlices);
@@ -513,7 +514,7 @@ namespace PhysX
         }
         else
         {
-            AZ_TracePrintf("Shape", "GetGeometry for PxGeometryType %d is not supported", static_cast<int>(m_pxShape->getGeometry().getType()));
+            AZ_TracePrintf("Shape", "GetGeometry for PxGeometryType %d is not supported", static_cast<int>(pxGeometry.getType()));
         }
     }
 }
