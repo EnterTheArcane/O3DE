@@ -81,9 +81,9 @@ namespace PhysX
 
             for (size_t shapeIndex = 1; shapeIndex < numShapes; ++shapeIndex)
             {
-                pxShape = static_cast<physx::PxShape*>(shapes[0]->GetNativePointer());
+                pxShape = static_cast<physx::PxShape*>(shapes[shapeIndex]->GetNativePointer());
                 physx::PxBounds3 shapeBounds = physx::PxBounds3::empty();
-                if (!physx::PxGeometryQuery::computeGeomBounds(shapeBounds, pxShapeGeom, pxWorldTransform * pxShape->getLocalPose()))
+                if (!physx::PxGeometryQuery::computeGeomBounds(shapeBounds, pxShape->getGeometry(), pxWorldTransform * pxShape->getLocalPose()))
                 {
                     AZ_Error("PhysX", false, "Failed to compute cached collider bounds.");
                     return;
