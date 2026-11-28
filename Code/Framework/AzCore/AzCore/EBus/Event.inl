@@ -282,6 +282,7 @@ namespace AZ
     template <typename... Params>
     void Event<Params...>::Signal(const Params&... params) const
     {
+        const bool wasUpdating = m_updating;
         m_updating = true;
 
         // Trigger all added handler callbacks
@@ -293,12 +294,20 @@ namespace AZ
             }
         }
 
+        if (wasUpdating)
+        {
+            return;
+        }
+
         // Update our handlers if we have pending adds
         if (!m_addList.empty())
         {
             for (Handler* handler : m_addList)
             {
-                AZ_Assert(handler, "NULL handler encountered in Event addList");
+                if (!handler)
+                {
+                    continue;
+                }
                 if (m_freeList.empty())
                 {
                     handler->m_index = aznumeric_cast<int32_t>(m_handlers.size());
