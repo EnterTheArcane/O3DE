@@ -183,16 +183,66 @@ namespace PhysX
         }
 
         FillSimulatedBodyHandle();
+        m_enabled = m_link != nullptr;
 
         ArticulationJointRequestBus::Handler::BusConnect(GetEntityId());
         AzPhysics::SimulatedBodyComponentRequestsBus::Handler::BusConnect(GetEntityId());
 
-        Physics::RigidBodyNotificationBus::Event(
-            GetEntityId(), &Physics::RigidBodyNotificationBus::Events::OnPhysicsEnabled, GetEntityId());
+        if (m_enabled)
+        {
+            Physics::RigidBodyNotificationBus::Event(
+                GetEntityId(), &Physics::RigidBodyNotificationBus::Events::OnPhysicsEnabled, GetEntityId());
+        }
+
+        if (IsRootArticulation() && m_enabled)
+        {
+            AZStd::fixed_vector<AZ::EntityId, MaxArticulationLinks> reboundEntities;
+            for (const auto& [entityId, link] : m_articulationLinksByEntityId)
+            {
+                if (entityId == GetEntityId())
+                {
+                    continue;
+                }
+                AZ::Entity* entity = nullptr;
+                AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, entityId);
+                if (!entity || entity->GetState() != AZ::Entity::State::Active)
+                {
+                    continue;
+                }
+                auto* component = entity->FindComponent<ArticulationLinkComponent>();
+                if (!component || component->m_articulationRootEntityId != GetEntityId() || component->m_link)
+                {
+                    continue;
+                }
+                component->m_link = link;
+                component->m_attachedSceneHandle = m_attachedSceneHandle;
+                {
+                    PHYSX_SCENE_READ_LOCK(link->getScene());
+                    component->m_driveJoint = link->getInboundJoint()->is<physx::PxArticulationJointReducedCoordinate>();
+                }
+                component->FillSimulatedBodyHandle();
+                component->m_enabled = true;
+                reboundEntities.push_back(entityId);
+            }
+            for (AZ::EntityId entityId : reboundEntities)
+            {
+                AZ::Entity* entity = nullptr;
+                AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, entityId);
+                if (entity)
+                {
+                    if (auto* component = entity->FindComponent<ArticulationLinkComponent>(); component && component->m_enabled)
+                    {
+                        Physics::RigidBodyNotificationBus::Event(
+                            entityId, &Physics::RigidBodyNotificationBus::Events::OnPhysicsEnabled, entityId);
+                    }
+                }
+            }
+        }
     }
 
     void ArticulationLinkComponent::Deactivate()
     {
+        const bool notifyPhysicsDisabled = m_link && !m_articulation;
         AzPhysics::SimulatedBodyComponentRequestsBus::Handler::BusDisconnect();
         ArticulationJointRequestBus::Handler::BusDisconnect();
 
@@ -219,14 +269,18 @@ namespace PhysX
         // set the behavior when the parent's transform changes back to default, since physics is no longer controlling the transform
         GetEntity()->GetTransform()->SetOnParentChangedBehavior(AZ::OnParentChangedBehavior::Update);
 
-        Physics::RigidBodyNotificationBus::Event(
-            GetEntityId(), &Physics::RigidBodyNotificationBus::Events::OnPhysicsDisabled, GetEntityId());
+        if (notifyPhysicsDisabled)
+        {
+            Physics::RigidBodyNotificationBus::Event(
+                GetEntityId(), &Physics::RigidBodyNotificationBus::Events::OnPhysicsDisabled, GetEntityId());
+        }
+        m_enabled = false;
     }
 
     void ArticulationLinkComponent::OnTransformChanged(
         [[maybe_unused]] const AZ::Transform& local, [[maybe_unused]] const AZ::Transform& world)
     {
-        if (m_enabled)
+        if (!m_link || m_enabled)
         {
             return;
         }
@@ -532,6 +586,7 @@ namespace PhysX
 
     void ArticulationLinkComponent::DestroyArticulation()
     {
+        m_sceneFinishSimHandler.Disconnect();
         auto* scene = static_cast<PhysXScene*>(AZ::Interface<AzPhysics::SceneInterface>::Get()->GetScene(m_attachedSceneHandle));
         if (scene == nullptr)
         {
@@ -542,19 +597,45 @@ namespace PhysX
         scene->RemoveSimulatedBodies(m_articulationLinks);
         m_articulationLinks.clear();
 
-        physx::PxScene* pxScene = static_cast<physx::PxScene*>(scene->GetNativePointer());
-        PHYSX_SCENE_WRITE_LOCK(pxScene);
-        if (m_articulationCache)
+        AZStd::fixed_vector<AZ::EntityId, MaxArticulationLinks> attachedEntities;
+        for (const auto& [entityId, link] : m_articulationLinksByEntityId)
         {
-            scene->UnregisterArticulationRoot(*this);
-            m_articulationCache->release();
-            m_articulationCache = nullptr;
+            AZ::Entity* entity = nullptr;
+            AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, entityId);
+            if (entity)
+            {
+                if (auto* component = entity->FindComponent<ArticulationLinkComponent>(); component && component->m_link == link)
+                {
+                    attachedEntities.push_back(entityId);
+                    component->m_link = nullptr;
+                    component->m_driveJoint = nullptr;
+                    component->m_bodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
+                    component->m_attachedSceneHandle = AzPhysics::InvalidSceneHandle;
+                    component->m_enabled = false;
+                }
+            }
         }
-        m_articulation->release();
-        m_articulation = nullptr;
+
+        {
+            physx::PxScene* pxScene = static_cast<physx::PxScene*>(scene->GetNativePointer());
+            PHYSX_SCENE_WRITE_LOCK(pxScene);
+            if (m_articulationCache)
+            {
+                scene->UnregisterArticulationRoot(*this);
+                m_articulationCache->release();
+                m_articulationCache = nullptr;
+            }
+            m_articulation->release();
+            m_articulation = nullptr;
+        }
         m_articulationLinksByEntityId.clear();
         m_link = nullptr;
         m_driveJoint = nullptr;
+        for (AZ::EntityId entityId : attachedEntities)
+        {
+            Physics::RigidBodyNotificationBus::Event(
+                entityId, &Physics::RigidBodyNotificationBus::Events::OnPhysicsDisabled, entityId);
+        }
     }
 
     void ArticulationLinkComponent::InitPhysicsTickHandler()
@@ -574,14 +655,22 @@ namespace PhysX
 
     void ArticulationLinkComponent::PostPhysicsTick([[maybe_unused]] float fixedDeltaTime)
     {
+        if (!m_articulation || m_attachedSceneHandle == AzPhysics::InvalidSceneHandle)
+        {
+            return;
+        }
         AzPhysics::Scene* scene = AZ::Interface<AzPhysics::SceneInterface>::Get()->GetScene(m_attachedSceneHandle);
+        if (!scene)
+        {
+            return;
+        }
         physx::PxScene* pxScene = static_cast<physx::PxScene*>(scene->GetNativePointer());
 
         // The link poses are read under the scene lock, but the entity transforms are set after it is released:
         // transform change handlers may lock the scene for write, and PhysX can't upgrade a read lock.
         AZStd::fixed_vector<AZStd::pair<AZ::EntityId, AZ::Transform>, MaxArticulationLinks> linkTransforms;
         {
-            PHYSX_SCENE_WRITE_LOCK(pxScene);
+            PHYSX_SCENE_READ_LOCK(pxScene);
 
             if (!m_articulation)
             {
@@ -641,6 +730,10 @@ namespace PhysX
 
     physx::PxArticulationJointReducedCoordinate* ArticulationLinkComponent::GetDriveJoint()
     {
+        if (!m_link)
+        {
+            return nullptr;
+        }
         PHYSX_SCENE_READ_LOCK(m_link->getScene());
         return const_cast<physx::PxArticulationJointReducedCoordinate*>(
             static_cast<const ArticulationLinkComponent&>(*this).GetDriveJoint());
@@ -896,6 +989,10 @@ namespace PhysX
 
     physx::PxSpatialForce ArticulationLinkComponent::GetIncomingJointSpatialForce() const
     {
+        if (IsRootArticulation())
+        {
+            return { physx::PxVec3(0.0f), 0.0f, physx::PxVec3(0.0f), 0.0f };
+        }
         const auto* rootEntity = GetArticulationRootEntity();
         const auto* root = rootEntity->FindComponent<ArticulationLinkComponent>();
         if (root && root->m_articulation && root->m_articulationCache)
@@ -922,8 +1019,20 @@ namespace PhysX
 
     const AzPhysics::SimulatedBody* ArticulationLinkComponent::GetSimulatedBodyConst() const
     {
+        if (m_bodyHandle == AzPhysics::InvalidSimulatedBodyHandle)
+        {
+            return nullptr;
+        }
         const AZ::Entity* rootEntity = GetArticulationRootEntity();
+        if (!rootEntity)
+        {
+            return nullptr;
+        }
         const auto rootComponent = rootEntity->FindComponent<ArticulationLinkComponent>();
+        if (!rootComponent)
+        {
+            return nullptr;
+        }
 
         return AZ::Interface<AzPhysics::SceneInterface>::Get()->GetSimulatedBodyFromHandle(
             rootComponent->m_attachedSceneHandle, GetSimulatedBodyHandle());
@@ -941,35 +1050,24 @@ namespace PhysX
 
     void ArticulationLinkComponent::FillSimulatedBodyHandle()
     {
-        const AZ::Entity* rootEntity = GetArticulationRootEntity();
-        AZ_Assert(rootEntity, "Articulation root entity is null");
-        const auto rootComponent = rootEntity->FindComponent<ArticulationLinkComponent>();
-        AZ_Assert(rootComponent, "Articulation root entity has not ArticulationLinkComponent");
-
-        for (auto articulationHandle : rootComponent->GetSimulatedBodyHandles())
+        if (!m_link)
         {
-            auto simulatedBody = AZ::Interface<AzPhysics::SceneInterface>::Get()->GetSimulatedBodyFromHandle(
-                rootComponent->m_attachedSceneHandle, articulationHandle);
-            if (simulatedBody)
-            {
-                if (simulatedBody->GetEntityId() == GetEntityId())
-                {
-                    m_bodyHandle = articulationHandle;
-                    return;
-                }
-            }
-            else
-            {
-                AZ_Error("ArticulationLinkComponent", false, "Failed to get simulated body from simulated body handle");
-            }
+            AZ_Error("ArticulationLinkComponent", false, "No articulation link found");
+            return;
         }
-
-        AZ_Error("ArticulationLinkComponent", false, "No simulated body handle found");
+        PHYSX_SCENE_READ_LOCK(m_link->getScene());
+        const ActorData* actorData = Utils::GetUserData(m_link);
+        m_bodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
+        if (actorData)
+        {
+            m_bodyHandle = actorData->GetBodyHandle();
+        }
+        AZ_Error("ArticulationLinkComponent", m_bodyHandle != AzPhysics::InvalidSimulatedBodyHandle, "No simulated body handle found");
     }
 
     void ArticulationLinkComponent::EnablePhysics()
     {
-        if (m_enabled == true)
+        if (!m_link || m_enabled)
         {
             return;
         }
@@ -980,7 +1078,7 @@ namespace PhysX
 
     void ArticulationLinkComponent::DisablePhysics()
     {
-        if (m_enabled == false)
+        if (!m_link || !m_enabled)
         {
             return;
         }
@@ -996,12 +1094,20 @@ namespace PhysX
 
     AZ::Aabb ArticulationLinkComponent::GetAabb() const
     {
-        return GetSimulatedBodyConst()->GetAabb();
+        if (const auto* body = GetSimulatedBodyConst())
+        {
+            return body->GetAabb();
+        }
+        return AZ::Aabb::CreateNull();
     }
 
     AzPhysics::SceneQueryHit ArticulationLinkComponent::RayCast(const AzPhysics::RayCastRequest& request)
     {
-        return GetSimulatedBody()->RayCast(request);
+        if (auto* body = GetSimulatedBody())
+        {
+            return body->RayCast(request);
+        }
+        return AzPhysics::SceneQueryHit();
     }
 
 } // namespace PhysX

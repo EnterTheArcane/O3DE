@@ -280,6 +280,50 @@ namespace PhysX
         GetPhysXSystem()->RemoveAllScenes();
         EXPECT_TRUE(m_childLink->GetIncomingJointForce().IsZero());
         EXPECT_TRUE(m_childLink->GetIncomingJointTorque().IsZero());
+        EXPECT_EQ(m_childLink->GetSimulatedBody(), nullptr);
+        EXPECT_EQ(m_childLink->GetSimulatedBodyHandle(), AzPhysics::InvalidSimulatedBodyHandle);
+        EXPECT_FALSE(m_childLink->IsPhysicsEnabled());
+        m_childLink->EnablePhysics();
+        EXPECT_FALSE(m_childLink->IsPhysicsEnabled());
+        EXPECT_FALSE(m_childLink->GetAabb().IsValid());
+        EXPECT_EQ(m_childLink->GetDriveJoint(), nullptr);
+    }
+
+    TEST_F(PhysXUpgradeTest, RemovingAllScenes_NotifiesAttachedArticulationLinksOnce)
+    {
+        CreateArticulation();
+        struct DisabledObserver : Physics::RigidBodyNotificationBus::Handler
+        {
+            int m_count = 0;
+            void OnPhysicsDisabled(const AZ::EntityId&) override { ++m_count; }
+        };
+        DisabledObserver rootObserver;
+        DisabledObserver childObserver;
+        rootObserver.BusConnect(m_root->GetId());
+        childObserver.BusConnect(m_child->GetId());
+
+        GetPhysXSystem()->RemoveAllScenes();
+        EXPECT_EQ(rootObserver.m_count, 1);
+        EXPECT_EQ(childObserver.m_count, 1);
+        m_root->Deactivate();
+        EXPECT_EQ(rootObserver.m_count, 1);
+        EXPECT_EQ(childObserver.m_count, 1);
+    }
+
+    TEST_F(PhysXUpgradeTest, ReactivatingRootRebindsAnActiveUnparentedChild)
+    {
+        CreateArticulation(ArticulationJointType::Hinge);
+        AZ::TransformBus::Event(m_child->GetId(), &AZ::TransformBus::Events::SetParent, AZ::EntityId{});
+        m_root->Deactivate();
+        ASSERT_EQ(m_child->GetState(), AZ::Entity::State::Active);
+        EXPECT_FALSE(m_childLink->IsPhysicsEnabled());
+
+        m_root->Activate();
+        ASSERT_EQ(m_child->GetState(), AZ::Entity::State::Active);
+        ASSERT_NE(m_rootLink->GetArticulationLink(m_child->GetId()), nullptr);
+        EXPECT_TRUE(m_childLink->IsPhysicsEnabled());
+        EXPECT_NE(m_childLink->GetSimulatedBody(), nullptr);
+        EXPECT_NE(m_childLink->GetDriveJoint(), nullptr);
     }
 
     TEST_F(PhysXUpgradeTest, ArticulationParameters_AreIndependentPerAxis)
