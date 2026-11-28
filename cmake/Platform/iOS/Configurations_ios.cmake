@@ -11,6 +11,11 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
 
     include(cmake/Platform/Common/Clang/Configurations_clang.cmake)
 
+    set(_ios_deployment_option "-miphoneos-version-min=${LY_IOS_DEPLOYMENT_TARGET}")
+    if(LY_IOS_SDK_NAME STREQUAL "iphonesimulator")
+        set(_ios_deployment_option "-mios-simulator-version-min=${LY_IOS_DEPLOYMENT_TARGET}")
+    endif()
+
     ly_append_configurations_options(
         DEFINES
             APPLE
@@ -19,13 +24,13 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
             APPLE_BUNDLE
 
         COMPILATION
-            -miphoneos-version-min=${LY_IOS_DEPLOYMENT_TARGET}
+            ${_ios_deployment_option}
             -Wno-shorten-64-to-32
             -fno-aligned-allocation
 
         LINK_NON_STATIC
             -Wl,-dead_strip
-            -miphoneos-version-min=${LY_IOS_DEPLOYMENT_TARGET}
+            ${_ios_deployment_option}
             -lpthread
     )
     ly_set(CMAKE_CXX_EXTENSIONS OFF)

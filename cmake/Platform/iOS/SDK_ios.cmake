@@ -6,22 +6,36 @@
 #
 #
 
-# Resolve the selected iOS SDK with xcrun.
-if(CMAKE_OSX_SYSROOT MATCHES "[Ii][Pp]hone[Ss]imulator")
-    set(IOS_SDK_NAME "iphonesimulator")
+if(NOT CMAKE_OSX_SYSROOT AND NOT "$ENV{SDKROOT}" STREQUAL "")
+    get_filename_component(_ios_sdk_real_path "$ENV{SDKROOT}" REALPATH)
+    get_filename_component(_ios_sdk_basename "${_ios_sdk_real_path}" NAME)
+    if(_ios_sdk_basename MATCHES "^[Ii][Pp]hone([Oo][Ss]|[Ss]imulator)")
+        set(CMAKE_OSX_SYSROOT "$ENV{SDKROOT}")
+    endif()
+endif()
+if(NOT CMAKE_OSX_SYSROOT)
+    set(CMAKE_OSX_SYSROOT "iphoneos")
+endif()
+
+get_filename_component(_ios_sdk_real_path "${CMAKE_OSX_SYSROOT}" REALPATH)
+get_filename_component(_ios_sdk_basename "${_ios_sdk_real_path}" NAME)
+if(_ios_sdk_basename MATCHES "^[Ii][Pp]hone[Ss]imulator")
+    set(LY_IOS_SDK_NAME "iphonesimulator")
 else()
-    set(IOS_SDK_NAME "iphoneos")
+    set(LY_IOS_SDK_NAME "iphoneos")
 endif()
 
-find_program(XCRUN_PROG "xcrun")
-execute_process(COMMAND ${XCRUN_PROG} --sdk ${IOS_SDK_NAME} --show-sdk-path
-                OUTPUT_VARIABLE LY_IOS_SDK_PATH
-                RESULTS_VARIABLE GET_IOS_SDK_RESULT)
-if (NOT GET_IOS_SDK_RESULT EQUAL 0)
-    message(FATAL_ERROR "Unable to determine the iOS SDK path")
+if(IS_ABSOLUTE "${CMAKE_OSX_SYSROOT}")
+    set(_ios_sdk_path "${CMAKE_OSX_SYSROOT}")
+else()
+    find_program(_ios_xcrun_prog "xcrun")
+    execute_process(COMMAND ${_ios_xcrun_prog} --sdk "${CMAKE_OSX_SYSROOT}" --show-sdk-path
+                    OUTPUT_VARIABLE _ios_sdk_path
+                    RESULTS_VARIABLE _ios_sdk_result)
+    if(NOT _ios_sdk_result EQUAL 0)
+        message(FATAL_ERROR "Unable to determine the iOS SDK path")
+    endif()
+    string(STRIP "${_ios_sdk_path}" _ios_sdk_path)
 endif()
-string(STRIP ${LY_IOS_SDK_PATH} LY_IOS_SDK_PATH)
 
-set(CMAKE_SYSROOT ${LY_IOS_SDK_PATH})
-
-set(CMAKE_OSX_SYSROOT "${IOS_SDK_NAME}")
+set(CMAKE_SYSROOT "${_ios_sdk_path}")
