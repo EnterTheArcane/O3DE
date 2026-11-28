@@ -194,7 +194,7 @@ namespace PhysX
         {
             for (auto& scenePtr : m_sceneList)
             {
-                if (scenePtr != nullptr && scenePtr->IsEnabled())
+                if (scenePtr != nullptr && scenePtr->IsEnabled() && !static_cast<PhysXScene*>(scenePtr.get())->m_removalInProgress)
                 {
                     AZ::Debug::ScopeDuration performanceScopeDuration(m_performanceCollector.get(), PerformanceSpecPhysXSimulationTime);
                     scenePtr->StartSimulation(timeStep);
@@ -384,9 +384,18 @@ namespace PhysX
             {
                 if (scenePtr->GetId() == AZStd::get<AzPhysics::HandleTypeIndex::Crc>(handle))
                 {
+                    auto* physXScene = static_cast<PhysXScene*>(scenePtr.get());
+                    if (physXScene->m_removalInProgress)
+                    {
+                        return;
+                    }
+                    physXScene->m_removalInProgress = true;
                     m_sceneRemovedEvent.Signal(handle);
-                    m_sceneList[index].reset();
-                    m_freeSceneSlots.push(static_cast<AzPhysics::SceneIndex>(index));
+                    if (index < m_sceneList.size() && m_sceneList[index].get() == physXScene && physXScene->m_removalInProgress)
+                    {
+                        m_sceneList[index].reset();
+                        m_freeSceneSlots.push(static_cast<AzPhysics::SceneIndex>(index));
+                    }
                 }
             }
         }
@@ -408,17 +417,28 @@ namespace PhysX
         }
         const State previousState = m_state;
         m_state = State::RemovingScenes;
+        bool removalInProgress = false;
         for (size_t index = 0; index < m_sceneList.size(); ++index)
         {
             if (m_sceneList[index])
             {
-                RemoveScene(AzPhysics::SceneHandle(m_sceneList[index]->GetId(), aznumeric_cast<AzPhysics::SceneIndex>(index)));
+                if (static_cast<PhysXScene*>(m_sceneList[index].get())->m_removalInProgress)
+                {
+                    removalInProgress = true;
+                }
+                else
+                {
+                    RemoveScene(AzPhysics::SceneHandle(m_sceneList[index]->GetId(), aznumeric_cast<AzPhysics::SceneIndex>(index)));
+                }
             }
         }
 
-        m_sceneList.clear();
-        AZStd::queue<AzPhysics::SceneIndex> empty;
-        m_freeSceneSlots.swap(empty);
+        if (!removalInProgress)
+        {
+            m_sceneList.clear();
+            AZStd::queue<AzPhysics::SceneIndex> empty;
+            m_freeSceneSlots.swap(empty);
+        }
         m_state = previousState;
     }
 

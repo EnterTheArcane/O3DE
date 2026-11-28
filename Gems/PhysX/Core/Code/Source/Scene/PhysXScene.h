@@ -89,6 +89,7 @@ namespace PhysX
         
     private:
         friend class ArticulationLinkComponent;
+        friend class PhysXSystem;
 
         //! The caller holds the scene write lock for both operations.
         void RegisterArticulationRoot(ArticulationLinkComponent& root);
@@ -123,6 +124,7 @@ namespace PhysX
         void SyncActiveBodyTransform(const AzPhysics::SimulatedBodyHandleList& activeBodyHandles);
 
         bool m_isEnabled = true;
+        bool m_removalInProgress = false;
 
         // Batch transform sync data. Here we store the indices of actors that have moved since the last simulation pass.
         // After the full simulation pass (possibly made of multiple simulation sub-steps) is complete,

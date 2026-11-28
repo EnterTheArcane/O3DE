@@ -329,6 +329,133 @@ namespace PhysX
         EXPECT_EQ(removedCount, m_sceneConfigs.size());
     }
 
+    TEST_F(PhysXSystemFixture, ReentrantRemoveScene_NotifiesOnceAndKeepsSceneSlotsUnique)
+    {
+        auto* physicsSystem = AZ::Interface<AzPhysics::SystemInterface>::Get();
+        const auto first = physicsSystem->AddScene(m_sceneConfigs[0]);
+        const auto second = physicsSystem->AddScene(m_sceneConfigs[1]);
+        ASSERT_NE(first, AzPhysics::InvalidSceneHandle);
+        ASSERT_NE(second, AzPhysics::InvalidSceneHandle);
+
+        int firstRemovedCount = 0;
+        int secondRemovedCount = 0;
+        AzPhysics::SystemEvents::OnSceneRemovedEvent::Handler onRemovedHandler(
+            [&](AzPhysics::SceneHandle removedHandle)
+            {
+                EXPECT_NE(physicsSystem->GetScene(removedHandle), nullptr);
+                if (removedHandle == first)
+                {
+                    ++firstRemovedCount;
+                    if (firstRemovedCount == 1)
+                    {
+                        physicsSystem->RemoveScene(first);
+                        physicsSystem->RemoveScene(second);
+                    }
+                }
+                else if (removedHandle == second)
+                {
+                    ++secondRemovedCount;
+                }
+            });
+        physicsSystem->RegisterSceneRemovedEvent(onRemovedHandler);
+
+        physicsSystem->RemoveScene(first);
+        EXPECT_EQ(firstRemovedCount, 1);
+        EXPECT_EQ(secondRemovedCount, 1);
+        EXPECT_EQ(physicsSystem->GetScene(first), nullptr);
+        EXPECT_EQ(physicsSystem->GetScene(second), nullptr);
+
+        const auto replacementOne = physicsSystem->AddScene(m_sceneConfigs[2]);
+        const auto replacementTwo = physicsSystem->AddScene(m_sceneConfigs[3]);
+        const auto replacementThree = physicsSystem->AddScene(m_sceneConfigs[4]);
+        ASSERT_NE(replacementOne, AzPhysics::InvalidSceneHandle);
+        ASSERT_NE(replacementTwo, AzPhysics::InvalidSceneHandle);
+        ASSERT_NE(replacementThree, AzPhysics::InvalidSceneHandle);
+        EXPECT_NE(AZStd::get<AzPhysics::HandleTypeIndex::Index>(replacementOne), AZStd::get<AzPhysics::HandleTypeIndex::Index>(replacementTwo));
+        EXPECT_NE(AZStd::get<AzPhysics::HandleTypeIndex::Index>(replacementOne), AZStd::get<AzPhysics::HandleTypeIndex::Index>(replacementThree));
+        EXPECT_NE(AZStd::get<AzPhysics::HandleTypeIndex::Index>(replacementTwo), AZStd::get<AzPhysics::HandleTypeIndex::Index>(replacementThree));
+        EXPECT_NE(physicsSystem->GetScene(replacementOne), nullptr);
+        EXPECT_NE(physicsSystem->GetScene(replacementTwo), nullptr);
+    }
+
+    TEST_F(PhysXSystemFixture, RemoveScene_CallbackCannotSimulateRemovingScene)
+    {
+        auto* physicsSystem = AZ::Interface<AzPhysics::SystemInterface>::Get();
+        const AzPhysics::SceneHandle sceneHandle = physicsSystem->AddScene(m_sceneConfigs[0]);
+        ASSERT_NE(sceneHandle, AzPhysics::InvalidSceneHandle);
+
+        int finishCount = 0;
+        AzPhysics::SceneEvents::OnSceneSimulationFinishHandler onFinish(
+            [&](AzPhysics::SceneHandle, float) { ++finishCount; });
+        physicsSystem->GetScene(sceneHandle)->RegisterSceneSimulationFinishHandler(onFinish);
+        AzPhysics::SystemEvents::OnSceneRemovedEvent::Handler onRemoved(
+            [&](AzPhysics::SceneHandle removedHandle)
+            {
+                if (removedHandle == sceneHandle)
+                {
+                    physicsSystem->Simulate(0.1f);
+                }
+            });
+        physicsSystem->RegisterSceneRemovedEvent(onRemoved);
+
+        physicsSystem->RemoveScene(sceneHandle);
+        EXPECT_EQ(finishCount, 0);
+    }
+
+    TEST_F(PhysXSystemFixture, RemoveScene_CallbackCanReplaceAllScenes)
+    {
+        auto* physicsSystem = AZ::Interface<AzPhysics::SystemInterface>::Get();
+        physicsSystem->RemoveAllScenes();
+        const auto original = physicsSystem->AddScene(m_sceneConfigs[0]);
+        ASSERT_NE(original, AzPhysics::InvalidSceneHandle);
+
+        AzPhysics::SceneHandle replacement = AzPhysics::InvalidSceneHandle;
+        AzPhysics::SystemEvents::OnSceneRemovedEvent::Handler onRemovedHandler(
+            [&](AzPhysics::SceneHandle removedHandle)
+            {
+                if (removedHandle == original)
+                {
+                    EXPECT_NE(physicsSystem->GetScene(original), nullptr);
+                    physicsSystem->RemoveAllScenes();
+                    replacement = physicsSystem->AddScene(m_sceneConfigs[1]);
+                }
+            });
+        physicsSystem->RegisterSceneRemovedEvent(onRemovedHandler);
+
+        physicsSystem->RemoveScene(original);
+        ASSERT_NE(replacement, AzPhysics::InvalidSceneHandle);
+        EXPECT_NE(physicsSystem->GetScene(replacement), nullptr);
+        const auto secondReplacement = physicsSystem->AddScene(m_sceneConfigs[2]);
+        EXPECT_NE(physicsSystem->GetScene(replacement), nullptr);
+        EXPECT_NE(physicsSystem->GetScene(secondReplacement), nullptr);
+    }
+
+    TEST_F(PhysXSystemFixture, RemoveScene_RemoveAllScenesKeepsSceneAliveForRemainingListeners)
+    {
+        auto* physicsSystem = AZ::Interface<AzPhysics::SystemInterface>::Get();
+        physicsSystem->RemoveAllScenes();
+        const auto original = physicsSystem->AddScene(m_sceneConfigs[0]);
+        ASSERT_NE(original, AzPhysics::InvalidSceneHandle);
+
+        AzPhysics::SystemEvents::OnSceneRemovedEvent::Handler firstHandler(
+            [&](AzPhysics::SceneHandle removedHandle)
+            {
+                EXPECT_EQ(removedHandle, original);
+                physicsSystem->RemoveAllScenes();
+            });
+        AzPhysics::SystemEvents::OnSceneRemovedEvent::Handler secondHandler(
+            [&](AzPhysics::SceneHandle removedHandle)
+            {
+                EXPECT_EQ(removedHandle, original);
+                EXPECT_NE(physicsSystem->GetScene(original), nullptr);
+            });
+        physicsSystem->RegisterSceneRemovedEvent(firstHandler);
+        physicsSystem->RegisterSceneRemovedEvent(secondHandler);
+
+        physicsSystem->RemoveScene(original);
+        EXPECT_EQ(physicsSystem->GetScene(original), nullptr);
+    }
+
     TEST_F(PhysXSystemFixture, RemoveAllScenes_RejectsReentrantLifecycleCalls)
     {
         auto* physicsSystem = AZ::Interface<AzPhysics::SystemInterface>::Get();
