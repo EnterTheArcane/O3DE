@@ -8,6 +8,7 @@
 #pragma once
 #include <AzCore/Component/Component.h>
 #include <AzCore/Settings/SettingsRegistry.h>
+#include <AzCore/std/smart_ptr/unique_ptr.h>
 #include <PhysX/Joint/PhysXJointRequestsBus.h>
 #include <Source/JointComponent.h>
 
@@ -126,12 +127,12 @@ namespace PhysX
 
         static void Reflect(AZ::ReflectContext* context);
 
-        D6JointComponent() = default;
+        D6JointComponent();
         D6JointComponent(
             const JointComponentConfiguration& configuration,
             const JointGenericProperties& genericProperties,
             const D6JointComponentConfiguration& d6Configuration);
-        ~D6JointComponent() = default;
+        ~D6JointComponent() override;
 
         //! Reapply angular drives after changing native D6 angular motion through GetNativeJointPointer.
         void RefreshAngularDriveMode();
@@ -158,9 +159,11 @@ namespace PhysX
         void DeinitNativeJoint() override;
 
     private:
-        void ConfigureAngularDrive();
+        struct AngularDriveCache;
+        void ConfigureAngularDrive(bool initialize);
         physx::PxD6Joint* m_nativeD6Joint{ nullptr };
         D6JointComponentConfiguration m_d6Configuration;
+        AZStd::unique_ptr<AngularDriveCache> m_angularDriveCache;
     };
 
 } // namespace PhysX

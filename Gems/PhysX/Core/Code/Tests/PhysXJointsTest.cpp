@@ -30,6 +30,7 @@
 #include <AzFramework/Physics/SystemBus.h>
 #include <PxRigidDynamic.h>
 #include <extensions/PxD6Joint.h>
+#include <limits>
 
 namespace PhysX
 {
@@ -457,6 +458,76 @@ namespace PhysX
         ExpectD6AngularDriveDamps(m_testSceneHandle, *bodies.m_follower, physx::PxVec3(0.0f, 1.0f, 0.0f));
     }
 
+    TEST_F(PhysXJointsTest, Joint_D6Joint_NativeZeroStrengthSlerpKeepsSwingAfterMotionRoundTrip)
+    {
+        D6JointComponentConfiguration config;
+        config.m_motionTwist = D6JointAxis::Free;
+        config.m_motionSwing1 = D6JointAxis::Free;
+        config.m_motionSwing2 = D6JointAxis::Free;
+        config.m_driveSwing.m_driveType = D6JointDriveType::Position;
+        config.m_driveSwing.m_stiffness = 50.0f;
+        config.m_driveSwing.m_damping = 5.0f;
+        config.m_driveSlerp = config.m_driveSwing;
+        auto bodies = CreateD6DriveTestBodies(m_testSceneHandle, config);
+        auto* component = bodies.m_follower->FindComponent<D6JointComponent>();
+        ASSERT_NE(component, nullptr);
+        void* pointer = nullptr;
+        JointRequestBus::EventResult(pointer, GetD6JointId(*bodies.m_follower), &JointRequests::GetNativeJointPointer);
+        auto* joint = static_cast<physx::PxD6Joint*>(pointer);
+        ASSERT_NE(joint, nullptr);
+        {
+            PHYSX_SCENE_WRITE_LOCK(joint->getScene());
+            ASSERT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSLERP);
+            joint->setDrive(physx::PxD6Drive::eSLERP, physx::PxD6JointDrive(0.0f, 0.0f, 100.0f, false));
+            joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eLOCKED);
+        }
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_WRITE_LOCK(joint->getScene());
+            ASSERT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSWING_TWIST);
+            joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eFREE);
+        }
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSWING_TWIST);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING1).stiffness, 50.0f);
+        }
+    }
+
+    TEST_F(PhysXJointsTest, Joint_D6Joint_NativeSlerpSurvivesWithoutAuthoredSlerp)
+    {
+        D6JointComponentConfiguration config;
+        config.m_motionTwist = D6JointAxis::Free;
+        config.m_motionSwing1 = D6JointAxis::Free;
+        config.m_motionSwing2 = D6JointAxis::Free;
+        auto bodies = CreateD6DriveTestBodies(m_testSceneHandle, config);
+        auto* component = bodies.m_follower->FindComponent<D6JointComponent>();
+        ASSERT_NE(component, nullptr);
+        void* pointer = nullptr;
+        JointRequestBus::EventResult(pointer, GetD6JointId(*bodies.m_follower), &JointRequests::GetNativeJointPointer);
+        auto* joint = static_cast<physx::PxD6Joint*>(pointer);
+        ASSERT_NE(joint, nullptr);
+        {
+            PHYSX_SCENE_WRITE_LOCK(joint->getScene());
+            joint->setAngularDriveConfig(physx::PxD6AngularDriveConfig::eSLERP);
+            joint->setDrive(physx::PxD6Drive::eSLERP, physx::PxD6JointDrive(0.0f, 20.0f, 100.0f, false));
+            joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eLOCKED);
+        }
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_WRITE_LOCK(joint->getScene());
+            EXPECT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSWING_TWIST);
+            joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eFREE);
+        }
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSLERP);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSLERP).damping, 20.0f);
+        }
+    }
+
     TEST_F(PhysXJointsTest, Joint_D6Joint_SharedSwingDriveConfiguresBothAxes)
     {
         D6JointComponentConfiguration config;
@@ -466,6 +537,7 @@ namespace PhysX
         config.m_driveSwing.m_stiffness = 50.0f;
         config.m_driveSwing.m_damping = 5.0f;
         config.m_driveSwing.m_forceLimit = 100.0f;
+        config.m_driveSlerp = config.m_driveSwing;
         auto bodies = CreateD6DriveTestBodies(m_testSceneHandle, config);
         void* pointer = nullptr;
         JointRequestBus::EventResult(pointer, GetD6JointId(*bodies.m_follower), &JointRequests::GetNativeJointPointer);
@@ -490,6 +562,42 @@ namespace PhysX
             EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).damping, 9.0f);
             EXPECT_FALSE(joint->getDrive(physx::PxD6Drive::eSWING2).flags.isSet(physx::PxD6JointDriveFlag::eACCELERATION));
         }
+        auto* component = bodies.m_follower->FindComponent<D6JointComponent>();
+        ASSERT_NE(component, nullptr);
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING1).forceLimit, 42.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).forceLimit, 42.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).stiffness, 10.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).damping, 9.0f);
+        }
+        JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 5, 37.0f);
+        JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 5, -1.0f);
+        JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 5, std::numeric_limits<float>::infinity());
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING1).forceLimit, 42.0f);
+        }
+        {
+            PHYSX_SCENE_WRITE_LOCK(joint->getScene());
+            joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eFREE);
+        }
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_WRITE_LOCK(joint->getScene());
+            ASSERT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSLERP);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSLERP).forceLimit, 37.0f);
+            joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eLOCKED);
+        }
+        component->RefreshAngularDriveMode();
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING1).forceLimit, 42.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).forceLimit, 42.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).stiffness, 10.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).damping, 9.0f);
+        }
     }
 
     TEST_F(PhysXJointsTest, Joint_D6Joint_RefreshesDriveAfterNativeMotionChange)
@@ -509,6 +617,12 @@ namespace PhysX
         JointRequestBus::EventResult(pointer, GetD6JointId(*bodies.m_follower), &JointRequests::GetNativeJointPointer);
         auto* joint = static_cast<physx::PxD6Joint*>(pointer);
         ASSERT_NE(joint, nullptr);
+        JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 5, 42.0f);
+        JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 4, 37.0f);
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSLERP).forceLimit, 42.0f);
+        }
         {
             PHYSX_SCENE_WRITE_LOCK(joint->getScene());
             joint->setMotion(physx::PxD6Axis::eTWIST, physx::PxD6Motion::eLOCKED);
@@ -517,6 +631,8 @@ namespace PhysX
         {
             PHYSX_SCENE_READ_LOCK(joint->getScene());
             EXPECT_EQ(joint->getAngularDriveConfig(), physx::PxD6AngularDriveConfig::eSWING_TWIST);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING1).forceLimit, 37.0f);
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSWING2).forceLimit, 37.0f);
         }
         ExpectD6AngularDriveDamps(m_testSceneHandle, *bodies.m_follower, physx::PxVec3(0.0f, 1.0f, 0.0f));
     }
@@ -548,6 +664,13 @@ namespace PhysX
             EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSLERP).forceLimit, 150.0f);
         }
         JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 5, 35.0f);
+        {
+            PHYSX_SCENE_READ_LOCK(joint->getScene());
+            EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSLERP).forceLimit, 35.0f);
+        }
+        auto* component = bodies.m_follower->FindComponent<D6JointComponent>();
+        ASSERT_NE(component, nullptr);
+        component->RefreshAngularDriveMode();
         {
             PHYSX_SCENE_READ_LOCK(joint->getScene());
             EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eSLERP).forceLimit, 35.0f);

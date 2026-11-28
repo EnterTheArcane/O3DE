@@ -19,6 +19,17 @@
 
 namespace PhysX
 {
+    // PhysX clears angular drives when their model changes, including edits made through the native pointer.
+    struct D6JointComponent::AngularDriveCache
+    {
+        physx::PxD6JointDrive m_slerp;
+        physx::PxD6JointDrive m_twist;
+        physx::PxD6JointDrive m_swing1;
+        physx::PxD6JointDrive m_swing2;
+        bool m_hasSlerp = false;
+        bool m_hasSwingTwist = false;
+    };
+
     namespace
     {
         //! Convert D6JointDrive to PxD6JointDrive
@@ -268,6 +279,8 @@ namespace PhysX
         }
     }
 
+    D6JointComponent::D6JointComponent() = default;
+
     D6JointComponent::D6JointComponent(
         const JointComponentConfiguration& configuration,
         const JointGenericProperties& genericProperties,
@@ -276,6 +289,8 @@ namespace PhysX
         , m_d6Configuration(d6Configuration)
     {
     }
+
+    D6JointComponent::~D6JointComponent() = default;
 
     void D6JointComponent::InitNativeJoint()
     {
@@ -401,7 +416,7 @@ namespace PhysX
             {
                 m_nativeD6Joint->setDrive(physx::PxD6Drive::eZ, PhysX::ConvertD6JointDriveToPxD6Drive(m_d6Configuration.m_driveZ));
             }
-            ConfigureAngularDrive();
+            ConfigureAngularDrive(true);
         }
         const AZ::EntityComponentIdPair entityComponentIdPair(GetEntityId(), GetId());
         JointRequestBus::Handler::BusConnect(entityComponentIdPair);
@@ -412,6 +427,7 @@ namespace PhysX
         JointRequestBus::Handler::BusDisconnect();
         JointComponent::DeinitNativeJoint();
         m_nativeD6Joint = nullptr;
+        m_angularDriveCache.reset();
     }
 
     void D6JointComponent::RefreshAngularDriveMode()
@@ -419,35 +435,87 @@ namespace PhysX
         if (m_nativeD6Joint)
         {
             PHYSX_SCENE_WRITE_LOCK(m_nativeD6Joint->getScene());
-            ConfigureAngularDrive();
+            ConfigureAngularDrive(false);
         }
     }
 
-    void D6JointComponent::ConfigureAngularDrive()
+    void D6JointComponent::ConfigureAngularDrive(bool initialize)
     {
         const auto& slerpDrive = m_d6Configuration.m_driveSlerp;
-        const bool useSlerp = slerpDrive.IsActive()
-            && (slerpDrive.m_stiffness != 0.0f || slerpDrive.m_damping != 0.0f)
+        const auto driveConfig = m_nativeD6Joint->getAngularDriveConfig();
+        auto effectiveSlerpDrive = PhysX::ConvertD6JointDriveToPxD6Drive(slerpDrive);
+        if (!initialize)
+        {
+            if (driveConfig == physx::PxD6AngularDriveConfig::eSLERP)
+            {
+                effectiveSlerpDrive = m_nativeD6Joint->getDrive(physx::PxD6Drive::eSLERP);
+            }
+            else if (m_angularDriveCache && m_angularDriveCache->m_hasSlerp)
+            {
+                effectiveSlerpDrive = m_angularDriveCache->m_slerp;
+            }
+        }
+        bool slerpActive = slerpDrive.IsActive();
+        if (!initialize && (driveConfig == physx::PxD6AngularDriveConfig::eSLERP
+            || (m_angularDriveCache && m_angularDriveCache->m_hasSlerp)))
+        {
+            slerpActive = true;
+        }
+        const bool useSlerp = slerpActive
+            && (effectiveSlerpDrive.stiffness != 0.0f || effectiveSlerpDrive.damping != 0.0f)
             && m_nativeD6Joint->getMotion(physx::PxD6Axis::eTWIST) != physx::PxD6Motion::eLOCKED
             && m_nativeD6Joint->getMotion(physx::PxD6Axis::eSWING1) != physx::PxD6Motion::eLOCKED
             && m_nativeD6Joint->getMotion(physx::PxD6Axis::eSWING2) != physx::PxD6Motion::eLOCKED;
+        if (!initialize && ((useSlerp && driveConfig == physx::PxD6AngularDriveConfig::eSLERP)
+            || (!useSlerp && driveConfig == physx::PxD6AngularDriveConfig::eSWING_TWIST)))
+        {
+            return;
+        }
+        if (!initialize)
+        {
+            if (!m_angularDriveCache)
+            {
+                m_angularDriveCache = AZStd::make_unique<AngularDriveCache>();
+            }
+            if (driveConfig == physx::PxD6AngularDriveConfig::eSLERP)
+            {
+                m_angularDriveCache->m_slerp = effectiveSlerpDrive;
+                m_angularDriveCache->m_hasSlerp = true;
+            }
+            else
+            {
+                m_angularDriveCache->m_twist = m_nativeD6Joint->getDrive(physx::PxD6Drive::eTWIST);
+                m_angularDriveCache->m_swing1 = m_nativeD6Joint->getDrive(physx::PxD6Drive::eSWING1);
+                m_angularDriveCache->m_swing2 = m_nativeD6Joint->getDrive(physx::PxD6Drive::eSWING2);
+                m_angularDriveCache->m_hasSwingTwist = true;
+            }
+        }
         if (useSlerp)
         {
             m_nativeD6Joint->setAngularDriveConfig(physx::PxD6AngularDriveConfig::eSLERP);
-            m_nativeD6Joint->setDrive(physx::PxD6Drive::eSLERP, PhysX::ConvertD6JointDriveToPxD6Drive(m_d6Configuration.m_driveSlerp));
+            m_nativeD6Joint->setDrive(physx::PxD6Drive::eSLERP, effectiveSlerpDrive);
         }
         else
         {
             m_nativeD6Joint->setAngularDriveConfig(physx::PxD6AngularDriveConfig::eSWING_TWIST);
-            if (m_d6Configuration.m_driveTwist.IsActive())
+            if (m_angularDriveCache && m_angularDriveCache->m_hasSwingTwist)
             {
-                m_nativeD6Joint->setDrive(physx::PxD6Drive::eTWIST, PhysX::ConvertD6JointDriveToPxD6Drive(m_d6Configuration.m_driveTwist));
+                m_nativeD6Joint->setDrive(physx::PxD6Drive::eTWIST, m_angularDriveCache->m_twist);
+                m_nativeD6Joint->setDrive(physx::PxD6Drive::eSWING1, m_angularDriveCache->m_swing1);
+                m_nativeD6Joint->setDrive(physx::PxD6Drive::eSWING2, m_angularDriveCache->m_swing2);
             }
-            if (m_d6Configuration.m_driveSwing.IsActive())
+            else
             {
-                const auto drive = PhysX::ConvertD6JointDriveToPxD6Drive(m_d6Configuration.m_driveSwing);
-                m_nativeD6Joint->setDrive(physx::PxD6Drive::eSWING1, drive);
-                m_nativeD6Joint->setDrive(physx::PxD6Drive::eSWING2, drive);
+                if (m_d6Configuration.m_driveTwist.IsActive())
+                {
+                    m_nativeD6Joint->setDrive(physx::PxD6Drive::eTWIST, PhysX::ConvertD6JointDriveToPxD6Drive(m_d6Configuration.m_driveTwist));
+                }
+                if (m_d6Configuration.m_driveSwing.IsActive())
+                {
+                    const auto drive = PhysX::ConvertD6JointDriveToPxD6Drive(m_d6Configuration.m_driveSwing);
+                    m_nativeD6Joint->setDrive(physx::PxD6Drive::eSWING1, drive);
+                    m_nativeD6Joint->setDrive(physx::PxD6Drive::eSWING2, drive);
+                }
             }
         }
     }
@@ -550,8 +618,57 @@ namespace PhysX
         {
             return;
         }
+        if (!AZ::IsFiniteFloat(force) || force < 0.0f)
+        {
+            AZ_Warning("PhysX", false, "D6 joint drive force limit must be finite and nonnegative.");
+            return;
+        }
         PHYSX_SCENE_WRITE_LOCK(m_nativeD6Joint->getScene());
         const physx::PxD6Drive::Enum driveAxis = IdToPxD6DriveEnum[id];
+        D6JointDrive* configuredDrive = nullptr;
+        switch (driveAxis)
+        {
+        case physx::PxD6Drive::eX:
+            configuredDrive = &m_d6Configuration.m_driveX;
+            break;
+        case physx::PxD6Drive::eY:
+            configuredDrive = &m_d6Configuration.m_driveY;
+            break;
+        case physx::PxD6Drive::eZ:
+            configuredDrive = &m_d6Configuration.m_driveZ;
+            break;
+        case physx::PxD6Drive::eTWIST:
+            configuredDrive = &m_d6Configuration.m_driveTwist;
+            break;
+        case physx::PxD6Drive::eSWING1:
+            configuredDrive = &m_d6Configuration.m_driveSwing;
+            break;
+        case physx::PxD6Drive::eSLERP:
+            configuredDrive = &m_d6Configuration.m_driveSlerp;
+            break;
+        default:
+            return;
+        }
+        configuredDrive->m_forceLimit = force;
+        if (m_angularDriveCache)
+        {
+            if (driveAxis == physx::PxD6Drive::eSLERP && m_angularDriveCache->m_hasSlerp)
+            {
+                m_angularDriveCache->m_slerp.forceLimit = force;
+            }
+            else if (m_angularDriveCache->m_hasSwingTwist)
+            {
+                if (driveAxis == physx::PxD6Drive::eTWIST)
+                {
+                    m_angularDriveCache->m_twist.forceLimit = force;
+                }
+                else if (driveAxis == physx::PxD6Drive::eSWING1)
+                {
+                    m_angularDriveCache->m_swing1.forceLimit = force;
+                    m_angularDriveCache->m_swing2.forceLimit = force;
+                }
+            }
+        }
         const auto angularConfig = m_nativeD6Joint->getAngularDriveConfig();
         if ((driveAxis == physx::PxD6Drive::eSLERP && angularConfig != physx::PxD6AngularDriveConfig::eSLERP)
             || ((driveAxis == physx::PxD6Drive::eTWIST || driveAxis == physx::PxD6Drive::eSWING1) && angularConfig != physx::PxD6AngularDriveConfig::eSWING_TWIST))
