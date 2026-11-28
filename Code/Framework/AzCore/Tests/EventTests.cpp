@@ -187,6 +187,53 @@ namespace UnitTest
         EXPECT_TRUE(!testEvent.HasHandlerConnected());
     }
 
+    TEST_F(EventTests, TestConnectDuringNestedEventStartsAfterOutermostSignal)
+    {
+        AZ::Event<int32_t> event;
+        int lateCalls = 0;
+        AZ::Event<int32_t>::Handler lateHandler([&](int32_t) { ++lateCalls; });
+        AZ::Event<int32_t>::Handler firstHandler([&](int32_t value)
+        {
+            if (value == 1)
+            {
+                event.Signal(2);
+                lateHandler.Connect(event);
+            }
+        });
+        firstHandler.Connect(event);
+
+        AZ::Event<int32_t>::Handler unusedHandler([](int32_t) {});
+        unusedHandler.Connect(event);
+        unusedHandler.Disconnect();
+
+        event.Signal(1);
+        EXPECT_EQ(lateCalls, 0);
+        event.Signal(3);
+        EXPECT_EQ(lateCalls, 1);
+    }
+
+    TEST_F(EventTests, TestDisconnectPendingHandlerDuringNestedEvent)
+    {
+        AZ::Event<int32_t> event;
+        int pendingCalls = 0;
+        AZ::Event<int32_t>::Handler pendingHandler([&](int32_t) { ++pendingCalls; });
+        AZ::Event<int32_t>::Handler firstHandler([&](int32_t value)
+        {
+            if (value == 1)
+            {
+                pendingHandler.Connect(event);
+                event.Signal(2);
+                pendingHandler.Disconnect();
+            }
+        });
+        firstHandler.Connect(event);
+
+        event.Signal(1);
+        event.Signal(3);
+        EXPECT_EQ(pendingCalls, 0);
+        EXPECT_FALSE(pendingHandler.IsConnected());
+    }
+
     TEST_F(EventTests, TestDisconnectDuringEvent)
     {
         AZ::Event<int32_t> testEvent;
