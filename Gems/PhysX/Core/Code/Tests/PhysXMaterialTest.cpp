@@ -261,7 +261,8 @@ namespace UnitTest
 
         material->SetCompliantContactModeStiffness(0.0f);
         EXPECT_FALSE(material->IsCompliantContactModeEnabled());
-        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.0f);
+        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), material->GetRestitution());
+        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getDamping(), 0.0f);
         material->SetRestitution(0.75f);
         EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.75f);
         material->SetCompliantContactModeStiffness(4.0f);
@@ -286,7 +287,8 @@ namespace UnitTest
         auto materialAsset = materialConfiguration.CreateMaterialAsset();
         auto material = PhysX::Material::FindOrCreateMaterial(materialAsset);
         EXPECT_FALSE(material->IsCompliantContactModeEnabled());
-        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.0f);
+        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.75f);
+        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getDamping(), 0.0f);
 
         for (float stiffness : { 4.0f, 0.0f, 8.0f })
         {
@@ -297,7 +299,15 @@ namespace UnitTest
             AZ::Data::AssetBus::Event(materialAsset.GetId(), &AZ::Data::AssetBus::Events::OnAssetReloaded, materialAsset);
 
             EXPECT_EQ(material->IsCompliantContactModeEnabled(), stiffness > 0.0f);
-            EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), -stiffness);
+            if (stiffness > 0.0f)
+            {
+                EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), -stiffness);
+            }
+            else
+            {
+                EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.75f);
+                EXPECT_FLOAT_EQ(material->GetPxMaterial()->getDamping(), 0.0f);
+            }
             EXPECT_FLOAT_EQ(material->GetRestitution(), 0.75f);
         }
     }

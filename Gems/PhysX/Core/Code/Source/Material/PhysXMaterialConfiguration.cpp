@@ -34,7 +34,7 @@ namespace PhysX
                         AZ::Edit::UIHandlers::Default,
                         &CompliantContactModeConfiguration::m_enabled,
                         QT_TRANSLATE_NOOP("PhysX", "Enable"),
-                        QT_TRANSLATE_NOOP("PhysX", "When enabled the normal force of the contact is computed using an implicit spring. Restitution properties are not used when enabled."))
+                        QT_TRANSLATE_NOOP("PhysX", "With positive stiffness, the contact uses an implicit spring and restitution properties are not used."))
                     ->Attribute(AZ::Edit::Attributes::ChangeNotify, AZ::Edit::PropertyRefreshLevels::AttributesAndValues)
                     ->DataElement(
                         AZ::Edit::UIHandlers::Default,
@@ -49,7 +49,8 @@ namespace PhysX
                         QT_TRANSLATE_NOOP("PhysX", "Stiffness"),
                         QT_TRANSLATE_NOOP("PhysX", "Higher stiffness values produce stiffer springs that behave more like a rigid contact. The higher the mass of the object, the higher the stiffness needs to be to reduce penetration."))
                     ->Attribute(AZ::Edit::Attributes::Min, 0.f)
-                    ->Attribute(AZ::Edit::Attributes::ReadOnly, &CompliantContactModeConfiguration::ReadOnlyProperties);
+                    ->Attribute(AZ::Edit::Attributes::ReadOnly, &CompliantContactModeConfiguration::ReadOnlyProperties)
+                    ->Attribute(AZ::Edit::Attributes::ChangeNotify, AZ::Edit::PropertyRefreshLevels::AttributesAndValues);
             }
         }
     }
@@ -107,7 +108,7 @@ namespace PhysX
                         ->Attribute(AZ::Edit::Attributes::Max, &MaterialConfiguration::GetMaxDensityLimit)
                         ->Attribute(AZ::Edit::Attributes::Suffix, " " + Physics::NameConstants::GetDensityUnit())
                     ->DataElement(AZ::Edit::UIHandlers::Default, &MaterialConfiguration::m_compliantContactMode, QT_TRANSLATE_NOOP("PhysX", "Compliant Contact Mode"),
-                        QT_TRANSLATE_NOOP("PhysX", "When enabled the normal force of the contact is computed using an implicit spring. Restitution properties are not used when enabled."))
+                        QT_TRANSLATE_NOOP("PhysX", "With positive stiffness, the contact uses an implicit spring and restitution properties are not used."))
                         ->Attribute(AZ::Edit::Attributes::Visibility, &MaterialConfiguration::GetCompliantConstantModeVisibility)
                     ->DataElement(AZ::Edit::UIHandlers::Color, &MaterialConfiguration::m_debugColor, QT_TRANSLATE_NOOP("PhysX", "Debug Color"), QT_TRANSLATE_NOOP("PhysX", "Debug color to use for this material"))
                     ;
@@ -219,7 +220,7 @@ namespace PhysX
 
     bool MaterialConfiguration::IsRestitutionReadOnly() const
     {
-        return m_compliantContactMode.m_enabled;
+        return m_compliantContactMode.m_enabled && m_compliantContactMode.m_stiffness > 0.0f;
     }
 
     AZ::Crc32 MaterialConfiguration::GetCompliantConstantModeVisibility() const

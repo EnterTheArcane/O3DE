@@ -319,7 +319,7 @@ namespace PhysX
 
     void Material::EnableCompliantContactMode(bool enabled)
     {
-        if (enabled)
+        if (enabled && m_compliantContactModeStiffness > 0.0f)
         {
             m_pxMaterial->setDamping(m_compliantContactModeDamping);
             // PxMaterial uses negative values in the restitution property for the stiffness of Compliant Contacts
@@ -364,8 +364,15 @@ namespace PhysX
 
         if (IsCompliantContactModeEnabled())
         {
-            // PxMaterial uses negative values in the restitution property for the stiffness of Compliant Contacts
-            m_pxMaterial->setRestitution(-m_compliantContactModeStiffness);
+            if (m_compliantContactModeStiffness > 0.0f)
+            {
+                // PxMaterial uses negative restitution for compliant contact stiffness.
+                m_pxMaterial->setRestitution(-m_compliantContactModeStiffness);
+            }
+            else
+            {
+                EnableCompliantContactMode(false);
+            }
         }
     }
 
