@@ -579,8 +579,7 @@ namespace PhysX
                 {
                     // Cook the mesh into a binary buffer.
                     AZStd::vector<AZ::u8> physxData;
-                    bool success = CookPhysXMesh(subMesh.m_vertices, subMesh.m_indices, subMesh.m_perFaceMaterialIndices,
-                &(physxData), meshGroup);
+                    bool success = CookPhysXMesh(subMesh.m_vertices, subMesh.m_indices, subMesh.m_perFaceMaterialIndices, &(physxData), meshGroup);
 
                     if (success)
                     {
