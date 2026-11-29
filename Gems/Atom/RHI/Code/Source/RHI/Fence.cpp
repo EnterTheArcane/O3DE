@@ -102,6 +102,14 @@ namespace AZ::RHI
         MultiDeviceObject::Shutdown();
     }
 
+    void Fence::WaitForCallbackCompletion()
+    {
+        IterateObjects<DeviceFence>([]([[maybe_unused]] auto deviceIndex, auto deviceFence)
+        {
+            deviceFence->WaitForCallbackCompletion();
+        });
+    }
+
     ResultCode Fence::SignalOnCpu()
     {
         if (!ValidateIsInitialized())

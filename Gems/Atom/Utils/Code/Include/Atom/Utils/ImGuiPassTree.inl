@@ -78,11 +78,7 @@ namespace AZ::Render
 
                 if (!m_shouldPreviewAttachment)
                 {
-                    m_previewPass->ClearPreviewAttachment();
-                    if (m_previewPass->GetParent())
-                    {
-                        m_previewPass->QueueForRemoval();
-                    }
+                    ClearPreviewPass();
                 }
             }
 
@@ -172,11 +168,7 @@ namespace AZ::Render
             }
             else
             {
-                m_previewPass->ClearPreviewAttachment();
-                if (m_previewPass->GetParent())
-                {
-                    m_previewPass->QueueForRemoval();
-                }
+                ClearPreviewPass();
             }
         }
 
@@ -185,8 +177,10 @@ namespace AZ::Render
             m_previewPass->SetColorTransformRange(m_attachmentColorTranformRange);
         }
 
-        // Skip the save while the previous readback is still in flight.
-        if (needSaveAttachment && (!m_readback || m_readback->IsReady()))
+        // Keep an accepted request until its pass has submitted the readback.
+        if (needSaveAttachment
+            && (!m_readback
+                || m_readback->GetReadbackState() == AZ::RPI::AttachmentReadback::ReadbackState::Idle))
         {
             m_attachmentReadbackInfo = "";
             if (!m_readback)
@@ -473,19 +467,24 @@ namespace AZ::Render
         m_attachmentReadbackInfo = AZStd::string::format("Attachment was saved to %s", filePath.c_str());
     }
 
-    inline void ImGuiPassTree::Reset()
+    inline ImGuiPassTree::~ImGuiPassTree()
     {
-        m_shouldPreviewAttachment = false;
-        m_showAttachments = false;
+        if (m_readback)
+        {
+            m_readback->CancelPendingReadbackAndWait();
+        }
+        ClearPreviewPass();
+    }
 
-        m_selectedPassPath = AZ::Name{};
-        m_selectedPass = nullptr;
-        m_lastSelectedPass = nullptr;
-        m_attachmentId = AZ::RHI::AttachmentId{};
-         m_slotName = AZ::Name{};
-        m_selectedChanged = false;
-        m_readback = nullptr;
-        m_previewPass = nullptr;
-        m_attachmentReadbackInfo = "";
+    inline void ImGuiPassTree::ClearPreviewPass()
+    {
+        if (m_previewPass)
+        {
+            m_previewPass->ClearPreviewAttachment();
+            if (m_previewPass->GetParent())
+            {
+                m_previewPass->QueueForRemoval();
+            }
+        }
     }
 }

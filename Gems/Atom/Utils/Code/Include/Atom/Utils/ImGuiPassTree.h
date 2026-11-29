@@ -22,13 +22,13 @@ namespace AZ
         {
         public:
             ImGuiPassTree() = default;
-            ~ImGuiPassTree() = default;
+            ~ImGuiPassTree();
 
             void Draw(bool& draw, AZ::RPI::Pass* rootPass);
 
-            void Reset();
-
         private:
+            void ClearPreviewPass();
+
             void DrawTreeView(AZ::RPI::Pass* rootPass, const AZStd::unordered_set<Name>& filteredPassNames);
 
             void ReadbackCallback(const AZ::RPI::AttachmentReadback::ReadbackResult& readbackResult);

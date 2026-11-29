@@ -10,6 +10,7 @@
 #include <Atom/RPI.Reflect/Pass/PassRequest.h>
 #include <Atom/RPI.Reflect/Pass/PassTemplate.h>
 
+#include <Atom/RPI.Public/Pass/AttachmentReadback.h>
 #include <Atom/RPI.Public/Pass/ComputePass.h>
 #include <Atom/RPI.Public/Pass/CopyPass.h>
 #include <Atom/RPI.Public/Pass/ParentPass.h>
@@ -21,7 +22,12 @@
 
 #include <Atom/RPI.Public/RenderPipeline.h>
 
+#include <Atom/RHI/Fence.h>
+
 #include <AzCore/UnitTest/TestTypes.h>
+#include <AzCore/std/parallel/atomic.h>
+#include <AzCore/std/parallel/semaphore.h>
+#include <AzCore/std/parallel/thread.h>
 
 #include <Common/RPITestFixture.h>
 
@@ -718,6 +724,62 @@ namespace UnitTest
             // only the ParentPass in the render pipeline was found
             EXPECT_TRUE(count == 1);
         }
+
+        void TestReadbackDestructionWaitsForCallbackCompletion()
+        {
+            AZ_TEST_START_TRACE_SUPPRESSION;
+            auto readback = AZStd::make_shared<AttachmentReadback>(RHI::ScopeId{ "DestructionWait" });
+            AZ_TEST_STOP_TRACE_SUPPRESSION(4);
+
+            // Keep the fence alive so its own destructor cannot hide a missing readback wait.
+            RHI::Ptr<RHI::Fence> fence = readback->m_fence;
+            AZStd::binary_semaphore callbackStarted;
+            AZStd::binary_semaphore allowCallbackToFinish;
+            AZStd::binary_semaphore destructionStarted;
+            AZStd::binary_semaphore destructionFinished;
+
+            ASSERT_EQ(fence->GetDeviceFence(0)->WaitOnCpuAsync([&]()
+            {
+                callbackStarted.release();
+                allowCallbackToFinish.acquire();
+            }), RHI::ResultCode::Success);
+            callbackStarted.acquire();
+
+            AZStd::thread destroyThread([&]()
+            {
+                destructionStarted.release();
+                readback.reset();
+                destructionFinished.release();
+            });
+            destructionStarted.acquire();
+
+            EXPECT_FALSE(destructionFinished.try_acquire_for(AZStd::chrono::milliseconds(100)));
+            allowCallbackToFinish.release();
+            destroyThread.join();
+            fence->WaitForCallbackCompletion();
+        }
+
+        void TestPassSkipsCanceledReadback()
+        {
+            AZ_TEST_START_TRACE_SUPPRESSION;
+            auto readback = AZStd::make_shared<AttachmentReadback>(RHI::ScopeId{ "PendingReadback" });
+            AZ_TEST_STOP_TRACE_SUPPRESSION(4);
+            readback->Reset();
+
+            // The Null RHI fixture cannot queue a readback through ReadPassAttachment.
+            readback->m_state = AttachmentReadback::ReadbackState::AttachmentSet;
+            ASSERT_EQ(readback->GetReadbackState(), AttachmentReadback::ReadbackState::AttachmentSet);
+
+            Ptr<Pass> pass = m_passSystem->CreatePassFromClass(Name{ "Pass" }, Name{ "PendingReadbackPass" });
+            pass->m_attachmentReadback = readback;
+            pass->m_readbackOption = PassAttachmentReadbackOption::Output;
+
+            readback->CancelPendingReadbackAndWait();
+            readback.reset();
+
+            pass->UpdateReadbackAttachment({}, false);
+            EXPECT_EQ(pass->m_attachmentReadback, nullptr);
+        }
     };
 
     TEST_F(PassTests, ConstructionAndValidation)
@@ -793,5 +855,39 @@ namespace UnitTest
     TEST_F(PassTests, ForEachPass_PassTemplateFilter_Success)
     {
         TestForEachPass_PassTemplateFilter_Success();
+    }
+
+    TEST_F(PassTests, FenceWaitReturnsAfterCallbackFinishes)
+    {
+        RHI::Ptr<RHI::Fence> fence = aznew RHI::Fence;
+        ASSERT_EQ(fence->Init(RHI::MultiDevice::AllDevices, RHI::FenceState::Reset), RHI::ResultCode::Success);
+
+        AZStd::binary_semaphore allowCallbackToFinish;
+        AZStd::atomic_bool callbackFinished{ false };
+        ASSERT_EQ(fence->GetDeviceFence(0)->WaitOnCpuAsync([&]()
+        {
+            allowCallbackToFinish.acquire();
+            callbackFinished = true;
+        }), RHI::ResultCode::Success);
+
+        AZStd::thread releaseThread([&]()
+        {
+            AZStd::this_thread::sleep_for(AZStd::chrono::milliseconds(50));
+            allowCallbackToFinish.release();
+        });
+
+        fence->WaitForCallbackCompletion();
+        EXPECT_TRUE(callbackFinished);
+        releaseThread.join();
+    }
+
+    TEST_F(PassTests, ReadbackDestructionWaitsForCallbackCompletion)
+    {
+        TestReadbackDestructionWaitsForCallbackCompletion();
+    }
+
+    TEST_F(PassTests, PassSkipsCanceledReadback)
+    {
+        TestPassSkipsCanceledReadback();
     }
 }

@@ -48,7 +48,6 @@ namespace AZ
 
             DiffuseProbeGrid* m_diffuseProbeGrid = nullptr;
             DiffuseProbeGridReadbackState m_readbackState = DiffuseProbeGridReadbackState::Idle;
-            AZStd::shared_ptr<AZ::RPI::AttachmentReadback> m_attachmentReadback;
             DiffuseProbeGridBakeTexturesCallback m_callback;
 
             AZ::RPI::AttachmentReadback::ReadbackResult m_irradianceReadbackResult;
@@ -58,6 +57,9 @@ namespace AZ
             // number of frames to delay before starting the texture readbacks, this allows the textures to settle
             static constexpr int32_t DefaultNumInitializationFrames = 50;
             int32_t m_remainingInitializationFrames = DefaultNumInitializationFrames;
+
+            // Destroy first so the callback finishes before the state and results are destroyed.
+            AZStd::shared_ptr<AZ::RPI::AttachmentReadback> m_attachmentReadback;
         };
     }   // namespace Render
 }   // namespace AZ

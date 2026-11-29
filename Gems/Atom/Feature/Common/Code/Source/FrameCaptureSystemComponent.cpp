@@ -345,6 +345,10 @@ namespace AZ
             FrameCaptureRequestBus::Handler::BusDisconnect();
             FrameCaptureTestRequestBus::Handler::BusDisconnect();
             SystemTickBus::Handler::BusDisconnect();
+            for (CaptureState& capture : m_allCaptures)
+            {
+                capture.m_readback->CancelPendingReadbackAndWait();
+            }
             m_idleCaptures.clear();
             m_inProgressCaptures.clear();
             m_allCaptures.clear();

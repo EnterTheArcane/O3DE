@@ -8,6 +8,7 @@
 #pragma once
 
 #include <AzCore/Memory/SystemAllocator.h>
+#include <AzCore/std/parallel/mutex.h>
 
 #include <Atom/RHI/CommandList.h>
 #include <Atom/RHI/ImagePool.h>
@@ -42,7 +43,11 @@ namespace AZ
             static constexpr u32 NumCubeMapFaces = 6;
 
             // returns true if all faces of the cubemap have been rendered
-            bool IsFinished() { return m_renderFace == NumCubeMapFaces; }
+            bool IsFinished()
+            {
+                AZStd::scoped_lock lock(m_readBackLock);
+                return m_renderFace == NumCubeMapFaces;
+            }
 
             // retrieves rendered cubemap texture data for all faces
             uint8_t* const* GetTextureData() const { return &m_textureData[0]; }

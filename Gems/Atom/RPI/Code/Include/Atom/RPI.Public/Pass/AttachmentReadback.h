@@ -33,6 +33,8 @@ namespace AZ
         //! Also, for images, Volume Texture image attachments (aka Texture3D) are supported too.
         class ATOM_RPI_PUBLIC_API AttachmentReadback final
         {
+            friend class UnitTest::PassTests;
+
         public:
             AZ_RTTI(AttachmentReadback, "{9C70ACD3-8694-4EF3-A556-9DA25BD1237C}");
             AZ_CLASS_ALLOCATOR(AttachmentReadback, SystemAllocator);
@@ -90,6 +92,10 @@ namespace AZ
 
             void Reset();
 
+            //! Cancels a request that has not reached FrameBegin, or waits for its running callback to finish.
+            //! Call from the owner thread, outside the callback.
+            void CancelPendingReadbackAndWait();
+
             ReadbackState GetReadbackState();
 
             using CallbackFunction = AZStd::function<void(const ReadbackResult&)>;
@@ -111,6 +117,7 @@ namespace AZ
             void FrameBegin(Pass::FramePrepareParams params);
 
         private:
+            void WaitForCallbackCompletion();
 
             // Scope producer functions for copy
             void CopyPrepare(RHI::FrameGraphInterface frameGraph);

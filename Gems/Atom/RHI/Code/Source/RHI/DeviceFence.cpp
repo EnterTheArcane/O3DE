@@ -82,10 +82,7 @@ namespace AZ::RHI
     {
         if (IsInitialized())
         {
-            if (m_waitThread.joinable())
-            {
-                m_waitThread.join();
-            }
+            WaitForCallbackCompletion();
 
             ShutdownInternal();
             DeviceObject::Shutdown();
@@ -128,10 +125,7 @@ namespace AZ::RHI
             return ResultCode::InvalidOperation;
         }
 
-        if (m_waitThread.joinable())
-        {
-            m_waitThread.join();
-        }
+        WaitForCallbackCompletion();
 
         AZStd::thread_desc threadDesc{ "DeviceFence WaitOnCpu Thread" };
 
@@ -146,6 +140,14 @@ namespace AZ::RHI
         });
 
         return ResultCode::Success;
+    }
+
+    void DeviceFence::WaitForCallbackCompletion()
+    {
+        if (m_waitThread.joinable())
+        {
+            m_waitThread.join();
+        }
     }
 
     ResultCode DeviceFence::Reset()

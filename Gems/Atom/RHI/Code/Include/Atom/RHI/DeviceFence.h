@@ -65,6 +65,9 @@ namespace AZ::RHI
         /// is invoked when the fence completes.
         ResultCode WaitOnCpuAsync(SignalCallback callback);
 
+        /// Waits for the asynchronous fence callback to finish.
+        void WaitForCallbackCompletion();
+
         /// BinaryFences in Vulkan need their dependent TimelineSemaphore Fences to be
         /// signalled. This is currently only implemented in Vulkan
         virtual void SetExternallySignalled(){};

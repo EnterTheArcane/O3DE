@@ -99,6 +99,7 @@ namespace AZ
 
         EnvironmentCubeMapPass::~EnvironmentCubeMapPass()
         {
+            m_attachmentReadback = nullptr;
             for (uint32_t i = 0; i < NumCubeMapFaces; ++i)
             {
                 delete [] m_textureData[i];
@@ -152,10 +153,8 @@ namespace AZ
             attachmentDatabase.CreateTransientImage(RHI::TransientImageDescriptor(m_passAttachment->GetAttachmentId(), m_outputImageDesc));
 
             m_readBackLock.lock();
-            if (!m_attachmentReadback || !m_readBackRequested)
+            if (!m_attachmentReadback)
             {
-                // create the AttachmentReadback if this is the first time in FramePrepare, or we finished with the last readback
-                // in which case we will free the previous one and allocate a new one
                 m_attachmentReadback = AZStd::make_shared<AZ::RPI::AttachmentReadback>(AZ::RHI::ScopeId{ "EnvironmentCubeMapReadBack" });
                 m_attachmentReadback->SetCallback(AZStd::bind(&EnvironmentCubeMapPass::AttachmentReadbackCallback, this, AZStd::placeholders::_1));
             }
@@ -172,7 +171,7 @@ namespace AZ
             m_readBackLock.lock();
             if (m_renderFace < NumCubeMapFaces)
             {
-                if (!m_readBackRequested)
+                if (!m_readBackRequested && m_attachmentReadback->IsReady())
                 {
                     // delay a number of frames before requesting the readback
                     if (m_readBackDelayFrames < NumReadBackDelayFrames)

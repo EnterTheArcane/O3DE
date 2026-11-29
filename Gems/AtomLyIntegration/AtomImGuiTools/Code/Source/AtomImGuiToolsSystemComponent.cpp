@@ -56,12 +56,13 @@ namespace AtomImGuiTools
 
     void AtomImGuiToolsSystemComponent::GetDependentServices(AZ::ComponentDescriptor::DependencyArrayType& dependent)
     {
-        AZ_UNUSED(dependent);
+        dependent.push_back(AZ_CRC_CE("RPISystem"));
     }
 
     void AtomImGuiToolsSystemComponent::Activate()
     {
 #if defined(IMGUI_ENABLED)
+        m_imguiPassTree.emplace();
         ImGui::ImGuiUpdateListenerBus::Handler::BusConnect();
         AtomImGuiToolsRequestBus::Handler::BusConnect();
 
@@ -79,9 +80,9 @@ namespace AtomImGuiTools
     void AtomImGuiToolsSystemComponent::Deactivate()
     {
 #if defined(IMGUI_ENABLED)
-        m_imguiPassTree.Reset();
         ImGui::ImGuiUpdateListenerBus::Handler::BusDisconnect();
         AtomImGuiToolsRequestBus::Handler::BusDisconnect();
+        m_imguiPassTree.reset();
 #endif
 
         CrySystemEventBus::Handler::BusDisconnect();
@@ -92,7 +93,7 @@ namespace AtomImGuiTools
     {
         if (m_showPassTree)
         {
-            m_imguiPassTree.Draw(m_showPassTree, AZ::RPI::PassSystemInterface::Get()->GetRootPass().get());
+            m_imguiPassTree->Draw(m_showPassTree, AZ::RPI::PassSystemInterface::Get()->GetRootPass().get());
         }
         if (m_showGpuProfiler)
         {

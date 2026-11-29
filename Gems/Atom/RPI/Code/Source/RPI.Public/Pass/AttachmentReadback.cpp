@@ -94,6 +94,7 @@ namespace AZ
 
         AttachmentReadback::~AttachmentReadback()
         {
+            WaitForCallbackCompletion();
             Reset();
             m_fence = nullptr;
                 
@@ -423,6 +424,23 @@ namespace AZ
             }
             // Keep this last: seeing Idle means the reset is complete.
             m_state.store(ReadbackState::Idle, AZStd::memory_order_release);
+        }
+
+        void AttachmentReadback::WaitForCallbackCompletion()
+        {
+            if (m_fence)
+            {
+                m_fence->WaitForCallbackCompletion();
+            }
+        }
+
+        void AttachmentReadback::CancelPendingReadbackAndWait()
+        {
+            WaitForCallbackCompletion();
+            if (m_state == ReadbackState::AttachmentSet)
+            {
+                Reset();
+            }
         }
 
         AttachmentReadback::ReadbackState AttachmentReadback::GetReadbackState()

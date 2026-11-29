@@ -41,6 +41,9 @@ namespace AZ::RHI
         //! Shuts down all device-specific fences.
         void Shutdown() override final;
 
+        //! Waits for all asynchronous device fence callbacks to finish.
+        void WaitForCallbackCompletion();
+
         //! Signals the device-specific fences managed by this class
         RHI::ResultCode SignalOnCpu();
 

@@ -9,6 +9,7 @@
 #pragma once
 
 #include <AzCore/Component/Component.h>
+#include <AzCore/std/optional.h>
 #include <Atom/RPI.Public/Pass/Pass.h>
 #include <CrySystemBus.h>
 
@@ -64,7 +65,7 @@ namespace AtomImGuiTools
     private:
 
 #if defined(IMGUI_ENABLED)
-        AZ::Render::ImGuiPassTree m_imguiPassTree;
+        AZStd::optional<AZ::Render::ImGuiPassTree> m_imguiPassTree;
         bool m_showPassTree = false;
 
         AZ::Render::ImGuiGpuProfiler m_imguiGpuProfiler;
