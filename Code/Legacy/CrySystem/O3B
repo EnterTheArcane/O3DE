@@ -1,13 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local supported = List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
 
 implementation = new Library {
     name = "CrySystem.Static"
     namespace = "Legacy"
     linkage = Linkage.STATIC
-    available = supported
+
+    compatibility = supported
 
     sources {
         "AZCrySystemInitLogSink.cpp"
@@ -88,7 +94,8 @@ implementation = new Library {
 library = new Library {
     name = "CrySystem"
     namespace = "Legacy"
-    available = supported
+
+    compatibility = supported
 
     sources {
         "DllMain.cpp"

@@ -1,0 +1,130 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+}
+
+builders = new Library {
+    name = "PrefabBuilder.Builders"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "PrefabBuilderModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/PrefabBuilder.Builders.Implementation"
+        }
+    }
+}
+
+builders_implementation = new Library {
+    name = "PrefabBuilder.Builders.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("PrefabBuilderComponent.{cpp,h}")
+        glob("PrefabGroup/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+            "3rdParty/RapidJSON"
+        }
+    }
+}
+
+tests = new Library {
+    name = "PrefabBuilder.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("PrefabBuilderTests.{cpp,h}")
+        glob("PrefabGroup/tests/*.{cpp,h,inl}")
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzToolsFrameworkTestCommon"
+            "Gem/PrefabBuilder.Builders.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:PrefabBuilder.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "PrefabBuilder"
+
+    modules {
+        [builders] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

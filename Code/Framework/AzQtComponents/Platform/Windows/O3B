@@ -4,16 +4,19 @@
 widgets = new TargetExtension {
     name = "AzQtComponents"
     namespace = "AZ"
+
     include_directories {
         public {
             "."
         }
     }
+
     system_libraries {
         private {
             "Magnification"
         }
     }
+
     sources {
         "../../AzQtComponents/natvis/qt.natvis"
         "AzQtComponents/Utilities/HandleDpiAwareness_Windows.cpp"

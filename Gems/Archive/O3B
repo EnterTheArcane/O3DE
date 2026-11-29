@@ -1,0 +1,242 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local editor_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+api = new Library {
+    name = "Archive.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/Archive/ArchiveTypeIds.h"
+        glob("Code/Include/Archive/Clients/*.{h,inl}")
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+            "Gem/Compression.API"
+        }
+    }
+}
+
+editor_api = new Library {
+    name = "Archive.Editor.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = editor_compatibility
+
+    sources {
+        glob("Code/Include/Archive/Tools/*.{h,inl}")
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzToolsFramework"
+            "Gem/Archive.API"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Archive"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/Clients/ArchiveModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/Archive.API"
+        }
+        private {
+            "Gem/Archive.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Compression"
+    }
+}
+
+editor = new Library {
+    name = "Archive.Editor"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources {
+        "Code/Source/Tools/ArchiveEditorModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/Archive.Editor.API"
+        }
+        private {
+            "Gem/Archive.Editor.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Compression.Editor"
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Archive.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/ArchiveModuleInterface.{cpp,h}")
+        new Glob {
+            include {
+                "Code/Source/Clients/*.{cpp,h,inl}"
+            }
+            exclude {
+                "Code/Source/Clients/ArchiveModule.cpp"
+            }
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Archive.API"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "Archive.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = editor_compatibility
+
+    sources {
+        glob("Code/Source/Tools/ArchiveEditorSystemComponent.{cpp,h}")
+        glob("Code/Source/Tools/ArchiveWriter.{cpp,h}")
+        glob("Code/Source/Tools/ArchiveWriterFactory.{cpp,h}")
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/Archive.Editor.API"
+            "Gem/Archive.Implementation"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "Archive.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources {
+        glob("Code/Tests/Tools/*.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/Compression.Editor.API"
+            "Gem/Archive.Editor.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Compression.Editor"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Archive.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Archive"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

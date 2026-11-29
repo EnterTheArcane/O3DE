@@ -9,6 +9,7 @@
 #include <AzCore/IO/FileIO.h>
 #include <AzCore/IO/GenericStreams.h>
 #include <AzCore/IO/Path/Path.h>
+#include <AzCore/IO/SystemFile.h>
 #include <AzCore/IO/TextStreamWriters.h>
 #include <AzCore/JSON/document.h>
 #include <AzCore/JSON/pointer.h>
@@ -1141,6 +1142,20 @@ namespace AZ::SettingsRegistryMergeUtils
         AZ::IO::FixedMaxPath mergePath = AZ::Utils::GetExecutableDirectory();
         if (!mergePath.empty())
         {
+#if defined(AZ_PLATFORM_MAC)
+            const AZ::IO::FixedMaxPath contentsPath = mergePath.ParentPath();
+            if (mergePath.Filename() == "MacOS"
+                && contentsPath.Filename() == "Contents"
+                && contentsPath.ParentPath().Extension() == ".app")
+            {
+                const AZ::IO::FixedMaxPath bundledRegistry = contentsPath / "Resources" / SettingsRegistryConstants::RegistryFolder;
+                if (AZ::IO::SystemFile::IsDirectory(bundledRegistry.c_str()))
+                {
+                    aggregateMergeResult.Combine(registry.MergeSettingsFolder(
+                        bundledRegistry.Native(), specializations, platform, "", scratchBuffer));
+                }
+            }
+#endif
             aggregateMergeResult.Combine(registry.MergeSettingsFolder((mergePath / SettingsRegistryConstants::RegistryFolder).Native(),
                 specializations, platform, "", scratchBuffer));
         }

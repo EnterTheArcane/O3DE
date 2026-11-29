@@ -90,7 +90,7 @@ extension = new TargetExtension {
     compile_options {
         public {
             // Match the ARM Linux precision policy for determinant and intersection calculations.
-            when (build.architecture == Architecture.A64) {
+            when (build.target.architecture == Architecture.A64) {
                 "-ffp-contract=off"
             }
         }

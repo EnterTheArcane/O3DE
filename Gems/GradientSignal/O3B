@@ -1,0 +1,371 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local test_build: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    monolithic = false
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local exception_option = if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
+
+library = new Library {
+    name = "GradientSignal.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/GradientSignal/*.h")
+        glob("Code/Include/GradientSignal/Components/*.h")
+        glob("Code/Include/GradientSignal/Ebuses/*.h")
+        glob("Code/Source/Components/*.cpp")
+        "Code/Source/GradientSampler.cpp"
+        "Code/Source/GradientSignalSystemComponent.cpp"
+        "Code/Source/GradientSignalSystemComponent.h"
+        "Code/Source/GradientTransform.cpp"
+        "Code/Source/PerlinImprovedNoise.cpp"
+        "Code/Source/SmoothStep.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/SurfaceData"
+            "Gem/ImageProcessingAtom.Headers"
+            "Gem/LmbrCentral"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "GradientSignal"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/GradientSignalModule.cpp"
+        "Code/Source/GradientSignalModule.h"
+    }
+
+    dependencies {
+        private {
+            "Gem/LmbrCentral.API"
+        }
+        public {
+            "AZ/AzCore"
+            "Gem/GradientSignal.Static"
+            "Gem/ImageProcessingAtom.Headers"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+}
+
+editor_library = new Library {
+    name = "GradientSignal.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Include/GradientSignal/Editor/*.{h,inl}")
+        glob("Code/Source/Editor/*.{cpp,h}")
+        glob("Code/Source/UI/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "GRADIENTSIGNAL_EDITOR"
+        }
+    }
+
+    compile_options {
+        private {
+            exception_option
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/OpenImageIO"
+            "Gem/LmbrCentral.Editor"
+            "Gem/Atom_RPI.Edit"
+        }
+        public {
+            "3rdParty/Qt/Widgets"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "Gem/GradientSignal.Static"
+            "Gem/SurfaceData"
+            "Gem/LmbrCentral.Editor.Static"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Include/GradientSignal/Editor/PaintableImageAssetHelper.h"
+            "Code/Source/Editor/EditorStreamingImageAssetCtrl.h"
+            "Code/Source/UI/GradientPreviewWidget.h"
+        }
+    }
+}
+
+editor = new Library {
+    name = "GradientSignal.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/GradientSignalModule.{h,cpp}")
+        glob("Code/Source/GradientSignalEditorModule.{h,cpp}")
+    }
+
+    dependencies {
+        private {
+            "Gem/GradientSignal.Editor.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+    }
+}
+
+mocks = new Library {
+    name = "GradientSignal.Mocks"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        monolithic = false
+    }
+
+    sources {
+        "Code/Mocks/GradientSignal/Ebuses/MockGradientRequestBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Mocks"
+        }
+    }
+}
+
+test_support = new Library {
+    name = "GradientSignal.Tests.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = test_build
+
+    sources {
+        glob("Code/Tests/GradientSignalTest{Fixtures,Helpers}.{cpp,h}")
+        "Code/Tests/GradientSignalTestMocks.h"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+        public {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "Gem/Atom_RPI.TestUtils"
+            "Gem/GradientSignal.Static"
+            "Gem/LmbrCentral"
+            "Gem/LmbrCentral.Mocks"
+            "Gem/GradientSignal.Mocks"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/SurfaceData"
+    }
+}
+
+tests = new Library {
+    name = "GradientSignal.Tests"
+    namespace = "Gem"
+
+    compatibility = test_build
+
+    sources {
+        "Code/Tests/GradientSignalBenchmarks.cpp"
+        "Code/Tests/GradientSignalTest.cpp"
+        glob("Code/Tests/GradientSignal*Tests.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "Gem/GradientSignal.Tests.Static"
+            "Gem/GradientSignal.Static"
+            "Gem/LmbrCentral"
+            "Gem/LmbrCentral.Mocks"
+            "Gem/GradientSignal.Mocks"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/SurfaceData"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:GradientSignal.Tests.main.xml"
+            }
+        }
+        ["benchmark"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunBenchmarks"
+                "--benchmark_out_format=json"
+                "--benchmark_out=GradientSignal.Benchmarks.json"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "GradientSignal.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/EditorGradientSignalBakerTests.cpp"
+        "Code/Tests/EditorGradientSignalPreviewTests.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+    }
+
+    compile_options {
+        private {
+            exception_option
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/OpenImageIO"
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "Gem/GradientSignal.Tests.Static"
+            "Gem/GradientSignal.Static"
+            "Gem/GradientSignal.Editor.Static"
+            "Gem/LmbrCentral.Editor"
+            "Gem/LmbrCentral.Mocks"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:GradientSignal.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "GradientSignal"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

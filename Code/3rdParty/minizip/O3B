@@ -1,0 +1,98 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "minizip"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/zlib-ng/minizip-ng/archive/7b2387161c542fa9f427352dcdef76097d0d692b.tar.gz"
+            sha256 = "467a189e998c7754ada577758d29324d5b3c866a7fb5d43700b8c551d72ca998"
+        }
+        patch("configuration.patch")
+        move("mz_config.h.cmakein", "include/minizip/mz_config.h")
+        move(glob("mz*.h"), "include/minizip")
+        move("compat", "include/minizip/compat")
+    }
+
+    sources {
+        glob("include/minizip/compat/*.c")
+        "mz_crypt.c"
+        "mz_os.c"
+        "mz_strm_buf.c"
+        "mz_strm_mem.c"
+        "mz_strm_split.c"
+        "mz_strm_zlib.c"
+        "mz_strm.c"
+        "mz_zip_rw.c"
+        "mz_zip.c"
+        when (build.target.platform == "Windows") {
+            "mz_os_win32.c"
+            "mz_strm_os_win32.c"
+        }
+        when (build.target.platform != "Windows") {
+            "mz_os_posix.c"
+            "mz_strm_os_posix.c"
+        }
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    include_directories {
+        private {
+            "include/minizip"
+        }
+    }
+
+    system_header_directory = "minizip"
+
+    system_headers {
+        "include/minizip/compat/ioapi.h"
+        "include/minizip/compat/unzip.h"
+        "include/minizip/compat/zip.h"
+    }
+
+    dependencies {
+        public {
+            "3rdParty/zlib"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "HAVE_ZLIB"
+            "ZLIB_COMPAT"
+            "MZ_ZIP_NO_CRYPTO"
+            "MZ_ZIP_NO_ENCRYPTION"
+            "_CRT_NONSTDC_NO_DEPRECATE"
+            "_CRT_SECURE_NO_DEPRECATE"
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+            when (build.target.platform != "Windows") {
+                _FILE_OFFSET_BITS = 64
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "minizip"
+        version = "4.2.2"
+        license = "Zlib"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

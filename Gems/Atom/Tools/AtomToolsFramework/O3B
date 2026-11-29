@@ -1,0 +1,191 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+framework = new Library {
+    name = "AtomToolsFramework.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "Code/Include/AtomToolsFramework/**/*.h"
+                "Code/Source/**/*.{cpp,h,ui,qrc,qss}"
+            }
+            exclude {
+                "Code/Include/AtomToolsFramework/Window/AtomToolsMainWindowNotificationBus.h"
+                "Code/Source/AtomToolsFrameworkModule.{cpp,h}"
+                "Code/Source/Platform/**"
+            }
+        }
+        "\(platform_sources)/AtomToolsFramework_Traits_Platform.h"
+        "\(platform_sources)/AtomToolsFramework_Traits_\(build.target.platform).h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_sources
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/Python"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Network"
+            "3rdParty/Qt/Widgets"
+            "AZ/AzCore"
+            "AZ/AzQtComponents"
+            "AZ/AzToolsFramework"
+            "Gem/Atom_Bootstrap.Headers"
+            "Gem/Atom_Component_DebugCamera.Static"
+            "Gem/Atom_Feature_Common"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/Atom_RHI.Public"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RPI.Edit"
+            "Gem/Atom_RPI.Public"
+            "Gem/GraphCanvasWidgets"
+            "Gem/GraphModel.Editor.Static"
+            "Gem/ImageProcessingAtom.Headers"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "Code/Source"
+        meta_objects {
+            "Code/Include/AtomToolsFramework/AssetBrowser/AtomToolsAssetBrowser.h"
+            glob("Code/Include/AtomToolsFramework/AssetSelection/AssetSelection{ComboBox,Grid}.h")
+            glob("Code/Include/AtomToolsFramework/Communication/Local{Server,Socket}.h")
+            glob("Code/Include/AtomToolsFramework/Document/AtomToolsDocument{Inspector,MainWindow}.h")
+            "Code/Include/AtomToolsFramework/Document/CreateDocumentDialog.h"
+            glob("Code/Include/AtomToolsFramework/EntityPreviewViewport/EntityPreviewViewport{SettingsInspector,ToolBar}.h")
+            glob("Code/Include/AtomToolsFramework/Graph/{GraphDocumentView,GraphView}.h")
+            glob("Code/Include/AtomToolsFramework/Inspector/Inspector{GroupHeaderWidget,GroupWidget,PropertyGroupWidget,Widget}.h")
+            "Code/Source/Inspector/PropertyWidgets/PropertyStringBrowseEditCtrl.h"
+            "Code/Include/AtomToolsFramework/SettingsDialog/SettingsDialog.h"
+        }
+        user_interfaces {
+            glob("Code/Source/**/*.ui")
+        }
+        resources {
+            glob("Code/Source/**/*.qrc")
+        }
+    }
+}
+
+editor = new Library {
+    name = "AtomToolsFramework.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/AtomToolsFrameworkModule.cpp"
+        "Code/Source/AtomToolsFrameworkModule.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/AtomToolsFramework.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Atom_Bootstrap"
+        "Gem/Atom_Component_DebugCamera"
+        "Gem/Atom_Feature_Common.Editor"
+        "Gem/Atom_RHI.Private"
+        "Gem/Atom_RHI_Null.Private"
+        "Gem/Atom_RPI.Editor"
+        "Gem/EditorPythonBindings.Editor"
+        "Gem/GraphCanvas.Editor"
+        "Gem/GraphCanvasWidgets"
+        "Gem/GraphModel.Editor"
+        "Gem/ImageProcessingAtom.Editor"
+    }
+}
+
+tests = new Library {
+    name = "AtomToolsFramework.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/AtomToolsFrameworkTest.cpp"
+        "Code/Tests/ViewportInteractionImplTests.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Test"
+            "AZ/AzFrameworkTestShared"
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "Gem/Atom_Utils.TestUtils.Static"
+            "Gem/AtomToolsFramework.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AtomToolsFramework.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomToolsFramework"
+
+    modules {
+        editor
+    }
+}

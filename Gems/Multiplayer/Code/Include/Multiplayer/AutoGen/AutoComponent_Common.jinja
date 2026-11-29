@@ -3,14 +3,14 @@
 {#
 
 #}
-{%- macro ParseRpcParams(property, outNames, outTypes, outDefines, use_default_value=False) -%}
+{%- macro ParseRpcParams(property, params, use_default_value=False) -%}
 {%-     for Param in property.iter('Param') -%}
-{%-         do outNames.append(LowerFirst(Param.attrib['Name'])) -%}
-{%-         do outTypes.append(Param.attrib['Type']) -%}
+{%-         set params.names = params.names + [LowerFirst(Param.attrib['Name'])] -%}
+{%-         set params.types = params.types + [Param.attrib['Type']] -%}
 {%-         if use_default_value and Param.attrib['DefaultValue'] -%}
-{%-             do outDefines.append('const ' ~ Param.attrib['Type'] ~ '& ' + LowerFirst(Param.attrib['Name']) + ' = ' + Param.attrib['DefaultValue']) -%}
+{%-             set params.definitions = params.definitions + ['const ' ~ Param.attrib['Type'] ~ '& ' + LowerFirst(Param.attrib['Name']) + ' = ' + Param.attrib['DefaultValue']] -%}
 {%-         else -%}
-{%-             do outDefines.append('const ' ~ Param.attrib['Type'] ~ '& ' ~ LowerFirst(Param.attrib['Name'])) -%}
+{%-             set params.definitions = params.definitions + ['const ' ~ Param.attrib['Type'] ~ '& ' ~ LowerFirst(Param.attrib['Name'])] -%}
 {%-         endif -%}
 {%-     endfor -%}
 {%- endmacro -%}
@@ -164,19 +164,17 @@ AZ::Event<{{ Property.attrib['Type'] }}>
 
 #}
 {% macro DeclareRpcHandler(Property, HandleOn, IsOverride) %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
 {%     set PropertyName = UpperFirst(Property.attrib['Name']) %}
-{{     ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
+{{     ParseRpcParams(Property, params) }}
 {% if HandleOn == "Server" or HandleOn == "Authority" %}
 #if AZ_TRAIT_SERVER
 {% else %}
 #if AZ_TRAIT_CLIENT
 {% endif %}
 {% if IsOverride %}
-{%     if paramDefines|count > 0 %}
-void Handle{{ PropertyName }}(AzNetworking::IConnection* invokingConnection, {{ ', '.join(paramDefines) }}) override {}
+{%     if params.definitions|count > 0 %}
+void Handle{{ PropertyName }}(AzNetworking::IConnection* invokingConnection, {{ params.definitions | join(', ') }}) override {}
 {%     else %}
 void Handle{{ PropertyName }}(AzNetworking::IConnection* invokingConnection) override {}
 {%     endif %}
@@ -184,8 +182,8 @@ void Handle{{ PropertyName }}(AzNetworking::IConnection* invokingConnection) ove
 //! {{ PropertyName }} Handler
 //! {{ Property.attrib['Description'] }}
 //! HandleOn {{ HandleOn }}
-{%     if paramDefines|count > 0 %}
-virtual void Handle{{ PropertyName }}([[maybe_unused]] AzNetworking::IConnection* invokingConnection, [[maybe_unused]] {{ ', [[maybe_unused]] '.join(paramDefines) }}) {}
+{%     if params.definitions|count > 0 %}
+virtual void Handle{{ PropertyName }}([[maybe_unused]] AzNetworking::IConnection* invokingConnection, [[maybe_unused]] {{ params.definitions | join(', [[maybe_unused]] ') }}) {}
 {%     else %}
 virtual void Handle{{ PropertyName }}([[maybe_unused]] AzNetworking::IConnection* invokingConnection) {}
 {%     endif %}
@@ -204,12 +202,10 @@ virtual void Handle{{ PropertyName }}([[maybe_unused]] AzNetworking::IConnection
 
 #}
 {% macro DeclareRpcEventGetter(Property, HandleOn) %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
 {%     set PropertyName = UpperFirst(Property.attrib['Name']) %}
-{{     ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
-AZ::Event<{{ ', '.join(paramTypes) }}>& Get{{ PropertyName }}Event() { return m_{{ PropertyName }}Event; }
+{{     ParseRpcParams(Property, params) }}
+AZ::Event<{{ params.types | join(', ') }}>& Get{{ PropertyName }}Event() { return m_{{ PropertyName }}Event; }
 {% endmacro %}
 {#
 
@@ -225,12 +221,10 @@ AZ::Event<{{ ', '.join(paramTypes) }}>& Get{{ PropertyName }}Event() { return m_
 
 #}
 {% macro DeclareRpcEvent(Property, HandleOn) %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
 {%     set PropertyName = UpperFirst(Property.attrib['Name']) %}
-{{     ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
-AZ::Event<{{ ', '.join(paramTypes) }}> m_{{ PropertyName }}Event;
+{{     ParseRpcParams(Property, params) }}
+AZ::Event<{{ params.types | join(', ') }}> m_{{ PropertyName }}Event;
 {% endmacro %}
 {#
 
@@ -246,12 +240,10 @@ AZ::Event<{{ ', '.join(paramTypes) }}> m_{{ PropertyName }}Event;
 
 #}
 {% macro DeclareRpcSignal(Property, HandleOn) %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
 {%     set PropertyName = UpperFirst(Property.attrib['Name']) %}
-{{     ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
-void Signal{{ PropertyName }}({{ ', '.join(paramDefines) }});
+{{     ParseRpcParams(Property, params) }}
+void Signal{{ PropertyName }}({{ params.definitions | join(', ') }});
 {% endmacro %}
 {#
 
@@ -294,11 +286,11 @@ void Signal{{ PropertyName }}({{ ', '.join(paramDefines) }});
 
 #}
 {% macro GetCommaSeparatedParamListOfScriptableNetworkInputs(Component) -%}
-{% set parameters = [] %}
+{% set parameters = namespace(entries=[]) %}
 {% call (netInput) ParseNetworkInputsExposedToScript(Component) %}
-{%      set parameters = parameters.append(netInput.attrib['Type'] + ' ' + LowerFirst(netInput.attrib['Name'])) %}
+{%      set parameters.entries = parameters.entries + [netInput.attrib['Type'] + ' ' + LowerFirst(netInput.attrib['Name'])] %}
 {% endcall %}
-{{ parameters | join(', ') }}
+{{ parameters.entries | join(', ') }}
 {%- endmacro -%}
 {#
 
@@ -426,15 +418,15 @@ namespace {{ Component.attrib['Namespace'] }}
     {
     }
 {%     if NetworkInputCount > 0 %}
-{% set net_input_parameters_name = [] %}
+{% set net_input_parameters_name = namespace(entries=[]) %}
 {% call (netInput) ParseNetworkInputsExposedToScript(Component) %}
-{%      set net_input_parameters_name = net_input_parameters_name.append(LowerFirst(netInput.attrib['Name'])) %}
+{%      set net_input_parameters_name.entries = net_input_parameters_name.entries + [LowerFirst(netInput.attrib['Name'])] %}
 {% endcall %}
 
     void {{ ControllerName }}::CreateInput([[maybe_unused]] Multiplayer::NetworkInput& input, [[maybe_unused]] float deltaTime)
     {
 {%     if (GetNetworkInputsExposedToScriptCount(Component) | int) > 0 %}
-        // Remember the following NetworkInputs have been exposed to script: {{ net_input_parameters_name|join(', ') }}.
+        // Remember the following NetworkInputs have been exposed to script: {{ net_input_parameters_name.entries|join(', ') }}.
         // If a script is handling these inputs they will have already be filled out by now.
 {%     endif %}
     }

@@ -1,8 +1,8 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local use_assembly = build.target_platform != "Windows" && build.architecture == Architecture.X64
-local use_threads = !List("Android", "Emscripten").contains(build.target_platform)
+local use_assembly = build.target.platform != "Windows" && build.target.architecture == Architecture.X64
+local use_threads = !List("Android", "Emscripten").contains(build.target.platform)
 
 library = new Library {
     name = "zstd"
@@ -88,7 +88,7 @@ library = new Library {
             when (!use_assembly) {
                 "ZSTD_DISABLE_ASM"
             }
-            when (build.target_platform == "Windows") {
+            when (build.target.platform == "Windows") {
                 ZSTD_HEAPMODE = 0
                 "_CRT_SECURE_NO_WARNINGS"
             }
@@ -100,7 +100,7 @@ library = new Library {
 
     compile_options {
         private {
-            when (build.target_platform != "Windows") {
+            when (build.target.platform != "Windows") {
                 "-std=gnu99"
             }
         }
@@ -108,7 +108,7 @@ library = new Library {
 
     system_libraries {
         private {
-            when (use_threads && List("Linux", "Mac", "iOS").contains(build.target_platform)) {
+            when (use_threads && List("Linux", "Mac", "iOS").contains(build.target.platform)) {
                 "pthread"
             }
         }

@@ -1,0 +1,121 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "AssetValidation"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/AssetValidationModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/AssetValidation.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "AssetValidation.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/AssetValidation/AssetValidationBus.h"
+        "Code/Source/AssetValidationSystemComponent.cpp"
+        "Code/Source/AssetValidationSystemComponent.h"
+        "Code/Source/AssetSystemTestCommands.cpp"
+        "Code/Source/AssetSystemTestCommands.h"
+        "Code/Source/AssetSeedUtil.h"
+        "Code/Source/AssetSeedUtil.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+tests = new Library {
+    name = "AssetValidation.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/AssetValidationTest.cpp"
+        "Code/Tests/AssetValidationTestShared.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "AZ/AzFrameworkTestShared"
+            "Gem/AssetValidation.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AssetValidation.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AssetValidation"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                TOOL
+            }
+        }
+    }
+}

@@ -1,0 +1,74 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "PhysX.NumericalMethods"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    sources {
+        glob("Include/**/*.h")
+        glob("Source/**/*.{h,cpp}")
+    }
+
+    include_directories {
+        private {
+            "Source"
+        }
+        public {
+            "Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+        }
+    }
+}
+
+tests = new Library {
+    name = "PhysX.NumericalMethods.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("Tests/**/*.{h,cpp}")
+    }
+
+    include_directories {
+        private {
+            "."
+            "Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/PhysX.NumericalMethods"
+            "AZ/AzFramework"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:PhysX.NumericalMethods.Tests.main.xml"
+            }
+        }
+    }
+}

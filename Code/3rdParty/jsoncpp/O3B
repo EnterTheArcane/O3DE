@@ -1,0 +1,48 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "jsoncpp"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/open-source-parsers/jsoncpp/archive/refs/tags/1.9.8.tar.gz"
+            sha256 = "51828cf3574281d2b79ec2a1c56a9e4c20cc1103711321ea96384cffb8d2d904"
+            subdirectories {
+                "src/lib_json"
+                "include/json"
+            }
+        }
+    }
+
+    sources {
+        "src/lib_json/json_reader.cpp"
+        "src/lib_json/json_value.cpp"
+        "src/lib_json/json_writer.cpp"
+    }
+
+    warnings_disabled = true
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_options {
+        private {
+            if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
+        }
+    }
+
+    attribution {
+        name = "JsonCpp"
+        version = "1.9.8"
+        license = "Public Domain OR MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

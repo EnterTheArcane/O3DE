@@ -7,7 +7,16 @@
  */
 #pragma once
 
-#if defined(AZ_COMPILER_MSVC)
+#if defined(AZ_COMPILER_MSVC) && (defined(_M_ARM64) || defined(_M_ARM64EC))
+    #include <AzCore/std/bit.h>
+
+    #define az_ctz_u32(x)    AZStd::countr_zero(static_cast<AZ::u32>(x))
+    #define az_ctz_u64(x)    AZStd::countr_zero(static_cast<AZ::u64>(x))
+    #define az_clz_u32(x)    AZStd::countl_zero(static_cast<AZ::u32>(x))
+    #define az_clz_u64(x)    AZStd::countl_zero(static_cast<AZ::u64>(x))
+    #define az_popcnt_u32(x) AZStd::popcount(static_cast<AZ::u32>(x))
+    #define az_popcnt_u64(x) AZStd::popcount(static_cast<AZ::u64>(x))
+#elif defined(AZ_COMPILER_MSVC)
     #define az_ctz_u32(x)    _tzcnt_u32(x)
     #define az_ctz_u64(x)    _tzcnt_u64(x)
     #define az_clz_u32(x)    _lzcnt_u32(x)

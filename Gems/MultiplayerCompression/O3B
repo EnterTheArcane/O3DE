@@ -1,0 +1,113 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "MultiplayerCompression"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/MultiplayerCompressionModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/MultiplayerCompression.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "MultiplayerCompression.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/LZ4Compressor.cpp"
+        "Code/Source/LZ4Compressor.h"
+        "Code/Source/MultiplayerCompressionFactory.cpp"
+        "Code/Source/MultiplayerCompressionFactory.h"
+        "Code/Source/MultiplayerCompressionSystemComponent.cpp"
+        "Code/Source/MultiplayerCompressionSystemComponent.h"
+    }
+
+    dependencies {
+        public {
+            "3rdParty/lz4"
+            "AZ/AzNetworking"
+            "AZ/AzCore"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+}
+
+tests = new Library {
+    name = "MultiplayerCompression.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/MultiplayerCompressionTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/MultiplayerCompression.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "MultiplayerCompression"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+            }
+        }
+    }
+}

@@ -8,7 +8,7 @@
  */
 // {END_LICENSE}
 
-#include <Components/${SanitizedCppName}ComponentController.h>
+#include <Components/ExampleComponentController.h>
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Serialization/EditContext.h>
 #include <AzCore/RTTI/BehaviorContext.h>

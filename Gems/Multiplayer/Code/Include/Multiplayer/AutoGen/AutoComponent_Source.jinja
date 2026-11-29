@@ -266,25 +266,23 @@ void {{ ClassName }}::Set{{ UpperFirst(Property.attrib['Name']) }}(const {{ Prop
 {#
 
 #}
-{% macro PrintRpcParameters(printPrefix, paramDefines) -%}
-{% if paramDefines|count > 0 -%}
-{{ printPrefix }}{{ ', '.join(paramDefines) }}
+{% macro PrintRpcParameters(printPrefix, definitions) -%}
+{% if definitions|count > 0 -%}
+{{ printPrefix }}{{ definitions | join(', ') }}
 {%- endif %}
 {%- endmacro -%}
 {#
 
 #}
 {% macro DefineRpcInvocation(Component, ClassName, Property, InvokeFrom, HandleOn) %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
-{{     AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
+{{     AutoComponentMacros.ParseRpcParams(Property, params) }}
 {% if (InvokeFrom == 'Client') or (InvokeFrom == 'Autonomous') %}
 #if AZ_TRAIT_CLIENT
 {% elif (InvokeFrom == 'Authority') or (InvokeFrom == 'Server') %}
 #if AZ_TRAIT_SERVER
 {% endif %}
-void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParameters('', paramDefines) }})
+void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParameters('', params.definitions) }})
 {
 {% if (InvokeFrom == 'Authority') %}
 {#  InvokeFrom Authority inserts the invocation into the controller, not the component #}
@@ -316,8 +314,8 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
     const Multiplayer::NetComponentId netComponentId = GetParent().GetNetComponentId();
 {%     endif %}
     Multiplayer::NetworkEntityRpcMessage rpcMessage(Multiplayer::RpcDeliveryType::{{ InvokeFrom }}To{{ HandleOn }}, GetNetEntityId(), netComponentId, rpcId, isReliable);
-{%     if paramNames|count > 0 %}
-    {{ UpperFirst(Component.attrib['Name']) }}Internal::{{ UpperFirst(Property.attrib['Name']) }}RpcStruct rpcStruct({{ ', '.join(paramNames) }});
+{%     if params.names|count > 0 %}
+    {{ UpperFirst(Component.attrib['Name']) }}Internal::{{ UpperFirst(Property.attrib['Name']) }}RpcStruct rpcStruct({{ params.names | join(', ') }});
 {%     else %}
     Multiplayer::ComponentRpcEmptyStruct rpcStruct;
 {%     endif %}
@@ -342,16 +340,14 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
 {% macro ReflectRpcInvocations(Component, ClassName, InvokeFrom, HandleOn) %}
 {% call(Property) AutoComponentMacros.ParseRemoteProcedures(Component, InvokeFrom, HandleOn) %}
 {%    if Property.attrib['GenerateEventBindings']|booleanTrue == true %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
-{{     AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
+{{     AutoComponentMacros.ParseRpcParams(Property, params) }}
             ->Method("{{ UpperFirst(Property.attrib['Name']) }}ByEntityId", []() {
                 AZ_Warning("Network RPC", false, "{{ ClassName }} {{ UpperFirst(Property.attrib['Name']) }}ByEntityId has been deprecated. Please use {{ UpperFirst(Property.attrib['Name']) }} instead.");
             }, {}, "Deprecated. Please use {{ UpperFirst(Property.attrib['Name']) }} instead.")
                 ->Attribute(AZ::Script::Attributes::Deprecated, true)
-{%     if paramDefines|count > 0 %}
-            ->Method("{{ UpperFirst(Property.attrib['Name']) }}", [](AZ::EntityId id, [[maybe_unused]] {{ ', [[maybe_unused]] '.join(paramDefines) }}) {
+{%     if params.definitions|count > 0 %}
+            ->Method("{{ UpperFirst(Property.attrib['Name']) }}", [](AZ::EntityId id, [[maybe_unused]] {{ params.definitions | join(', [[maybe_unused]] ') }}) {
 {%     else %}
             ->Method("{{ UpperFirst(Property.attrib['Name']) }}", [](AZ::EntityId id) {
 {%     endif %}
@@ -370,11 +366,11 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
 {%            if (InvokeFrom == 'Server') %}
 {% if HandleOn == 'Authority' %}
 #if AZ_TRAIT_SERVER
-                networkComponent->{{ UpperFirst(Property.attrib['Name']) }}({{ ', '.join(paramNames) }});
+                networkComponent->{{ UpperFirst(Property.attrib['Name']) }}({{ params.names | join(', ') }});
 #endif
 {% else %}
 #if AZ_TRAIT_CLIENT
-                networkComponent->{{ UpperFirst(Property.attrib['Name']) }}({{ ', '.join(paramNames) }});
+                networkComponent->{{ UpperFirst(Property.attrib['Name']) }}({{ params.names | join(', ') }});
 #endif
 {% endif %}
 {%            elif (InvokeFrom == 'Authority') or (InvokeFrom == 'Autonomous') %}
@@ -386,15 +382,15 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
                 }
 {% if InvokeFrom == 'Authority' or InvokeFrom == 'Server' %}
 #if AZ_TRAIT_SERVER
-                controller->{{ UpperFirst(Property.attrib['Name']) }}({{ ', '.join(paramNames) }});
+                controller->{{ UpperFirst(Property.attrib['Name']) }}({{ params.names | join(', ') }});
 #endif
 {% else %}
 #if AZ_TRAIT_CLIENT
-                controller->{{ UpperFirst(Property.attrib['Name']) }}({{ ', '.join(paramNames) }});
+                controller->{{ UpperFirst(Property.attrib['Name']) }}({{ params.names | join(', ') }});
 #endif
 {% endif %}
 {%            endif %}
-            }, { { { "Source", "The Source containing the {{ ClassName }}Controller" }{% for paramName in paramNames %}, {"{{ paramName }}"}{% endfor %}}})
+            }, { { { "Source", "The Source containing the {{ ClassName }}Controller" }{% for paramName in params.names %}, {"{{ paramName }}"}{% endfor %}}})
                 ->Attribute(AZ::Script::Attributes::ToolTip, "{{Property.attrib['Description']}}")
 {%    endif %}
 {% endcall %}
@@ -405,10 +401,8 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
 {% macro ReflectRpcEventDescs(Component, ClassName, InvokeFrom, HandleOn) %}
 {% call(Property) AutoComponentMacros.ParseRemoteProcedures(Component, InvokeFrom, HandleOn) %}
 {%    if Property.attrib['GenerateEventBindings']|booleanTrue == true %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
-{{     AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
+{{     AutoComponentMacros.ParseRpcParams(Property, params) }}
     // Create the BehaviorAZEventDescription needed to reflect the
     // Get{{ UpperFirst(Property.attrib['Name']) }}Event method to the BehaviorContext without errors
     AZ::BehaviorAzEventDescription {{ LowerFirst(Property.attrib['Name']) }}EventDesc;
@@ -425,17 +419,15 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
 {% macro ReflectRpcEvents(Component, ClassName, InvokeFrom, HandleOn) %}
 {% call(Property) AutoComponentMacros.ParseRemoteProcedures(Component, InvokeFrom, HandleOn) %}
 {%    if Property.attrib['GenerateEventBindings']|booleanTrue == true %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
-{{     AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
+{{     AutoComponentMacros.ParseRpcParams(Property, params) }}
         ->Method("Get{{ UpperFirst(Property.attrib['Name']) }}EventByEntityId", []()
         {
             AZ_Warning("Network RPC", false, "{{ ClassName }} Get{{ UpperFirst(Property.attrib['Name']) }}EventByEntityId has been deprecated. Please use Get{{ UpperFirst(Property.attrib['Name']) }}Event instead.");
         })
             ->Attribute(AZ::Script::Attributes::AzEventDescription, {{ LowerFirst(Property.attrib['Name']) }}EventDesc)
             ->Attribute(AZ::Script::Attributes::Deprecated, true)
-        ->Method("Get{{ UpperFirst(Property.attrib['Name']) }}Event", [](AZ::EntityId id) -> AZ::Event<{{ ', '.join(paramTypes) }}>*
+        ->Method("Get{{ UpperFirst(Property.attrib['Name']) }}Event", [](AZ::EntityId id) -> AZ::Event<{{ params.types | join(', ') }}>*
         {
             AZ::Entity* entity = AZ::Interface<AZ::ComponentApplicationRequests>::Get()->FindEntity(id);
             if (!entity)
@@ -474,11 +466,11 @@ void {{ ClassName }}::{{ UpperFirst(Property.attrib['Name']) }}({{ PrintRpcParam
 {% call(Property) AutoComponentMacros.ParseRemoteProcedures(Component, InvokeFrom, HandleOn) %}
 case {{ UpperFirst(Component.attrib['Name']) }}Internal::RemoteProcedure::{{ UpperFirst(Property.attrib['Name']) }}:
     {
-{% set rpcParamList = [] %}
+{% set rpcParamList = namespace(entries=[]) %}
 {% for Param in Property.iter('Param') %}
-{% do rpcParamList.append("rpcStruct.m_" + LowerFirst(Param.attrib['Name']) ) %}
+{% set rpcParamList.entries = rpcParamList.entries + ["rpcStruct.m_" + LowerFirst(Param.attrib['Name']) ] %}
 {% endfor %}
-{% if rpcParamList|count > 0 %}
+{% if rpcParamList.entries|count > 0 %}
         {{ UpperFirst(Component.attrib['Name']) }}Internal::{{ UpperFirst(Property.attrib['Name']) }}RpcStruct rpcStruct;
 {% else %}
         Multiplayer::ComponentRpcEmptyStruct rpcStruct;
@@ -491,9 +483,9 @@ case {{ UpperFirst(Component.attrib['Name']) }}Internal::RemoteProcedure::{{ Upp
             if (m_controller)
             {
                 AZ_Assert(GetNetBindComponent()->GetNetEntityRole() == Multiplayer::NetEntityRole::Authority, "Entity proxy does not have authority");
-                m_controller->Handle{{ UpperFirst(Property.attrib['Name']) }}(invokingConnection{{ PrintRpcParameters(', ', rpcParamList) }});
+                m_controller->Handle{{ UpperFirst(Property.attrib['Name']) }}(invokingConnection{{ PrintRpcParameters(', ', rpcParamList.entries) }});
 {%            if (Property.attrib['GenerateEventBindings']|booleanTrue == true) %}
-                m_controller->Get{{ UpperFirst(Property.attrib['Name']) }}Event().Signal({{ PrintRpcParameters('', rpcParamList) }});
+                m_controller->Get{{ UpperFirst(Property.attrib['Name']) }}Event().Signal({{ PrintRpcParameters('', rpcParamList.entries) }});
 {%            endif %}
             }
             else // Note that this rpc is marked reliable, trigger the appropriate rpc event so it can be forwarded
@@ -509,17 +501,17 @@ case {{ UpperFirst(Component.attrib['Name']) }}Internal::RemoteProcedure::{{ Upp
             if (m_controller)
             {
                 AZ_Assert(GetNetBindComponent()->IsNetEntityRoleAutonomous(), "Entity proxy does not have autonomy");
-                m_controller->Handle{{ UpperFirst(Property.attrib['Name']) }}(invokingConnection{{ PrintRpcParameters(', ', rpcParamList) }});
+                m_controller->Handle{{ UpperFirst(Property.attrib['Name']) }}(invokingConnection{{ PrintRpcParameters(', ', rpcParamList.entries) }});
 {%            if Property.attrib['GenerateEventBindings']|booleanTrue == true %}
-                m_controller->Get{{ UpperFirst(Property.attrib['Name']) }}Event().Signal({{ PrintRpcParameters('', rpcParamList) }});
+                m_controller->Get{{ UpperFirst(Property.attrib['Name']) }}Event().Signal({{ PrintRpcParameters('', rpcParamList.entries) }});
 {%            endif %}
             }
 #endif
 {% elif HandleOn == 'Client' %}
 #if AZ_TRAIT_CLIENT
-            Handle{{ UpperFirst(Property.attrib['Name']) }}(invokingConnection{{ PrintRpcParameters(', ', rpcParamList) }});
+            Handle{{ UpperFirst(Property.attrib['Name']) }}(invokingConnection{{ PrintRpcParameters(', ', rpcParamList.entries) }});
 {%        if Property.attrib['GenerateEventBindings']|booleanTrue == true %}
-            m_{{ UpperFirst(Property.attrib['Name']) }}Event.Signal({{ PrintRpcParameters('', rpcParamList) }});
+            m_{{ UpperFirst(Property.attrib['Name']) }}Event.Signal({{ PrintRpcParameters('', rpcParamList.entries) }});
 {%        endif %}
 #endif
 {% endif %}
@@ -538,11 +530,9 @@ case {{ UpperFirst(Component.attrib['Name']) }}Internal::RemoteProcedure::{{ Upp
 #}
 {% macro DefineRemoteProcedureSerializables(Component, InvokeFrom, HandleOn) %}
 {% call(Property) AutoComponentMacros.ParseRemoteProcedures(Component, InvokeFrom, HandleOn) %}
-{%    set paramNames   = [] %}
-{%    set paramTypes   = [] %}
-{%    set paramDefines = [] %}
-{{    AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
-{%    if paramNames|count > 0 %}
+{%    set params = namespace(names=[], types=[], definitions=[]) %}
+{{    AutoComponentMacros.ParseRpcParams(Property, params) }}
+{%    if params.names|count > 0 %}
 struct {{ UpperFirst(Property.attrib['Name']) }}RpcStruct
     : public Multiplayer::IRpcParamStruct
 {
@@ -551,9 +541,9 @@ struct {{ UpperFirst(Property.attrib['Name']) }}RpcStruct
         ;
     }
 
-{%    if paramNames|count > 0 %}
-    {{ UpperFirst(Property.attrib['Name']) }}RpcStruct({{ ', '.join(paramDefines) }})
-{%       for paramName in paramNames %}
+{%    if params.names|count > 0 %}
+    {{ UpperFirst(Property.attrib['Name']) }}RpcStruct({{ params.definitions | join(', ') }})
+{%       for paramName in params.names %}
     {% if loop.first %}:{% else %},{% endif %}   m_{{ LowerFirst(paramName) }}({{ paramName }})
 {%       endfor %}
     {
@@ -605,9 +595,9 @@ enum class {{ ReplicateFrom }}To{{ ReplicateTo }}DirtyEnum
 
 #}
 {% macro GenerateModelReplicationRecordPredictableBits(Component, ClassType, ReplicateFrom, ReplicateTo) %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, ReplicateFrom, ReplicateTo) %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, ReplicateFrom, ReplicateTo) %}
@@ -639,9 +629,9 @@ m_{{ LowerFirst(AutoComponentMacros.GetNetPropertiesSetName(ReplicateFrom, Repli
 {% macro DeclareNetworkPropertySetSerializer(Component, ReplicateFrom, ReplicateTo, ClassName, RecordName) %}
 bool {{ ClassName }}::Serialize{{ AutoComponentMacros.GetNetPropertiesSetName(ReplicateFrom, ReplicateTo) }}Properties([[maybe_unused]] {{ RecordName }}& replicationRecord, AzNetworking::ISerializer& serializer)
 {
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, ReplicateFrom, ReplicateTo) %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
     [[maybe_unused]] Multiplayer::MultiplayerStats& stats = Multiplayer::GetMultiplayer()->GetStats();
@@ -799,13 +789,11 @@ const {{ Property.attrib['Type'] }}& {{ ClassName }}::Get{{ UpperFirst(Property.
 {% macro DefineRpcBehaviorBinderInvocations(Component, InvokeFrom, HandleOn) %}
 {% call(Property) AutoComponentMacros.ParseRemoteProcedures(Component, InvokeFrom, HandleOn) %}
 {%    if Property.attrib['IsPublic']|booleanTrue == false %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
-{{     AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines) }}
-    void {{ UpperFirst(Property.attrib['Name']) }}({{ ', '.join(paramDefines) }})
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
+{{     AutoComponentMacros.ParseRpcParams(Property, params) }}
+    void {{ UpperFirst(Property.attrib['Name']) }}({{ params.definitions | join(', ') }})
     {
-        GetParent().{{ UpperFirst(Property.attrib['Name']) }}({{ ', '.join(paramNames) }});
+        GetParent().{{ UpperFirst(Property.attrib['Name']) }}({{ params.names | join(', ') }});
     }
 
 {%    endif %}
@@ -1162,7 +1150,7 @@ m_{{ LowerFirst(Property.attrib['Name']) }} = m_{{ LowerFirst(Property.attrib['N
 
 #}
 {% macro BehaviorContextInterfaceDefineParams(Interface) %}
-{%     if Interface.getchildren() | length > 0 %}
+{%     if Interface | length > 0 %}
 {%         set comma = joiner(", ") %}
 , {{ '{{' }}
 {%         for Param in Interface.iter('Param') %}
@@ -1171,7 +1159,7 @@ m_{{ LowerFirst(Property.attrib['Name']) }} = m_{{ LowerFirst(Property.attrib['N
 {{ '}}' }}
 {%     endif %}
 {% endmacro %}
-{% set includeFile = "{0}.h".format(((outputFile|basename)|splitext)[0]) %}
+{% set includeFile = filename ~ ".h" %}
 {% set includeFileList = outputFile.split('/') %}
 {% set includeListLength = includeFileList|length() %}
 {% if includeListLength <= 1 %}
@@ -1249,30 +1237,30 @@ namespace {{ Component.attrib['Namespace'] }}
         [[maybe_unused]] uint32_t autonomousToAuthorityStartOffset
     )
 {% set comma = joiner("        ,") %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Authority', 'Client') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
 {{ comma()|default("        :", true) }} m_authorityToClient(replicationRecord.m_authorityToClient, authorityToClientStartOffset, replicationRecord.ContainsAuthorityToClientBits() ? static_cast<int32_t>({{ AutoComponentMacros.GetNetPropertiesDirtyEnumName(ComponentName, 'Authority', 'Client') }}::Count) : 0)
 {% endif %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Authority', 'Server') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
 {{ comma()|default("        :", true) }} m_authorityToServer(replicationRecord.m_authorityToServer, authorityToServerStartOffset, replicationRecord.ContainsAuthorityToServerBits() ? static_cast<int32_t>({{ AutoComponentMacros.GetNetPropertiesDirtyEnumName(ComponentName, 'Authority', 'Server') }}::Count) : 0)
 {% endif %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Authority', 'Autonomous') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
 {{ comma()|default("        :", true) }} m_authorityToAutonomous(replicationRecord.m_authorityToAutonomous, authorityToAutonomousStartOffset, replicationRecord.ContainsAuthorityToAutonomousBits() ? static_cast<int32_t>({{ AutoComponentMacros.GetNetPropertiesDirtyEnumName(ComponentName, 'Authority', 'Autonomous') }}::Count) : 0)
 {% endif %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Autonomous', 'Authority') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
 {{ comma()|default("        :", true) }} m_autonomousToAuthority(replicationRecord.m_autonomousToAuthority, autonomousToAuthorityStartOffset, replicationRecord.ContainsAutonomousToAuthorityBits() ? static_cast<int32_t>({{ AutoComponentMacros.GetNetPropertiesDirtyEnumName(ComponentName, 'Autonomous', 'Authority') }}::Count) : 0)
@@ -1344,18 +1332,18 @@ namespace {{ Component.attrib['Namespace'] }}
     }
 
 {% if NetworkInputCount > 0 %}
-{% set ScriptableNetworkInputParamNames = [] %}
+{% set ScriptableNetworkInputParamNames = namespace(entries=[]) %}
 {% call(netInput) AutoComponentMacros.ParseNetworkInputsExposedToScript(Component) %}
-{% set ScriptableNetworkInputParamNames = ScriptableNetworkInputParamNames.append(LowerFirst(netInput.attrib['Name'])) %}
+{% set ScriptableNetworkInputParamNames.entries = ScriptableNetworkInputParamNames.entries + [LowerFirst(netInput.attrib['Name'])] %}
 {% endcall %}
 {% if NetworkInputsExposedToScriptCount > 0 %}
     {{ ComponentName }}NetworkInput Construct{{ ComponentName }}NetworkInput({{ AutoComponentMacros.GetCommaSeparatedParamListOfScriptableNetworkInputs(Component) }})
     {
-        return {{ ComponentName }}NetworkInput({{ ScriptableNetworkInputParamNames|join(', ') }});
+        return {{ ComponentName }}NetworkInput({{ ScriptableNetworkInputParamNames.entries|join(', ') }});
     }
 
     {{ ComponentName }}NetworkInput::{{ ComponentName }}NetworkInput({{ AutoComponentMacros.GetCommaSeparatedParamListOfScriptableNetworkInputs(Component) }})
-    : {% for param_name in ScriptableNetworkInputParamNames %}m_{{ LowerFirst(param_name) }}({{ LowerFirst(param_name) }}){% if not loop.last %}, {% endif %}{% endfor -%}{}
+    : {% for param_name in ScriptableNetworkInputParamNames.entries %}m_{{ LowerFirst(param_name) }}({{ LowerFirst(param_name) }}){% if not loop.last %}, {% endif %}{% endfor -%}{}
 
     void {{ ComponentName }}NetworkInput::Reflect(AZ::ReflectContext* context)
     {
@@ -1364,11 +1352,11 @@ namespace {{ Component.attrib['Namespace'] }}
         {
             serializeContext->Class<{{ ComponentName }}NetworkInput>()
                 ->Version(1)
-{%                  set ScriptableNetInputNames = [] %}
+{%                  set ScriptableNetInputNames = namespace(entries=[]) %}
 {%                  call (netInput) AutoComponentMacros.ParseNetworkInputsExposedToScript(Component) %}
-{%                      set ScriptableNetInputNames = ScriptableNetInputNames.append(netInput.attrib['Name']) %}
+{%                      set ScriptableNetInputNames.entries = ScriptableNetInputNames.entries + [netInput.attrib['Name']] %}
 {%                  endcall %}
-{%                  for param_name in ScriptableNetInputNames %}
+{%                  for param_name in ScriptableNetInputNames.entries %}
                 ->Field("{{ param_name }}", &{{ ComponentName }}NetworkInput::m_{{ LowerFirst(param_name) }})
 {%                  endfor %}
                 ;
@@ -1380,9 +1368,9 @@ namespace {{ Component.attrib['Namespace'] }}
             behaviorContext->Class<{{ ComponentName }}NetworkInput>("{{ ComponentName }}NetworkInput")
                 ->Attribute(AZ::Script::Attributes::Module, "{{ LowerFirst(Component.attrib['Namespace']) }}")
                 ->Attribute(AZ::Script::Attributes::Category, "{{ UpperFirst(Component.attrib['Namespace']) }} {{ ComponentName }}")
-                    ->Method("CreateFromValues", &Construct{{ ComponentName }}NetworkInput, { { {% for param_name in ScriptableNetInputNames %}{"{{ LowerFirst(param_name) }}"}{% if not loop.last %}, {% endif %}{% endfor -%} } })
+                    ->Method("CreateFromValues", &Construct{{ ComponentName }}NetworkInput, { { {% for param_name in ScriptableNetInputNames.entries %}{"{{ LowerFirst(param_name) }}"}{% if not loop.last %}, {% endif %}{% endfor -%} } })
 
-{%                  for param_name in ScriptableNetInputNames %}
+{%                  for param_name in ScriptableNetInputNames.entries %}
                     ->Method("Get{{ param_name }}", [](const {{ ComponentName }}NetworkInput& input)
                     {
                         return input.m_{{ LowerFirst(param_name) }};

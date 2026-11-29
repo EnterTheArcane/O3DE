@@ -19,6 +19,10 @@
             "isTemplated": false
         },
         {
+            "file": "O3B",
+            "isTemplated": true
+        },
+        {
             "file": "Code/${NameLower}_api_files.cmake",
             "isTemplated": true
         },
@@ -406,106 +410,106 @@
             "dir": "bin/Android"
         },
         {
-            "dir": "bin/Android/debug"
+            "dir": "bin/Android/Default"
         },
         {
-            "dir": "bin/Android/debug/Default"
+            "dir": "bin/Android/Default/debug"
         },
         {
-            "dir": "bin/Android/debug/Monolithic"
+            "dir": "bin/Android/Default/release"
         },
         {
-            "dir": "bin/Android/release"
+            "dir": "bin/Android/Monolithic"
         },
         {
-            "dir": "bin/Android/release/Default"
+            "dir": "bin/Android/Monolithic/debug"
         },
         {
-            "dir": "bin/Android/release/Monolithic"
+            "dir": "bin/Android/Monolithic/release"
         },
         {
             "dir": "bin/Linux"
         },
         {
-            "dir": "bin/Linux/debug"
+            "dir": "bin/Linux/Default"
         },
         {
-            "dir": "bin/Linux/debug/Default"
+            "dir": "bin/Linux/Default/debug"
         },
         {
-            "dir": "bin/Linux/debug/Monolithic"
+            "dir": "bin/Linux/Default/release"
         },
         {
-            "dir": "bin/Linux/release"
+            "dir": "bin/Linux/Monolithic"
         },
         {
-            "dir": "bin/Linux/release/Default"
+            "dir": "bin/Linux/Monolithic/debug"
         },
         {
-            "dir": "bin/Linux/release/Monolithic"
+            "dir": "bin/Linux/Monolithic/release"
         },
         {
             "dir": "bin/Mac"
         },
         {
-            "dir": "bin/Mac/debug"
+            "dir": "bin/Mac/Default"
         },
         {
-            "dir": "bin/Mac/debug/Default"
+            "dir": "bin/Mac/Default/debug"
         },
         {
-            "dir": "bin/Mac/debug/Monolithic"
+            "dir": "bin/Mac/Default/release"
         },
         {
-            "dir": "bin/Mac/release"
+            "dir": "bin/Mac/Monolithic"
         },
         {
-            "dir": "bin/Mac/release/Default"
+            "dir": "bin/Mac/Monolithic/debug"
         },
         {
-            "dir": "bin/Mac/release/Monolithic"
+            "dir": "bin/Mac/Monolithic/release"
         },
         {
             "dir": "bin/Windows"
         },
         {
-            "dir": "bin/Windows/debug"
+            "dir": "bin/Windows/Default"
         },
         {
-            "dir": "bin/Windows/debug/Default"
+            "dir": "bin/Windows/Default/debug"
         },
         {
-            "dir": "bin/Windows/debug/Monolithic"
+            "dir": "bin/Windows/Default/release"
         },
         {
-            "dir": "bin/Windows/release"
+            "dir": "bin/Windows/Monolithic"
         },
         {
-            "dir": "bin/Windows/release/Default"
+            "dir": "bin/Windows/Monolithic/debug"
         },
         {
-            "dir": "bin/Windows/release/Monolithic"
+            "dir": "bin/Windows/Monolithic/release"
         },
         {
             "dir": "bin/iOS"
         },
         {
-            "dir": "bin/iOS/debug"
+            "dir": "bin/iOS/Default"
         },
         {
-            "dir": "bin/iOS/debug/Default"
+            "dir": "bin/iOS/Default/debug"
         },
         {
-            "dir": "bin/iOS/debug/Monolithic"
+            "dir": "bin/iOS/Default/release"
         },
         {
-            "dir": "bin/iOS/release"
+            "dir": "bin/iOS/Monolithic"
         },
         {
-            "dir": "bin/iOS/release/Default"
+            "dir": "bin/iOS/Monolithic/debug"
         },
         {
-            "dir": "bin/iOS/release/Monolithic"
+            "dir": "bin/iOS/Monolithic/release"
         },
         {
             "dir": "lib"
@@ -514,106 +518,106 @@
             "dir": "lib/Android"
         },
         {
-            "dir": "lib/Android/debug"
+            "dir": "lib/Android/Default"
         },
         {
-            "dir": "lib/Android/debug/Default"
+            "dir": "lib/Android/Default/debug"
         },
         {
-            "dir": "lib/Android/debug/Monolithic"
+            "dir": "lib/Android/Default/release"
         },
         {
-            "dir": "lib/Android/release"
+            "dir": "lib/Android/Monolithic"
         },
         {
-            "dir": "lib/Android/release/Default"
+            "dir": "lib/Android/Monolithic/debug"
         },
         {
-            "dir": "lib/Android/release/Monolithic"
+            "dir": "lib/Android/Monolithic/release"
         },
         {
             "dir": "lib/Linux"
         },
         {
-            "dir": "lib/Linux/debug"
+            "dir": "lib/Linux/Default"
         },
         {
-            "dir": "lib/Linux/debug/Default"
+            "dir": "lib/Linux/Default/debug"
         },
         {
-            "dir": "lib/Linux/debug/Monolithic"
+            "dir": "lib/Linux/Default/release"
         },
         {
-            "dir": "lib/Linux/release"
+            "dir": "lib/Linux/Monolithic"
         },
         {
-            "dir": "lib/Linux/release/Default"
+            "dir": "lib/Linux/Monolithic/debug"
         },
         {
-            "dir": "lib/Linux/release/Monolithic"
+            "dir": "lib/Linux/Monolithic/release"
         },
         {
             "dir": "lib/Mac"
         },
         {
-            "dir": "lib/Mac/debug"
+            "dir": "lib/Mac/Default"
         },
         {
-            "dir": "lib/Mac/debug/Default"
+            "dir": "lib/Mac/Default/debug"
         },
         {
-            "dir": "lib/Mac/debug/Monolithic"
+            "dir": "lib/Mac/Default/release"
         },
         {
-            "dir": "lib/Mac/release"
+            "dir": "lib/Mac/Monolithic"
         },
         {
-            "dir": "lib/Mac/release/Default"
+            "dir": "lib/Mac/Monolithic/debug"
         },
         {
-            "dir": "lib/Mac/release/Monolithic"
+            "dir": "lib/Mac/Monolithic/release"
         },
         {
             "dir": "lib/Windows"
         },
         {
-            "dir": "lib/Windows/debug"
+            "dir": "lib/Windows/Default"
         },
         {
-            "dir": "lib/Windows/debug/Default"
+            "dir": "lib/Windows/Default/debug"
         },
         {
-            "dir": "lib/Windows/debug/Monolithic"
+            "dir": "lib/Windows/Default/release"
         },
         {
-            "dir": "lib/Windows/release"
+            "dir": "lib/Windows/Monolithic"
         },
         {
-            "dir": "lib/Windows/release/Default"
+            "dir": "lib/Windows/Monolithic/debug"
         },
         {
-            "dir": "lib/Windows/release/Monolithic"
+            "dir": "lib/Windows/Monolithic/release"
         },
         {
             "dir": "lib/iOS"
         },
         {
-            "dir": "lib/iOS/debug"
+            "dir": "lib/iOS/Default"
         },
         {
-            "dir": "lib/iOS/debug/Default"
+            "dir": "lib/iOS/Default/debug"
         },
         {
-            "dir": "lib/iOS/debug/Monolithic"
+            "dir": "lib/iOS/Default/release"
         },
         {
-            "dir": "lib/iOS/release"
+            "dir": "lib/iOS/Monolithic"
         },
         {
-            "dir": "lib/iOS/release/Default"
+            "dir": "lib/iOS/Monolithic/debug"
         },
         {
-            "dir": "lib/iOS/release/Monolithic"
+            "dir": "lib/iOS/Monolithic/release"
         }
     ]
 }

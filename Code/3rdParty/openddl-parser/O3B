@@ -1,0 +1,57 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "openddl-parser"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/kimkulling/openddl-parser/archive/d1c739ab851b57af8237945fe4ffafc682c1dd2f.tar.gz"
+            sha256 = "f293e507cff47ad006e68eadaca5fccc862b551762034b7c8f4a1d4eb2830d64"
+            subdirectories {
+                "code"
+                "include"
+            }
+        }
+        patch("openddl-parser.patch")
+    }
+
+    sources {
+        glob("code/*.cpp")
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "OPENDDLPARSER_BUILD"
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+        public {
+            "OPENDDL_STATIC_LIBARY"
+        }
+    }
+
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "openddl-parser"
+        version = "0.5.2"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

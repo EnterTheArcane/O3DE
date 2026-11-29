@@ -1,0 +1,295 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+    architectures {
+        Architecture.X64
+    }
+}
+local debug = windows && build.configuration == Configuration.DEBUG
+local package = if (windows) "openimageio-opencolorio-2.3.17-rev4-windows" else "openimageio-opencolorio-2.3.17-rev2-linux"
+local image_suffix = if (debug) "_d" else ""
+local color_suffix = if (debug) "d" else ""
+local executable_suffix = if (windows) ".exe" else ""
+local image_tools = List("iconvert", "idiff", "igrep", "iinfo", "maketx", "oiiotool")
+local color_tools = List("ociobakelut", "ociocheck", "ociochecklut", "ocioconvert", "ociolutimage", "ociomakeclf", "ocioperf", "ociowrite")
+local image_plugin = if (windows) "OpenImageIO.cp310-win_amd64.pyd" else "OpenImageIO.cpython-310-x86_64-linux-gnu.so"
+local color_plugin = if (windows) "OpenColorIO/lib/site-packages/PyOpenColorIO.pyd" else "OpenColorIO/lib/python3.10/site-packages/PyOpenColorIO.so"
+local archive: Source = new {
+    new Archive {
+        url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
+        sha256 = if (windows)
+            "d542198653b33640268a999de542c9c5adf4a29322ed04858c730bc82eb34b09"
+        else
+            "c8a9f1d9d6c9f8c3defdbc3761ba391d175b1cb62a70473183af1eaeaef70c36"
+        strip_top_directory = false
+        subdirectories {
+            "OpenImageIO/include"
+            "OpenImageIO/bin"
+            "OpenColorIO/include"
+            "OpenColorIO/bin"
+            "OpenImageIO/lib/python3.10/site-packages/\(image_plugin)"
+            color_plugin
+            when (windows) {
+                for (suffix in List("", "_d")) {
+                    "OpenImageIO/lib/OpenImageIO\(suffix).lib"
+                    "OpenImageIO/lib/OpenImageIO_Util\(suffix).lib"
+                }
+                "OpenColorIO/lib/OpenColorIO.lib"
+                "OpenColorIO/lib/OpenColorIOd.lib"
+            } else {
+                "OpenImageIO/lib/libOpenImageIO.so.2.3.17"
+                "OpenImageIO/lib/libOpenImageIO_Util.so.2.3.17"
+                "OpenColorIO/lib/libOpenColorIO.so.2.1.1"
+            }
+        }
+    }
+    when (windows) {
+        patch("fmt-msvc-iterator.patch")
+    }
+}
+local image_license = new Attribution {
+    name = "OpenImageIO"
+    version = "2.3.17.0"
+    license = "BSD-3-Clause"
+    license_files {
+        "OpenImageIO.LICENSE.txt"
+    }
+}
+local color_license = new Attribution {
+    name = "OpenColorIO"
+    version = "2.1.1"
+    license = "BSD-3-Clause"
+    license_files {
+        "OpenColorIO.LICENSE.txt"
+    }
+}
+
+// Linux archives ship two symlinks for each shared library. Stage the same binary under each ABI name.
+local function shared_files(component: String, name: String, windows_name: String, abi: String, version: String): Listing<RuntimeFile> = new {
+    when (windows) {
+        new {
+            input = "\(component)/bin/\(windows_name).dll"
+            destination = "\(windows_name).dll"
+        }
+    } else {
+        for (suffix in List("", ".\(abi)", ".\(version)")) {
+            new {
+                input = "\(component)/lib/lib\(name).so.\(version)"
+                destination = "lib\(name).so\(suffix)"
+            }
+        }
+    }
+}
+local release_images: Listing<RuntimeFile> = new {
+    for (name in List("OpenImageIO", "OpenImageIO_Util")) {
+        for (file in shared_files("OpenImageIO", name, name, "2.3", "2.3.17")) {
+            file
+        }
+    }
+}
+
+color = new ImportedLibrary {
+    name = "OpenColorIO"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+    attribution = color_license
+    library_file = if (windows) "OpenColorIO/lib/OpenColorIO\(color_suffix).lib" else "OpenColorIO/lib/libOpenColorIO.so.2.1.1"
+
+    system_include_directories {
+        interface {
+            "OpenColorIO/include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/Imath"
+        }
+    }
+
+    runtime_data = shared_files("OpenColorIO", "OpenColorIO", "OpenColorIO\(color_suffix)_2_1", "2.1", "2.1.1")
+}
+
+color_runtime = new ImportedLibrary {
+    name = "Runtime"
+    namespace = "3rdParty/OpenColorIO"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (color_license) {
+        name = "OpenColorIO runtime"
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/OpenColorIO"
+        }
+    }
+
+    runtime_files {
+        when (debug) {
+            "OpenColorIO/bin/OpenColorIO_2_1.dll"
+        }
+    }
+}
+
+color_binaries = new ImportedLibrary {
+    name = "Binaries"
+    namespace = "3rdParty/OpenColorIO/Tools"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (color_license) {
+        name = "OpenColorIO tools"
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/OpenColorIO/Runtime"
+        }
+    }
+
+    runtime_files {
+        for (tool in color_tools) {
+            "OpenColorIO/bin/\(tool)\(executable_suffix)"
+        }
+    }
+}
+
+color_python = new ImportedLibrary {
+    name = "PythonPlugins"
+    namespace = "3rdParty/OpenColorIO/Tools"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (color_license) {
+        name = "OpenColorIO Python bindings"
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/OpenColorIO/Runtime"
+        }
+    }
+
+    runtime_files {
+        color_plugin
+    }
+}
+
+utilities = new ImportedLibrary {
+    name = "OpenImageIO_Util"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (image_license) {
+        name = "OpenImageIO utilities"
+    }
+
+    library_file = if (windows) "OpenImageIO/lib/OpenImageIO_Util\(image_suffix).lib" else "OpenImageIO/lib/libOpenImageIO_Util.so.2.3.17"
+    runtime_data = shared_files("OpenImageIO", "OpenImageIO_Util", "OpenImageIO_Util\(image_suffix)", "2.3", "2.3.17")
+}
+
+library = new ImportedLibrary {
+    name = "OpenImageIO"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+    attribution = image_license
+    library_file = if (windows) "OpenImageIO/lib/OpenImageIO\(image_suffix).lib" else "OpenImageIO/lib/libOpenImageIO.so.2.3.17"
+
+    system_include_directories {
+        interface {
+            "OpenImageIO/include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/OpenImageIO_Util"
+            "3rdParty/OpenColorIO"
+        }
+    }
+
+    system_libraries {
+        interface {
+            when (!windows) {
+                "dl"
+            }
+        }
+    }
+
+    runtime_data = shared_files("OpenImageIO", "OpenImageIO", "OpenImageIO\(image_suffix)", "2.3", "2.3.17")
+}
+
+image_binaries = new ImportedLibrary {
+    name = "Binaries"
+    namespace = "3rdParty/OpenImageIO/Tools"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (image_license) {
+        name = "OpenImageIO tools"
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/OpenColorIO/Runtime"
+        }
+    }
+
+    runtime_files {
+        for (tool in image_tools) {
+            "OpenImageIO/bin/\(tool)\(executable_suffix)"
+        }
+    }
+
+    runtime_data = release_images
+}
+
+image_python = new ImportedLibrary {
+    name = "PythonPlugins"
+    namespace = "3rdParty/OpenImageIO/Tools"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (image_license) {
+        name = "OpenImageIO Python bindings"
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/OpenColorIO/Runtime"
+        }
+    }
+
+    runtime_files {
+        "OpenImageIO/lib/python3.10/site-packages/\(image_plugin)"
+    }
+
+    runtime_data = release_images
+}

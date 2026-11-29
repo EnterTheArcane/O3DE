@@ -57,7 +57,7 @@ namespace ParsingUtilitiesScriptEventExtensionCpp
                     return AZ::Failure(AZStd::string("Event nodes can only have one connected return value Node"));
                 }
 
-                auto returnValueNode = azrtti_cast<const Nodes::Core::FunctionDefinitionNode*>(resultNodes.front().first);
+                auto returnValueNode = azrtti_cast<const ScriptCanvas::Nodes::Core::FunctionDefinitionNode*>(resultNodes.front().first);
                 if (!returnValueNode || !returnValueNode->IsExecutionExit())
                 {
                     return AZ::Failure(AZStd::string("Event nodes can only be connected to a FunctionDefinitionNode that defines a return value"));

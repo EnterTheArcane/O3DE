@@ -27,6 +27,10 @@
             "isTemplated": true
         },
         {
+            "file": "O3B",
+            "isTemplated": true
+        },
+        {
             "file": "Code/${NameLower}_editor_api_files.cmake",
             "isTemplated": true
         },

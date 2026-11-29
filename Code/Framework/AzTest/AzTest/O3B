@@ -5,7 +5,17 @@ library = new Library {
     name = "AzTest"
     namespace = "AZ"
     linkage = Linkage.STATIC
-    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+            Platform.ANDROID
+        }
+
+        monolithic = false
+    }
 
     sources {
         "AzTest.h"

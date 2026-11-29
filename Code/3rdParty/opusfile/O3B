@@ -1,0 +1,79 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "opusfile"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://downloads.xiph.org/releases/opus/opusfile-0.12.tar.gz"
+            sha256 = "118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b"
+            subdirectories {
+                "src"
+                "include/opusfile.h"
+            }
+        }
+    }
+
+    sources {
+        "src/info.c"
+        "src/internal.c"
+        "src/internal.h"
+        "src/opusfile.c"
+        "src/stream.c"
+    }
+
+    system_header_directory = "opus"
+
+    system_headers {
+        "include/opusfile.h"
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "OP_HAVE_LRINTF"
+        }
+    }
+
+    when (build.target.platform != "Windows") {
+        compile_options {
+            private {
+                "-std=c99"
+            }
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/ogg"
+            "3rdParty/opus"
+        }
+    }
+
+    when (build.target.platform != "Windows") {
+        system_libraries {
+            private {
+                "m"
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "opusfile"
+        version = "0.12"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

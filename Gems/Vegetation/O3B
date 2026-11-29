@@ -1,0 +1,227 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local module_sources = new Listing {
+    glob("Code/Source/{AreaSystemComponent,VegetationModule}.{cpp,h}")
+    "Code/Source/VegetationProfiler.h"
+}
+
+runtime = new Library {
+    name = "Vegetation"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Gem/Vegetation.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+        "Gem/GradientSignal"
+        "Gem/SurfaceData"
+    }
+}
+
+editor = new Library {
+    name = "Vegetation.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Include/Vegetation/Editor/*.h")
+        glob("Code/Source/{AreaSystemComponent,VegetationModule,VegetationEditorModule}.{cpp,h}")
+        glob("Code/Source/Debugger/{EditorAreaDebugComponent,EditorDebugComponent}.{cpp,h}")
+        glob("Code/Source/Editor/*.{cpp,h}")
+    }
+
+    compile_definitions {
+        private {
+            "VEGETATION_EDITOR"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzToolsFramework"
+            "Legacy/CryCommon"
+            "Gem/Vegetation.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+        "Gem/GradientSignal.Editor"
+        "Gem/SurfaceData.Editor"
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Vegetation.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/Vegetation/*.h")
+        new Glob {
+            include {
+                "Code/Include/Vegetation/Ebuses/*.h"
+            }
+            exclude {
+                "Code/Include/Vegetation/Ebuses/DescriptorWeightSelectorRequestBus.h"
+                "Code/Include/Vegetation/Ebuses/LevelSettingsRequestBus.h"
+            }
+        }
+        glob("Code/Source/Components/*.{cpp,h}")
+        glob("Code/Source/Debugger/{AreaDebugComponent,DebugComponent}.{cpp,h}")
+        "Code/Source/DescriptorListAsset.cpp"
+        "Code/Source/Descriptor.cpp"
+        "Code/Source/EmptyInstanceSpawner.cpp"
+        "Code/Source/PrefabInstanceSpawner.cpp"
+        "Code/Source/InstanceData.cpp"
+        glob("Code/Source/{VegetationSystemComponent,InstanceSystemComponent,DebugSystemComponent}.{cpp,h}")
+    }
+
+    compile_definitions {
+        public {
+            when (build.configuration != Configuration.RELEASE) {
+                "VEG_PROFILE_ENABLED"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/LmbrCentral.API"
+            "Gem/SurfaceData.Static"
+            "Legacy/CryCommon"
+        }
+        public {
+            "Gem/CommonFeaturesAtom.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "Vegetation.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources = (module_sources) {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFrameworkTestShared"
+            "Gem/LmbrCentral.Mocks"
+            "Legacy/CryCommon"
+            "Gem/Vegetation.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Vegetation.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Vegetation"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

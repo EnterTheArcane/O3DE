@@ -4,11 +4,13 @@
 widgets = new TargetExtension {
     name = "AzQtComponents"
     namespace = "AZ"
+
     include_directories {
         public {
             "."
         }
     }
+
     sources {
         "../Common/Default/AzQtComponents/Utilities/HandleDpiAwareness_Default.cpp"
         "../../AzQtComponents/Utilities/MouseHider_linux.cpp"

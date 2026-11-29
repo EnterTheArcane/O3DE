@@ -1,0 +1,42 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "SDKWrapper"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("*.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "."
+            "../.."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+        }
+        public {
+            "3rdParty/assimp"
+        }
+    }
+}

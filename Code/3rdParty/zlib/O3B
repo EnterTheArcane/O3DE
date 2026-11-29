@@ -20,6 +20,7 @@ library = new Library {
             sha256 = "4331355048e286908260fdbeaa0b8cf75ceaf2907c75855a093a6487c7032aaa"
         }
     }
+
     output_name = "z"
 
     sources {
@@ -56,7 +57,7 @@ library = new Library {
             "ZLIB_BUILD"
         }
         public {
-            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target_platform)) {
+            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target.platform)) {
                 "Z_HAVE_UNISTD_H"
             }
         }

@@ -1,0 +1,181 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local upstream: Source = new {
+    new Archive {
+        url = "https://github.com/recastnavigation/recastnavigation/archive/refs/tags/v1.6.0.tar.gz"
+        sha256 = "d48ca0121962fa0639502c0f56c4e3ae72f98e55d88727225444f500775c0074"
+    }
+}
+
+local upstream_license = new Attribution {
+    name = "Recast Navigation"
+    version = "1.6.0"
+    license = "Zlib"
+    source_license_files {
+        "License.txt"
+    }
+}
+
+recast = new Library {
+    name = "Recast"
+    namespace = "3rdParty/RecastNavigation"
+    linkage = Linkage.STATIC
+    source = upstream
+    attribution = upstream_license
+
+    sources {
+        glob("Recast/Source/*.cpp")
+        glob("Recast/Include/*.h")
+    }
+
+    include_directories {
+        public {
+            "Recast/Include"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}
+
+detour = new Library {
+    name = "Detour"
+    namespace = "3rdParty/RecastNavigation"
+    linkage = Linkage.STATIC
+    source = upstream
+
+    attribution = (upstream_license) {
+        name = "Recast Navigation Detour"
+    }
+
+    sources {
+        glob("Detour/Source/*.cpp")
+        glob("Detour/Include/*.h")
+    }
+
+    include_directories {
+        public {
+            "Detour/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "DT_POLYREF64"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}
+
+detour_crowd = new Library {
+    name = "DetourCrowd"
+    namespace = "3rdParty/RecastNavigation"
+    linkage = Linkage.STATIC
+    source = upstream
+
+    attribution = (upstream_license) {
+        name = "Recast Navigation DetourCrowd"
+    }
+
+    sources {
+        glob("DetourCrowd/Source/*.cpp")
+        glob("DetourCrowd/Include/*.h")
+    }
+
+    include_directories {
+        public {
+            "DetourCrowd/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/RecastNavigation/Detour"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}
+
+detour_tile_cache = new Library {
+    name = "DetourTileCache"
+    namespace = "3rdParty/RecastNavigation"
+    linkage = Linkage.STATIC
+    source = upstream
+
+    attribution = (upstream_license) {
+        name = "Recast Navigation DetourTileCache"
+    }
+
+    sources {
+        glob("DetourTileCache/Source/*.cpp")
+        glob("DetourTileCache/Include/*.h")
+    }
+
+    include_directories {
+        public {
+            "DetourTileCache/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/RecastNavigation/Detour"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}
+
+debug_utils = new Library {
+    name = "DebugUtils"
+    namespace = "3rdParty/RecastNavigation"
+    linkage = Linkage.STATIC
+    source = upstream
+
+    attribution = (upstream_license) {
+        name = "Recast Navigation DebugUtils"
+    }
+
+    sources {
+        glob("DebugUtils/Source/*.cpp")
+        glob("DebugUtils/Include/*.h")
+    }
+
+    include_directories {
+        public {
+            "DebugUtils/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/RecastNavigation/Recast"
+            "3rdParty/RecastNavigation/Detour"
+            "3rdParty/RecastNavigation/DetourTileCache"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

@@ -1,13 +1,24 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64
-
 test_framework = new Library {
     name = "AzManipulatorTestFramework.Static"
     namespace = "AZ"
-    available = desktop && !build.monolithic
     linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
     include_directories {
         private {
             "Source"
@@ -16,6 +27,7 @@ test_framework = new Library {
             "Include"
         }
     }
+
     dependencies {
         public {
             "AZ/AzTest"
@@ -26,6 +38,7 @@ test_framework = new Library {
             "AZ/AzFramework"
         }
     }
+
     sources {
         "Include/AzManipulatorTestFramework/AzManipulatorTestFramework.h"
         "Include/AzManipulatorTestFramework/AzManipulatorTestFrameworkTestHelpers.h"
@@ -40,5 +53,60 @@ test_framework = new Library {
         "Source/IndirectManipulatorViewportInteraction.cpp"
         "Source/ImmediateModeActionDispatcher.cpp"
         "Source/AzManipulatorTestFrameworkUtils.cpp"
+    }
+}
+
+tests = new Library {
+    name = "AzManipulatorTestFramework.Tests"
+    namespace = "AZ"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Tests/AzManipulatorTestFrameworkTestFixtures.h"
+        "Tests/DirectCallTest.cpp"
+        "Tests/BusCallTest.cpp"
+        "Tests/WorldSpaceBuilderTest.cpp"
+        "Tests/GridSnappingTest.cpp"
+        "Tests/ViewportInteractionTest.cpp"
+        "Tests/Main.cpp"
+    }
+
+    include_directories {
+        private {
+            "Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzManipulatorTestFramework.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AzManipulatorTestFramework.Tests.main.xml"
+            }
+        }
     }
 }

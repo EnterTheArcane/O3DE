@@ -1,0 +1,57 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+
+library = new Library {
+    name = "clipper2"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/PolyClipping/Clipper2/archive/refs/tags/Clipper2_2.0.1.tar.gz"
+            sha256 = "2a3693aceab4aed3e39b743e038d87701acc53cf05ed7b2013aab3e0aec5287e"
+        }
+    }
+
+    sources {
+        glob("CPP/Clipper2Lib/src/clipper.{engine,offset,rectclip,triangulation}.cpp")
+    }
+
+    system_include_directories {
+        public {
+            "CPP/Clipper2Lib/include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            CLIPPER2_MAX_DECIMAL_PRECISION = 8
+        }
+    }
+
+    compile_options {
+        private {
+            if (windows) "/std:c++17" else "-std=c++17"
+        }
+        public {
+            if (windows) "/EHsc" else "-fexceptions"
+        }
+    }
+
+    attribution {
+        name = "Clipper2"
+        version = "2.0.1"
+        license = "BSL-1.0"
+
+        source_license_files {
+            "LICENSE"
+        }
+    }
+}

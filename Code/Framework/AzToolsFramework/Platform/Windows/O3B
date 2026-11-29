@@ -4,11 +4,13 @@
 framework = new TargetExtension {
     name = "AzToolsFramework"
     namespace = "AZ"
+
     include_directories {
         public {
             "."
         }
     }
+
     sources {
         "AzToolsFramework/API/EditorAssetSystemAPI_Windows.cpp"
         "AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp"

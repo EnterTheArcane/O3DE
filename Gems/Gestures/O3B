@@ -1,0 +1,129 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+recognizers = new Library {
+    name = "Gestures.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/Gestures/*.{h,inl}")
+        glob("Code/Source/*.{cpp,h}")
+    }
+
+    source_options {
+        new {
+            files {
+                "Code/Source/GesturesModule.cpp"
+            }
+            unity {
+                enabled = false
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+        }
+        public {
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Gestures"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/GesturesModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Gem/Gestures.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "Gestures.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Legacy/CryCommon"
+            "Gem/Gestures.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Gestures.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Gestures"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

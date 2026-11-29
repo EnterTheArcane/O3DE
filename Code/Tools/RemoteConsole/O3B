@@ -1,14 +1,18 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
-
 remote_console = new Library {
     name = "RemoteConsoleCore"
     namespace = "Legacy"
     linkage = Linkage.STATIC
-    available = desktop
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
 
     sources {
         "Core/RemoteConsoleCore.cpp"

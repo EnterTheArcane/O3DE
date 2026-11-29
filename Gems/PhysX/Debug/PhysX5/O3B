@@ -1,0 +1,145 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "PhysX5Debug"
+    namespace = "Gem"
+    output_name = "PhysX5Debug.Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    sources {
+        "Source/Module.cpp"
+        "../Code/Include/PhysXDebug/PhysXDebugBus.h"
+        "../Code/Source/SystemComponent.h"
+        "../Code/Source/SystemComponent.cpp"
+    }
+
+    unity {
+        excluded_sources {
+            "Source/Module.cpp"
+        }
+    }
+
+    include_directories {
+        private {
+            "../Code/Source"
+        }
+        public {
+            "../Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/physx_5_dependency"
+            "Legacy/CryCommon"
+            "Gem/PhysX5"
+            "Gem/ImGui.imguilib"
+            "Gem/ImGui"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/PhysX5"
+        "Gem/ImGui"
+    }
+}
+
+editor = new Library {
+    name = "PhysX5Debug.Editor"
+    namespace = "Gem"
+    output_name = "PhysX5Debug.Editor.Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Source/Module.cpp"
+        "../Code/Source/EditorSystemComponent.cpp"
+        "../Code/Source/EditorSystemComponent.h"
+        "../Code/Source/SystemComponent.h"
+        "../Code/Source/SystemComponent.cpp"
+    }
+
+    unity {
+        excluded_sources {
+            "Source/Module.cpp"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "PHYSXDEBUG_GEM_EDITOR"
+        }
+    }
+
+    include_directories {
+        private {
+            "../Code/Source"
+        }
+        public {
+            "../Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/physx_5_dependency"
+            "Legacy/CryCommon"
+            "Legacy/Editor.Headers"
+            "AZ/AzToolsFramework"
+            "Gem/PhysX5.Editor"
+            "Gem/ImGui.imguilib"
+            "Gem/ImGui.Editor"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/PhysX5.Editor"
+        "Gem/ImGui.Editor"
+    }
+}
+
+gem = new Gem {
+    name = "PhysX5Debug"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

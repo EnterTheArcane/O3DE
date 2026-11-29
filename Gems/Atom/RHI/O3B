@@ -1,14 +1,18 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
 
 profiler = new Library {
     name = "Atom_RHI.Profiler"
     namespace = "Gem"
     linkage = Linkage.STATIC
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         "Code/Include/Atom/RHI.Profiler/GraphicsProfilerBus.h"
@@ -38,7 +42,8 @@ profiler = new Library {
 reflect = new Library {
     name = "Atom_RHI.Reflect"
     namespace = "Gem"
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         "Code/Include/Atom/RHI.Reflect/AttachmentEnums.h"
@@ -198,7 +203,8 @@ reflect = new Library {
 public = new Library {
     name = "Atom_RHI.Public"
     namespace = "Gem"
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         "Code/Include/Atom/RHI/Base.h"
@@ -270,7 +276,6 @@ public = new Library {
         "Code/Source/RHI/GeometryView.cpp"
         "Code/Source/RHI/DeviceDrawPacketBuilder.cpp"
         "Code/Source/RHI/DrawPacketBuilder.cpp"
-        "Code/Source/RHI/DrawItem.cpp"
         "Code/Include/Atom/RHI/Device.h"
         "Code/Include/Atom/RHI/DeviceBusTraits.h"
         "Code/Include/Atom/RHI/DeviceObject.h"
@@ -519,5 +524,171 @@ public = new Library {
         public {
             "Gem/Atom_RHI.Reflect"
         }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_RHI.Private"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/Module.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_RHI.Public"
+            "Gem/Atom_RHI.Profiler"
+            "Gem/Atom_RHI.Private.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Atom_RHI.Private.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/RHI.Private/*.{cpp,h}")
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Public"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+edit = new Library {
+    name = "Atom_RHI.Edit"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Include/Atom/RHI.Edit/*.h")
+        glob("Code/Source/RHI.Edit/*.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzToolsFramework"
+            "Gem/Atom_RHI.Public"
+        }
+    }
+}
+
+tests = new Library {
+    name = "Atom_RHI.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = edit.compatibility
+
+    sources {
+        new Glob {
+            include {
+                "Code/Tests/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Tests/ContainerTests.cpp"
+            }
+        }
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Tests/Buffer.cpp"
+            "Code/Tests/Buffer.h"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Edit"
+            "Gem/Atom_RHI.Public"
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+
+    runtime_data {
+        for (file in List(
+            "DummyTransformColor.MainPS.dx12.dxil.txt",
+            "DummyTransformColor.MainPS.vulkan.spirv.txt",
+            "HelloWorld.txt"
+        )) {
+            new RuntimeFile {
+                input = "Code/Tests/UtilsTestsData/\(file)"
+                destination = "Gems/Atom/RHI/Code/Tests/UtilsTestsData/\(file)"
+            }
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Atom_RHI.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Atom_RHI"
+
+    modules {
+        runtime
     }
 }

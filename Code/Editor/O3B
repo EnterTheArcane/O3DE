@@ -1,0 +1,643 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+headers = new Library {
+    name = "Editor.Headers"
+    namespace = "Legacy"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    include_directories {
+        interface {
+            "Include"
+            "."
+            ".."
+        }
+    }
+}
+
+editor_core = new Library {
+    name = "EditorCore"
+    namespace = "Legacy"
+    linkage = Linkage.SHARED
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    sources {
+        "UsedResources.h"
+        "Include/EditorCoreAPI.cpp"
+        "Include/IErrorReport.h"
+        "Include/IFileUtil.h"
+        "Include/EditorCoreAPI.h"
+        "Controls/ReflectedPropertyControl/ReflectedPropertyCtrl.qrc"
+        "Controls/ReflectedPropertyControl/ReflectedPropertyCtrl.cpp"
+        "Controls/ReflectedPropertyControl/ReflectedPropertyCtrl.h"
+        "Controls/ReflectedPropertyControl/ReflectedPropertyItem.cpp"
+        "Controls/ReflectedPropertyControl/ReflectedPropertyItem.h"
+        "Controls/ReflectedPropertyControl/ReflectedVar.cpp"
+        "Controls/ReflectedPropertyControl/ReflectedVar.h"
+        "Controls/ReflectedPropertyControl/ReflectedVarWrapper.cpp"
+        "Controls/ReflectedPropertyControl/ReflectedVarWrapper.h"
+        "UsedResources.cpp"
+        "LyViewPaneNames.h"
+        "QtViewPaneManager.cpp"
+        "QtViewPaneManager.h"
+        "ErrorRecorder.cpp"
+        "ErrorRecorder.h"
+        "ErrorDialog.cpp"
+        "ErrorDialog.h"
+        "ErrorDialog.ui"
+        "Clipboard.cpp"
+        "Util/MemoryBlock.cpp"
+        "Util/Variable.cpp"
+        "Util/UndoUtil.cpp"
+        "Util/VariablePropertyType.cpp"
+        "Clipboard.h"
+        "Util/MemoryBlock.h"
+        "Util/Variable.h"
+        "Util/UndoUtil.h"
+        "Util/VariablePropertyType.h"
+        "Util/RefCountBase.h"
+        "Util/PathUtil.h"
+        "Util/PathUtil.cpp"
+        "Util/Image.cpp"
+        "Util/Image.h"
+        "Undo/Undo.cpp"
+        "Undo/IUndoManagerListener.h"
+        "Undo/IUndoObject.h"
+        "Undo/Undo.h"
+        "Undo/UndoVariableChange.h"
+        "QtUI/ColorButton.cpp"
+        "QtUI/ColorButton.h"
+        "QtUtil.h"
+        "QtUtilWin.h"
+        when (build.target.platform == "Mac") {
+            "QtUI/ColorButton_mac.mm"
+        }
+    }
+
+    include_directories {
+        public {
+            "Include"
+            "."
+            ".."
+        }
+    }
+
+    compile_definitions {
+        private {
+            "EDITOR_CORE"
+        }
+        public {
+            "EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+        }
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "AZ/AzToolsFramework"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Controls/ReflectedPropertyControl/ReflectedPropertyCtrl.h"
+            "QtViewPaneManager.h"
+            "ErrorDialog.h"
+            "QtUI/ColorButton.h"
+        }
+        user_interfaces {
+            "ErrorDialog.ui"
+        }
+    }
+}
+
+editor_core_tests = new Library {
+    name = "EditorCore.Tests"
+    namespace = "Legacy"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Core/Tests/test_Main.cpp"
+        "Core/Tests/test_Archive.cpp"
+        "Core/Tests/test_PathUtil.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "Legacy/EditorCore"
+            "Legacy/CryCommon"
+            "AZ/AzCore"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}
+
+local native_editor: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+editor_lib = new Library {
+    name = "EditorLib"
+    namespace = "Legacy"
+    linkage = Linkage.SHARED
+
+    compatibility = native_editor
+
+    sources {
+        new Glob {
+            include {
+                "*.{cpp,h,qrc,ui,xml}"
+                "AssetDatabase/*.{cpp,h}"
+                "AssetEditor/*.{cpp,h,ui}"
+                "AssetImporter/*.{cpp,h,qrc,ui}"
+                "AssetImporter/AssetImporterManager/*.{cpp,h}"
+                "AssetImporter/SaveUtilities/*.{cpp,h}"
+                "AssetImporter/UI/*.{cpp,h,ui}"
+                "AzAssetBrowser/*.{cpp,h,ui}"
+                "Commands/*.{cpp,h}"
+                "ComponentEntityEditor/*.{cpp,h}"
+                "ComponentEntityEditor/UI/*.{cpp,h}"
+                "ComponentEntityEditor/UI/ComponentPalette/*.h"
+                "Controls/*.{cpp,h,qrc,ui}"
+                "Controls/ReflectedPropertyControl/{PropertyCtrl,PropertyMiscCtrl,PropertyMotionCtrl}.{cpp,h}"
+                "Core/*.{cpp,h}"
+                "Core/Widgets/*.{cpp,h}"
+                "Dialogs/*.{cpp,h,ui}"
+                "Dialogs/Generic/*.{cpp,h}"
+                "Include/*.h"
+                "ProjectSettingsTool/*.{cpp,h,qrc,ui}"
+                "QtUI/WaitCursor.{cpp,h}"
+                "TrackView/*.{cpp,h,qrc,ui}"
+                "Translations/*.ts"
+                "Util/*.{cpp,h}"
+                "WelcomeScreen/*.{cpp,h,qrc,ui}"
+                "res/*.{bmp,cur,ico,rc2}"
+                "res/Prefab_80.svg"
+                "res/ribbon_system_button.png"
+            }
+            exclude {
+                "res/4WAY01.CUR"
+                "Clipboard.{cpp,h}"
+                "CustomizeKeyboardDialog.{cpp,h,ui}"
+                "ErrorDialog.{cpp,h,ui}"
+                "ErrorRecorder.{cpp,h}"
+                "Include/EditorCoreAPI.h"
+                "Include/IErrorReport.h"
+                "Include/IFileUtil.h"
+                "InfoBar.qrc"
+                "KeyboardCustomizationSettings.{cpp,h}"
+                "LyViewPaneNames.h"
+                "PythonEditorEventsBus.h"
+                "QtUtil.h"
+                "QtUtilWin.h"
+                "QtViewPaneManager.{cpp,h}"
+                "TrackView/CharacterKeyUIControls.cpp"
+                "TrackView/EditorTrackViewEventsBus.h"
+                "UsedResources.{cpp,h}"
+                "Util/Image.{cpp,h}"
+                "Util/MemoryBlock.{cpp,h}"
+                "Util/PathUtil.{cpp,h}"
+                "Util/RefCountBase.h"
+                "Util/UndoUtil.{cpp,h}"
+                "Util/Variable.{cpp,h}"
+                "Util/VariablePropertyType.{cpp,h}"
+                "WindowObserver_mac.h"
+                "i18n_Translations.qrc"
+                "main.cpp"
+                "res/chrparamsicons.bmp"
+                "res/cvar_dark.bmp"
+                "res/desc_editor_toolbar.bmp"
+                "res/hypergraph_components.bmp"
+                "res/hypergraphtree.bmp"
+                "res/k_PlayerButtons.bmp"
+                "res/lyeditor_small.ico"
+                "res/misc_bar.bmp"
+                "res/motion_b.bmp"
+                "res/o3de_editor.ico"
+                "res/panel_veg2.bmp"
+                "res/source_control_buttons.bmp"
+                "res/tabPanel.bmp"
+                "res/trackview1.bmp"
+                "res/value_types.bmp"
+            }
+        }
+        when (build.target.platform == "Windows") {
+            "CryEdit.rc"
+            "Platform/Windows/Editor/Core/QtEditorApplication_windows.cpp"
+            "Platform/Windows/Util/Mailer_Windows.cpp"
+            "Util/Platform/Windows/FileUtil_Windows.cpp"
+        } else {
+            "Platform/Linux/Editor/Core/QtEditorApplication_linux.cpp"
+            "Platform/Common/Unimplemented/Util/Mailer_Unimplemented.cpp"
+            "Util/Platform/Linux/FileUtil_Linux.cpp"
+        }
+    }
+
+    windows_resource_inputs {
+        when (build.target.platform == "Windows") {
+            "Resource.h"
+            "res/CryEdit.rc2"
+        }
+    }
+
+    include_directories {
+        public {
+            "Include"
+        }
+        private {
+            "."
+            ".."
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SANDBOX_EXPORTS"
+        }
+        interface {
+            "SANDBOX_IMPORTS"
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "CryEdit.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "Editor"
+                O3DE_BUILD_VERSION = build.engine_build_version
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (build.target.platform == "Linux") {
+                "-fexceptions"
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Concurrent"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "3rdParty/TIFF"
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+            "AZ/SceneUI"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/Atom_RPI.Edit"
+            "Gem/Atom_RPI.Public"
+            "Gem/AtomToolsFramework.Static"
+            "Gem/AtomViewportDisplayInfo"
+            "Gem/EditorModeFeedback.Editor.Static"
+            "Gem/LmbrCentral.Static"
+            "Legacy/CryCommon"
+            when (build.target.traits.wayland) {
+                "3rdParty/Qt/GuiPrivate"
+                "3rdParty/Qt/WaylandClient"
+            }
+        }
+        public {
+            "3rdParty/Qt/Network"
+            "Legacy/EditorCore"
+        }
+    }
+
+    system_libraries {
+        private {
+            when (build.target.platform == "Windows") {
+                "version"
+                "ole32"
+                "oleaut32"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+    }
+
+    unity {
+        excluded_sources {
+            "TrackView/TrackViewPythonFuncs.cpp"
+            "Util/AffineParts.cpp"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "."
+        meta_objects {
+            "CryEdit.h"
+            "MainWindow.h"
+            "Core/QtEditorApplication.h"
+            "LevelTreeModel.h"
+            "AzAssetBrowser/AzAssetBrowserWindow.h"
+            "AssetImporter/AssetImporterManager/AssetImporterDragAndDropHandler.h"
+            "AssetImporter/AssetImporterManager/AssetImporterManager.h"
+            "AssetImporter/UI/FilesAlreadyExistDialog.h"
+            "AssetImporter/UI/ProcessingAssetsDialog.h"
+            "AssetImporter/UI/SelectDestinationDialog.h"
+            "AssetImporter/AssetImporterWindow.h"
+            "AssetImporter/ImporterRootDisplay.h"
+            "ComponentEntityEditor/UI/QComponentEntityEditorMainWindow.h"
+            "ComponentEntityEditor/UI/QComponentEntityEditorOutlinerWindow.h"
+            "ComponentEntityEditor/UI/AssetCatalogModel.h"
+            "ProjectSettingsTool/DefaultImageValidator.h"
+            "ProjectSettingsTool/FunctorValidator.h"
+            "ProjectSettingsTool/ProjectSettingsToolWindow.h"
+            "ProjectSettingsTool/PropertyFileSelect.h"
+            "ProjectSettingsTool/PropertyFuncValBrowseEdit.h"
+            "ProjectSettingsTool/PropertyFuncValLineEdit.h"
+            "ProjectSettingsTool/PropertyImagePreview.h"
+            "ProjectSettingsTool/PropertyLinked.h"
+            "AssetEditor/AssetEditorWindow.h"
+            "Controls/ConsoleSCB.h"
+            "Controls/FolderTreeCtrl.h"
+            "Controls/SplineCtrl.h"
+            "Controls/SplineCtrlEx.h"
+            "Controls/TimelineCtrl.h"
+            "Controls/ReflectedPropertyControl/PropertyMiscCtrl.h"
+            "Controls/ReflectedPropertyControl/PropertyMotionCtrl.h"
+            "MainStatusBar.h"
+            "MainStatusBarItems.h"
+            "CryEditDoc.h"
+            "GameEngine.h"
+            "CheckOutDialog.h"
+            "ConsoleDialog.h"
+            "CustomAspectRatioDlg.h"
+            "CustomResolutionDlg.h"
+            "ErrorReportDialog.h"
+            "GenericSelectItemDialog.h"
+            "GotoPositionDlg.h"
+            "LayoutConfigDialog.h"
+            "LevelFileDialog.h"
+            "SelectLightAnimationDialog.h"
+            "SelectSequenceDialog.h"
+            "StartupLogoDialog.h"
+            "ToolsConfigPage.h"
+            "UndoDropDown.h"
+            "NewLevelDialog.h"
+            "Dialogs/PythonScriptsDialog.h"
+            "FBXExporterDialog.h"
+            "TrackViewNewSequenceDialog.h"
+            "EditorPreferencesTreeWidgetItemDelegate.h"
+            "SettingsManagerDialog.h"
+            "ErrorReportTableModel.h"
+            "TrackView/TrackViewDialog.h"
+            "TrackView/TrackViewDoubleSpinBox.h"
+            "TrackViewExportKeyTimeDlg.h"
+            "TrackView/TrackViewFindDlg.h"
+            "TrackView/TrackViewKeyPropertiesDlg.h"
+            "TrackView/TrackViewNodes.h"
+            "TrackView/TVCustomizeTrackColorsDlg.h"
+            "TrackViewFBXImportPreviewDialog.h"
+            "TrackView/TVEventsDialog.h"
+            "TrackView/TVSequenceProps.h"
+            "Util/AutoDirectoryRestoreFileDialog.h"
+            "Util/ColumnSortProxyModel.h"
+            "Util/AbstractGroupProxyModel.h"
+            "Util/AbstractSortModel.h"
+            "Util/ColumnGroupProxyModel.h"
+            "Util/ColumnGroupHeaderView.h"
+            "Util/ColumnGroupTreeView.h"
+            "WelcomeScreen/WelcomeScreenDialog.h"
+            "LayoutWnd.h"
+            "EditorViewportWidget.h"
+            "ViewPane.h"
+            "Viewport.h"
+            "ViewportTitleDlg.h"
+        }
+        user_interfaces {
+            new Glob {
+                include {
+                    "AzAssetBrowser/AzAssetBrowserWindow.ui"
+                    "AssetImporter/UI/*.ui"
+                    "AssetImporter/*.ui"
+                    "ProjectSettingsTool/ProjectSettingsToolWidget.ui"
+                    "AssetEditor/AssetEditorWindow.ui"
+                    "Controls/ConsoleSCB.ui"
+                    "*.ui"
+                    "Dialogs/PythonScriptsDialog.ui"
+                    "TrackView/*.ui"
+                    "WelcomeScreen/WelcomeScreenDialog.ui"
+                }
+                exclude {
+                    "CustomizeKeyboardDialog.ui"
+                    "ErrorDialog.ui"
+                }
+            }
+        }
+        resources {
+            "MainWindow.qrc"
+            "AssetImporter/AssetImporter.qrc"
+            "ProjectSettingsTool/ProjectSettingsTool.qrc"
+            "Controls/ConsoleSCB.qrc"
+            "LayoutConfigDialog.qrc"
+            "LevelFileDialog.qrc"
+            "StartupLogoDialog.qrc"
+            "NewLevelDialog.qrc"
+            "TrackView/TrackViewDialog.qrc"
+            "WelcomeScreen/WelcomeScreenDialog.qrc"
+        }
+    }
+}
+
+editor = new Application {
+    name = "Editor"
+    namespace = "Legacy"
+
+    compatibility = native_editor
+
+    sources {
+        "main.cpp"
+        "Style/Editor.qss"
+        "Style/resources.qrc"
+        when (build.target.platform == "Windows") {
+            "EditorCryEdit.rc"
+        }
+    }
+
+    windows_resource_inputs {
+        when (build.target.platform == "Windows") {
+            "res/o3de_editor.ico"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Core"
+            "Legacy/CryCommon"
+            when (build.target.platform == "Windows") {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    link_options {
+        private {
+            when (build.target.platform == "Windows") {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "Legacy/CrySystem"
+        "Legacy/EditorLib"
+        "AZ/ProjectManager"
+        "AZ/AssetProcessor"
+        "AZ/LuaIDE"
+        "Gem/MaterialCanvas"
+        "Gem/MaterialEditor"
+        "Gem/PassCanvas"
+        "Gem/ShaderManagementConsole"
+    }
+
+    qt {
+        resources {
+            "Style/resources.qrc"
+        }
+    }
+}
+
+editor_lib_tests = new Library {
+    name = "EditorLib.Tests"
+    namespace = "Legacy"
+
+    compatibility = native_editor
+
+    sources {
+        new Glob {
+            include {
+                "Lib/Tests/**/*.{cpp,h}"
+            }
+            exclude {
+                "Lib/Tests/test_Terrain*PythonBindings.cpp"
+            }
+        }
+        glob("DisplaySettingsPythonFuncs.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Include"
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzCoreTestCommon"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "3rdParty/Qt/Test"
+            "Legacy/CryCommon"
+            "AZ/AzToolsFramework"
+            "AZ/AzToolsFramework.Tests"
+            "AZ/AzFrameworkTestShared"
+            "AZ/AzToolsFrameworkTestCommon"
+            "Legacy/EditorLib"
+            "Gem/AtomToolsFramework.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = editor
+    role = TOOL
+}

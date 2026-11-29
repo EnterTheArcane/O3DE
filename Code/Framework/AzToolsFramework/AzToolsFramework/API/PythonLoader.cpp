@@ -66,6 +66,20 @@ namespace AzToolsFramework::EmbeddedPython
 
     AZ::IO::FixedMaxPath PythonLoader::GetPythonHomePath(AZ::IO::PathView engineRoot, const char* overridePythonBaseVenvPath /*= nullptr*/)
     {
+        if (overridePythonBaseVenvPath == nullptr)
+        {
+            if (const auto executableDirectory = AZ::Utils::GetExecutableDirectory(); !executableDirectory.empty())
+            {
+                const AZ::IO::FixedMaxPath packagedHome = AZ::IO::FixedMaxPath(executableDirectory) / "python";
+                const auto standardLibrary = AZ::IO::PathView(O3DE_PYTHON_SITE_PACKAGE_SUBPATH).ParentPath();
+                const auto encodings = packagedHome / standardLibrary / "encodings/__init__.py";
+                if (AZ::IO::SystemFile::Exists(encodings.c_str()))
+                {
+                    return packagedHome;
+                }
+            }
+        }
+
         // The python HOME path relative to the executable depends on the host platform the package is created for
         #if AZ_TRAIT_PYTHON_LOADER_PYTHON_HOME_BIN_SUBPATH
         AZ::IO::FixedMaxPath pythonHomePath = PythonLoader::GetPythonExecutablePath(engineRoot, overridePythonBaseVenvPath).ParentPath();

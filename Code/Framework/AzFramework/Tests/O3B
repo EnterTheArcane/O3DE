@@ -1,16 +1,20 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop_tests = !build.monolithic && (
-    (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
-)
+local desktop_tests: Compatibility = new {
+    monolithic = false
+
+    requires {
+        build.target.traits.desktop
+    }
+}
 
 test_support = new Library {
     name = "AzFrameworkTestShared"
     namespace = "AZ"
-    available = desktop_tests
     linkage = Linkage.STATIC
+
+    compatibility = desktop_tests
 
     sources {
         "DocumentPropertyEditor/DocumentPropertyEditorFixture.h"
@@ -49,7 +53,8 @@ test_support = new Library {
 process_launcher = new Application {
     name = "ProcessLaunchTest"
     namespace = "AZ"
-    available = desktop_tests
+
+    compatibility = desktop_tests
 
     sources {
         "ProcessLaunchMain.cpp"
@@ -73,7 +78,8 @@ process_launcher = new Application {
 framework_tests = new Library {
     name = "AzFramework.Tests"
     namespace = "AZ"
-    available = desktop_tests
+
+    compatibility = desktop_tests
 
     sources {
         "Main.cpp"
@@ -150,7 +156,8 @@ framework_tests = new Library {
 native_ui_tests = new Library {
     name = "AzFramework.NativeUI.Tests"
     namespace = "AZ"
-    available = desktop_tests
+
+    compatibility = desktop_tests
 
     sources {
         "Main.cpp"
@@ -194,8 +201,19 @@ native_ui_tests = new Library {
 xcb_tests = new Library {
     name = "AzFramework.Xcb.Tests"
     namespace = "AZ"
-    available = desktop_tests && build.target_platform == "Linux" && build.linux_xcb
     linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.LINUX
+        }
+
+        monolithic = false
+
+        requires {
+            build.target.traits.xcb
+        }
+    }
 
     sources {
         "Platform/Common/Xcb/Actions.h"

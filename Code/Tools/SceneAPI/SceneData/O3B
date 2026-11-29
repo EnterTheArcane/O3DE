@@ -1,0 +1,101 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+}
+
+library = new Library {
+    name = "SceneData"
+    namespace = "AZ"
+    linkage = Linkage.SHARED
+
+    compatibility = supported
+
+    sources {
+        new Glob {
+            include {
+                "**/*.{cpp,h}"
+            }
+            exclude {
+                "Platform/**"
+                "Tests/**"
+            }
+        }
+    }
+
+    include_directories {
+        public {
+            "../.."
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SCENE_DATA_EXPORTS"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/SceneCore"
+        }
+    }
+}
+
+tests = new Library {
+    name = "SceneData.Tests"
+    namespace = "AZ"
+    linkage = Linkage.MODULE
+
+    compatibility = supported
+
+    sources {
+        "Tests/TestsMain.cpp"
+        "Tests/GraphData/MeshDataTests.cpp"
+        "Tests/GraphData/MeshDataPrimitiveUtilsTests.cpp"
+        "Tests/GraphData/GraphDataBehaviorTests.cpp"
+        "Tests/GraphData/RulesTests.cpp"
+        "Tests/SceneManifest/SceneManifestRuleTests.cpp"
+        "Tests/SceneManifest/SceneScriptRuleTests.cpp"
+    }
+
+    include_directories {
+        private {
+            "Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:SceneData.Tests.main.xml"
+            }
+        }
+    }
+}

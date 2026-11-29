@@ -1,0 +1,178 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+support = new Library {
+    name = "ScriptEvents.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/ScriptEvents/**/*.{cpp,h}")
+        "Code/Source/ScriptEventsSystemComponent.cpp"
+        "Code/Source/ScriptEventsSystemComponent.h"
+        "Code/Source/ScriptEventParameter.cpp"
+        "Code/Source/ScriptEventsMethod.cpp"
+        "Code/Source/ScriptEventsAssetRef.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "ScriptEvents"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ScriptEventsGem.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ScriptEvents.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "ScriptEvents.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/Editor/ScriptEventsEditorGem.cpp"
+        "Code/Source/Editor/ScriptEventsSystemEditorComponent.cpp"
+        "Code/Source/Editor/ScriptEventsSystemEditorComponent.h"
+        "Code/Builder/ScriptEventsBuilderComponent.cpp"
+        "Code/Builder/ScriptEventsBuilderComponent.h"
+        "Code/Builder/ScriptEventsBuilderWorker.cpp"
+        "Code/Builder/ScriptEventsBuilderWorker.h"
+    }
+
+    include_directories {
+        private {
+            "Code"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SCRIPTEVENTS_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AssetBuilderSDK"
+            "Gem/ScriptEvents.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "ScriptEvents.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Source/ScriptEventsGem.cpp"
+        glob("Code/Tests/**/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Include/ScriptEvents"
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/ScriptEvents.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptEvents"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

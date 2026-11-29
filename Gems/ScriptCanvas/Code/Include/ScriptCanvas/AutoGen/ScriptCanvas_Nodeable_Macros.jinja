@@ -32,13 +32,9 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 {# Produces a function's parameter list based on a list of types #}
 
 {%- macro ParameterList(parameterTypes) -%}
-{%-  set parameters = [] -%}
 {%-  for parameter in parameterTypes -%}
-{%-      if parameters.append("[[maybe_unused]] " + parameter.attrib['Type'] + CleanName(parameter.attrib['Name'])) %}{%- endif -%}
-{%-  endfor %}
-{%-  if parameters|length > 0 -%}
-{{      parameters|join(", ")}}
-{%-  endif -%}
+{% if not loop.first %}, {% endif %}[[maybe_unused]] {{parameter.attrib['Type']}}{{CleanName(parameter.attrib['Name'])}}
+{%-  endfor -%}
 {%- endmacro -%}
 
 {# ------- #}
@@ -188,14 +184,11 @@ or DataSlotDefaultValue(slotDefaultValue) == "nullptr" %}
 {# TODO-LS: This macro lacks parsing the parameters provided to a Contract tag #}
 {%- macro AddContract(configurationName, item) -%}
 
-{% set contracts = [] %}
-{% for contract in item.iter('Contract') %}
-{% if contracts.append(contract) %}{% endif %}
-{% endfor %}
+{% set contracts = item.iter('Contract')|list %}
 
 {% if contracts|length() > 0 %}
 {{configurationName}}.m_contractDescs = AZStd::vector<ScriptCanvas::ContractDescriptor>{
-{% for contract in item.iter('Contract') %}
+{% for contract in contracts %}
     { []() { return aznew {{contract.attrib['Type']}}() },
 };
 {% endfor %}
@@ -275,11 +268,7 @@ void
 {%-  elif returns|length == 1 -%}
 {{ returns[0].attrib['Type'] }}
 {%-  else -%}
-{%- set returnTypes = [] -%}
-{%-      for return in returns -%}
-{%-         if returnTypes.append(return.attrib['Type']) -%}{%- endif -%}
-{%-      endfor -%}
-AZStd::tuple<{{returnTypes|join(", ")}}>
+AZStd::tuple<{{returns|map(attribute='attrib.Type')|join(", ")}}>
 {%-  endif -%}
 {%- endmacro -%}
 
@@ -301,11 +290,7 @@ AZStd::tuple<{{returnTypes|join(", ")}}>
 {%-  elif returns|length == 1 -%}
 [[maybe_unused]] {{ returns[0] }}& result
 {%-  else -%}
-{%- set returns = [] -%}
-{%-      for type in returns -%}
-{%-         if returns.append(type) -%}{%- endif -%}
-{%-      endfor -%}
-[[maybe_unused]] AZStd::tuple<{{returns|join(", ")}}>& result
+[[maybe_unused]] AZStd::tuple<>& result
 {%-  endif -%}
 {%- endmacro -%}
 
@@ -392,16 +377,16 @@ void {{qualifiedName}}::Call{{CleanName(outName)}}({{ExecutionOutReturnDefinitio
 {% endmacro %}
 
 {% macro ExecutionOutDefinitions(Class, qualifiedName) %}
-{%      set branches = [] %}
+{%      set result = namespace(branches=[]) %}
 {%      for method in Class.findall('Input') %}
 {%-             for branch in method.findall('Branch') %}
-{%                    if branches.append(branch) %}{% endif %}
+{%                    set result.branches = result.branches + [branch] %}
 {%-             endfor %}
 {%      endfor %}
-{%-     for branch in branches -%}
+{%-     for branch in result.branches -%}
                 {{ ExecutionBranchDefinition(Class, qualifiedName, branch, loop.index0) }}
 {%-     endfor %}
 {%-     for executionOut in Class.findall('Output') -%}
-                {{ ExecutionOutDefinition(Class, qualifiedName, executionOut, loop.index0 + branches|length) }}
+                {{ ExecutionOutDefinition(Class, qualifiedName, executionOut, loop.index0 + result.branches|length) }}
 {%-     endfor %}
 {% endmacro %}

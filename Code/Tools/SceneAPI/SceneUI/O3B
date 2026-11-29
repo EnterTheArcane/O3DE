@@ -1,0 +1,122 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+library = new Library {
+    name = "SceneUI"
+    namespace = "AZ"
+    linkage = Linkage.SHARED
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "**/*.{cpp,h,ui,qrc}"
+            }
+            exclude {
+                "Tests/**"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+        public {
+            "../.."
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SCENE_UI_EXPORTS"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+        }
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "."
+        meta_objects {
+            glob("CommonWidgets/{ExpandCollapseToggler,JobWatcher,SceneSettingsCard}.h")
+            glob("Handlers/ProcessingHandlers/*.h")
+            new Glob {
+                include {
+                    "RowWidgets/*.h"
+                }
+                exclude {
+                    "RowWidgets/ManifestVectorHandler.h"
+                }
+            }
+            glob("SceneWidgets/*.h")
+        }
+        user_interfaces {
+            glob("{RowWidgets,SceneWidgets}/*.ui")
+        }
+        resources {
+            "SceneUI.qrc"
+        }
+    }
+}
+
+tests = new Library {
+    name = "SceneUI.Tests"
+    namespace = "AZ"
+
+    compatibility = host_tools
+
+    sources {
+        "Tests/TestsMain.cpp"
+        "Tests/RowWidgets/TransformRowWidgetTests.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/SceneUI"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:SceneUI.Tests.main.xml"
+            }
+        }
+    }
+}

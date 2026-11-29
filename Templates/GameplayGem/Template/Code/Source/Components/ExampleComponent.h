@@ -11,7 +11,7 @@
 #pragma once
 
 #include <AzCore/Component/Component.h>
-#include <Components/${SanitizedCppName}ComponentController.h>
+#include <Components/ExampleComponentController.h>
 
 namespace ${SanitizedCppName}
 {

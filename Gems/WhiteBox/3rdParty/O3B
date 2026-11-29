@@ -1,0 +1,138 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local upstream: Source = new {
+    new Archive {
+        url = "https://www.graphics.rwth-aachen.de/media/openmesh_static/Releases/11.0/OpenMesh-11.0.0.tar.bz2"
+        sha256 = "9d22e65bdd6a125ac2043350a019ec4346ea83922cafdf47e125a03c16f6fa07"
+
+        subdirectories {
+            "src/OpenMesh"
+            "LICENSE"
+        }
+    }
+}
+local notice = new Attribution {
+    name = "OpenMesh"
+    version = "11.0.0"
+    license = "BSD-3-Clause"
+
+    source_license_files {
+        "LICENSE"
+    }
+}
+
+library = new Library {
+    name = "OpenMesh"
+    namespace = "3rdParty"
+    output_name = "OpenMeshCore"
+    linkage = Linkage.STATIC
+    source = upstream
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    sources {
+        glob("src/OpenMesh/Core/**/*.cc")
+    }
+
+    system_include_directories {
+        public {
+            "src"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "OM_STATIC_BUILD"
+
+            when (windows) {
+                "_USE_MATH_DEFINES"
+            }
+        }
+        private {
+            "INCLUDE_TEMPLATES"
+
+            when (windows) {
+                "NOMINMAX"
+                "WIN32"
+                "WIN32_LEAN_AND_MEAN"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (windows) {
+                "/bigobj"
+            }
+        }
+        public {
+            if (windows) "/EHsc" else "-fexceptions"
+        }
+    }
+
+    attribution = notice
+}
+
+tools = new Library {
+    name = "OpenMeshTools"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    source = upstream
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    sources {
+        glob("src/OpenMesh/Tools/**/*.cc")
+    }
+
+    source_options {
+        when (windows && build.target.architecture == Architecture.A64) {
+            new {
+                files {
+                    "src/OpenMesh/Tools/Utils/Timer.cc"
+                }
+
+                compile_options {
+                    // Load the Windows SDK before Timer.cc opens its namespace.
+                    "/FIWindows.h"
+                }
+            }
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/OpenMesh"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "INCLUDE_TEMPLATES"
+
+            when (windows) {
+                "NOMINMAX"
+                "WIN32"
+                "WIN32_LEAN_AND_MEAN"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (windows) {
+                "/bigobj"
+            }
+        }
+    }
+
+    attribution = notice
+}

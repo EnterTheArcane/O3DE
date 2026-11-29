@@ -40,7 +40,7 @@ native_ui = new TargetExtension {
 
     sources {
         "AzFramework/Components/NativeUISystemComponent_Linux.cpp"
-        when (build.linux_xcb) {
+        when (build.target.traits.xcb) {
             "../Common/Xcb/AzFramework/XcbApplication.cpp"
             "../Common/Xcb/AzFramework/XcbApplication.h"
             "../Common/Xcb/AzFramework/XcbConnectionManager.h"
@@ -52,7 +52,7 @@ native_ui = new TargetExtension {
             "../Common/Xcb/AzFramework/XcbNativeWindow.cpp"
             "../Common/Xcb/AzFramework/XcbNativeWindow.h"
         }
-        when (build.linux_wayland) {
+        when (build.target.traits.wayland) {
             "../Common/Wayland/AzFramework/WaylandApplication.cpp"
             "../Common/Wayland/AzFramework/WaylandApplication.h"
             "../Common/Wayland/AzFramework/WaylandConnectionManager.h"
@@ -80,33 +80,41 @@ native_ui = new TargetExtension {
     include_directories {
         public {
             "."
-            when (build.linux_xcb) { "../Common/Xcb" }
-            when (build.linux_wayland) { "../Common/Wayland" }
+            when (build.target.traits.xcb) {
+                "../Common/Xcb"
+            }
+            when (build.target.traits.wayland) {
+                "../Common/Wayland"
+            }
         }
     }
 
     compile_definitions {
         public {
-            when (build.linux_xcb) { "PAL_TRAIT_LINUX_WINDOW_MANAGER_XCB" }
-            when (build.linux_wayland) { "PAL_TRAIT_LINUX_WINDOW_MANAGER_WAYLAND" }
+            when (build.target.traits.xcb) {
+                "PAL_TRAIT_LINUX_WINDOW_MANAGER_XCB"
+            }
+            when (build.target.traits.wayland) {
+                "PAL_TRAIT_LINUX_WINDOW_MANAGER_WAYLAND"
+            }
         }
     }
 
     system_libraries {
         private {
-            when (build.linux_xcb) {
+            when (build.target.traits.xcb) {
                 "xcb"
                 "xcb-xkb"
                 "xcb-xfixes"
                 "xcb-randr"
             }
             "xkbcommon"
-            when (build.linux_xcb) {
+            when (build.target.traits.xcb) {
                 "xkbcommon-x11"
                 "xcb-xinput"
                 "xcb-keysyms"
             }
-            when (build.linux_wayland) {
+            when (build.target.traits.wayland) {
                 "wayland-client"
                 "wayland-cursor"
             }
@@ -114,7 +122,7 @@ native_ui = new TargetExtension {
     }
 
     wayland_protocols {
-        when (build.linux_wayland) {
+        when (build.target.traits.wayland) {
             "stable/xdg-shell/xdg-shell.xml"
             "unstable/xdg-decoration/xdg-decoration-unstable-v1.xml"
             "staging/cursor-shape/cursor-shape-v1.xml"

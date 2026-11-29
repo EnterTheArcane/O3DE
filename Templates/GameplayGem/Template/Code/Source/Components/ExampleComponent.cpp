@@ -8,7 +8,7 @@
  */
 // {END_LICENSE}
 
-#include <Components/${SanitizedCppName}Component.h>
+#include <Components/ExampleComponent.h>
 #include <AzCore/Serialization/SerializeContext.h>
 
 namespace ${SanitizedCppName}

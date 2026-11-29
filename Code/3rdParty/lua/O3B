@@ -24,6 +24,7 @@ library = new Library {
             file = "lua.patch"
         }
     }
+
     output_name = "lua"
 
     sources {
@@ -48,13 +49,13 @@ library = new Library {
     compile_definitions {
         private {
             "MAKE_LIB"
-            when (build.target_platform == "Mac") {
+            when (build.target.platform == "Mac") {
                 "LUA_USE_MACOSX"
             }
-            when (build.target_platform == "Linux") {
+            when (build.target.platform == "Linux") {
                 "LUA_USE_LINUX"
             }
-            when (build.target_platform == "Windows") {
+            when (build.target.platform == "Windows") {
                 "_CRT_SECURE_NO_WARNINGS"
             }
         }
@@ -62,10 +63,10 @@ library = new Library {
 
     system_libraries {
         public {
-            when (List("Linux", "Android").contains(build.target_platform)) {
+            when (List("Linux", "Android").contains(build.target.platform)) {
                 "dl"
             }
-            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target_platform)) {
+            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target.platform)) {
                 "m"
             }
         }

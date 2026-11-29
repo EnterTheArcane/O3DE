@@ -1,0 +1,80 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "InAppPurchases"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/InAppPurchasesModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/InAppPurchases.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "InAppPurchases.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/InAppPurchases/*.h")
+        "Code/Source/InAppPurchasesInterface.cpp"
+        glob("Code/Source/InAppPurchasesSystemComponent.{cpp,h}")
+        "Code/Source/Platform/Common/Unimplemented/InAppPurchases_Unimplemented.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "InAppPurchases"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

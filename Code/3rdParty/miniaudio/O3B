@@ -1,0 +1,103 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "miniaudio"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz"
+            sha256 = "838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600"
+            subdirectories {
+                "miniaudio.c"
+                "miniaudio.h"
+                "extras/decoders/libopus"
+                "extras/decoders/libvorbis"
+                "extras/nodes/ma_channel_combiner_node"
+                "extras/nodes/ma_channel_separator_node"
+                "extras/nodes/ma_ltrim_node"
+                "extras/nodes/ma_reverb_node"
+                "extras/nodes/ma_vocoder_node"
+            }
+        }
+    }
+
+    sources {
+        "extras/decoders/libopus/miniaudio_libopus.c"
+        "extras/decoders/libopus/miniaudio_libopus.h"
+        "extras/decoders/libvorbis/miniaudio_libvorbis.c"
+        "extras/decoders/libvorbis/miniaudio_libvorbis.h"
+        "extras/nodes/ma_channel_combiner_node/ma_channel_combiner_node.c"
+        "extras/nodes/ma_channel_combiner_node/ma_channel_combiner_node.h"
+        "extras/nodes/ma_channel_separator_node/ma_channel_separator_node.c"
+        "extras/nodes/ma_channel_separator_node/ma_channel_separator_node.h"
+        "extras/nodes/ma_ltrim_node/ma_ltrim_node.c"
+        "extras/nodes/ma_ltrim_node/ma_ltrim_node.h"
+        "extras/nodes/ma_reverb_node/ma_reverb_node.c"
+        "extras/nodes/ma_reverb_node/ma_reverb_node.h"
+        "extras/nodes/ma_reverb_node/verblib.h"
+        "extras/nodes/ma_vocoder_node/ma_vocoder_node.c"
+        "extras/nodes/ma_vocoder_node/ma_vocoder_node.h"
+        "extras/nodes/ma_vocoder_node/voclib.h"
+        "miniaudio.c"
+        "miniaudio.h"
+    }
+
+    system_include_directories {
+        public {
+            "."
+            "extras/decoders/libopus"
+            "extras/decoders/libvorbis"
+            "extras/nodes/ma_channel_combiner_node"
+            "extras/nodes/ma_channel_separator_node"
+            "extras/nodes/ma_ltrim_node"
+            "extras/nodes/ma_reverb_node"
+            "extras/nodes/ma_vocoder_node"
+        }
+    }
+
+    when (build.target.platform == "Windows") {
+        compile_definitions {
+            private {
+                MA_COINIT_VALUE = 2
+            }
+        }
+    }
+
+    when (build.target.platform == "Mac") {
+        source_options {
+            new SourceOptions {
+                files {
+                    "miniaudio.c"
+                }
+                compile_options {
+                    "-xobjective-c"
+                }
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/opusfile"
+            "3rdParty/vorbis"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "miniaudio"
+        version = "0.11.26"
+        license = "MIT-0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

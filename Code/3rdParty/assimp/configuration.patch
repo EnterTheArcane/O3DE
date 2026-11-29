@@ -1,0 +1,48 @@
+--- a/include/assimp/config.h.in
++++ b/include/assimp/config.h.in
+@@ -1183,5 +1183,5 @@
+  */
+ 
+-#cmakedefine ASSIMP_DOUBLE_PRECISION 1
++/* #undef ASSIMP_DOUBLE_PRECISION */
+ 
+ #endif // !! AI_CONFIG_H_INC
+--- a/include/assimp/revision.h.in
++++ b/include/assimp/revision.h.in
+@@ -2,11 +2,11 @@
+ #define ASSIMP_REVISION_H_INC
+ 
+-#define GitVersion 0x@GIT_COMMIT_HASH@
++#define GitVersion 0xa79ff6b
+-#define GitBranch "@GIT_BRANCH@"
++#define GitBranch ""
+ 
+-#define VER_MAJOR @ASSIMP_VERSION_MAJOR@
++#define VER_MAJOR 6
+-#define VER_MINOR @ASSIMP_VERSION_MINOR@
++#define VER_MINOR 0
+-#define VER_PATCH @ASSIMP_VERSION_PATCH@
++#define VER_PATCH 6
+-#define VER_BUILD @ASSIMP_PACKAGE_VERSION@
++#define VER_BUILD 0
+ 
+ #define STR_HELP(x) #x
+@@ -17,13 +17,13 @@
+ #define VER_FILEVERSION_STR         STR(VER_MAJOR) "." STR(VER_MINOR) "." STR(VER_PATCH) "." STR(VER_BUILD)
+ #else
+-#define VER_FILEVERSION_STR         STR(VER_MAJOR) "." STR(VER_MINOR) "." STR(VER_PATCH) "." STR(VER_BUILD) " (Commit @GIT_COMMIT_HASH@)"
++#define VER_FILEVERSION_STR         STR(VER_MAJOR) "." STR(VER_MINOR) "." STR(VER_PATCH) "." STR(VER_BUILD) " (Commit a79ff6b)"
+ #endif
+ #define VER_COPYRIGHT_STR           "\xA9 2006-2023"
+ 
+-#ifdef  NDEBUG
++#ifdef _WIN32
+-#define VER_ORIGINAL_FILENAME_STR   "@CMAKE_SHARED_LIBRARY_PREFIX@assimp@LIBRARY_SUFFIX@.dll"
++#define VER_ORIGINAL_FILENAME_STR   "assimp.dll"
+ #else
+-#define VER_ORIGINAL_FILENAME_STR   "@CMAKE_SHARED_LIBRARY_PREFIX@assimp@LIBRARY_SUFFIX@@CMAKE_DEBUG_POSTFIX@.dll"
++#define VER_ORIGINAL_FILENAME_STR   "libassimp.dll"
+-#endif //  NDEBUG
++#endif
+ 
+ #endif // ASSIMP_REVISION_H_INC

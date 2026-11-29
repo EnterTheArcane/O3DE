@@ -1,8 +1,11 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
 
 local game_sources: Listing<String> = new {
     "AzGameFramework/AzGameFrameworkModule.h"
@@ -16,7 +19,9 @@ game_framework = new Library {
     name = "AzGameFramework"
     namespace = "AZ"
     linkage = Linkage.STATIC
-    available = desktop
+
+    compatibility = desktop
+
     sources = game_sources
 
     include_directories {
@@ -38,7 +43,9 @@ headless = new Library {
     name = "AzGameFramework.Headless"
     namespace = "AZ"
     linkage = Linkage.STATIC
-    available = desktop
+
+    compatibility = desktop
+
     sources = game_sources
 
     include_directories {

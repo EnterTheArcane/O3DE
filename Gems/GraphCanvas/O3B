@@ -1,0 +1,241 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+}
+
+widgets = new Library {
+    name = "GraphCanvasWidgets"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Translation/TranslationBus.h"
+        glob("Code/Source/Translation/TranslationDatabase.{cpp,h}")
+        glob("Code/Source/Translation/TranslationSerializer.{cpp,h}")
+        new Glob {
+            include {
+                "Code/StaticLib/GraphCanvas/**/*.{cpp,h,ui,qrc}"
+            }
+            exclude {
+                "Code/StaticLib/GraphCanvas/Components/Slots/Extender/ExtenderSlotBus.h"
+                "Code/StaticLib/GraphCanvas/GraphicsItems/GraphCanvasSceneEventFilter.h"
+            }
+        }
+        "Code/StaticLib/GraphCanvas/Widgets/Resources/default_style.json"
+    }
+
+    include_directories {
+        public {
+            "Code"
+            "Code/Source"
+            "Code/StaticLib"
+        }
+    }
+
+    compile_definitions {
+        public {
+            GRAPH_CANVAS_ENABLE_DETAILED_PROFILING = 0
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "Code"
+        meta_objects {
+            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasTreeModel.h"
+            "Code/StaticLib/GraphCanvas/Widgets/AssetEditorToolbar/AssetEditorToolbar.h"
+            "Code/StaticLib/GraphCanvas/Widgets/Bookmarks/BookmarkDockWidget.h"
+            "Code/StaticLib/GraphCanvas/Widgets/Bookmarks/BookmarkTableModel.h"
+            "Code/StaticLib/GraphCanvas/Widgets/GraphOutliner/GraphOutlinerDockWidget.h"
+            "Code/StaticLib/GraphCanvas/Widgets/ConstructPresetDialog/ConstructPresetDialog.h"
+            "Code/StaticLib/GraphCanvas/Widgets/EditorContextMenu/EditorContextMenu.h"
+            "Code/StaticLib/GraphCanvas/Widgets/EditorContextMenu/ContextMenuActions/ContextMenuAction.h"
+            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasAssetEditorMainWindow.h"
+            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasEditorCentralWidget.h"
+            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasEditorDockWidget.h"
+            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteDockWidget.h"
+            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteTreeView.h"
+            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteWidget.h"
+            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/Model/NodePaletteSortFilterProxyModel.h"
+            "Code/StaticLib/GraphCanvas/Widgets/StyledItemDelegates/GenericComboBoxDelegate.h"
+        }
+        user_interfaces {
+            glob("Code/StaticLib/GraphCanvas/Widgets/**/*.ui")
+        }
+        resources {
+            "Code/StaticLib/GraphCanvas/Widgets/Resources/GraphCanvasEditorResources.qrc"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "GraphCanvas"
+    namespace = "Gem"
+
+    compatibility {
+        monolithic = false
+    }
+
+    sources {
+        "Code/Source/GraphCanvasModule.h"
+        "Code/Source/GraphCanvasGameModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+    }
+}
+
+editor = new Library {
+    name = "GraphCanvas.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Include/GraphCanvas/**/*.h")
+        "Code/Source/GraphCanvas.cpp"
+        "Code/Source/GraphCanvas.h"
+        "Code/Source/GraphCanvasModule.h"
+        "Code/Source/GraphCanvasEditorModule.cpp"
+        glob("Code/Source/Components/**/*.{cpp,h}")
+        glob("Code/Source/Widgets/*.{cpp,h}")
+        glob("Code/Source/Translation/TranslationAsset.{cpp,h}")
+        glob("Code/Source/Translation/TranslationBuilder.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "Gem/GraphCanvasWidgets"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Qt/Xml"
+        "AZ/AzQtComponents"
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Source/Components/NodePropertyDisplays/NumericNodePropertyDisplay.h"
+            "Code/Source/Components/NodePropertyDisplays/StringNodePropertyDisplay.h"
+            "Code/Source/Components/NodePropertyDisplays/VectorNodePropertyDisplay.h"
+            "Code/Source/Components/Nodes/Comment/CommentTextGraphicsWidget.h"
+            "Code/Source/Widgets/GraphCanvasComboBox.h"
+        }
+    }
+}
+
+tests = new Library {
+    name = "GraphCanvas.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/GraphCanvasTesting.cpp"
+        "Code/Tests/GraphCanvasTranslation.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/GraphCanvasWidgets"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "GraphCanvas"
+
+    modules {
+        runtime
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

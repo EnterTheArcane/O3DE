@@ -92,10 +92,10 @@ extension = new TargetExtension {
 
     compile_options {
         public {
-            when (build.architecture == Architecture.X64) {
+            when (build.target.architecture == Architecture.X64) {
                 "-msse4.1"
             }
-            when (build.architecture == Architecture.A64) {
+            when (build.target.architecture == Architecture.A64) {
                 "-ffp-contract=off"
             }
         }

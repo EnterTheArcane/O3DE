@@ -1,0 +1,314 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local editor_test_dependencies = List("AZ/AzTestShared", "AZ/AzManipulatorTestFramework.Static")
+
+runtime = new Library {
+    name = "WhiteBox"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/WhiteBoxModule.{cpp,h}")
+    }
+
+    dependencies {
+        private {
+            "Gem/WhiteBox.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "WhiteBox.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/WhiteBox{Module,EditorModule}.{cpp,h}")
+    }
+
+    dependencies {
+        private {
+            "Gem/WhiteBox.Editor.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "WhiteBox.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/WhiteBox/WhiteBoxBus.h"
+        glob("Code/Source/WhiteBox{Component,SystemComponent}.{cpp,h}")
+        glob("Code/Source/Components/WhiteBoxCollider*.{cpp,h}")
+        glob("Code/Source/Rendering/WhiteBox*.{cpp,h}")
+        glob("Code/Source/Rendering/Atom/*.{cpp,h}")
+        glob("Code/Source/Util/WhiteBoxMathUtil.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/CommonFeaturesAtom.Static"
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "WhiteBox.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Include/WhiteBox/EditorWhiteBoxComponentBus.h"
+        "Code/Include/WhiteBox/EditorWhiteBoxColliderBus.h"
+        "Code/Include/WhiteBox/WhiteBoxToolApi.h"
+        glob("Code/Source/EditorWhiteBox*.{cpp,h}")
+        glob("Code/Source/WhiteBoxToolApiReflection.{cpp,h}")
+        glob("Code/Source/{Core,Viewport,Asset,SubComponentModes}/**/*.{cpp,h}")
+        glob("Code/Source/Components/EditorWhiteBoxColliderComponent.{cpp,h}")
+        glob("Code/Source/Util/WhiteBox{TextureUtil,EditorUtil,EditorDrawUtil}.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "WHITE_BOX_EDITOR"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Legacy/CryCommon"
+            "Legacy/Editor.Headers"
+            "3rdParty/OpenMesh"
+            "3rdParty/manifold"
+            "Gem/WhiteBox.Implementation"
+        }
+    }
+}
+
+tests = new Library {
+    name = "WhiteBox.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/WhiteBoxRuntimeTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTestShared"
+            "AZ/AzTest"
+            "Gem/WhiteBox.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:WhiteBox.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "WhiteBox.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Tests/WhiteBox{ComponentTest,Test,EdgeTest,UVTest,SelectionTest,RenderDataTest,TestRailsAutomation}.cpp")
+        "Code/Tests/WhiteBoxTestFixtures.h"
+        glob("Code/Tests/WhiteBoxTestUtil.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            ...editor_test_dependencies
+            "Gem/WhiteBox.Editor.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:WhiteBox.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+physics_tests = new Library {
+    name = "WhiteBox.Editor.Physics.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Tests/WhiteBoxPhysicsTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            ...editor_test_dependencies
+            "Gem/WhiteBox.Editor.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/PhysX5.Editor"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:WhiteBox.Editor.Physics.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "WhiteBox"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

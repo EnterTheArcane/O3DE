@@ -9,7 +9,7 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 {# ------------------------------------------------------------------------------------- #}
 {# Error Globals #}
 
-{% set global_Errors = [] %}
+{% set report = namespace(errors=[]) %}
 
 {% macro Required(attribute, element, Class) %}
 {% set name = "unknown" %}
@@ -20,11 +20,11 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 {% endmacro %}
 
 {% macro AddError(Class, error) %}
-{%      if global_Errors.append(Class.attrib['Name'] + ": " + error) %}{% endif %}
+{% set report.errors = report.errors + [Class.attrib['Name'] + ": " + error] %}
 {% endmacro %}
 
 {% macro ReportErrors() %}
-{%  for error in global_Errors %}
+{%  for error in report.errors %}
 #pragma error("{{ error }}");
 {%  endfor %}
 {% endmacro %}
@@ -155,16 +155,16 @@ false
 {# Produces the necessary code for a Standard Execution return #}
 
 {%- macro StandardExecutionReturnType(root) -%}	
-{%- set returnTypes = [] -%}
+{%- set result = namespace(types=[]) -%}
 {%- for field in root.iter('ExecutionOut') -%} if IsPropertyDataOutput(field) == "true" -%}
-{%- if returnTypes.append(field['Type']) %}{% endif -%}
+{%- set result.types = result.types + [field['Type']] -%}
 {%- endfor -%}
-{%- if returnTypes|length() == 0 -%}
+{%- if result.types|length() == 0 -%}
 void
-{%- elif returnTypes|length() == 1 -%}
-{{returnTypes[0]}}
+{%- elif result.types|length() == 1 -%}
+{{result.types[0]}}
 {%- else -%}
-AZStd::tuple<{{returnTypes|join(", ")}}>
+AZStd::tuple<{{result.types|join(", ")}}>
 {%- endif -%}
 {%- endmacro -%}
 
@@ -175,13 +175,13 @@ AZStd::tuple<{{returnTypes|join(", ")}}>
 {# Produces the necessary code for execution parameters #}
 
 {%- macro StandardExecutionParameters(root) -%}
-{%- set parameterTypes = [] -%}
+{%- set result = namespace(types=[]) -%}
 {%- for field in root.iter('Execution')
     if IsPropertyDataInput(field) == "true" -%}
-{%- if parameterTypes.append(field['Type']) %}{% endif -%}
+{%- set result.types = result.types + [field['Type']] -%}
 {%- endfor -%}
-{%- if parameterTypes|length > 0 -%}
-{{parameterTypes|join(", ")}}
+{%- if result.types|length > 0 -%}
+{{result.types|join(", ")}}
 {%- endif -%}
 {%- endmacro -%}
 
@@ -200,14 +200,11 @@ AZStd::tuple<{{returnTypes|join(", ")}}>
 {# TODO: This macro lacks parsing the parameters provided to a Contract tag #}
 {%- macro AddContract(configurationName, item) -%}
 
-{% set contracts = [] %}
-{% for contract in item.iter('Contract') %}
-{% if contracts.append(contract) %}{% endif %}
-{% endfor %}
+{% set contracts = item.iter('Contract')|list %}
 
 {% if contracts|length() > 0 %}
 {{configurationName}}.m_contractDescs = AZStd::vector<ScriptCanvas::ContractDescriptor>{
-{% for contract in item.iter('Contract') %}
+{% for contract in contracts %}
     { []() { return aznew {{contract.attrib['Type']}}() },
 };
 {% endfor %}

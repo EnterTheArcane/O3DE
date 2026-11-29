@@ -77,7 +77,7 @@ library = new Library {
 
     compile_options {
         private {
-            when (build.target_platform != "Windows") {
+            when (build.target.platform != "Windows") {
                 "-ftls-model=initial-exec"
             }
         }
@@ -85,7 +85,7 @@ library = new Library {
 
     system_libraries {
         private {
-            when (build.target_platform == "Windows") {
+            when (build.target.platform == "Windows") {
                 "advapi32"
             }
         }

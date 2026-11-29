@@ -11,7 +11,7 @@
 #pragma once
 
 #include <AzToolsFramework/ToolsComponents/EditorComponentBase.h>
-#include <Components/${SanitizedCppName}ComponentController.h>
+#include <Components/ExampleComponentController.h>
 
 namespace ${SanitizedCppName}
 {

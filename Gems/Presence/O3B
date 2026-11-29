@@ -1,14 +1,18 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
 
 headers = new Library {
     name = "Presence.Headers"
     namespace = "Gem"
     linkage = Linkage.INTERFACE
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         "Code/Include/Presence/PresenceRequestBus.h"
@@ -29,14 +33,11 @@ headers = new Library {
     }
 }
 
-runtime = new Gem {
+runtime = new Library {
     name = "Presence"
     namespace = "Gem"
-    available = desktop
 
-    roles {
-        GemRole.CLIENT
-    }
+    compatibility = desktop
 
     sources {
         ...headers.sources
@@ -49,6 +50,18 @@ runtime = new Gem {
     dependencies {
         private {
             "Gem/Presence.Headers"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Presence"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+            }
         }
     }
 }

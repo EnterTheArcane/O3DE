@@ -1,15 +1,20 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target_platform == "Windows"
-local linux = build.target_platform == "Linux" && build.architecture == Architecture.X64
-local supported = windows || linux
+local windows = build.target.platform == "Windows"
+local linux = build.target.platform == "Linux"
 
 library = new Library {
     name = "expat"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
-    available = supported
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
 
     attribution {
         name = "expat"

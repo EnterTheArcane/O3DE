@@ -1,48 +1,61 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
 
-runtime = new Gem {
+runtime = new Library {
     name = "VideoPlaybackFramework"
     namespace = "Gem"
-    available = desktop
 
-    roles {
-        GemRole.CLIENT
-        GemRole.TOOL
-        GemRole.BUILDER
-    }
+    compatibility = desktop
 
     sources {
         "Code/Source/VideoPlaybackFrameworkModule.h"
         "Code/Source/VideoPlaybackFrameworkModule.cpp"
     }
 
-    implementation {
-        sources {
-            "Code/Include/VideoPlaybackFramework/VideoPlaybackFrameworkBus.h"
-            "Code/Include/VideoPlaybackFramework/VideoPlaybackBus.h"
-            "Code/Include/VideoPlaybackFramework/VideoPlaybackAsset.h"
-            "Code/Source/VideoPlaybackFrameworkSystemComponent.cpp"
-            "Code/Source/VideoPlaybackFrameworkSystemComponent.h"
+    dependencies {
+        private {
+            "Gem/VideoPlaybackFramework.Implementation"
         }
+    }
+}
 
-        include_directories {
-            public {
-                "Code"
-                "Code/Include"
-            }
+runtime_implementation = new Library {
+    name = "VideoPlaybackFramework.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/VideoPlaybackFramework/VideoPlaybackFrameworkBus.h"
+        "Code/Include/VideoPlaybackFramework/VideoPlaybackBus.h"
+        "Code/Include/VideoPlaybackFramework/VideoPlaybackAsset.h"
+        "Code/Source/VideoPlaybackFrameworkSystemComponent.cpp"
+        "Code/Source/VideoPlaybackFrameworkSystemComponent.h"
+    }
+
+    include_directories {
+        public {
+            "Code"
+            "Code/Include"
         }
+        private {
+            "Code/Source"
+        }
+    }
 
-        dependencies {
-            public {
-                "AZ/AzCore"
-            }
-            private {
-                "AZ/AzFramework"
-            }
+    dependencies {
+        public {
+            "AZ/AzCore"
+        }
+        private {
+            "AZ/AzFramework"
         }
     }
 }
@@ -50,7 +63,16 @@ runtime = new Gem {
 tests = new Library {
     name = "VideoPlaybackFramework.Tests"
     namespace = "Gem"
-    available = desktop && !build.monolithic
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
 
     sources {
         "Code/Source/VideoPlaybackFrameworkModule.cpp"
@@ -68,11 +90,8 @@ tests = new Library {
     dependencies {
         private {
             "AZ/AzTest"
+            "Gem/VideoPlaybackFramework.Implementation"
         }
-    }
-
-    gem_implementations {
-        "Gem/VideoPlaybackFramework"
     }
 
     tests {
@@ -83,6 +102,20 @@ tests = new Library {
                 "AzRunUnitTests"
                 "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
                 "--gtest_output=xml:VideoPlaybackFramework.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "VideoPlaybackFramework"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                TOOL
+                BUILDER
             }
         }
     }

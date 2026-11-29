@@ -1,0 +1,633 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local packet_inputs = new Listing {
+    "Code/Source/AutoGen/Multiplayer.AutoPackets.xml"
+    "Code/Source/AutoGen/MultiplayerEditor.AutoPackets.xml"
+}
+local component_inputs = new Listing {
+    "Code/Source/AutoGen/LocalPredictionPlayerInputComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkCharacterComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkDebugPlayerIdComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkHitVolumesComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkRigidBodyComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkTransformComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkHierarchyChildComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkHierarchyRootComponent.AutoComponent.xml"
+}
+local component_templates = glob("Code/Include/Multiplayer/AutoGen/AutoComponent*.jinja")
+local component_generation = new AutoGenSettings {
+    inputs = component_inputs
+    template_directory = "Code/Include/Multiplayer/AutoGen"
+    source_root = "Code"
+}
+local split_sources = new Listing {
+    component_templates
+    for (input in component_inputs) {
+        input
+    }
+    glob("Code/Include/Multiplayer/Components/{LocalPredictionPlayerInputComponent,Network*}.h")
+    glob("Code/Include/Multiplayer/NetworkEntity/EntityReplication/EntityReplicat*.{h,inl}")
+    glob("Code/Source/Components/{LocalPredictionPlayerInputComponent,Network*}.cpp")
+    glob("Code/Source/{ConnectionData,NetworkTime,ReplicationWindows}/*.{cpp,h,inl}")
+    glob("Code/Source/Editor/MultiplayerEditorConnection.{cpp,h}")
+    glob("Code/Source/MultiplayerSystemComponent.{cpp,h}")
+    glob("Code/Source/NetworkEntity/{NetworkEntityAuthorityTracker,NetworkEntityManager,NetworkSpawnableLibrary}.{cpp,h}")
+    glob("Code/Source/NetworkEntity/EntityReplication/{EntityReplicationManager,EntityReplicator,PropertyPublisher,PropertySubscriber}.{cpp,h}")
+}
+local module_sources = new Listing {
+    glob("Code/Source/MultiplayerGem.{cpp,h}")
+}
+local module_includes = new Listing {
+    "Code/Source"
+    "Code"
+}
+local debug_dependencies = new Listing {
+    "AZ/AzCore"
+    "AZ/AzFramework"
+    "AZ/AzNetworking"
+    "Gem/Atom_Feature_Common.Public"
+    "Gem/ImGui.Static"
+}
+
+stats_api = new Library {
+    name = "MultiplayerStats.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/Multiplayer/MultiplayerMetrics.h"
+        "Code/Include/Multiplayer/MultiplayerPerformanceStats.h"
+        "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+common = new Library {
+    name = "Multiplayer.Common.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    sources {
+        new Glob {
+            include {
+                "Code/Include/Multiplayer/*.{h,inl}"
+            }
+            exclude {
+                "Code/Include/Multiplayer/MultiplayerPerformanceStats.h"
+                "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
+            }
+        }
+        glob("Code/Include/Multiplayer/Components/{SimplePlayerSpawnerComponent,ISimplePlayerSpawner,MultiplayerComponent*,MultiplayerController,NetBindComponent}.h")
+        glob("Code/Include/Multiplayer/{ConnectionData,EntityDomains,NetworkInput,NetworkTime,ReplicationWindows,Session}/*.{h,inl}")
+        glob("Code/Include/Multiplayer/NetworkEntity/**/*.{h,inl}")
+        for (input in packet_inputs) {
+            input
+        }
+        glob("Code/Source/Components/{SimplePlayerSpawnerComponent,MultiplayerComponent*,MultiplayerController,NetBindComponent}.cpp")
+        glob("Code/Source/{EntityDomains,NetworkInput,Session}/*.{cpp,h}")
+        glob("Code/Source/MultiplayerStatSystemComponent.{cpp,h}")
+        "Code/Source/MultiplayerStats.cpp"
+        glob("Code/Source/NetworkEntity/NetworkEntity{Handle,RpcMessage,Tracker,UpdateMessage}.{cpp,h,inl}")
+        "Code/Source/NetworkEntity/EntityReplication/ReplicationRecord.cpp"
+    }
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzNetworking"
+        }
+    }
+
+    auto_packets {
+        dispatcher = true
+        source_root = "Code"
+        template_directory = "../../Code/Framework/AzNetworking/AzNetworking/AutoGen"
+        inputs = packet_inputs
+    }
+}
+
+client_static = new Library {
+    name = "Multiplayer.Client.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = supported
+
+    sources = split_sources
+    auto_components = component_generation
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            AZ_TRAIT_CLIENT = 1
+            AZ_TRAIT_SERVER = 0
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Multiplayer.Common.Static"
+        }
+        private {
+            "Gem/EMotionFXStaticLib"
+            "Gem/PhysX5.Static"
+        }
+    }
+}
+
+server_static = new Library {
+    name = "Multiplayer.Server.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = supported
+
+    sources = split_sources
+    auto_components = component_generation
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            AZ_TRAIT_CLIENT = 0
+            AZ_TRAIT_SERVER = 1
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Multiplayer.Common.Static"
+        }
+        private {
+            "Gem/EMotionFXStaticLib"
+            "Gem/PhysX5.Static"
+        }
+    }
+}
+
+unified_static = new Library {
+    name = "Multiplayer.Unified.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = supported
+
+    sources = split_sources
+    auto_components = component_generation
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            AZ_TRAIT_CLIENT = 1
+            AZ_TRAIT_SERVER = 1
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Multiplayer.Common.Static"
+        }
+        private {
+            "Gem/EMotionFXStaticLib"
+            "Gem/PhysX5.Static"
+        }
+    }
+}
+
+client = new Library {
+    name = "Multiplayer.Client"
+    namespace = "Gem"
+
+    compatibility = supported
+
+    sources = module_sources
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Multiplayer.Client.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/CertificateManager"
+    }
+}
+
+server = new Library {
+    name = "Multiplayer.Server"
+    namespace = "Gem"
+
+    compatibility = supported
+
+    sources = module_sources
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Multiplayer.Server.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/CertificateManager"
+    }
+}
+
+unified = new Library {
+    name = "Multiplayer"
+    namespace = "Gem"
+
+    compatibility = supported
+
+    sources = module_sources
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Multiplayer.Unified.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/CertificateManager"
+    }
+}
+
+client_debug = new Library {
+    name = "Multiplayer.Debug.Client"
+    namespace = "Gem"
+
+    compatibility = supported
+
+    sources {
+        glob("Code/Source/Debug/*.{cpp,h}")
+    }
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private = (debug_dependencies) {
+            "Gem/Multiplayer.Client.Static"
+        }
+    }
+}
+
+unified_debug = new Library {
+    name = "Multiplayer.Debug"
+    namespace = "Gem"
+
+    compatibility = supported
+
+    sources {
+        glob("Code/Source/Debug/*.{cpp,h}")
+    }
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private = (debug_dependencies) {
+            "Gem/Multiplayer.Unified.Static"
+        }
+    }
+}
+
+tools = new Library {
+    name = "Multiplayer.Tools.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Include/Multiplayer/IMultiplayerTools.h"
+        glob("Code/Source/Pipeline/NetworkPrefabProcessor.{cpp,h}")
+        glob("Code/Source/MultiplayerToolsSystemComponent.{cpp,h}")
+    }
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzNetworking"
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+editor = new Library {
+    name = "Multiplayer.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources = (module_sources) {
+        glob("Code/Source/Editor/MultiplayerEditor{Gem,Automation,SystemComponent}.{cpp,h}")
+        "Code/Include/Multiplayer/Editor/MultiplayerPythonEditorEventsBus.h"
+    }
+
+    include_directories {
+        private = module_includes
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "MULTIPLAYER_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Legacy/Editor.Headers"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzNetworking"
+            "AZ/AzToolsFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Multiplayer.Unified.Static"
+            "Gem/Multiplayer.Tools.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "Multiplayer.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        component_templates
+        glob("Code/Tests/AutoGen/*.AutoComponent.xml")
+        new Glob {
+            include {
+                "Code/Tests/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Tests/MainTools.cpp"
+                "Code/Tests/PrefabProcessingTests.cpp"
+            }
+        }
+    }
+
+    include_directories {
+        private = (module_includes) {
+            "Code/Tests"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/Multiplayer.Unified.Static"
+            "Gem/PhysX5.Static"
+        }
+    }
+
+    auto_components {
+        source_root = "Code"
+        template_directory = "Code/Include/Multiplayer/AutoGen"
+        inputs {
+            "Code/Tests/AutoGen/TestMultiplayerComponent.AutoComponent.xml"
+            "Code/Tests/AutoGen/RpcUnitTesterComponent.AutoComponent.xml"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Multiplayer.Tests.main.xml"
+            }
+        }
+        ["benchmark"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunBenchmarks"
+                "--benchmark_out_format=json"
+                "--benchmark_out=Multiplayer.Benchmarks.json"
+            }
+        }
+    }
+}
+
+builder_tests = new Library {
+    name = "Multiplayer.Builders.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Tests/MainTools.cpp"
+        "Code/Tests/PrefabProcessingTests.cpp"
+    }
+
+    include_directories {
+        private = (module_includes) {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "AZ/AzToolsFrameworkTestCommon"
+            "Gem/Multiplayer.Unified.Static"
+            "Gem/Multiplayer.Tools.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Multiplayer.Builders.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Multiplayer"
+
+    modules {
+        [client] {
+            roles {
+                CLIENT
+            }
+        }
+        [server] {
+            roles {
+                SERVER
+            }
+        }
+        [unified] {
+            roles {
+                UNIFIED
+            }
+        }
+        [client_debug] {
+            roles {
+                CLIENT
+            }
+        }
+        [unified_debug] {
+            roles {
+                UNIFIED
+                TOOL
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

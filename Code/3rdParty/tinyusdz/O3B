@@ -1,0 +1,96 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "tinyusdz"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/lighttransport/tinyusdz/archive/6050eef932f7d2788656d63297aa488fb0961ed1.tar.gz"
+            sha256 = "5a9aa6702a1d922d9ef12f52ea7a7a4f11425fb03e210dd0fdd2c3a000d56e4b"
+            subdirectories {
+                "src"
+            }
+        }
+        patch("tinyusdz.patch")
+        move("src/attic", "attic")
+    }
+
+    sources {
+        new Glob {
+            include {
+                "src/*.{cc,cpp}"
+                "src/external/fpng.cpp"
+                "src/external/tiny_obj_loader.cc"
+                "src/tydra/*.cc"
+            }
+            exclude {
+                "src/json-to-usd.cc"
+                "src/nanobind-bindinds.cc"
+                "src/python-bindings.cc"
+                "src/subdiv.cc"
+                "src/usd-to-json.cc"
+                "src/usdFbx.cc"
+                "src/tydra/json-export.cc"
+            }
+        }
+    }
+
+    system_include_directories {
+        public {
+            "src"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/lz4"
+            "3rdParty/pugixml"
+        }
+    }
+
+    compile_definitions {
+        private {
+            FPNG_NO_SSE = 1
+            "TINYUSDZ_USE_USDMTLX"
+            "TINYUSDZ_USE_USDOBJ"
+            "TINYUSDZ_USE_USDVOX"
+            "TINYUSDZ_WITH_AUDIO"
+            when (build.target.platform == "Windows") {
+                "NOMINMAX"
+            }
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    when (build.target.platform == "Windows") {
+        compile_options {
+            private {
+                "/bigobj"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "tinyusdz"
+        version = "6050eef932f7"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+            "NOTICES.txt"
+        }
+        source_license_files {
+            glob("src/**/*{LICENSE,COPYING}*")
+        }
+    }
+}

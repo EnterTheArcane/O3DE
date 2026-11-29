@@ -1,0 +1,491 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local runtime_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+local module_sources = new Listing {
+    glob("Code/Source/LyShineModule.{cpp,h}")
+    glob("Code/Source/LyShineSystemComponent.{cpp,h}")
+}
+
+local rendering_dependencies = new Listing {
+    "Gem/Atom_RPI.Public"
+    "Gem/Atom_Utils.Static"
+    "Gem/CommonFeaturesAtom.Static"
+    "Gem/Atom_Bootstrap.Headers"
+}
+
+api = new Library {
+    name = "LyShine.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = runtime_compatibility
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+implementation = new Library {
+    name = "LyShine.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = runtime_compatibility
+
+    sources {
+        glob("Code/Include/**/*.h")
+        new Glob {
+            include {
+                "Code/Source/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/Platform/**"
+                "Code/Source/Tests/**"
+                "Code/Source/LyShineModule.{cpp,h}"
+                "Code/Source/LyShineSystemComponent.{cpp,h}"
+            }
+        }
+        when (build.target.platform == "Windows") {
+            "Code/Source/Platform/Windows/UiClipboard_Windows.cpp"
+        } else {
+            "Code/Source/Platform/Common/Unimplemented/UiClipboard_Unimplemented.cpp"
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "Code/Source/UiImageSequenceComponent.cpp"
+                "Code/Source/UiTextComponent.cpp"
+            }
+
+            unity {
+                enabled = false
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Gem/LmbrCentral"
+        }
+        public = (rendering_dependencies) {
+            "Gem/AtomFont"
+            "Gem/TextureAtlas"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "LyShine"
+    namespace = "Gem"
+
+    compatibility = runtime_compatibility
+
+    sources = module_sources
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/LyShine.Static"
+            "Legacy/CryCommon"
+            "Gem/LmbrCentral.API"
+        }
+        public {
+            "Gem/LyShine.API"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+        "Gem/TextureAtlas"
+    }
+}
+
+tools = new Library {
+    name = "LyShine.Tools"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources = module_sources
+
+    compile_definitions {
+        private {
+            "LYSHINE_EDITOR"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Editor"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "AZ/AzToolsFramework"
+            "Gem/LmbrCentral.Editor.Static"
+            "Gem/TextureAtlas.Static"
+            "Gem/LyShine.Tools.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+        "Gem/TextureAtlas.Editor"
+    }
+}
+
+tools_implementation = new Library {
+    name = "LyShine.Tools.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "Code/Editor/**/*.{cpp,h,ui,qrc}"
+            }
+            exclude {
+                "Code/Editor/Animation/UiEditorAnimationBus.h"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Editor"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "Legacy/EditorCore"
+            "Gem/LyShine.Static"
+            "Legacy/CryCommon"
+            "Gem/LmbrCentral.Editor.Static"
+            "Gem/TextureAtlas.Static"
+            "Gem/AtomToolsFramework.Static"
+        }
+        public = rendering_dependencies
+    }
+
+    qt {
+        local property_handlers = "Code/Editor/Widgets/PropertiesWidget/PropertyHandlers"
+
+        standalone_moc = true
+        ui_include_root = "Code"
+        user_interfaces {
+            glob("Code/Editor/Animation/*.ui")
+        }
+        resources {
+            "Code/Editor/Animation/UiAnimViewDialog.qrc"
+            "Code/Editor/Windows/EditorWindow/UiCanvasEditor.qrc"
+        }
+        meta_objects {
+            glob("Code/Editor/Animation/Controls/{UiSplineCtrlEx,UiTimelineCtrl}.h")
+            glob("Code/Editor/Animation/UiAnimView{Dialog,FindDlg,KeyPropertiesDlg,NewSequenceDialog,Nodes}.h")
+            glob("Code/Editor/Animation/UiAV{CustomizeTrackColorsDlg,EventsDialog,SequenceProps}.h")
+            glob("Code/Editor/Dialogs/SpriteBorderEditor/{SlicerEdit,SpriteBorderEditor}.h")
+            glob("Code/Editor/Toolbar/{CoordinateSystemToolbarSection,EnterPreviewToolbar,MainToolbar,ModeToolbar,PreviewToolbar}.h")
+            "Code/Editor/Undo/UndoStack.h"
+            glob("Code/Editor/Widgets/{ComponentButton,PresetButton,UiComponentPaletteWidget}.h")
+            "Code/Editor/Widgets/AnchorWidget/AnchorPresetsWidget.h"
+            glob("Code/Editor/Widgets/FindEntityWidget/FindEntity{ItemModel,SortFilterProxyModel,Widget}.h")
+            glob("Code/Editor/Widgets/HierarchyWidget/Hierarchy{Header,Item,Menu,Widget}.h")
+            "Code/Editor/Widgets/PivotWidget/PivotPresetsWidget.h"
+            "Code/Editor/Widgets/PreviewActionWidget/PreviewActionLog.h"
+            glob("Code/Editor/Widgets/PropertiesWidget/Properties{Container,Widget,Wrapper}.h")
+            glob("\(property_handlers)/PropertyHandler{Anchor,CanvasAsset,Char,Directory}.h")
+            glob("\(property_handlers)/PropertyHandler{EntityIdComboBox,Pivot,Sprite}.h")
+            glob("\(property_handlers)/PropertyHandlerUiParticle{Color,Float}Keyframe.h")
+            "Code/Editor/Widgets/ViewportWidget/Interaction/ViewportInteraction.h"
+            "Code/Editor/Widgets/ViewportWidget/RulerWidget/RulerWidget.h"
+            "Code/Editor/Widgets/ViewportWidget/ViewportWidget.h"
+            "Code/Editor/Windows/EditorWindow/EditorWindow.h"
+            "Code/Editor/Windows/PreviewAnimationWindow/PreviewAnimationList.h"
+        }
+    }
+}
+
+builders = new Library {
+    name = "LyShine.Builders"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources = module_sources
+
+    compile_definitions {
+        private {
+            "LYSHINE_BUILDER"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Editor"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "AZ/AssetBuilderSDK"
+            "Gem/LmbrCentral.Editor.Static"
+            "Gem/TextureAtlas.Static"
+            "Gem/LyShine.Builders.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+        "Gem/TextureAtlas.Editor"
+        "Gem/AtomToolsFramework.Editor"
+    }
+}
+
+builders_implementation = new Library {
+    name = "LyShine.Builders.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Pipeline/LyShineBuilder/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "Gem/LyShine.Static"
+            "Legacy/CryCommon"
+            "Gem/LmbrCentral.Editor"
+            "Gem/TextureAtlas.Editor"
+            "Gem/AtomToolsFramework.Static"
+            "Gem/AtomToolsFramework.Editor"
+        }
+        public = rendering_dependencies
+    }
+}
+
+tests = new Library {
+    name = "LyShine.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources = (module_sources) {
+        "Code/Tests/LyShineTest.h"
+        glob("Code/Tests/{Animation,Sprite,Serialization}Test.cpp")
+        glob("Code/Tests/{TextInputComponent,UiDynamicScrollBoxComponent,UiScrollBarComponent,UiTooltipComponent}Test.cpp")
+        "Code/Tests/Mocks/UiDynamicScrollBoxDataBusHandlerMock.h"
+    }
+
+    compile_definitions {
+        private {
+            "LYSHINE_TESTS"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/LyShine.Static"
+            "Legacy/CryCommon"
+            "Gem/LmbrCentral.API"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+        "Gem/TextureAtlas"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:LyShine.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "LyShine.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources = (module_sources) {
+        "Code/Tests/LyShineEditorTest.cpp"
+    }
+
+    compile_definitions {
+        private {
+            "LYSHINE_EDITOR"
+            "LYSHINE_BUILDER"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Tests"
+            "Code/Source"
+            "Code/Editor"
+            "Code/Pipeline"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Legacy/CryCommon"
+            "AZ/AssetBuilderSDK"
+            "AZ/AzToolsFrameworkTestCommon"
+            "Gem/LmbrCentral.Editor.Static"
+            "Gem/TextureAtlas.Static"
+            "Gem/LyShine.Tools.Implementation"
+            "Gem/LyShine.Builders.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+        "Gem/TextureAtlas.Editor"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:LyShine.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "LyShine"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [tools] {
+            roles {
+                TOOL
+            }
+        }
+        [builders] {
+            roles {
+                BUILDER
+            }
+        }
+    }
+}

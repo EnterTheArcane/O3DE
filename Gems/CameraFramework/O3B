@@ -1,0 +1,73 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+implementation = new Library {
+    name = "CameraFramework.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/CameraFramework/ICameraSubComponent.h"
+        "Code/Include/CameraFramework/ICameraLookAtBehavior.h"
+        "Code/Include/CameraFramework/ICameraTargetAcquirer.h"
+        "Code/Include/CameraFramework/ICameraTransformBehavior.h"
+        "Code/Source/CameraRigComponent.h"
+        "Code/Source/CameraRigComponent.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "CameraFramework"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/CameraFrameworkGem.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/CameraFramework.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "CameraFramework"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

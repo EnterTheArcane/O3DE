@@ -1,0 +1,71 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "CustomAssetExample"
+    namespace = "Gem"
+
+    sources {
+        "Code/Source/CustomAssetExample/CustomAssetExampleModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+    }
+}
+
+editor = new Library {
+    name = "CustomAssetExample.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/CustomAssetExample/CustomAssetExampleEditorModule.cpp"
+        glob("Code/Source/CustomAssetExample/Builder/*.{cpp,h}")
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AssetBuilderSDK"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "CustomAssetExample"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

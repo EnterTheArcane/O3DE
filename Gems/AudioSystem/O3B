@@ -1,6 +1,28 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local pal = "Code/Platform/\(build.target.platform)"
+local audio_definition = if (build.configuration == Configuration.RELEASE) "AUDIO_RELEASE" else "ENABLE_AUDIO_LOGGING"
+local module_sources = glob("Code/Source/*.{cpp,h}")
+
 api = new Library {
     name = "AudioSystem.API"
     namespace = "Gem"
@@ -28,6 +50,380 @@ api = new Library {
     dependencies {
         interface {
             "AZ/AzCore"
+        }
+    }
+}
+
+editor_api = new Library {
+    name = "AudioSystem.Editor.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Include/Editor/*.h")
+    }
+
+    include_directories {
+        interface {
+            "Code/Include/Editor"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "AudioSystem"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        module_sources
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Engine"
+            pal
+        }
+    }
+
+    compile_definitions {
+        public {
+            audio_definition
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/AudioSystem.API"
+        }
+        private {
+            "Gem/AudioSystem.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "AudioSystem.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        module_sources
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Editor"
+            "Code/Source/Engine"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "AUDIO_SYSTEM_EDITOR"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/AudioSystem.API"
+            "Gem/AudioSystem.Editor.API"
+        }
+        private {
+            "3rdParty/Qt/Core"
+            "Gem/Atom_RPI.Public"
+            "Gem/AudioSystem.Editor.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "AudioSystem.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/Engine/*.{cpp,h}")
+        "\(pal)/AudioSystem_Traits_Platform.h"
+        "\(pal)/AudioSystem_Traits_\(build.target.platform).h"
+        "Code/Platform/Common/Default/AudioSystemGemSystemComponent_default.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include/Engine"
+            "Code/Source/Engine"
+            pal
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        public {
+            audio_definition
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/AudioSystem.API"
+            "Gem/Atom_RPI.Public"
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "AudioSystem.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Source/Editor/*.{cpp,h,ui,qrc}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source/Engine"
+            "Code/Source/Editor"
+            pal
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        public {
+            audio_definition
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "Legacy/EditorCore"
+            "Gem/AudioSystem.API"
+            "Gem/AudioSystem.Editor.API"
+            "Legacy/CryCommon"
+            "Gem/AudioSystem.Implementation"
+        }
+        private {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Widgets"
+            "3rdParty/Qt/Gui"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "Code"
+        meta_objects {
+            "Code/Source/Editor/ATLControlsPanel.h"
+            "Code/Source/Editor/ATLControlsResourceDialog.h"
+            "Code/Source/Editor/AudioControlsEditorWindow.h"
+            "Code/Source/Editor/AudioSystemPanel.h"
+            "Code/Source/Editor/DockTitleBarWidget.h"
+            "Code/Source/Editor/ImplementationManager.h"
+            "Code/Source/Editor/InspectorPanel.h"
+            "Code/Source/Editor/QConnectionsWidget.h"
+            "Code/Source/Editor/QSimpleAudioControlListWidget.h"
+        }
+        user_interfaces {
+            glob("Code/Source/Editor/*.ui")
+        }
+        resources {
+            "Code/Source/Editor/AudioControlsEditorUI.qrc"
+        }
+    }
+}
+
+tests = new Library {
+    name = "AudioSystem.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        for (source in runtime.sources) {
+            source
+        }
+        "Code/Tests/AudioSystemTest.cpp"
+        glob("Code/Tests/Mocks/*.h")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source/Engine"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/AudioSystem.API"
+        }
+        private {
+            "AZ/AzTest"
+            "Legacy/CryCommon"
+            "Gem/AudioSystem.Implementation"
+        }
+    }
+
+    runtime_data {
+        for (prefix in List("", "Legacy/")) {
+            for (layout in List("OneOne", "OneMultiple", "MultipleOne", "MultipleMultiple")) {
+                new {
+                    input = "Code/Tests/ATLData/\(prefix)\(layout)/ATLTestControls.xml"
+                    destination = "Test.Assets/Gems/AudioSystem/ATLData/\(prefix)\(layout)/ATLTestControls.xml"
+                }
+            }
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AudioSystem.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "AudioSystem.Editor.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Tests/AudioSystemEditorTest.cpp"
+        module_sources
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source/Editor"
+            "Code/Source/Engine"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/AudioSystem.API"
+            "Gem/AudioSystem.Editor.API"
+        }
+        private {
+            "AZ/AzTest"
+            "3rdParty/Qt/Core"
+            "Gem/Atom_RPI.Public"
+            "Gem/AudioSystem.Editor.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AudioSystem.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AudioSystem"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
         }
     }
 }

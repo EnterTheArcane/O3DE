@@ -1,0 +1,425 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local particle_runtime: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+simucore = new Library {
+    name = "SimuCore.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/SimuCore/core/include/**/*.h")
+        glob("Code/SimuCore/core/src/**/*.cpp")
+    }
+
+    include_directories {
+        public {
+            "Code/SimuCore/core/include"
+        }
+        private {
+            "Code/SimuCore/core/src"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+}
+
+simucore_particle_modules = new Library {
+    name = "SimuCoreParticleModules.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/SimuCore/modules/particle/core/include/**/*.h")
+        glob("Code/SimuCore/modules/particle/core/src/**/*.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "Code/SimuCore/modules/particle/core/include"
+        }
+        private {
+            "Code/SimuCore/modules/particle/core/src"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/SimuCore.Static"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+}
+
+api = new Library {
+    name = "OpenParticleSystem.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/OpenParticleSystem/ParticleRequestBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+}
+
+runtime_library = new Library {
+    name = "OpenParticleSystem.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = particle_runtime
+
+    sources {
+        "Code/Source/OpenParticleSystemBus.h"
+        "Code/Source/OpenParticleSystemModuleInterface.h"
+        "Code/Source/OpenParticleSystemSystemComponent.cpp"
+        "Code/Source/OpenParticleSystemSystemComponent.h"
+        new Glob {
+            include {
+                "Code/Source/Runtime/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/Runtime/OpenParticleSystem/ParticleEditDataConfig.h"
+            }
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Source/Runtime"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/OpenParticleSystem.API"
+            "Gem/Atom_Utils.Static"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/EMotionFX.Static"
+            "AZ/AzCore"
+            "Gem/SimuCoreParticleModules.Static"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "OpenParticleSystem"
+    namespace = "Gem"
+
+    compatibility = particle_runtime
+
+    sources {
+        "Code/Source/OpenParticleSystemModule.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Source/Runtime"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/OpenParticleSystem.Static"
+        }
+    }
+}
+
+editor_library = new Library {
+    name = "OpenParticleSystem.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    // Qt defines emit as a macro in translation units that include its headers.
+    unity {
+        excluded_sources {
+            "Code/Source/Editor/Serializer/ParticleAssetData.cpp"
+        }
+    }
+
+    sources {
+        new Glob {
+            include {
+                "Code/Source/{Document,Editor,Serializer,Thumbnail}/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/Editor/EditorParticleRequestBus.h"
+            }
+        }
+        "Code/Source/Runtime/OpenParticleSystem/ParticleEditDataConfig.h"
+    }
+
+    compile_definitions {
+        private {
+            "PARTICLE_EDITOR"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/OpenParticleSystem.Static"
+            "Legacy/EditorCore"
+        }
+        private {
+            "Gem/Atom_RPI.Edit"
+            "Gem/AtomToolsFramework.Static"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Source/Thumbnail/ParticleMaterialThumbnail.h"
+        }
+    }
+}
+
+editor_tool = new Library {
+    name = "OpenParticleSystemEditor"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Tools/OpenParticleSystemEditor/{Viewport,Window}/**/*.{cpp,h,qrc,qss,ui}")
+        when (build.target.platform == "Windows") {
+            glob("Tools/OpenParticleSystemEditor/Platform/Windows/*.{cpp,h,rc}")
+        }
+    }
+
+    include_directories {
+        public {
+            "Tools"
+            "Tools/OpenParticleSystemEditor"
+            "Tools/OpenParticleSystemEditor/Window"
+            "Tools/OpenParticleSystemEditor/Viewport"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/AtomToolsFramework.Static"
+            "Gem/AtomToolsFramework.Editor"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/AtomLyIntegration_CommonFeatures.Static"
+            "Gem/Atom_Component_DebugCamera.Static"
+            "Gem/OpenParticleSystem.Editor.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Atom_RHI_Null.Private"
+        "Gem/Atom_RHI_DX12.Private"
+        "Gem/Atom_RHI_Vulkan.Private"
+        "Gem/Atom_RHI.Private"
+        "Gem/Atom_Component_DebugCamera"
+        "Gem/Atom_RPI.Editor"
+        "Gem/Atom_RPI.Builders"
+        "Gem/Atom_Feature_Common.Editor"
+        "Gem/AtomToolsFramework.Editor"
+        "Gem/AtomLyIntegration_CommonFeatures.Editor"
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "Tools/OpenParticleSystemEditor"
+        meta_objects {
+            glob("Tools/OpenParticleSystemEditor/Window/{AssetWidget,ComboBoxWidget,EffectorInspector,EmitterInspector}.h")
+            glob("Tools/OpenParticleSystemEditor/Window/{EventHandlerWidget,EventHandlerWidgets,ExploreInspector,LevelOfDetailInspector}.h")
+            glob("Tools/OpenParticleSystemEditor/Window/{LightingPresetMenu,MaterialPropertyDialog,MaterialPropertyWidget,OpenParticleSystemEditorWindow}.h")
+            glob("Tools/OpenParticleSystemEditor/Window/{ParticleGraphicsView,ParticleItemWidget,PropertyEditorWidget,ViewInspector}.h")
+            glob("Tools/OpenParticleSystemEditor/Window/Controls/{CurveEditor,GradientColorDialog,GradientColorPickerWidget,GradientWidget}.h")
+            glob("Tools/OpenParticleSystemEditor/Window/Controls/{InfoLineEdit,InfoRadioButton,PropertyDistCtrl,PropertyGradientColorCtrl}.h")
+        }
+        user_interfaces {
+            glob("Tools/OpenParticleSystemEditor/Window/*.ui")
+        }
+        resources {
+            "Tools/OpenParticleSystemEditor/Window/OpenParticleEditor.qrc"
+        }
+    }
+}
+
+editor = new Library {
+    name = "OpenParticleSystem.Editor"
+    namespace = "Gem"
+    output_name = "OpenParticleSystem.Editor.Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Editor/OpenParticleSystemEditor.qrc"
+        "Code/Source/OpenParticleSystemEditorModule.cpp"
+        "Code/Source/OpenParticleSystemEditorSystemComponent.cpp"
+        "Code/Source/OpenParticleSystemEditorSystemComponent.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Runtime"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "PARTICLE_EDITOR"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/OpenParticleSystem.API"
+        }
+        private {
+            "Gem/OpenParticleSystem.Editor.Static"
+            "Gem/AtomToolsFramework.Static"
+            "Gem/OpenParticleSystemEditor"
+        }
+    }
+
+    qt {
+        resources {
+            "Code/Source/Editor/OpenParticleSystemEditor.qrc"
+        }
+    }
+}
+
+builder_library = new Library {
+    name = "OpenParticleSystem.Builder.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/Builder/{BuilderComponent,ParticleBuilder}.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Builder"
+            "Code/Source/Runtime"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/OpenParticleSystem.Editor.Static"
+        }
+        private {
+            "AZ/SceneCore"
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_RPI.Edit"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_RHI.Public"
+        }
+    }
+}
+
+builder = new Library {
+    name = "OpenParticleSystem.Builder"
+    namespace = "Gem"
+    output_name = "OpenParticleSystem.Builder.Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Builder/BuilderModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Builder"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/OpenParticleSystem.Builder.Static"
+            "AZ/SceneCore"
+            "AZ/AssetBuilderSDK"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "OpenParticleSystem"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+            }
+        }
+        [builder] {
+            roles {
+                BUILDER
+            }
+        }
+    }
+}

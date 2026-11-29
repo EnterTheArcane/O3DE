@@ -48,6 +48,24 @@ namespace AZStd
 
     AZStd::chrono::microseconds GetCpuThreadTimeNowMicrosecond()
     {
+#if defined(_M_ARM64) || defined(_M_ARM64EC)
+        FILETIME creationTime{};
+        FILETIME exitTime{};
+        FILETIME kernelTime{};
+        FILETIME userTime{};
+        if (!::GetThreadTimes(GetCurrentThread(), &creationTime, &exitTime, &kernelTime, &userTime))
+        {
+            AZ_Assert(false, "Failed to query thread CPU time: %lu", GetLastError());
+            return AZStd::chrono::microseconds::zero();
+        }
+
+        const auto readTicks = [](const FILETIME& time)
+        {
+            return (AZ::u64{ time.dwHighDateTime } << 32) | time.dwLowDateTime;
+        };
+        // Windows records CPU time in 100-nanosecond units.
+        return AZStd::chrono::microseconds((readTicks(kernelTime) + readTicks(userTime)) / 10);
+#else
         auto ComputeTimestampCounterPerMicrosecond = []() -> int64_t
         {
             static int64_t timeStampCounterPerMicrosecond = 0;
@@ -107,5 +125,6 @@ namespace AZStd
 
         // return 0 until more accurate data can be gathered
         return AZStd::chrono::microseconds::zero();
+#endif
     }
 }

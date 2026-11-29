@@ -1,0 +1,103 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+
+material_editor = new Application {
+    name = "MaterialEditor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Source/MaterialEditorApplication.{cpp,h}")
+        "Code/Source/main.cpp"
+        glob("Code/Source/Document/MaterialDocument.{cpp,h}")
+        "Code/Source/Document/MaterialDocumentRequestBus.h"
+        "Code/Source/Window/MaterialEditor.qrc"
+        glob("Code/Source/Window/MaterialEditor{MainWindow,ViewportContent}.{cpp,h}")
+        when (build.target.platform == "Windows") {
+            "\(platform_sources)/MaterialEditor.rc"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_sources
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "Code/Source/MaterialEditorApplication.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "MaterialEditor"
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/AtomToolsFramework.Static"
+            when (build.target.platform == "Windows") {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/AtomToolsFramework.Editor"
+        when (build.target.platform == "Windows") {
+            "Gem/QtForPython.Editor"
+        }
+    }
+
+    link_options {
+        private {
+            when (build.target.platform == "Windows") {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    windows_resource_inputs {
+        when (build.target.platform == "Windows") {
+            "\(platform_sources)/MaterialEditor.ico"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Source/Window/MaterialEditorMainWindow.h"
+        }
+        resources {
+            "Code/Source/Window/MaterialEditor.qrc"
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = material_editor
+    role = TOOL
+}

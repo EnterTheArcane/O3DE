@@ -10,7 +10,7 @@
 
 #include <${SanitizedCppName}ModuleInterface.h>
 #include <Tools/${SanitizedCppName}EditorSystemComponent.h>
-#include <Tools/Components/Editor${SanitizedCppName}Component.h>
+#include <Tools/Components/EditorExampleComponent.h>
 
 namespace ${SanitizedCppName}
 {

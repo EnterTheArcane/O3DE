@@ -1,0 +1,56 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+editor = new Library {
+    name = "AtomRenderOptions.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/AtomRenderOptions.cpp"
+        "Code/Source/AtomRenderOptions.h"
+        "Code/Source/AtomRenderOptionsActionHandler.cpp"
+        "Code/Source/AtomRenderOptionsActionHandler.h"
+        "Code/Source/AtomRenderOptionsSystemComponent.cpp"
+        "Code/Source/AtomRenderOptionsSystemComponent.h"
+        "Code/Source/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomRenderOptions"
+
+    modules {
+        editor
+    }
+}

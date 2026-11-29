@@ -143,7 +143,7 @@ namespace AZ
 
     private:
 
-        Quaternion m_rotation;
+        alignas(16) Quaternion m_rotation;
         union
         {
             Simd::Vec4::FloatType m_translationScale;

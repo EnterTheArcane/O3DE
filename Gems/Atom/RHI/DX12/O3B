@@ -1,11 +1,44 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local dx12_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+    }
+
+    requires {
+        build.target.traits.direct3d12
+    }
+}
+
+local dx12 = build.target.platform == Platform.WINDOWS && build.target.traits.direct3d12
+local platform_source = "Code/Source/Platform/\(build.target.platform)"
+local platform_include = "Code/Include/Platform/\(build.target.platform)"
+local reflect_sources = new Glob {
+    include {
+        "Code/Include/Atom/RHI.Reflect/DX12/*.h"
+        "Code/Source/RHI.Reflect/*.cpp"
+    }
+    exclude {
+        "Code/Include/Atom/RHI.Reflect/DX12/DX12Bus.h"
+        "Code/Source/RHI.Reflect/RHIDX12Interface.cpp"
+    }
+}
+
 library = new Library {
     name = "OpenSSL_md5"
     namespace = "Gem"
     linkage = Linkage.STATIC
-    available = build.target_platform == "Windows" && build.direct3d12_available
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        requires {
+            build.target.traits.direct3d12
+        }
+    }
 
     attribution {
         name = "Solar Designer MD5"
@@ -24,6 +57,272 @@ library = new Library {
     include_directories {
         interface {
             "External/md5"
+        }
+    }
+}
+
+reflect = new Library {
+    name = "Atom_RHI_DX12.Reflect"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = dx12_compatibility
+
+    sources {
+        reflect_sources
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+            platform_include
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/directx-headers"
+        }
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_RHI.Reflect"
+        }
+    }
+}
+
+backend = new Library {
+    name = "Atom_RHI_DX12.Private.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = dx12_compatibility
+
+    sources {
+        new Glob {
+            include {
+                "Code/Source/RHI/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/RHI/Module.cpp"
+            }
+        }
+        glob("Code/Source/Platform/Windows/RHI/*.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+            platform_source
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_DX12.Reflect"
+            "3rdParty/d3d12-memory-allocator"
+        }
+        private {
+            "Gem/OpenSSL_md5"
+        }
+    }
+
+    system_libraries {
+        private {
+            "d3d12"
+            "dxgi"
+            "dxguid"
+            "version"
+        }
+    }
+}
+
+native_interface = new Library {
+    name = "Atom_RHI_DX12.Interface"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = dx12_compatibility
+
+    sources {
+        "Code/Include/Atom/RHI.Interface/DX12/RHIDX12Interface.h"
+        "Code/Source/RHI.Reflect/RHIDX12Interface.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Atom_RHI_DX12.Private.Static"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_RHI_DX12.Private"
+    namespace = "Gem"
+
+    sources {
+        when (dx12) {
+            "Code/Source/RHI/Module.cpp"
+        } else {
+            "Code/Source/Platform/Common/Unimplemented/ModuleStub_Unimplemented.cpp"
+        }
+    }
+
+    include_directories {
+        private {
+            when (dx12) {
+                platform_source
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            when (dx12) {
+                "Gem/Atom_RHI.Reflect"
+                "Gem/Atom_RHI.Public"
+                "Gem/Atom_RHI_DX12.Reflect"
+                "Gem/Atom_RHI_DX12.Private.Static"
+            }
+        }
+    }
+}
+
+builders = new Library {
+    name = "Atom_RHI_DX12.Builders"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+            build.target.traits.direct3d12 || build.target.platform == Platform.LINUX
+        }
+    }
+
+    sources {
+        when (dx12) {
+            "Code/Source/RHI.Builders/BuilderModule.cpp"
+        } else {
+            "Code/Source/Platform/Linux/RHI.Builders/BuilderModule_Linux.cpp"
+            reflect_sources
+        }
+    }
+
+    include_directories {
+        private {
+            platform_source
+            when (!dx12) {
+                platform_include
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_RHI.Edit"
+            "Gem/Atom_RHI.Reflect"
+            when (dx12) {
+                "Gem/Atom_RHI.Public"
+                "Gem/Atom_RHI_DX12.Reflect"
+                "Gem/Atom_RHI_DX12.Builders.Implementation"
+            } else {
+                "AZ/AssetBuilderSDK"
+            }
+        }
+    }
+}
+
+builders_implementation = new Library {
+    name = "Atom_RHI_DX12.Builders.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.target.traits.direct3d12
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        when (dx12) {
+            glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{h,cpp}")
+        }
+    }
+
+    include_directories {
+        private {
+            platform_source
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            when (dx12) {
+                "AZ/AzCore"
+                "AZ/AssetBuilderSDK"
+                "Gem/Atom_RHI.Reflect"
+                "Gem/Atom_RHI_DX12.Reflect"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Atom_RHI_DX12"
+
+    modules {
+        runtime
+        [builders] {
+            roles {
+                BUILDER
+            }
         }
     }
 }

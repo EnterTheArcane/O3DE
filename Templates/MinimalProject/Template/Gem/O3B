@@ -1,0 +1,76 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "${Name}"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    sources {
+        "Source/${Name}Module.cpp"
+    }
+
+    include_directories {
+        public {
+            "Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/${Name}.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "${Name}.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = runtime.compatibility
+
+    sources {
+        "Include/${Name}/${Name}Bus.h"
+        "Include/${Name}/${Name}TypeIds.h"
+        "Source/${Name}SystemComponent.cpp"
+        "Source/${Name}SystemComponent.h"
+    }
+
+    include_directories {
+        public {
+            "Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzGameFramework"
+            "Gem/Atom_AtomBridge.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "${Name}"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

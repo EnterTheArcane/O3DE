@@ -5,8 +5,14 @@ library = new Library {
     name = "AzNetworking"
     namespace = "AZ"
     linkage = Linkage.STATIC
-    available = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-        (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
 
     sources {
         "AzNetworking/AzNetworkingModule.cpp"

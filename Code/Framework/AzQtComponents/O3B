@@ -1,13 +1,22 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64
-
 widgets = new Library {
     name = "AzQtComponents"
     namespace = "AZ"
     linkage = Linkage.SHARED
-    available = desktop
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
     dependencies {
         private {
             "3rdParty/Qt/Core"
@@ -22,6 +31,7 @@ widgets = new Library {
             "AZ/AzCore"
         }
     }
+
     include_directories {
         private {
             "AzQtComponents"
@@ -30,11 +40,13 @@ widgets = new Library {
             "."
         }
     }
+
     compile_definitions {
         private {
             "AZ_QT_COMPONENTS_EXPORT_SYMBOLS"
         }
     }
+
     qt {
         ui_include_root = "."
         user_interfaces {
@@ -126,6 +138,7 @@ widgets = new Library {
             "AzQtComponents/Utilities/SelectionProxyModel.h"
         }
     }
+
     sources {
         "AzQtComponents/AzQtComponentsAPI.h"
         "AzQtComponents/Application/AzQtApplication.cpp"
@@ -288,16 +301,165 @@ widgets = new Library {
     }
 }
 
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local application_link_options: Listing<String> = new {
+    when (build.target.platform == "Windows") {
+        "/SUBSYSTEM:WINDOWS"
+    }
+}
+
+gallery = new Application {
+    name = "O3DEQtControlGallery"
+    namespace = "AZ"
+
+    compatibility = host_tools
+
+    sources {
+        glob("AzQtComponents/Gallery/*.{cpp,qss}")
+        when (build.target.platform == "Windows") {
+            "AzQtComponents/Gallery/Gallery.rc"
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+            "AzQtComponents"
+            "AzQtComponents/Gallery"
+            "Platform/\(build.target.platform)"
+        }
+    }
+
+    qt {
+        ui_include_root = "."
+        meta_objects {
+            glob("AzQtComponents/Gallery/*.h")
+        }
+        user_interfaces {
+            glob("AzQtComponents/Gallery/*.ui")
+        }
+        resources {
+            "AzQtComponents/Gallery/AssetBrowserFolderPage.qrc"
+            "AzQtComponents/Gallery/resources.qrc"
+        }
+    }
+
+    when (build.target.platform == "Windows") {
+        windows_resource_inputs {
+            "AzQtComponents/Gallery/Gallery.ico"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Widgets"
+            "3rdParty/Qt/Svg"
+            "AZ/AzToolsFramework"
+            "AZ/AzQtComponents"
+            when (build.target.platform == "Windows") {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    link_options {
+        private = application_link_options
+    }
+}
+
+reflected_property_editor = new Application {
+    name = "ReflectedPropertyEditorStandalone"
+    namespace = "AZ"
+
+    compatibility = host_tools
+
+    sources {
+        "AzQtComponents/PropertyEditorStandalone/main.cpp"
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Widgets"
+            "AZ/AzToolsFramework"
+            when (build.target.platform == "Windows") {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    link_options {
+        private = application_link_options
+    }
+}
+
+dpe_debug_view = new Application {
+    name = "DPEDebugViewStandalone"
+    namespace = "AZ"
+
+    compatibility = host_tools
+
+    sources {
+        "AzQtComponents/DPEDebugViewStandalone/main.cpp"
+        "AzQtComponents/DPEDebugViewStandalone/ExampleAdapter.cpp"
+        "AzQtComponents/DPEDebugViewStandalone/ExampleAdapter.h"
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Widgets"
+            "AZ/AzToolsFramework"
+            "AZ/AzQtComponents"
+            when (build.target.platform == "Windows") {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    link_options {
+        private = application_link_options
+    }
+}
+
+
 widgets_tests = new Library {
     name = "AzQtComponents.Tests"
     namespace = "AZ"
-    available = desktop && !build.monolithic
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
     dependencies {
         private {
             "AZ/AzQtComponents"
             "AZ/AzTest"
         }
     }
+
     sources {
         "AzQtComponents/Tests/AzQtComponentTests.cpp"
         "AzQtComponents/Tests/ColorControllerTests.cpp"
@@ -307,12 +469,14 @@ widgets_tests = new Library {
         "AzQtComponents/Tests/StyleSheetCacheTests.cpp"
         "AzQtComponents/Tests/WindowDecoratorWrapperTests.cpp"
     }
+
     qt {
         resources {
             "AzQtComponents/Tests/qrc1.qrc"
             "AzQtComponents/Tests/qrc2.qrc"
         }
     }
+
     tests {
         ["main"] {
             runner = "AZ/AzTestRunner"

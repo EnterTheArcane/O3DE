@@ -1,0 +1,185 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "assimp"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/assimp/assimp/archive/refs/tags/v6.0.6.tar.gz"
+            sha256 = "5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c"
+            subdirectories {
+                "code"
+                "contrib"
+                "include"
+            }
+        }
+        patch("assimp.patch")
+        patch("configuration.patch")
+        move("include/assimp/config.h.in", "include/assimp/config.h")
+        move("include/assimp/revision.h.in", "include/assimp/revision.h")
+    }
+
+    sources {
+        new Glob {
+            include {
+                "code/AssetLib/3DS/*.cpp"
+                "code/AssetLib/3MF/*.cpp"
+                "code/AssetLib/AC/*.cpp"
+                "code/AssetLib/AMF/*.cpp"
+                "code/AssetLib/ASE/*.cpp"
+                "code/AssetLib/Assbin/*.cpp"
+                "code/AssetLib/Assjson/*.{c,cpp}"
+                "code/AssetLib/Assxml/*.cpp"
+                "code/AssetLib/B3D/*.cpp"
+                "code/AssetLib/BVH/*.cpp"
+                "code/AssetLib/Blender/*.cpp"
+                "code/AssetLib/COB/*.cpp"
+                "code/AssetLib/CSM/*.cpp"
+                "code/AssetLib/Collada/*.cpp"
+                "code/AssetLib/DXF/*.cpp"
+                "code/AssetLib/FBX/*.cpp"
+                "code/AssetLib/HMP/*.cpp"
+                "code/AssetLib/IFC/*.cpp"
+                "code/AssetLib/IQM/*.cpp"
+                "code/AssetLib/Irr/*.cpp"
+                "code/AssetLib/LWO/*.cpp"
+                "code/AssetLib/LWS/*.cpp"
+                "code/AssetLib/MD2/*.cpp"
+                "code/AssetLib/MD3/*.cpp"
+                "code/AssetLib/MD5/*.cpp"
+                "code/AssetLib/MDC/*.cpp"
+                "code/AssetLib/MDL/*.cpp"
+                "code/AssetLib/MDL/HalfLife/*.cpp"
+                "code/AssetLib/MMD/*.cpp"
+                "code/AssetLib/MS3D/*.cpp"
+                "code/AssetLib/NDO/*.cpp"
+                "code/AssetLib/NFF/*.cpp"
+                "code/AssetLib/OFF/*.cpp"
+                "code/AssetLib/Obj/*.cpp"
+                "code/AssetLib/Ogre/*.cpp"
+                "code/AssetLib/OpenGEX/*.cpp"
+                "code/AssetLib/Ply/*.cpp"
+                "code/AssetLib/Q3BSP/*.cpp"
+                "code/AssetLib/Q3D/*.cpp"
+                "code/AssetLib/Raw/*.cpp"
+                "code/AssetLib/SIB/*.cpp"
+                "code/AssetLib/SMD/*.cpp"
+                "code/AssetLib/STEPParser/*.cpp"
+                "code/AssetLib/STL/*.cpp"
+                "code/AssetLib/Step/*.cpp"
+                "code/AssetLib/Terragen/*.cpp"
+                "code/AssetLib/USD/*.cpp"
+                "code/AssetLib/Unreal/*.cpp"
+                "code/AssetLib/VRML/*.cpp"
+                "code/AssetLib/X/*.cpp"
+                "code/AssetLib/X3D/*.cpp"
+                "code/AssetLib/XGL/*.cpp"
+                "code/AssetLib/glTF/*.cpp"
+                "code/AssetLib/glTF2/*.cpp"
+                "code/AssetLib/glTFCommon/*.cpp"
+                "code/CApi/*.cpp"
+                "code/Common/*.cpp"
+                "code/Geometry/*.cpp"
+                "code/Material/*.cpp"
+                "code/Pbrt/*.cpp"
+                "code/PostProcessing/*.cpp"
+                "contrib/Open3DGC/*.cpp"
+                "contrib/clipper/*.cpp"
+            }
+            exclude {
+                "code/AssetLib/IFC/IFCReaderGen_4.cpp"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "code"
+            "."
+        }
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "ASSIMP_BUILD_NO_OWN_ZLIB"
+            "ASSIMP_BUILD_NO_C4D_IMPORTER"
+            "ASSIMP_BUILD_NO_M3D_IMPORTER"
+            "ASSIMP_BUILD_NO_M3D_EXPORTER"
+            "ASSIMP_BUILD_NO_VRML_IMPORTER"
+            "ASSIMP_ENABLE_DRACO"
+            RAPIDJSON_HAS_STDSTRING = 1
+            "RAPIDJSON_NOMEMBERITERATORCLASS"
+            "_CRT_SECURE_NO_WARNINGS"
+            "_SCL_SECURE_NO_WARNINGS"
+            ASSIMP_IMPORTER_GLTF_USE_OPEN3DGC = 1
+            when (build.target.platform == "Windows") {
+                "NOMINMAX"
+            }
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/pugixml"
+            "3rdParty/zlib"
+        }
+        private {
+            "3rdParty/draco"
+            "3rdParty/earcut"
+            "3rdParty/minizip"
+            "3rdParty/openddl-parser"
+            "3rdParty/poly2tri"
+            "3rdParty/RapidJSON"
+            "3rdParty/stb"
+            "3rdParty/tinyusdz"
+            "3rdParty/utf8cpp"
+            "3rdParty/zip"
+        }
+    }
+
+    when (build.target.platform == "Linux") {
+        system_libraries {
+            private {
+                "rt"
+            }
+        }
+    }
+
+    when (build.target.platform == "Windows") {
+        compile_options {
+            private {
+                "/bigobj"
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "assimp"
+        version = "6.0.6"
+        // The non-BSD test models in the upstream notice are outside the selected source directories.
+        license = "BSD-3-Clause AND BSL-1.0 AND MIT"
+        license_files {
+            "LICENSE.txt"
+            "licenses/clipper.txt"
+            "licenses/open3dgc.txt"
+        }
+    }
+}

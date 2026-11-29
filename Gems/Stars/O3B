@@ -1,0 +1,167 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+support = new Library {
+    name = "Stars.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/StarsAsset.cpp"
+        "Code/Source/StarsAsset.h"
+        "Code/Source/StarsComponent.cpp"
+        "Code/Source/StarsComponent.h"
+        "Code/Source/StarsComponentConfig.h"
+        "Code/Source/StarsComponentController.cpp"
+        "Code/Source/StarsComponentController.h"
+        "Code/Source/StarsFeatureProcessor.cpp"
+        "Code/Source/StarsFeatureProcessor.h"
+        "Code/Source/StarsModule.h"
+        "Code/Source/StarsSystemComponent.cpp"
+        "Code/Source/StarsSystemComponent.h"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Public"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Utils.Static"
+        }
+    }
+}
+
+api = new Library {
+    name = "Stars.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        glob("Code/Include/Stars/*.h")
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+}
+
+editor_support = new Library {
+    name = "Stars.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/EditorStarsSystemComponent.cpp"
+        "Code/Source/EditorStarsSystemComponent.h"
+        "Code/Source/EditorStarsComponent.cpp"
+        "Code/Source/EditorStarsComponent.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/Stars.Static"
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Stars"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/StarsModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/Stars.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "Stars.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/EditorStarsModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/Stars.Editor.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Stars"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

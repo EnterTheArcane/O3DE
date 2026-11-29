@@ -1,0 +1,614 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local integration_files: Listing<FileSelection> = new {
+    "Code/Include/Integration/AnimationBus.h"
+    "Code/Include/Integration/MotionExtractionBus.h"
+    glob("Code/Source/Integration/System/{SystemComponent,PipelineComponent}.{cpp,h}")
+}
+
+library = new Library {
+    name = "EMotionFXStaticLib"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/EMotionFX/CommandSystem/Source/*.{cpp,h,inl}")
+        glob("Code/EMotionFX/Exporters/ExporterLib/Exporter/*.{cpp,h}")
+        glob("Code/EMotionFX/Source/**/*.{cpp,h,inl}")
+        glob("Code/MCore/Source/*.{cpp,h,inl}")
+        "Code/Include/Integration/ActorComponentBus.h"
+        "Code/Include/Integration/AnimAudioComponentBus.h"
+        "Code/Include/Integration/AnimGraphComponentBus.h"
+        "Code/Include/Integration/AnimGraphNetworkingBus.h"
+        "Code/Include/Integration/AnimationBus.h"
+        "Code/Include/Integration/EditorSimpleMotionComponentBus.h"
+        "Code/Include/Integration/SimpleMotionComponentBus.h"
+        glob("Code/Source/Integration/Assets/*.{cpp,h}")
+        glob("Code/Source/Integration/Components/*.{cpp,h}")
+        glob("Code/Source/Integration/Rendering/Render{Actor,Backend}*.{cpp,h}")
+        "Code/Source/Integration/System/SystemCommon.h"
+
+        when (build.target.platform == "Windows") {
+            "Code/Platform/Common/WinAPI/MCore/Source/DiskFile_WinAPI.cpp"
+        } else {
+            "Code/Platform/Common/FileOffsetType/MCore/Source/DiskFile_FileOffsetType.cpp"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code"
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Legacy/CryCommon"
+            "Gem/Atom_RPI.Public"
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/LmbrCentral"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "EMFX_DEVELOPMENT_BUILD"
+            "EMFX_ANIMGRAPH_PROFILER_ENABLED"
+        }
+    }
+}
+
+integration = new Library {
+    name = "EMotionFX.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources = integration_files
+
+    dependencies {
+        public {
+            "Gem/EMotionFXStaticLib"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "EMotionFX"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/Integration/System/AnimationModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/EMotionFX.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+}
+
+local shared_test_sources: Listing<FileSelection> = new {
+    glob("Code/Tests/TestAssetCode/{JackActor,SimpleActors,MeshFactory,AnimGraphFactory,AnimGraphAssetFactory}.{cpp,h}")
+    "Code/Tests/TestAssetCode/ActorAssetFactory.h"
+    "Code/Tests/TestAssetCode/MotionSetAssetFactory.h"
+    glob("Code/Tests/D6JointLimitConfiguration.{cpp,h}")
+}
+
+test_support = new Library {
+    name = "EMotionFX.Tests.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources = shared_test_sources
+
+    include_directories {
+        public {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/EMotionFX.Static"
+        }
+    }
+}
+
+local studio_source = "Code/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source"
+local plugin_source = "Code/EMotionFX/Tools/EMotionStudio/Plugins/StandardPlugins/Source"
+local editor_platform = "Code/Editor/Platform/\(build.target.platform)"
+
+editor_library = new Library {
+    name = "EMotionFX.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources = (integration_files) {
+        glob("Code/Source/Editor/**/*.{cpp,h,ui}")
+        glob("Code/Source/Integration/Editor/**/*.{cpp,h}")
+        glob("Code/MysticQt/**/*.{cpp,h}")
+        glob("Code/EMotionFX/Tools/EMotionStudio/Plugins/StandardPlugins/**/*.{cpp,h}")
+        new Glob {
+            include {
+                "Code/EMotionFX/Pipeline/**/*.{cpp,h,inl}"
+                "Code/EMotionFX/Tools/EMotionStudio/EMStudioSDK/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/EMotionFX/Pipeline/AzSceneDef.h"
+                "\(studio_source)/RenderPlugin/ViewportPluginBus.h"
+            }
+        }
+        glob("Assets/Editor/Images/Icons/{ActorComponent,AnimGraphComponent}.svg")
+        glob("Assets/Editor/Images/Icons/Viewport/{ActorComponent,AnimGraphComponent}.svg")
+        "Assets/Editor/Images/Icons/Resources.qrc"
+        "Assets/Editor/Layouts/Layouts.qrc"
+        "\(editor_platform)/EMotionFX_Traits_Platform.h"
+        "\(editor_platform)/EMotionFX_Traits_\(build.target.platform).h"
+        when (build.target.platform == "Windows") {
+            "\(editor_platform)/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source/MainWindowEventFilter_Windows.cpp"
+        } else {
+            "Code/Editor/Platform/Common/Default/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source/MainWindowEventFilter_Default.cpp"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/EMotionFX/Tools"
+            "Code/EMotionFX/Pipeline"
+            editor_platform
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/EMotionFXStaticLib"
+            "3rdParty/Qt/OpenGLWidgets"
+            "3rdParty/Qt/Widgets"
+            "AZ/AssetBuilderSDK"
+            "AZ/AzQtComponents"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+            "AZ/SceneUI"
+            "AZ/AzToolsFramework"
+            "Legacy/Editor.Headers"
+            "3rdParty/OpenGLInterface"
+            "Gem/AtomToolsFramework.Static"
+            "Gem/AtomToolsFramework.Editor"
+            "Gem/GraphCanvasWidgets"
+        }
+    }
+
+    system_libraries {
+        private {
+            when (build.target.platform == "Windows") {
+                "dinput8"
+                "dxguid"
+            }
+        }
+    }
+
+    compile_definitions {
+        public {
+            "EMFX_EMSTUDIOLYEMBEDDED"
+            "EMOTIONFXANIMATION_EDITOR"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            for (header in List(
+                "DockWidgetPlugin",
+                "EMStudioPlugin",
+                "FileManager",
+                "KeyboardShortcutsWindow",
+                "LoadActorSettingsWindow",
+                "MainWindow",
+                "MorphTargetSelectionWindow",
+                "MotionSetHierarchyWidget",
+                "MotionSetSelectionWindow",
+                "NodeHierarchyWidget",
+                "NodeSelectionWindow",
+                "NotificationWindow",
+                "PreferencesWindow",
+                "RecoverFilesWindow",
+                "RemovePluginOnCloseDockWidget",
+                "ResetSettingsDialog",
+                "SaveChangedFilesManager",
+                "ToolBarPlugin"
+            )) {
+                "\(studio_source)/\(header).h"
+            }
+            "\(plugin_source)/ActionHistory/ActionHistoryPlugin.h"
+            for (header in List(
+                "AnimGraphActionManager",
+                "AnimGraphEditor",
+                "AnimGraphHierarchyWidget",
+                "AnimGraphItemDelegate",
+                "AnimGraphModel",
+                "AnimGraphPlugin",
+                "AnimGraphSelectionProxyModel",
+                "AnimGraphSortFilterProxyModel",
+                "AttributesWindow",
+                "BlendGraphViewWidget",
+                "BlendGraphWidget",
+                "BlendNodeSelectionWindow",
+                "NavigateWidget",
+                "NavigationHistory",
+                "NavigationLinkWidget",
+                "NodeGraph",
+                "NodeGraphWidget",
+                "NodePaletteWidget",
+                "ParameterCreateEditWidget",
+                "ParameterSelectionWindow",
+                "ParameterWidget",
+                "ParameterWindow",
+                "RoleFilterProxyModel",
+                "StateFilterSelectionWindow",
+                "ZoomableLineEdit"
+            )) {
+                "\(plugin_source)/AnimGraph/\(header).h"
+            }
+            glob("\(plugin_source)/CommandBar/*.h")
+            glob("\(plugin_source)/Inspector/*.h")
+            glob("\(plugin_source)/LogWindow/*.h")
+            glob("\(plugin_source)/MorphTargetsWindow/*.h")
+            glob("\(plugin_source)/MotionEvents/*.h")
+            glob("\(plugin_source)/MotionSetsWindow/*.h")
+            glob("\(plugin_source)/MotionWindow/*.h")
+            glob("\(plugin_source)/SceneManager/*.h")
+            new Glob {
+                include {
+                    "\(plugin_source)/TimeView/*.h"
+                }
+                exclude {
+                    "\(plugin_source)/TimeView/TimeTrack.h"
+                    "\(plugin_source)/TimeView/TimeTrackElement.h"
+                    "\(plugin_source)/TimeView/TimeViewShared.h"
+                }
+            }
+            "Code/MysticQt/Source/DialogStack.h"
+            "Code/MysticQt/Source/RecentFiles.h"
+            for (header in List(
+                "ActorJointBrowseEdit",
+                "ColliderContainerWidget",
+                "InputDialogValidatable",
+                "JointSelectionDialog",
+                "JointSelectionWidget",
+                "LineEditValidatable",
+                "NotificationWidget",
+                "ObjectEditor",
+                "ObjectEditorCard",
+                "ReselectingTreeView",
+                "SelectionProxyModel",
+                "SimulatedObjectModel",
+                "SkeletonModel",
+                "SkeletonModelJointWidget",
+                "SkeletonSortFilterProxyModel",
+                "TagSelector",
+                "TypeChoiceButton"
+            )) {
+                "Code/Source/Editor/\(header).h"
+            }
+            glob("Code/Source/Editor/Plugins/ColliderWidgets/*.h")
+            "Code/Source/Editor/Plugins/Ragdoll/RagdollJointLimitWidget.h"
+            glob("Code/Source/Editor/Plugins/SimulatedObject/*.h")
+            "Code/Source/Editor/Plugins/SkeletonOutliner/SkeletonOutlinerPlugin.h"
+            new Glob {
+                include {
+                    "Code/Source/Editor/PropertyWidgets/*.h"
+                }
+                exclude {
+                    "Code/Source/Editor/PropertyWidgets/LODSceneGraphWidget.h"
+                    "Code/Source/Editor/PropertyWidgets/PropertyTypes.h"
+                    "Code/Source/Editor/PropertyWidgets/PropertyWidgetAllocator.h"
+                }
+            }
+        }
+        resources {
+            "Assets/Editor/Images/Icons/Resources.qrc"
+            "Assets/Editor/Layouts/Layouts.qrc"
+        }
+    }
+}
+
+editor = new Library {
+    name = "EMotionFX.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Integration/System/AnimationModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/EMotionFX/Tools"
+            "Code/EMotionFX/Pipeline"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/EMotionFX.Editor.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+    }
+}
+
+local test_assets: Listing<RuntimeFile> = new {
+    for (asset in List(
+        "EMotionFXBuilderTestAssets/AnimGraphExample.animgraph",
+        "EMotionFXBuilderTestAssets/AnimGraphExampleNoDependency.animgraph",
+        "EMotionFXBuilderTestAssets/EmptyAnimGraphExample.animgraph",
+        "EMotionFXBuilderTestAssets/EmptyMotionSetExample.motionset",
+        "EMotionFXBuilderTestAssets/MotionSetExample.motionset",
+        "EMotionFXBuilderTestAssets/MotionSetExampleNoDependency.motionset",
+        "Rin/rin.actor",
+        "Rin/rin.animgraph",
+        "Rin/rin.emfxrecording",
+        "Rin/rin.motionset",
+        "Rin/rin_come_to_stop.motion",
+        "Rin/rin_forward_dive_roll.motion",
+        "Rin/rin_idle.motion",
+        "Rin/rin_jump.motion",
+        "Rin/rin_readyattack_idle.motion",
+        "Rin/rin_run.motion",
+        "Rin/rin_run_turn_left.motion",
+        "Rin/rin_run_turn_right.motion",
+        "Rin/rin_shuffle_turn_left.motion",
+        "Rin/rin_shuffle_turn_right.motion",
+        "Rin/rin_stand_kick_punch_01.motion",
+        "Rin/rin_stand_kick_punch_02.motion",
+        "Rin/rin_stand_kick_punch_03.motion",
+        "Rin/rin_stand_kick_punch_04.motion",
+        "Rin/rin_stand_kick_punch_05.motion",
+        "Rin/rin_stand_kick_punch_06.motion",
+        "Rin/rin_turn_180.motion",
+        "Rin/rin_turn_180_clockwise.motion",
+        "Rin/rin_walk.motion",
+        "Rin/rin_walk_kick_01.motion",
+        "Rin/rin_walk_kick_02.motion",
+        "Rin/rin_walk_kick_03.motion",
+        "Rin/rin_walk_kick_04.motion",
+        "Rin/rin_walk_turn_left.motion",
+        "Rin/rin_walk_turn_right.motion",
+        "Pendulum/pendulum.actor",
+        "Pendulum/pendulum.animgraph",
+        "Pendulum/pendulum.emfxrecording",
+        "Pendulum/pendulum.motion",
+        "Pendulum/pendulum.motionset"
+    )) {
+        new {
+            input = "Code/Tests/TestAssets/\(asset)"
+            destination = "Test.Assets/Gems/EMotionFX/Code/Tests/TestAssets/\(asset)"
+        }
+    }
+}
+
+local test_filter = "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+
+tests = new Library {
+    name = "EMotionFX.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        new Glob {
+            include {
+                "Code/Tests/*.{cpp,h}"
+                "Code/Tests/Integration/**/*.{cpp,h}"
+                "Code/Tests/MCore/*.cpp"
+                "Code/Tests/Mocks/*.h"
+            }
+            exclude {
+                "Code/Tests/{ActorBuilder,BlendTreeParameterNode,CommandRemoveMotion,EMotionFXBuilder}Tests.cpp"
+                "Code/Tests/{D6JointLimitConfiguration,EMotionFXBuilderFixture}.{cpp,h}"
+                "Code/Tests/{InitSceneAPIFixture,Matchers,Printers}.h"
+                "Code/Tests/{MetaDataRule,MorphTargetPipeline,MotionData,NonUniformMotionData,UniformMotionData}Tests.cpp"
+                "Code/Tests/{SimulatedObjectModel,SimulatedObjectPipeline}Tests.cpp"
+                "Code/Tests/Integration/{CanAddActor,CanAddSimpleMotionComponent,CanDeleteJackEntity}.cpp"
+                "Code/Tests/MCore/{DualQuaternion,OBB}Tests.cpp"
+                "Code/Tests/Mocks/{AnimGraphTransitionCondition,AtomRenderPlugin,EventHandler,PhysicsSystem,SimulatedJoint}.h"
+            }
+        }
+        glob("Code/Tests/Game/*.{cpp,h}")
+        glob("Code/Tests/TestAssetCode/{MotionEvent,TestActorAssets,TestMotionAssets}.{cpp,h}")
+        "Code/Tests/Prefabs/LeftArmSkeleton.h"
+        "Code/Tests/Bugs/CanDeleteExitNodeAfterItHasBeenActive.cpp"
+        "Code/Source/Integration/System/AnimationModule.cpp"
+    }
+
+    unity {
+        // These tests include production implementations inside their own mock namespaces.
+        excluded_sources {
+            "Code/Tests/AnimGraphParameterCommandsTests.cpp"
+            "Code/Tests/CommandAdjustSimulatedObjectTests.cpp"
+            "Code/Tests/SimulatedObjectSetupTests.cpp"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Platform/\(build.target.platform)"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "AZ/AzTestShared"
+            "Gem/EMotionFX.Static"
+            "Gem/EMotionFX.Tests.Static"
+        }
+    }
+
+    runtime_data = test_assets
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                test_filter
+                "--gtest_output=xml:EMotionFX.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "EMotionFX.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources = (shared_test_sources) {
+        glob("Code/Tests/{ActorBuilder,BlendTreeParameterNode,CommandRemoveMotion,EMotionFXBuilder}Tests.cpp")
+        glob("Code/Tests/{MetaDataRule,MorphTargetPipeline,SimulatedObjectModel,SimulatedObjectPipeline}Tests.cpp")
+        glob("Code/Tests/{EMotionFXBuilderFixture,PhysicsSetupUtils}.{cpp,h}")
+        glob("Code/Tests/{InitSceneAPIFixture,SystemComponentFixture}.h")
+        "Code/Tests/EMotionFXTest.cpp"
+        "Code/Tests/Printers.cpp"
+        new Glob {
+            include {
+                "Code/Tests/Bugs/*.cpp"
+                "Code/Tests/ProvidesUI/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Tests/Bugs/CanDeleteExitNodeAfterItHasBeenActive.cpp"
+                "Code/Tests/ProvidesUI/AnimGraph/ParametersGroupDefaultValues.cpp"
+            }
+        }
+        glob("Code/Tests/Editor/*.cpp")
+        glob("Code/Tests/UI/*.{cpp,h}")
+        glob("Code/Tests/Integration/{CanAddActor,CanAddSimpleMotionComponent,CanDeleteJackEntity}.cpp")
+        glob("Code/Tests/Mocks/{AtomRenderPlugin,PhysicsSystem}.h")
+        glob("Code/Tests/TestAssetCode/TestActorAssets.{cpp,h}")
+        "Code/Source/Integration/System/AnimationModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+            "Code/EMotionFX/Tools"
+            "Code/EMotionFX/Pipeline"
+            editor_platform
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzToolsFramework.Tests"
+            "3rdParty/Qt/Test"
+            "3rdParty/Qt/Concurrent"
+            "Gem/EMotionFX.Editor.Static"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Tests/UI/ModalPopupHandler.h"
+        }
+    }
+
+    runtime_data = test_assets
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                test_filter
+                "--gtest_output=xml:EMotionFX.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "EMotionFX"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

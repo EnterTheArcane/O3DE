@@ -1,0 +1,170 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+local developer_definitions = List("SCRIPTCANVASDEVELOPER", "AZCORE_ENABLE_MEMORY_TRACKING")
+
+library = new Library {
+    name = "ScriptCanvasDeveloper.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/ScriptCanvasDeveloper/ScriptCanvasDeveloperGem.h"
+        "Code/Include/ScriptCanvasDeveloper/ScriptCanvasDeveloperComponent.h"
+        "Code/Source/ScriptCanvasDeveloperComponent.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            ...developer_definitions
+            "IMGUI_ENABLED"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptCanvas.API"
+        }
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ImGui.imguilib"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "ScriptCanvasDeveloper"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Game/Source/ScriptCanvasDeveloperGem.cpp"
+    }
+
+    compile_definitions {
+        private {
+            ...developer_definitions
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/ScriptCanvasDeveloper.Static"
+            "Gem/ImGui"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptCanvas"
+    }
+}
+
+editor = new Library {
+    name = "ScriptCanvasDeveloper.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        new Glob {
+            include {
+                "Code/Editor/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Editor/Include/ScriptCanvasDeveloperEditor/AutomationActions/NodePaletteFullCreation.h"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Editor/Include"
+            "Code/Editor/Source"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SCRIPTCANVASDEVELOPER_EDITOR"
+            ...developer_definitions
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Test"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "Gem/ScriptCanvasDeveloper.Static"
+            "Gem/ScriptCanvas.Editor.Static"
+            "Gem/GraphCanvasWidgets"
+            "Gem/ImGui.Editor"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptCanvas.Editor"
+        "Gem/GraphCanvasWidgets"
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Editor/Source/EditorAutomationTestDialog.h"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptCanvasDeveloper"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

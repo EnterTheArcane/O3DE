@@ -1,0 +1,115 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "AtomFont"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    sources {
+        "Code/Source/AtomFont.cpp"
+        "Code/Source/AtomFontSystemComponent.cpp"
+        "Code/Source/AtomFontSystemComponent.h"
+        "Code/Source/FFont.cpp"
+        "Code/Source/FFontXML_Internal.h"
+        "Code/Source/FFontXML.cpp"
+        "Code/Source/FontRenderer.cpp"
+        "Code/Source/FontTexture.cpp"
+        "Code/Source/GlyphBitmap.cpp"
+        "Code/Source/GlyphCache.cpp"
+        "Code/Source/AtomNullFont.cpp"
+        "Code/Source/Module.cpp"
+        glob("Code/Include/AtomLyIntegration/AtomFont/*.h")
+
+        when (build.target.platform == "Windows") {
+            "Code/Platform/Windows/FFontXML_Windows.cpp"
+            "Code/Platform/Windows/FontTexture_Windows.cpp"
+        } else {
+            "Code/Platform/Common/FFontXML_Common.cpp"
+            "Code/Platform/Common/FontTexture_Common.cpp"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Freetype"
+            "AZ/AzCore"
+            "Legacy/CryCommon"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RPI.Public"
+        }
+        public {
+            "Gem/Atom_AtomBridge.Static"
+        }
+    }
+
+    when (build.target.platform == "Windows") {
+        system_libraries {
+            private {
+                "shell32"
+            }
+        }
+    }
+}
+
+tests = new Library {
+    name = "AtomFont.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Source/Tests/test_Main.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AtomFont.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomFont"
+
+    modules {
+        runtime
+    }
+}

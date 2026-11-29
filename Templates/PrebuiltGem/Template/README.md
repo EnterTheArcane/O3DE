@@ -1,5 +1,15 @@
 # Pre-Built Gem Hook Instructions
 
+## Using the Gem with O3B
+
+The generated `O3B` file selects the same binary locations as the platform CMake files. Supply the binaries for the roles your project enables. For example, a Windows Profile game uses `bin/Windows/Default/release/${Name}.dll`. A monolithic game links `lib/Windows/Monolithic/release/${Name}.lib`. Linux uses `lib${Name}.so` and `lib${Name}.a` in the corresponding Linux directories. Debug selects the `debug` directory.
+
+On Windows and Linux x64 hosts, the tools and builders roles load `${Name}.Tools` and `${Name}.Builders`. The modular test targets `Gem/${Name}.Tests` and `Gem/${Name}.Tools.Tests` run their supplied test modules with AzTestRunner.
+
+To use a different package layout, change the `prebuilt_file` paths in `O3B`. O3B stages each selected file under its original filename. The monolithic archive must supply the `CreateModuleClass_Gem_${Name}` factory that the launcher calls.
+
+## Using the Gem with CMake
+
 The following are instructions on how to reference pre-existing static libraries, shared libraries or executable files into the Pre-Built Gem CMake target
 
 ## How to Hook Pre-Built Binaries into the CMake targets

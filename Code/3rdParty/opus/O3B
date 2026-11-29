@@ -1,0 +1,199 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local sse41_files: Listing<String> = new {
+    "celt/x86/celt_lpc_sse4_1.c"
+    "celt/x86/pitch_sse4_1.c"
+    "silk/x86/NSQ_del_dec_sse4_1.c"
+    "silk/x86/NSQ_sse4_1.c"
+    "silk/x86/VAD_sse4_1.c"
+    "silk/x86/VQ_WMat_EC_sse4_1.c"
+}
+local avx2_files: Listing<String> = new {
+    "celt/x86/pitch_avx.c"
+    "silk/float/x86/inner_product_FLP_avx2.c"
+    "silk/x86/NSQ_del_dec_avx2.c"
+}
+
+library = new Library {
+    name = "opus"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz"
+            sha256 = "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
+            subdirectories {
+                "include"
+                "celt"
+                "dnn"
+                "silk"
+                "src"
+            }
+        }
+        new Move {
+            from = "include/opus_custom.h"
+            to = "private/opus_custom.h"
+        }
+    }
+
+    sources {
+        new Glob {
+            include {
+                "celt/*.c"
+                "src/*.c"
+            }
+            exclude {
+                "celt/mini_kfft.c"
+                "celt/opus_custom_demo.c"
+                "src/opus_compare.c"
+                "src/opus_demo.c"
+                "src/qext_compare.c"
+                "src/repacketizer_demo.c"
+            }
+        }
+        glob("silk/*.c")
+        glob("silk/float/*.c")
+        when (build.target.architecture == Architecture.X64) {
+            "celt/x86/pitch_sse.c"
+            "celt/x86/pitch_sse2.c"
+            "celt/x86/vq_sse2.c"
+            "celt/x86/x86_celt_map.c"
+            "celt/x86/x86cpu.c"
+            "silk/x86/x86_silk_map.c"
+            for (file in sse41_files) {
+                file
+            }
+            for (file in avx2_files) {
+                file
+            }
+        }
+        when (build.target.architecture == Architecture.A64) {
+            "celt/arm/celt_neon_intr.c"
+            "celt/arm/pitch_neon_intr.c"
+            "silk/arm/biquad_alt_neon_intr.c"
+            "silk/arm/LPC_inv_pred_gain_neon_intr.c"
+            "silk/arm/NSQ_del_dec_neon_intr.c"
+            "silk/arm/NSQ_neon.c"
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+            "celt"
+            "dnn"
+            "private"
+            "silk"
+            "silk/float"
+            when (build.target.architecture == Architecture.A64) {
+                "silk/fixed"
+            }
+        }
+    }
+
+    system_header_directory = "opus"
+
+    system_headers {
+        glob("include/*.h")
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "OPUS_BUILD"
+            PACKAGE_VERSION = "1.6.1"
+            "ENABLE_HARDENING"
+            "DISABLE_DEBUG_FLOAT"
+            "HAVE_LRINT"
+            "HAVE_LRINTF"
+            when (build.target.platform == "Windows") {
+                "USE_ALLOCA"
+                "_CRT_SECURE_NO_WARNINGS"
+            } else {
+                "VAR_ARRAYS"
+            }
+            when (build.target.architecture == Architecture.X64) {
+                "OPUS_HAVE_RTCD"
+                "OPUS_X86_MAY_HAVE_SSE"
+                "OPUS_X86_MAY_HAVE_SSE2"
+                "OPUS_X86_MAY_HAVE_SSE4_1"
+                "OPUS_X86_MAY_HAVE_AVX2"
+                "OPUS_X86_PRESUME_SSE"
+                "OPUS_X86_PRESUME_SSE2"
+                when (build.target.platform != "Windows") {
+                    "CPU_INFO_BY_ASM"
+                }
+            }
+            when (build.target.architecture == Architecture.A64) {
+                "OPUS_ARM_MAY_HAVE_NEON"
+                "OPUS_ARM_MAY_HAVE_NEON_INTR"
+                "OPUS_ARM_PRESUME_NEON"
+                "OPUS_ARM_PRESUME_NEON_INTR"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            if (build.target.platform == "Windows") "/std:c11" else "-std=c99"
+        }
+    }
+
+    when (build.target.architecture == Architecture.X64) {
+        source_options {
+            when (build.target.platform != "Windows") {
+                new SourceOptions {
+                    files = sse41_files
+                    compile_options {
+                        "-msse4.1"
+                    }
+                }
+            }
+            new SourceOptions {
+                files = avx2_files
+                compile_options {
+                    when (build.target.platform == "Windows") {
+                        "/arch:AVX2"
+                    } else {
+                        "-mavx2"
+                        "-mfma"
+                    }
+                }
+            }
+        }
+    }
+
+    when (build.target.platform != "Windows") {
+        system_libraries {
+            private {
+                "m"
+            }
+        }
+    }
+
+    unity {
+        excluded_sources {
+            "celt/celt.c"
+            "celt/celt_decoder.c"
+            "celt/celt_encoder.c"
+        }
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "opus"
+        version = "1.6.1"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

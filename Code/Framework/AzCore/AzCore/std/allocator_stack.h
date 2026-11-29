@@ -13,9 +13,15 @@
 #include <AzCore/std/typetraits/aligned_storage.h>
 #include <AzCore/std/typetraits/alignment_of.h>
 
-#define AZ_STACK_ALLOCATOR(_Variable, _Size) ::AZStd::stack_allocator _Variable(alloca(_Size), _Size);
+#if defined(_MSC_VER)
+#   include <malloc.h>
+#   define AZ_ALLOCA(_Size) _alloca(_Size)
+#else
+#   include <alloca.h>
+#   define AZ_ALLOCA(_Size) alloca(_Size)
+#endif
 
-#define AZ_ALLOCA(_Size) alloca(_Size)
+#define AZ_STACK_ALLOCATOR(_Variable, _Size) ::AZStd::stack_allocator _Variable(AZ_ALLOCA(_Size), _Size);
 
 namespace AZStd
 {

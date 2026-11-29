@@ -1,0 +1,180 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local site_packages = if (build.target.platform == "Windows") "python/Lib/site-packages" else "python/lib/python/site-packages"
+
+// Each archive hash comes from the Gem's requirements.txt.
+local function locked_archive(location: String, checksum: String): Archive = new Archive {
+    url = location
+    sha256 = checksum
+    strip_top_directory = !location.endsWith(".whl")
+}
+
+local function package_files(module_path: String, metadata: String): Listing<RuntimeFile> = new {
+    for (path in List(module_path, metadata)) {
+        new {
+            input = path
+            destination = "\(site_packages)/\(path)"
+        }
+    }
+}
+
+local function notice(project: String, release: String, identifier: String, file: String): Attribution = new Attribution {
+    name = project
+    version = release
+    license = identifier
+    source_license_files {
+        file
+    }
+}
+
+cachetools = new ImportedLibrary {
+    name = "cachetools"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/bb/72/8df2e0dc991f1a1d2c6869404e7622e8ee50d80bff357dbb57c3df70305b/cachetools-4.2.1-py3-none-any.whl",
+            "1d9d5f567be80f7c07d765e21b814326d78c61eb0c3a637dffc0e5d1796cb2e2"
+        )
+    }
+
+    runtime_data = package_files("cachetools", "cachetools-4.2.1.dist-info")
+    attribution = notice("cachetools", "4.2.1", "MIT", "cachetools-4.2.1.dist-info/LICENSE")
+}
+
+certifi = new ImportedLibrary {
+    name = "certifi"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/1c/d5/c84e1a17bf61d4df64ca866a1c9a913874b4e9bdc131ec689a0ad013fb36/certifi-2024.7.4-py3-none-any.whl",
+            "c198e21b1289c2ab85ee4e67bb4b4ef3ead0892059901a8d5b622f24a1101e90"
+        )
+    }
+
+    runtime_data = package_files("certifi", "certifi-2024.7.4.dist-info")
+    attribution = notice("certifi", "2024.7.4", "MPL-2.0", "certifi-2024.7.4.dist-info/LICENSE")
+}
+
+click = new ImportedLibrary {
+    name = "click"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/d2/3d/fa76db83bf75c4f8d338c2fd15c8d33fdd7ad23a9b5e57eb6c5de26b430e/click-7.1.2-py2.py3-none-any.whl",
+            "dacca89f4bfadd5de3d7489b7c8a566eee0d3676333fbb50030263894c38c0dc"
+        )
+    }
+
+    runtime_data = package_files("click", "click-7.1.2.dist-info")
+    attribution = notice("click", "7.1.2", "BSD-3-Clause", "click-7.1.2.dist-info/LICENSE.rst")
+}
+
+dynaconf = new ImportedLibrary {
+    name = "dynaconf"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/88/0f/bee11fe921f0d542b5cd64ed4fbc3621148298f573f865a66ee7078c34be/dynaconf-3.1.4-py2.py3-none-any.whl",
+            "e6f383b84150b70fc439c8b2757581a38a58d07962aa14517292dcce1a77e160"
+        )
+        new Patch {
+            file = "dynaconf-importlib-metadata.patch"
+        }
+    }
+
+    runtime_data = package_files("dynaconf", "dynaconf-3.1.4.dist-info")
+    attribution = notice("dynaconf", "3.1.4", "MIT", "dynaconf-3.1.4.dist-info/LICENSE")
+}
+
+hashids = new ImportedLibrary {
+    name = "hashids"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/6e/46/ffdf25b1f6dbb1ce588ccb818e983df9e3d30594679f5a08c865a59cead7/hashids-1.3.1-py2.py3-none-any.whl",
+            "8bddd1acba501bfc9306e7e5a99a1667f4f2cacdc20cbd70bcc5ddfa5147c94c"
+        )
+    }
+
+    runtime_data = package_files("hashids.py", "hashids-1.3.1.dist-info")
+    attribution = notice("hashids", "1.3.1", "MIT", "hashids-1.3.1.dist-info/LICENSE")
+}
+
+python_box = new ImportedLibrary {
+    name = "python-box"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/ae/55/b81be1c1456d93db93905b364d19cac5dde22fb8f442b42d41087c2fe28f/python_box-5.3.0-py3-none-any.whl",
+            "f2a531f9f5bbef078c175fad6abb31e9b59d40d121ea79993197e6bb221c6be6"
+        )
+    }
+
+    runtime_data = package_files("box", "python_box-5.3.0.dist-info")
+    attribution = notice("python-box", "5.3.0", "MIT", "python_box-5.3.0.dist-info/LICENSE")
+}
+
+unipath = new ImportedLibrary {
+    name = "unipath"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/8c/56/de14fb87407047321dad378cb403c6a9adfb7ba394a6f0e9d8839b8b0ef3/Unipath-1.1.tar.gz",
+            "09839adcc72e8a24d4f76d63656f30b5a1f721fc40c9bcd79d8c67bdd8b47dae"
+        )
+    }
+
+    runtime_data = package_files("unipath", "Unipath.egg-info")
+    attribution = notice("unipath", "1.1", "MIT", "README.rst")
+}
+
+wincertstore = new ImportedLibrary {
+    name = "wincertstore"
+    namespace = "3rdParty/DccScriptingInterface"
+
+    compatibility = host_tools
+
+    source {
+        locked_archive(
+            "https://files.pythonhosted.org/packages/df/e1/765f9abdd57610b1c6251e4853edddcac60f929cf6c9029200887dde0f9e/wincertstore-0.2.zip",
+            "780bd1557c9185c15d9f4221ea7f905cb20b93f7151ca8ccaed9714dce4b327a"
+        )
+    }
+
+    runtime_data = package_files("wincertstore.py", "wincertstore.egg-info")
+    attribution = notice("wincertstore", "0.2", "PSF-2.0", "LICENSE")
+}

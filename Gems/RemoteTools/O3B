@@ -1,0 +1,125 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "RemoteTools"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/RemoteToolsModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/RemoteTools.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "RemoteTools.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/RemoteToolsModuleInterface.h"
+        glob("Code/Source/RemoteToolsSystemComponent.{cpp,h}")
+        "Code/Source/AutoGen/RemoteTools.AutoPackets.xml"
+        glob("Code/Source/Utilities/RemoteToolsJoinThread.{cpp,h}")
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzNetworking"
+        }
+    }
+
+    auto_packets {
+        dispatcher = true
+        source_root = "Code"
+        template_directory = "../../Code/Framework/AzNetworking/AzNetworking/AutoGen"
+        inputs {
+            "Code/Source/AutoGen/RemoteTools.AutoPackets.xml"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+}
+
+tests = new Library {
+    name = "RemoteTools.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/RemoteToolsTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCoreTestCommon"
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/RemoteTools.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:RemoteTools.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "RemoteTools"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                LUA_TOOL
+            }
+        }
+    }
+}

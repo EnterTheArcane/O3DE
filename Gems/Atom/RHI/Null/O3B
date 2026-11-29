@@ -1,0 +1,188 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+local platform_include = "Code/Include/Platform/\(build.target.platform)"
+local platform_source = "Code/Source/Platform/\(build.target.platform)"
+
+reflect = new Library {
+    name = "Atom_RHI_Null.Reflect"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/Atom/RHI.Reflect/Null/*.h")
+        glob("Code/Source/RHI.Reflect/*.cpp")
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+            platform_include
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_RHI.Reflect"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_RHI_Null.Private"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/RHI/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_source
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Atom_RHI_Null.Reflect"
+            "Gem/Atom_RHI_Null.Private.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Atom_RHI_Null.Private.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        new Glob {
+            include {
+                "Code/Source/RHI/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/RHI/Module.cpp"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+            platform_include
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Public"
+        }
+    }
+}
+
+builders = new Library {
+    name = "Atom_RHI_Null.Builders"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/RHI.Builders/BuilderModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_RHI.Edit"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Null.Builders.Implementation"
+        }
+    }
+}
+
+builders_implementation = new Library {
+    name = "Atom_RHI_Null.Builders.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = builders.compatibility
+
+    sources {
+        glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_RHI.Edit"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Null.Reflect"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Atom_RHI_Null"
+
+    modules {
+        runtime
+        [builders] {
+            roles {
+                BUILDER
+            }
+        }
+    }
+}

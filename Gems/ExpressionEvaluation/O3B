@@ -1,0 +1,118 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+support = new Library {
+    name = "ExpressionEvaluation.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/ExpressionEvaluation/**/*.h")
+        glob("Code/Source/ExpressionEngine/**/*.{cpp,h}")
+        "Code/Source/ExpressionEvaluationSystemComponent.cpp"
+        "Code/Source/ExpressionEvaluationSystemComponent.h"
+        "Code/Source/ExpressionPrimitivesSerializers.inl"
+        "Code/Source/ElementInformationSerializer.inl"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "ExpressionEvaluation"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ExpressionEvaluationModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/ExpressionEvaluation.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "ExpressionEvaluation.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/ExpressionEvaluation.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ExpressionEvaluation"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

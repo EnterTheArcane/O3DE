@@ -1,0 +1,31 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "v-hacd"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://github.com/kmammou/v-hacd/archive/refs/tags/v4.1.0.tar.gz"
+            sha256 = "9fe895cd10ec995d2171b11bde97aaaa221b418a3aaed0f5d9a068ae057d626b"
+            subdirectories {
+                "include/VHACD.h"
+            }
+        }
+    }
+
+    system_headers {
+        "include/VHACD.h"
+    }
+
+    attribution {
+        name = "V-HACD"
+        version = "4.1.0"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

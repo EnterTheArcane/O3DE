@@ -10,12 +10,12 @@
 
 #include <AzTest/AzTest.h>
 #include <AzCore/UnitTest/TestTypes.h>
-#include <Tools/Components/Editor${SanitizedCppName}Component.h>
+#include <Tools/Components/EditorExampleComponent.h>
 
 namespace ${SanitizedCppName}
 {
     class ${SanitizedCppName}EditorTest
-        : public UnitTest::AllocatorsTestFixture
+        : public UnitTest::LeakDetectionFixture
     {
     };
 
@@ -25,3 +25,5 @@ namespace ${SanitizedCppName}
         EXPECT_NE(&editorComponent, nullptr);
     }
 } // namespace ${SanitizedCppName}
+
+AZ_UNIT_TEST_HOOK(DEFAULT_UNIT_TEST_ENV);

@@ -1,15 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-runtime = new Gem {
+runtime = new Library {
     name = "CertificateManager"
     namespace = "Gem"
-
-    roles {
-        GemRole.CLIENT
-        GemRole.SERVER
-        GemRole.UNIFIED
-    }
 
     sources {
         "Code/Include/CertificateManager/ICertificateManagerGem.h"
@@ -23,23 +17,49 @@ runtime = new Gem {
         }
     }
 
-    implementation {
-        sources {
-            "Code/Include/CertificateManager/DataSource/FileDataSourceBus.h"
-            "Code/Include/CertificateManager/DataSource/IDataSource.h"
-            "Code/Source/DataSource/FileDataSource.cpp"
-            "Code/Source/DataSource/FileDataSource.h"
+    dependencies {
+        private {
+            "Gem/CertificateManager.Implementation"
         }
+    }
+}
 
-        include_directories {
-            private {
-                "Code"
-            }
+runtime_implementation = new Library {
+    name = "CertificateManager.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    sources {
+        "Code/Include/CertificateManager/DataSource/FileDataSourceBus.h"
+        "Code/Include/CertificateManager/DataSource/IDataSource.h"
+        "Code/Source/DataSource/FileDataSource.cpp"
+        "Code/Source/DataSource/FileDataSource.h"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Include"
+            "Code/Source"
         }
+    }
 
-        dependencies {
-            public {
-                "AZ/AzCore"
+    dependencies {
+        public {
+            "AZ/AzCore"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "CertificateManager"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
             }
         }
     }

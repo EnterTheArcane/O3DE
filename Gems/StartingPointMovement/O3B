@@ -1,0 +1,42 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "StartingPointMovement"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    sources {
+        "Code/Source/StartingPointMovementGem.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "StartingPointMovement"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

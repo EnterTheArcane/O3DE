@@ -11,6 +11,10 @@
     "icon_path": "preview.png",
     "copyFiles": [
         {
+            "file": "Gem/Tests/O3B",
+            "isTemplated": true
+        },
+        {
             "file": "Gem/Tests/custom_google_test.cmake",
             "isTemplated": false
         },

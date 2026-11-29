@@ -1,0 +1,70 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "TickBusOrderViewer"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/TickBusOrderViewerModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/TickBusOrderViewer.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "TickBusOrderViewer.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/TickBusOrderViewer/TickBusOrderViewerBus.h"
+        "Code/Source/TickBusOrderViewerSystemComponent.cpp"
+        "Code/Source/TickBusOrderViewerSystemComponent.h"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "TickBusOrderViewer"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+            }
+        }
+    }
+}

@@ -1,0 +1,42 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "AssetBuilderSDK"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("AssetBuilderSDK/*.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+        public {
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "3rdParty/xxhash"
+        }
+    }
+}

@@ -1,0 +1,95 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "png"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    output_name = "png16"
+
+    attribution {
+        name = "libpng"
+        version = "1.6.59"
+        license = "libpng-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz"
+            sha256 = "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5"
+        }
+        new Move {
+            from = "scripts/pnglibconf.h.prebuilt"
+            to = "pnglibconf.h"
+        }
+    }
+
+    sources {
+        "png.c"
+        "pngerror.c"
+        "pngget.c"
+        "pngmem.c"
+        "pngpread.c"
+        "pngread.c"
+        "pngrio.c"
+        "pngrtran.c"
+        "pngrutil.c"
+        "pngset.c"
+        "pngtrans.c"
+        "pngwio.c"
+        "pngwrite.c"
+        "pngwtran.c"
+        "pngwutil.c"
+        when (build.target.architecture == Architecture.X64) {
+            "intel/filter_sse2_intrinsics.c"
+            "intel/intel_init.c"
+        }
+        when (build.target.architecture == Architecture.A64) {
+            "arm/arm_init.c"
+            "arm/filter_neon_intrinsics.c"
+            "arm/palette_neon_intrinsics.c"
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    system_headers {
+        "png.h"
+        "pngconf.h"
+        "pnglibconf.h"
+    }
+
+    compile_definitions {
+        private {
+            PNG_ARM_NEON_OPT = if (build.target.architecture == Architecture.A64) 2 else 0
+            PNG_INTEL_SSE_OPT = if (build.target.architecture == Architecture.X64) 1 else 0
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/zlib"
+        }
+    }
+
+    system_libraries {
+        public {
+            when (List("Linux", "Android").contains(build.target.platform)) {
+                "m"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

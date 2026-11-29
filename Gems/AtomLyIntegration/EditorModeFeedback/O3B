@@ -1,0 +1,98 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+library = new Library {
+    name = "EditorModeFeedback.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Include/EditorModeFeedback/*.h")
+        new Glob {
+            include {
+                "Code/Source/**/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/EditorModeFeedbackModule.*"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/CommonFeaturesAtom.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "EditorModeFeedback.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/EditorModeFeedbackModule.h"
+        "Code/Source/EditorModeFeedbackModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/EditorModeFeedback.Editor.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "EditorModeFeedback"
+
+    modules {
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

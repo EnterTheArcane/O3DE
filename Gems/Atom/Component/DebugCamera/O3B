@@ -1,0 +1,83 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+support = new Library {
+    name = "Atom_Component_DebugCamera.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/Atom/Component/DebugCamera/ArcBallControllerBus.h"
+        "Code/Include/Atom/Component/DebugCamera/ArcBallControllerComponent.h"
+        "Code/Include/Atom/Component/DebugCamera/CameraComponent.h"
+        "Code/Include/Atom/Component/DebugCamera/CameraControllerBus.h"
+        "Code/Include/Atom/Component/DebugCamera/CameraControllerComponent.h"
+        "Code/Include/Atom/Component/DebugCamera/NoClipControllerBus.h"
+        "Code/Include/Atom/Component/DebugCamera/NoClipControllerComponent.h"
+        "Code/Source/ArcBallControllerComponent.cpp"
+        "Code/Source/CameraComponent.cpp"
+        "Code/Source/CameraControllerComponent.cpp"
+        "Code/Source/DebugCameraUtils.cpp"
+        "Code/Source/DebugCameraUtils.h"
+        "Code/Source/NoClipControllerComponent.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_Component_DebugCamera"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Atom_Component_DebugCamera.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Atom_Component_DebugCamera"
+
+    modules {
+        runtime
+    }
+}

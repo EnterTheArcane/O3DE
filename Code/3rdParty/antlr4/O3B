@@ -1,0 +1,74 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local runtime_sources = "runtime/Cpp/runtime/src"
+
+library = new Library {
+    name = "antlr4"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/antlr/antlr4/archive/8e6fd9147b3c9d36b60e2b6656871a55227efb1b.tar.gz"
+            sha256 = "c52fb2a90ae082ab5b5ec6b41f6c0e66f691962e4b4f772580e5da678fe51fed"
+            subdirectories {
+                runtime_sources
+            }
+        }
+    }
+
+    sources {
+        glob("\(runtime_sources)/**/*.cpp")
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    system_include_directories {
+        public {
+            runtime_sources
+        }
+    }
+
+    compile_definitions {
+        public {
+            "ANTLR4CPP_STATIC"
+        }
+    }
+
+    compile_options {
+        private {
+            if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
+        }
+    }
+
+    when (build.target.platform == "Linux") {
+        system_libraries {
+            public {
+                "pthread"
+            }
+        }
+    }
+
+    when (build.target.platform == "Mac") {
+        link_options {
+            public {
+                "-framework"
+                "CoreFoundation"
+            }
+        }
+    }
+
+    attribution {
+        name = "ANTLR4 C++ Runtime"
+        version = "4.13.2"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

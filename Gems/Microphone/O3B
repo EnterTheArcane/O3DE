@@ -1,0 +1,105 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+library = new Library {
+    name = "Microphone.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/MicrophoneSystemComponent.{cpp,h}")
+        glob("Code/Source/SimpleDownsample.{cpp,h}")
+        when (build.target.platform == "Linux") {
+            "Code/Source/Platform/None/MicrophoneSystemComponent_None.cpp"
+        } else {
+            when (build.target.platform == "Windows") {
+                "Code/Source/Platform/Windows/MicrophoneSystemComponent_Windows.cpp"
+            } else {
+                "Code/Source/Platform/Mac/MicrophoneSystemComponent_Mac.mm"
+            }
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/AudioSystem.API"
+            when (build.target.platform != "Linux") {
+                "3rdParty/libsamplerate"
+            }
+        }
+        private {
+            "AZ/AzFramework"
+        }
+    }
+
+    when (build.target.platform != "Linux") {
+        compile_definitions {
+            public {
+                "USE_LIBSAMPLERATE"
+            }
+        }
+    }
+
+    when (build.target.platform == "Windows") {
+        system_libraries {
+            private {
+                "ole32"
+            }
+        }
+    }
+
+    when (build.target.platform == "Mac") {
+        link_options {
+            public {
+                "-framework"
+                "AudioToolbox"
+                "-framework"
+                "CoreAudio"
+            }
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Microphone"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/MicrophoneModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/Microphone.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Microphone"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                TOOL
+            }
+        }
+    }
+}

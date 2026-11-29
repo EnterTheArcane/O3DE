@@ -1,104 +1,13 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
-
-numerical_methods = new Library {
-    name = "PhysX.NumericalMethods"
-    namespace = "Gem"
-    linkage = Linkage.STATIC
-
-    sources {
-        "Code/NumericalMethods/Include/NumericalMethods/Optimization.h"
-        "Code/NumericalMethods/Include/NumericalMethods/Eigenanalysis.h"
-        "Code/NumericalMethods/Include/NumericalMethods/DoublePrecisionMath/Quaternion.h"
-        "Code/NumericalMethods/Source/Optimization/Constants.h"
-        "Code/NumericalMethods/Source/Optimization/LineSearch.cpp"
-        "Code/NumericalMethods/Source/Optimization/LineSearch.h"
-        "Code/NumericalMethods/Source/Optimization/SolverBFGS.cpp"
-        "Code/NumericalMethods/Source/Optimization/SolverBFGS.h"
-        "Code/NumericalMethods/Source/Optimization/Utilities.cpp"
-        "Code/NumericalMethods/Source/Optimization/Utilities.h"
-        "Code/NumericalMethods/Source/Eigenanalysis/Solver3x3.cpp"
-        "Code/NumericalMethods/Source/Eigenanalysis/Solver3x3.h"
-        "Code/NumericalMethods/Source/Eigenanalysis/EigenanalysisUtilities.cpp"
-        "Code/NumericalMethods/Source/Eigenanalysis/Utilities.h"
-        "Code/NumericalMethods/Source/NumericalMethods.cpp"
-        "Code/NumericalMethods/Source/LinearAlgebra.cpp"
-        "Code/NumericalMethods/Source/LinearAlgebra.h"
-        "Code/NumericalMethods/Source/DoublePrecisionMath/Quaternion.cpp"
-    }
-
-    include_directories {
-        private {
-            "Code/NumericalMethods/Source"
-        }
-        public {
-            "Code/NumericalMethods/Include"
-        }
-    }
-
-    dependencies {
-        public {
-            "AZ/AzCore"
-        }
-    }
-}
-
-tests = new Library {
-    name = "PhysX.NumericalMethods.Tests"
-    namespace = "Gem"
-    available = desktop && !build.monolithic
-
-    sources {
-        "Code/NumericalMethods/Tests/Environment.cpp"
-        "Code/NumericalMethods/Tests/Environment.h"
-        "Code/NumericalMethods/Tests/CommonTest.cpp"
-        "Code/NumericalMethods/Tests/OptimizationTest.cpp"
-        "Code/NumericalMethods/Tests/EigenanalysisTest.cpp"
-        "Code/NumericalMethods/Tests/DoublePrecisionMath/QuaternionTest.cpp"
-    }
-
-    include_directories {
-        private {
-            "Code/NumericalMethods"
-            "Code/NumericalMethods/Source"
-        }
-    }
-
-    dependencies {
-        private {
-            "AZ/AzTest"
-            "Gem/PhysX.NumericalMethods"
-            "AZ/AzFramework"
-        }
-    }
-
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:PhysX.NumericalMethods.Tests.main.xml"
-            }
-        }
-    }
-}
-
 mocks = new Library {
     name = "PhysX.Mocks"
     namespace = "Gem"
     linkage = Linkage.INTERFACE
-    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
 
     sources {
-        "Code/Mocks/PhysX/MockPhysicsShape.h"
-        "Code/Mocks/PhysX/MockPhysXHeightfieldProviderComponent.h"
-        "Code/Mocks/PhysX/MockSceneInterface.h"
-        "Code/Mocks/PhysX/MockSimulatedBody.h"
+        glob("Code/Mocks/PhysX/*.h")
     }
 
     include_directories {

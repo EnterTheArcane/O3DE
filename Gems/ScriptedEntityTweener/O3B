@@ -1,0 +1,82 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "ScriptedEntityTweener"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ScriptedEntityTweenerModule.cpp"
+        glob("Code/Source/ScriptedEntityTweenerSystemComponent.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Legacy/CryCommon"
+            "Gem/ScriptedEntityTweener.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "ScriptedEntityTweener.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/ScriptedEntityTweener/*.h")
+        glob("Code/Source/ScriptedEntityTweener{Task,Subtask}.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptedEntityTweener"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

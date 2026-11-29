@@ -1,0 +1,95 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+editor = new Library {
+    name = "PythonCoverage.Editor"
+    namespace = "Gem"
+    output_name = "Gem.PythonCoverage.Editor"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == Platform.WINDOWS
+        }
+    }
+
+    sources {
+        glob("Code/Source/PythonCoverageEditorModule.{cpp,h}")
+    }
+
+    runtime_dependencies {
+        "Gem/EditorPythonBindings.Editor"
+    }
+
+    dependencies {
+        private {
+            "Gem/PythonCoverage.Editor.Implementation"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "PythonCoverage.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == Platform.WINDOWS
+        }
+    }
+
+    sources {
+        glob("Code/Source/PythonCoverageEditorSystemComponent.{cpp,h}")
+    }
+
+    compile_definitions {
+        public {
+            "PYTHON_COVERAGE_EDITOR"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "PythonCoverage"
+
+    modules {
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

@@ -1,0 +1,159 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+}
+
+implementation = new Library {
+    name = "SceneBuilder.Static"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "*.{cpp,h}"
+                "ImportContexts/*.{cpp,h}"
+                "Importers/**/*.{cpp,h,inl}"
+            }
+            exclude {
+                "DllMain.cpp"
+            }
+        }
+        when (build.target.platform == "Linux") {
+            "../SceneCore/Containers/SceneManifest.h"
+            "../SceneCore/Containers/SceneManifest.inl"
+            "../SceneCore/Containers/SceneManifest.cpp"
+            "../SceneCore/Events/AssetImportRequest.cpp"
+            "../SceneCore/Events/AssetImportRequest.h"
+            "../SceneCore/Events/CallProcessorBinder.cpp"
+            "../SceneCore/Events/CallProcessorBinder.h"
+            "../SceneData/GraphData/MeshVertexUVData.h"
+            "../SceneData/GraphData/MeshVertexUVData.cpp"
+            "../SceneData/GraphData/MeshVertexColorData.h"
+            "../SceneData/GraphData/MeshVertexColorData.cpp"
+            "../SceneData/GraphData/BoneData.h"
+            "../SceneData/GraphData/BoneData.cpp"
+            "../SceneData/GraphData/MeshData.h"
+            "../SceneData/GraphData/MeshData.cpp"
+            "../SceneData/GraphData/SkinWeightData.h"
+            "../SceneData/GraphData/SkinWeightData.cpp"
+            "../SceneData/GraphData/MaterialData.h"
+            "../SceneData/GraphData/MaterialData.cpp"
+            "../SceneData/GraphData/AnimationData.h"
+            "../SceneData/GraphData/AnimationData.cpp"
+            "../SceneData/GraphData/BlendShapeData.h"
+            "../SceneData/GraphData/BlendShapeData.cpp"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SCENE_BUILDER_EXPORTS"
+        }
+    }
+
+    include_directories {
+        public {
+            "../.."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+        public {
+            "AZ/AzToolsFramework"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+            "AZ/SDKWrapper"
+        }
+    }
+}
+
+plugin = new Library {
+    name = "SceneBuilder"
+    namespace = "AZ"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        "DllMain.cpp"
+    }
+
+    compile_definitions {
+        private {
+            "SCENE_BUILDER_EXPORTS"
+        }
+    }
+
+    include_directories {
+        public {
+            "../.."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+        public {
+            "AZ/SceneBuilder.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "SceneBuilder.Tests"
+    namespace = "AZ"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        glob("Tests/**/*.cpp")
+    }
+
+    include_directories {
+        private {
+            "Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/SceneBuilder.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/SceneBuilder"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:SceneBuilder.Tests.main.xml"
+            }
+        }
+    }
+}

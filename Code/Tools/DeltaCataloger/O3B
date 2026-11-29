@@ -1,0 +1,93 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+application = new Application {
+    name = "DeltaCataloger"
+    namespace = "AZ"
+
+    compatibility = desktop
+
+    sources {
+        "source/main.cpp"
+
+        when (build.target.platform == "Windows") {
+            "source/DeltaCataloger.rc"
+        }
+    }
+
+    windows_resource_inputs {
+        when (build.target.platform == "Windows") {
+            "source/DeltaCataloger.ico"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+tests = new Library {
+    name = "DeltaCataloger.Tests"
+    namespace = "AZ"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Tests/tests_main.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzTest"
+            "AZ/AzToolsFramework"
+            "AZ/AzToolsFrameworkTestCommon"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}

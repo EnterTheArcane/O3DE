@@ -1,0 +1,99 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "vulkan-utility-libraries"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/KhronosGroup/Vulkan-Utility-Libraries/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz"
+            sha256 = "a5308b62e3bac84cf45c4d7dd5b830aabace4847fdb71f4fd7db3be034c2bebf"
+            subdirectories {
+                "include"
+                "src"
+            }
+        }
+        when (build.target.platform == "Linux") {
+            patch("xrandr.patch")
+        }
+    }
+
+    sources {
+        glob("src/layer/*.cpp")
+        glob("src/vulkan/*.cpp")
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/vulkan-headers"
+        }
+    }
+
+    when (build.target.platform == "Windows") {
+        system_libraries {
+            private {
+                "advapi32"
+            }
+        }
+    }
+
+    compile_definitions {
+        private {
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+            when (build.target.platform == "Windows") {
+                "NOMINMAX"
+            }
+        }
+        public {
+            "VK_ENABLE_BETA_EXTENSIONS"
+            when (build.target.platform == "Windows") {
+                "VK_USE_PLATFORM_WIN32_KHR"
+            }
+            when (build.target.platform == "Linux") {
+                "VK_USE_PLATFORM_XCB_KHR"
+                "VK_USE_PLATFORM_XLIB_KHR"
+                "VK_USE_PLATFORM_WAYLAND_KHR"
+            }
+            when (build.target.traits.apple) {
+                "VK_USE_PLATFORM_METAL_EXT"
+                if (build.target.platform == "Mac") "VK_USE_PLATFORM_MACOS_MVK" else "VK_USE_PLATFORM_IOS_MVK"
+            }
+            when (build.target.platform == "Android") {
+                "VK_USE_PLATFORM_ANDROID_KHR"
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    when (build.target.platform == "Linux") {
+        compile_options {
+            public {
+                "-includevulkan/utility/o3b_xrandr.h"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "vulkan-utility-libraries"
+        version = "1.4.363.0"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

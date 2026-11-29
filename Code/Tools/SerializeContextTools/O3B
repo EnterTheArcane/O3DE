@@ -1,0 +1,115 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+local tool_sources: Listing<FileSelection> = new {
+    "Application.h"
+    "Application.cpp"
+    "Converter.h"
+    "Converter.cpp"
+    "Dumper.h"
+    "Dumper.cpp"
+    "SliceConverterEditorEntityContextComponent.h"
+    "SliceConverter.h"
+    "SliceConverter.cpp"
+    "Runner.h"
+    "Runner.cpp"
+    "Utilities.h"
+    "Utilities.cpp"
+}
+
+local tool_dependencies: Listing<String> = new {
+    "AZ/AzCore"
+    "AZ/AzFramework"
+    "AZ/AzToolsFramework"
+}
+
+application = new Application {
+    name = "SerializeContextTools"
+    namespace = "AZ"
+
+    compatibility = desktop
+
+    sources = (tool_sources) {
+        "main.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private = tool_dependencies
+    }
+}
+
+tests = new Application {
+    name = "SerializeContextTools.Tests"
+    namespace = "AZ"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources = (tool_sources) {
+        "Tests/test_main.cpp"
+    }
+
+    compile_definitions {
+        private {
+            "AZ_TEST_EXECUTABLE"
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private = (tool_dependencies) {
+            "AZ/AzToolsFrameworkTestCommon"
+            "AZ/AzTest"
+        }
+    }
+
+    tests {
+        ["main"] {
+            arguments {
+                "AzRunUnitTests"
+            }
+        }
+    }
+}

@@ -1,0 +1,209 @@
+// {BEGIN_LICENSE}
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+// {END_LICENSE}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local windows = build.target.platform == "Windows"
+local configuration = if (build.configuration == Configuration.DEBUG) "debug" else "release"
+local prefix = if (windows) "" else "lib"
+local module_suffix = if (windows) ".dll" else if (build.target.platform == "Mac") ".dylib" else ".so"
+local archive_suffix = if (windows) ".lib" else ".a"
+local function module_file(product: String): String = "bin/\(build.target.platform)/Default/\(configuration)/\(prefix)\(product)\(module_suffix)"
+
+local public_headers: StringsByVisibility = new {
+    interface {
+        "Code/Include"
+    }
+}
+
+api = new Library {
+    name = "${Name}.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/${Name}/${Name}Interface.h"
+    }
+
+    include_directories = public_headers
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+local host_dependencies: StringsByVisibility = new {
+    interface {
+        "AZ/AzToolsFramework"
+    }
+}
+
+tools_api = new Library {
+    name = "${Name}.Tools.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    include_directories = public_headers
+
+    dependencies = host_dependencies
+}
+
+builders_api = new Library {
+    name = "${Name}.Builders.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    include_directories = public_headers
+
+    dependencies = host_dependencies
+}
+
+runtime = new Library {
+    name = "${Name}"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    prebuilt_file = if (build.monolithic) "lib/\(build.target.platform)/Monolithic/\(configuration)/\(prefix)${Name}\(archive_suffix)" else module_file("${Name}")
+}
+
+tools = new Library {
+    name = "${Name}.Tools"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    prebuilt_file = module_file("${Name}.Tools")
+}
+
+builders = new Library {
+    name = "${Name}.Builders"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    prebuilt_file = module_file("${Name}.Builders")
+}
+
+local function invocation(product: String): TestInvocation = new TestInvocation {
+    runner = "AZ/AzTestRunner"
+    arguments {
+        "AzRunUnitTests"
+        "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+        "--gtest_output=xml:\(product).main.xml"
+    }
+}
+
+tests = new Library {
+    name = "${Name}.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    prebuilt_file = module_file("${Name}.Tests")
+
+    tests {
+        ["main"] = invocation("${Name}.Tests")
+    }
+}
+
+tools_tests = new Library {
+    name = "${Name}.Tools.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    prebuilt_file = module_file("${Name}.Tools.Tests")
+
+    tests {
+        ["main"] = invocation("${Name}.Tools.Tests")
+    }
+}
+
+gem = new Gem {
+    name = "${Name}"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [tools] {
+            roles {
+                TOOL
+            }
+        }
+        [builders] {
+            roles {
+                BUILDER
+            }
+        }
+    }
+}

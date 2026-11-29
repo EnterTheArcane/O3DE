@@ -1,0 +1,108 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+
+shader_management_console = new Application {
+    name = "ShaderManagementConsole"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Source/Data/ShaderVariantStatisticData.{cpp,h}")
+        glob("Code/Source/Document/ShaderManagementConsoleDocument.{cpp,h}")
+        "Code/Source/Document/ShaderManagementConsoleDocumentRequestBus.h"
+        glob("Code/Source/Window/ShaderManagementConsole{TableView,StatisticView,Window}.{cpp,h}")
+        "Code/Source/Window/ShaderManagementConsole.qrc"
+        "Code/Source/main.cpp"
+        glob("Code/Source/ShaderManagementConsoleApplication.{cpp,h}")
+        "Code/Source/ShaderManagementConsoleRequestBus.h"
+        "Scripts/CreateShaderVariantListDocumentFromShader.py"
+        "Scripts/ExpandOptionsFullCombinatorials.py"
+        "Scripts/GenerateShaderVariantListForAllShaders.py"
+        when (build.target.platform == "Windows") {
+            "\(platform_sources)/ShaderManagementConsole.rc"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_sources
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "Code/Source/ShaderManagementConsoleApplication.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "ShaderManagementConsole"
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/AtomToolsFramework.Static"
+            "Gem/AtomShader.Static"
+            when (build.target.platform == "Windows") {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/AtomToolsFramework.Editor"
+        when (build.target.platform == "Windows") {
+            "Gem/QtForPython.Editor"
+        }
+    }
+
+    link_options {
+        private {
+            when (build.target.platform == "Windows") {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    windows_resource_inputs {
+        when (build.target.platform == "Windows") {
+            "\(platform_sources)/ShaderManagementConsole.ico"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Source/Window/ShaderManagementConsoleWindow.h"
+        }
+        resources {
+            "Code/Source/Window/ShaderManagementConsole.qrc"
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = shader_management_console
+    role = TOOL
+}

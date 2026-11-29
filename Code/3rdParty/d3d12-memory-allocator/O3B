@@ -1,0 +1,67 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "d3d12-memory-allocator"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator/archive/refs/tags/v3.3.0.tar.gz"
+            sha256 = "04e3ef68cf2608c14c74a0b0190fb3c5e3cbb62e22fb8282ea62a9411d054133"
+            subdirectories {
+                "include"
+                "src"
+            }
+        }
+    }
+
+    sources {
+        "src/D3D12MemAlloc.cpp"
+        "src/D3D12MemAlloc.natvis"
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "D3D12MA_USING_DIRECTX_HEADERS"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/directx-headers"
+        }
+    }
+
+    system_libraries {
+        private {
+            "d3d12"
+            "dxgi"
+            "dxguid"
+        }
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "D3D12 Memory Allocator"
+        version = "3.3.0"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

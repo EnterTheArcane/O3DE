@@ -10,7 +10,7 @@
 
 #include "${SanitizedCppName}ModuleInterface.h"
 #include <Clients/${SanitizedCppName}SystemComponent.h>
-#include <Components/${SanitizedCppName}Component.h>
+#include <Components/ExampleComponent.h>
 
 namespace ${SanitizedCppName}
 {

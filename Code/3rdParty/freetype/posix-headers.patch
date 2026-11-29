@@ -1,0 +1,13 @@
+diff --git a/include/freetype/config/ftconfig.h b/include/freetype/config/ftconfig.h
+--- a/include/freetype/config/ftconfig.h
++++ b/include/freetype/config/ftconfig.h
+@@ -41,6 +41,9 @@
+ #include FT_CONFIG_OPTIONS_H
+ #include FT_CONFIG_STANDARD_LIBRARY_H
+ 
++#define HAVE_UNISTD_H 1
++#define HAVE_FCNTL_H 1
++
+ #include <freetype/config/integer-types.h>
+ #include <freetype/config/public-macros.h>
+ #include <freetype/config/mac-support.h>

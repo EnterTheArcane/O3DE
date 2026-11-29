@@ -1,0 +1,54 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "poly2tri"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/jhasse/poly2tri/archive/4732e46da88086c6b7b3935a5b4f6f87360062c3.tar.gz"
+            sha256 = "65df56280d51aec49db0234e26e8b96d7c349324c667a156355d30c9bc0969f8"
+            subdirectories {
+                "poly2tri"
+            }
+        }
+    }
+
+    sources {
+        glob("poly2tri/**/*.cc")
+    }
+
+    system_include_directories {
+        public {
+            "poly2tri"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "P2T_STATIC_EXPORTS"
+        }
+        private {
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "poly2tri"
+        version = "4732e46"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

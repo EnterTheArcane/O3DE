@@ -1,0 +1,144 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+
+api = new Library {
+    name = "ScriptAutomation.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/ScriptAutomation/ScriptAutomationBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "ScriptAutomation"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ScriptAutomationModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptAutomation.API"
+        }
+        private {
+            "Gem/ScriptAutomation.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "ScriptAutomation.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/ImageComparison{Config,Settings}.{cpp,h}")
+        glob("Code/Source/ScriptAutomation{ScriptBindings,SystemComponent}.{cpp,h}")
+        "\(platform_sources)/Utils_\(build.target.platform).cpp"
+        when (build.target.platform == "Windows") {
+            "\(platform_sources)/ScriptAutomation_Traits.h"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_sources
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ScriptAutomation.API"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+tests = new Library {
+    name = "ScriptAutomation.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/ScriptAutomation.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptAutomation"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ScriptAutomation.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptAutomation"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

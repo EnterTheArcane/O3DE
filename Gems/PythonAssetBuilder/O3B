@@ -1,0 +1,154 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local exceptions = if (windows) "/EHsc" else "-fexceptions"
+
+implementation = new Library {
+    name = "PythonAssetBuilder.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Include/PythonAssetBuilder/*.h")
+        glob("Code/Source/PythonAssetBuilderSystemComponent.{cpp,h}")
+        glob("Code/Source/PythonBuilder{MessageSink,NotificationHandler,Worker}.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_options {
+        private {
+            exceptions
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+        public {
+            "3rdParty/Python"
+            "Gem/EditorPythonBindings.Static"
+            "AZ/AssetBuilderSDK"
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+editor = new Library {
+    name = "PythonAssetBuilder.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/PythonAssetBuilderModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+        }
+    }
+
+    compile_options {
+        private {
+            exceptions
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/PythonAssetBuilder.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/EditorPythonBindings.Editor"
+    }
+}
+
+tests = new Library {
+    name = "PythonAssetBuilder.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    compile_options {
+        private {
+            when (!windows) {
+                exceptions
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/PythonAssetBuilder.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:PythonAssetBuilder.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "PythonAssetBuilder"
+
+    modules {
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

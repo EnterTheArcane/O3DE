@@ -1,0 +1,65 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+tools = new Library {
+    name = "spirv-tools"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/KhronosGroup/SPIRV-Tools/archive/refs/tags/v2026.4.tar.gz"
+            sha256 = "92df4c377603f086c3d2a1eb2bd9b8f883a73ca890fb939d78a0cecdcc01686c"
+        }
+    }
+
+    spirv_tools_revision = "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
+
+    sources {
+        new Glob {
+            include {
+                "source/*.cpp"
+                "source/{opt,util,val}/*.cpp"
+            }
+            exclude {
+                "source/mimalloc.cpp"
+                "source/pch_source.cpp"
+                "source/opt/pch_source_opt.cpp"
+                "source/util/timer.cpp"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/spirv-headers"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "SPIRV-Tools"
+        version = "2026.4"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

@@ -1,0 +1,188 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "StartingPointInput"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/StartingPointInputGem.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzFramework"
+        }
+        private {
+            "Gem/StartingPointInput.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "StartingPointInput.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/StartingPointInputGem.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzFramework"
+        }
+        private {
+            "Gem/StartingPointInput.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "StartingPointInput.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/StartingPointInput/*.h")
+        "Code/Source/Deprecated/InputNode.h"
+        "Code/Source/Deprecated/InputNode.ScriptCanvasGrammar.xml"
+        "Code/Source/InputConfigurationComponent.h"
+        "Code/Source/InputConfigurationComponent.cpp"
+        "Code/Source/InputEventBindings.h"
+        "Code/Source/InputEventGroup.h"
+        "Code/Source/InputEventMap.h"
+        "Code/Source/InputEventMap.cpp"
+        "Code/Source/InputHandlerNodeable.h"
+        "Code/Source/InputHandlerNodeable.cpp"
+        "Code/Source/InputHandlerNodeable.ScriptCanvasNodeable.xml"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Legacy/CryCommon"
+            "Gem/ScriptCanvas.API"
+            "Gem/ScriptCanvas.Extensions"
+        }
+    }
+
+    script_canvas {
+        inputs {
+            "Code/Source/Deprecated/InputNode.ScriptCanvasGrammar.xml"
+            "Code/Source/InputHandlerNodeable.ScriptCanvasNodeable.xml"
+        }
+        source_root = "Code"
+        template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+    }
+}
+
+tests = new Library {
+    name = "StartingPointInput.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/StartingPointInputTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/StartingPointInput.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:StartingPointInput.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "StartingPointInput"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

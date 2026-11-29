@@ -1,0 +1,218 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+local desktop = List("Windows", "Linux").contains(build.target.platform) &&
+    build.target.architecture == Architecture.X64
+local host_tools = desktop && build.target.platform == build.host.platform && !build.monolithic
+local hair_includes = new Listing {
+    "Code"
+    "External"
+    "External/Code/src"
+}
+
+implementation = new Library {
+    name = "AtomTressFX.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop_compatibility
+
+    sources {
+        "Code/HairModule.h"
+        glob("Code/Assets/*.{cpp,h}")
+        glob("Code/{Components,Rendering}/*.{cpp,h}")
+        new Glob {
+            include {
+                "Code/Passes/*.{cpp,h}"
+                "Assets/Passes/*.pass"
+                "Assets/Shaders/*.{azsl,azsli,shader}"
+                "External/Code/src/{Math,TressFX}/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Passes/HairParentPass.{cpp,h}"
+                "Assets/Passes/AtomTressFX_MainPipeline.pass"
+                "Assets/Passes/HairDepthToLinear.pass"
+                "External/Code/src/Math/Color.h"
+                "External/Code/src/Math/Matrix44.{cpp,h}"
+            }
+        }
+    }
+
+    include_directories {
+        private = hair_includes
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/LmbrCentral"
+            "Gem/Atom_RHI.Public"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/EMotionFXStaticLib"
+            when (host_tools) {
+                "AZ/AzToolsFramework"
+            }
+        }
+    }
+
+    source_options {
+        when (host_tools) {
+            new {
+                files {
+                    "Code/Components/EditorHairComponent.cpp"
+                }
+                compile_definitions {
+                    "ATOMTRESSFX_EDITOR"
+                }
+            }
+        }
+    }
+
+    attribution {
+        name = "AMD TressFX"
+        version = "4.1"
+        license = "MIT"
+        source_url = "https://github.com/GPUOpen-Effects/TressFX"
+        license_files {
+            "External/LICENSE-TressFX.txt"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "AtomTressFX"
+    namespace = "Gem"
+
+    compatibility = desktop_compatibility
+
+    sources {
+        glob("Code/HairModule.{cpp,h}")
+        "Code/HairModuleUnsupported.cpp"
+        "Code/Rendering/HairBuffersSemantics.h"
+        "Code/Rendering/HairSharedBufferInterface.h"
+        "Code/Components/HairBus.h"
+        "Code/Components/HairSystemComponent.h"
+    }
+
+    include_directories {
+        private = hair_includes
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_Utils.Static"
+            "Gem/EMotionFXStaticLib"
+            "Gem/AtomTressFX.Static"
+            when (host_tools) {
+                "AZ/AzToolsFramework"
+            }
+        }
+    }
+
+    source_options {
+        when (host_tools) {
+            new {
+                files {
+                    "Code/HairModule.cpp"
+                }
+                compile_definitions {
+                    "ATOMTRESSFX_EDITOR"
+                }
+            }
+        }
+    }
+}
+
+builders = new Library {
+    name = "AtomTressFX.Builders"
+    namespace = "Gem"
+
+    compatibility = host_tools_compatibility
+
+    sources {
+        glob("Code/Builders/HairBuilderModule.{cpp,h}")
+    }
+
+    include_directories {
+        private = hair_includes
+    }
+
+    dependencies {
+        private {
+            "Gem/AtomTressFX.Builders.Implementation"
+        }
+    }
+}
+
+builders_implementation = new Library {
+    name = "AtomTressFX.Builders.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools_compatibility
+
+    sources {
+        glob("Code/Builders/{HairAssetBuilder,HairBuilderComponent}.{cpp,h}")
+    }
+
+    include_directories {
+        private = hair_includes
+    }
+
+    dependencies {
+        public {
+            "AZ/AssetBuilderSDK"
+            "Gem/AtomTressFX.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomTressFX"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                when (host_tools) {
+                    TOOL
+                }
+            }
+        }
+        [builders] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

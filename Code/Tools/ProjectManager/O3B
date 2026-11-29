@@ -1,0 +1,188 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local windows = build.target.platform == "Windows"
+local pal = "Platform/\(build.target.platform)"
+local platform_suffix = build.target.platform.toLowerCase()
+local dependencies_common = List(
+    "3rdParty/Qt/Core", "3rdParty/Qt/Concurrent", "3rdParty/Qt/Widgets",
+    "3rdParty/Python", "3rdParty/pybind11", "AZ/AzFramework", "AZ/AzToolsFramework"
+)
+
+library = new Library {
+    name = "ProjectManager.Static"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "Source/**/*.{cpp,h}"
+            }
+            exclude {
+                "Source/main.cpp"
+            }
+        }
+        glob("\(pal)/{ProjectBuilderWorker,ProjectExportWorker,ProjectManagerDefs,ProjectUtils}_\(platform_suffix).cpp")
+        "\(pal)/ProjectManager_Traits_Platform.h"
+        "\(pal)/ProjectManager_Traits_\(build.target.platform).h"
+    }
+
+    compile_definitions {
+        private {
+            PY_PACKAGE = "python-3.15.2-rev2-\(platform_suffix)"
+            when (windows) {
+                "HAVE_ROUND"
+            } else {
+                PY_VERSION_MAJOR_MINOR = "3.15"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            if (windows) "/EHsc" else "-fexceptions"
+        }
+    }
+
+    include_directories {
+        private {
+            "Source"
+            pal
+        }
+    }
+
+    dependencies {
+        private {
+            ...dependencies_common
+            "AZ/AzCore"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Python.Runtime"
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            glob("Source/{AddRemoteProjectDialog,AddRemoteTemplateDialog,AdjustableHeaderWidget,CreateAGemScreen}.h")
+            glob("Source/{DownloadController,DownloadRemoteTemplateDialog,DownloadWorker,EditAGemScreen,ExternalLinkDialog}.h")
+            glob("Source/Form{BrowseEdit,ComboBox,FolderBrowseEdit,ImageBrowseEdit,LineEditTags,LineEdit,Options}Widget.h")
+            glob("Source/GemCatalog/Gem{CatalogHeaderWidget,DependenciesDialog,FilterTagWidget,FilterWidget,Inspector}.h")
+            glob("Source/GemCatalog/Gem{ItemDelegate,ListHeaderWidget,ListView,Model,RequirementDelegate}.h")
+            glob("Source/GemCatalog/Gem{RequirementDialog,RequirementFilterProxyModel,RequirementListView,SortFilterProxyModel,UninstallDialog,UpdateDialog}.h")
+            glob("Source/GemRepo/GemRepo{Inspector,ItemDelegate,ListView,Model,ProxyModel,Screen}.h")
+            glob("Source/{GemsSubWidget,LinkWidget,NewProjectSettingsScreen}.h")
+            glob("Source/Project{BuilderController,BuilderWorker,ButtonWidget,ExportController,ExportWorker,ManagerWindow}.h")
+            glob("Source/{ScreenHeaderWidget,ScreenWidget,ScreensCtrl,TagWidget,TemplateButtonWidget,UpdateProjectCtrl}.h")
+        }
+    }
+}
+
+application = new Application {
+    name = "ProjectManager"
+    namespace = "AZ"
+    output_name = "o3de"
+
+    compatibility = host_tools
+
+    sources {
+        "Resources/ProjectManager.qrc"
+        "Resources/ProjectManager.qss"
+        "Source/main.cpp"
+        when (windows) {
+            "Resources/ProjectManager.rc"
+        }
+    }
+
+    include_directories {
+        private {
+            "Source"
+        }
+    }
+
+    dependencies {
+        private {
+            ...dependencies_common
+            "AZ/AzCore"
+            "AZ/AzQtComponents"
+            "AZ/ProjectManager.Static"
+            when (windows) {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    link_options {
+        private {
+            when (windows) {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    qt {
+        resources {
+            "Resources/ProjectManager.qrc"
+        }
+    }
+}
+
+tests = new Application {
+    name = "ProjectManager.Tests"
+    namespace = "AZ"
+
+    compatibility = host_tools
+
+    sources {
+        glob("tests/*.{cpp,h}")
+        "\(pal)/ProjectManager_Test_Traits_Platform.h"
+        "\(pal)/ProjectManager_Test_Traits_\(build.target.platform).h"
+    }
+
+    include_directories {
+        private {
+            "Source"
+            pal
+        }
+    }
+
+    dependencies {
+        private {
+            ...dependencies_common
+            "AZ/AzTest"
+            "AZ/AzFrameworkTestShared"
+            "AZ/AzQtComponents"
+            "AZ/ProjectManager.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            arguments {
+                "--unittest"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ProjectManager.Tests.main.xml"
+            }
+        }
+    }
+}

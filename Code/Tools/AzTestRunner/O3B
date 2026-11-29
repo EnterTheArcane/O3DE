@@ -4,7 +4,16 @@
 application = new Application {
     name = "AzTestRunner"
     namespace = "AZ"
-    available = !build.monolithic && List("Windows", "Linux", "Mac").contains(build.target_platform)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
 
     sources {
         "src/aztestrunner.h"
@@ -34,7 +43,16 @@ application = new Application {
 tests = new Library {
     name = "AzTestRunner.Tests"
     namespace = "AZ"
-    available = !build.monolithic && List("Windows", "Linux", "Mac").contains(build.target_platform)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
 
     sources {
         "test/RunnerTest.cpp"

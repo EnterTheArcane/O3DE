@@ -1,0 +1,70 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+library = new Library {
+    name = "ImguiAtom.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/DebugConsole.cpp"
+        "Code/Source/DebugConsole.h"
+        "Code/Source/ImguiAtomSystemComponent.cpp"
+        "Code/Source/ImguiAtomSystemComponent.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "Gem/ImGui.Static"
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "ImguiAtom"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ImguiAtomModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "Gem/ImguiAtom.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ImguiAtom"
+
+    modules {
+        runtime
+    }
+}

@@ -1,0 +1,168 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+support = new Library {
+    name = "PythonBindingsExample.Static"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("source/Application*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+        }
+    }
+
+    compile_options {
+        private {
+            when (!windows) {
+                "-fexceptions"
+            }
+        }
+        public {
+            when (windows) {
+                "/EHsc"
+            }
+        }
+    }
+}
+
+python_bindings_example = new Application {
+    name = "PythonBindingsExample"
+    namespace = "AZ"
+
+    compatibility = host_tools
+
+    sources {
+        "source/main.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/PythonBindingsExample.Static"
+        }
+    }
+
+    compile_definitions {
+        private {
+            LY_CMAKE_TARGET = "PythonBindingsExample"
+        }
+    }
+}
+
+tests = new Application {
+    name = "PythonBindingsExample.Tests"
+    namespace = "AZ"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "tests/ApplicationTests.cpp"
+        "tests/TestMain.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Widgets"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzTest"
+            "AZ/AzToolsFramework"
+            "AZ/PythonBindingsExample.Static"
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "tests/ApplicationTests.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "PythonBindingsExample"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/PythonBindingsExample"
+    }
+
+    tests {
+        ["main"] {
+            arguments {
+                "--unittest"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:PythonBindingsExample.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = python_bindings_example
+
+    modules {
+        "Gem/EditorPythonBindings.Editor"
+    }
+}

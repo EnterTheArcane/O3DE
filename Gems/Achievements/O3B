@@ -1,41 +1,68 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
 
-runtime = new Gem {
+runtime = new Library {
     name = "Achievements"
     namespace = "Gem"
-    available = desktop
 
-    roles {
-        GemRole.CLIENT
-    }
+    compatibility = desktop
 
     sources {
         "Code/Source/AchievementsModule.cpp"
     }
 
-    implementation {
-        sources {
-            "Code/Include/Achievements/AchievementRequestBus.h"
-            "Code/Include/Achievements/AchievementNotificationBus.h"
-            "Code/Source/AchievementsSystemComponent.cpp"
-            "Code/Source/AchievementsSystemComponent.h"
-            "Code/Source/Platform/Common/Unimplemented/AchievementsSystemComponent_Unimplemented.cpp"
+    dependencies {
+        private {
+            "Gem/Achievements.Implementation"
         }
+    }
+}
 
-        include_directories {
-            public {
-                "Code/Include"
-            }
+runtime_implementation = new Library {
+    name = "Achievements.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/Achievements/AchievementRequestBus.h"
+        "Code/Include/Achievements/AchievementNotificationBus.h"
+        "Code/Source/AchievementsSystemComponent.cpp"
+        "Code/Source/AchievementsSystemComponent.h"
+        "Code/Source/Platform/Common/Unimplemented/AchievementsSystemComponent_Unimplemented.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
         }
+        private {
+            "Code/Source"
+        }
+    }
 
-        dependencies {
-            public {
-                "AZ/AzCore"
-                "AZ/AzFramework"
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Achievements"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
             }
         }
     }

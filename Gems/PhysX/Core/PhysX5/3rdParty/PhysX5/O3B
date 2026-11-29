@@ -1,0 +1,107 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local platform = if (windows) "windows" else "linux"
+local package = "PhysX-5.1.1-rev4-\(platform)"
+local sdk = "PhysX/physx"
+local mode = build.configuration.toLowerCase()
+local components = List("PhysX", "PhysXPvdSDK", "PhysXVehicle", "PhysXCharacterKinematic",
+    "PhysXExtensions", "PhysXCooking", "PhysXCommon", "PhysXFoundation")
+local windows_components = List("LowLevel", "LowLevelAABB", "LowLevelDynamics", "PhysXTask",
+    "SceneQuery", "SimulationController")
+local runtime = if (windows) List("PhysXDevice64.dll", "PhysXGpu_64.dll") else List("libPhysXGpu_64.so")
+local function archive_path(config: String, name: String): String =
+    if (windows) "\(sdk)/bin/static/\(config)/\(name)_static_64.lib"
+    else "\(sdk)/bin/static/\(config)/lib\(name)_static_64.a"
+
+library = new ImportedLibrary {
+    name = "PhysX5"
+    namespace = "3rdParty"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
+            sha256 = if (windows) "79fdc7ae61e3f9beba05b2d5384c90fdf85130b7dc791d306439eda8af5f9336"
+                else "be2dee89394450f3227034c263c10599100decb9d1c24f5d1e5fab1945b2bfce"
+            strip_top_directory = false
+            subdirectories {
+                "PhysX/LICENSE.md"
+                "\(sdk)/include"
+                for (config in List("debug", "profile", "release")) {
+                    for (component in components) {
+                        archive_path(config, component)
+                        when (windows) {
+                            "\(sdk)/bin/static/\(config)/\(component)_static_64.pdb"
+                        }
+                    }
+                    when (windows) {
+                        for (component in windows_components) {
+                            archive_path(config, component)
+                            "\(sdk)/bin/static/\(config)/\(component)_static_64.pdb"
+                        }
+                    }
+                    for (file in runtime) {
+                        "\(sdk)/bin/static/\(config)/\(file)"
+                    }
+                }
+            }
+        }
+    }
+
+    static_archives {
+        for (component in components) {
+            archive_path(mode, component)
+        }
+        when (windows) {
+            for (component in windows_components) {
+                archive_path(mode, component)
+            }
+        }
+    }
+
+    system_include_directories {
+        interface {
+            "\(sdk)/include"
+            "\(sdk)/include/foundation"
+            "\(sdk)/include/geometry"
+        }
+    }
+
+    compile_definitions {
+        interface {
+            "PX_PHYSX_STATIC_LIB"
+            when (build.configuration == Configuration.DEBUG) {
+                "_DEBUG"
+            } else {
+                "NDEBUG"
+            }
+        }
+    }
+
+    runtime_files {
+        for (file in runtime) {
+            "\(sdk)/bin/static/\(mode)/\(file)"
+        }
+    }
+
+    attribution {
+        name = "NVIDIA PhysX"
+        version = "5.1.1"
+        license = "BSD-3-Clause"
+        source_license_files {
+            "PhysX/LICENSE.md"
+        }
+    }
+}

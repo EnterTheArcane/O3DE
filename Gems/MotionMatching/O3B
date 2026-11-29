@@ -1,0 +1,216 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local module_includes: StringsByVisibility = new {
+    private {
+        "Code/Source"
+    }
+    public {
+        "Code/Include"
+    }
+}
+local test_includes: StringsByVisibility = new {
+    private {
+        "Code/Tests"
+        "Code/Source"
+    }
+}
+
+library = new Library {
+    name = "MotionMatching.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/MotionMatching/MotionMatchingBus.h"
+        new Glob {
+            include {
+                "Code/Source/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/MotionMatchingModule.cpp"
+                "Code/Source/MotionMatchingEditor*.{cpp,h}"
+            }
+        }
+    }
+
+    include_directories = module_includes
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/EMotionFXStaticLib"
+            "Gem/ImguiAtom.Static"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "MotionMatching"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/MotionMatchingModule.cpp"
+    }
+
+    include_directories = module_includes
+
+    dependencies {
+        private {
+            "Gem/MotionMatching.Static"
+            "Gem/ImGui.Static"
+            "Gem/ImGui.ImGuiLYUtils"
+        }
+    }
+}
+
+editor_library = new Library {
+    name = "MotionMatching.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/MotionMatchingEditorSystemComponent.{cpp,h}")
+    }
+
+    include_directories = module_includes
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/MotionMatching.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "MotionMatching.Editor"
+    namespace = "Gem"
+    output_name = "Gem.MotionMatching.Editor"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/MotionMatchingEditorModule.cpp"
+    }
+
+    include_directories = module_includes
+
+    dependencies {
+        public {
+            "Gem/MotionMatching.Editor.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "MotionMatching.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/Fixture.h"
+        "Code/Tests/MotionMatchingTest.cpp"
+        glob("Code/Tests/*Tests.cpp")
+    }
+
+    include_directories = test_includes
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/EMotionFX.Tests.Static"
+            "Gem/MotionMatching.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:MotionMatching.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "MotionMatching.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/MotionMatchingEditorTest.cpp"
+    }
+
+    include_directories = test_includes
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/MotionMatching.Editor"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "MotionMatching"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

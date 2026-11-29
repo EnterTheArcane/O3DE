@@ -1,0 +1,70 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local suffix = if (build.configuration == Configuration.RELEASE) "" else build.configuration.toUpperCase()
+local library_directory = "NvCloth/NvCloth/lib"
+
+sdk = new ImportedLibrary {
+    name = "NvCloth"
+    namespace = "3rdParty"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://prod.packages.o3debinaries.org/NvCloth-v1.1.6-4-gd243404-pr58-rev1-\(if (windows) "windows" else "linux").tar.xz"
+            sha256 = if (windows)
+                "8f7b3d151db93fcd511afcbcb3a34884eec47fb511c90c8f2c770ac602150010"
+            else
+                "c2e469c909fb358105ffe854476e87d9c69626aa16bd0ca0bcd941522adadc6d"
+            strip_top_directory = false
+
+            subdirectories {
+                "NvCloth/NvCloth/include"
+                "NvCloth/NvCloth/extensions/include"
+                "NvCloth/PxShared/include"
+                library_directory
+                "NvCloth/NvCloth/license.txt"
+            }
+        }
+    }
+
+    library_file = if (windows)
+        "\(library_directory)/vc141win64-cmake/NvCloth\(suffix)_x64.lib"
+    else
+        "\(library_directory)/linux64-cmake/libNvCloth\(suffix).a"
+
+    system_include_directories {
+        interface {
+            "NvCloth/NvCloth/include"
+            "NvCloth/NvCloth/extensions/include"
+            "NvCloth/PxShared/include"
+        }
+    }
+
+    compile_definitions {
+        interface {
+            NV_CLOTH_IMPORT = raw_tokens("")
+            PX_CALL_CONV = raw_tokens("")
+        }
+    }
+
+    attribution {
+        name = "NVIDIA NvCloth and PxShared"
+        version = "1.1.6-4-gd243404-pr58"
+        license = "LicenseRef-NVIDIA-Source-Code-License-1-Way-Commercial"
+        source_license_files {
+            "NvCloth/NvCloth/license.txt"
+        }
+    }
+}

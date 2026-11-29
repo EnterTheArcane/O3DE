@@ -1,0 +1,94 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+
+lua_ide = new Application {
+    name = "LuaIDE"
+    namespace = "AZ"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Source/**/*.{cpp,h,hxx,ui}")
+        when (windows) {
+            "Source/Editor/LuaEditor.rc"
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+            "Source/Editor"
+            "Source/LUA"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "STANDALONETOOLS_ENABLE_LUA_IDE"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AzNetworking"
+            "AZ/AzQtComponents"
+            when (windows) {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    link_options {
+        private {
+            when (windows) {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    windows_resource_inputs {
+        when (windows) {
+            "Source/Editor/hex_lua.ico"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "."
+        meta_objects {
+            glob("Source/LUA/{BreakpointPanel,ClassReferencePanel,DebugAttachmentButton}.hxx")
+            glob("Source/LUA/LUAEditor{BreakpointWidget,FindDialog,FindResults,FoldingWidget,GoToLineDialog,MainWindow,PlainTextEdit,SettingsDialog,SyntaxHighlighter,View}.hxx")
+            glob("Source/LUA/{StackPanel,TargetContextButton,WatchesPanel}.hxx")
+            glob("Source/LUA/CodeCompletion/LUA{Completer,CompletionModel}.hxx")
+        }
+        user_interfaces {
+            glob("Source/LUA/*.ui")
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = lua_ide
+    role = LUA_TOOL
+}

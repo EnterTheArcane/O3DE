@@ -1,0 +1,77 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+
+headers = new Library {
+    name = "Atom_Bootstrap.Headers"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/Atom/Bootstrap/DefaultWindowBus.h"
+        "Code/Include/Atom/Bootstrap/BootstrapNotificationBus.h"
+        "Code/Include/Atom/Bootstrap/BootstrapRequestBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_Bootstrap"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    sources {
+        "Code/Include/Atom/Bootstrap/DefaultWindowBus.h"
+        "Code/Include/Atom/Bootstrap/BootstrapNotificationBus.h"
+        "Code/Source/BootstrapModule.cpp"
+        "Code/Source/BootstrapSystemComponent.cpp"
+        "Code/Source/BootstrapSystemComponent.h"
+        "\(platform_sources)/BootstrapSystemComponent_Traits_Platform.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_sources
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Legacy/CryCommon"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Atom_Bootstrap"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+    }
+}

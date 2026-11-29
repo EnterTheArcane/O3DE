@@ -1,0 +1,86 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+plugin = new Library {
+    name = "SceneLoggingExample"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/SceneLoggingExampleModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/SceneLoggingExample.Implementation"
+        }
+    }
+}
+
+plugin_implementation = new Library {
+    name = "SceneLoggingExample.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "ReadMe.txt"
+        glob("Code/Behaviors/*.{cpp,h}")
+        glob("Code/Groups/*.{cpp,h}")
+        glob("Code/Processors/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+        }
+        public {
+            "AZ/AzCore"
+            "AZ/SceneCore"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "SceneLoggingExample"
+
+    modules {
+        [plugin] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

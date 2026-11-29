@@ -10,12 +10,12 @@
 
 #include <AzTest/AzTest.h>
 #include <AzCore/UnitTest/TestTypes.h>
-#include <Components/${SanitizedCppName}ComponentController.h>
+#include <Components/ExampleComponentController.h>
 
 namespace ${SanitizedCppName}
 {
     class ${SanitizedCppName}Test
-        : public UnitTest::AllocatorsTestFixture
+        : public UnitTest::LeakDetectionFixture
     {
     };
 
@@ -35,3 +35,5 @@ namespace ${SanitizedCppName}
         EXPECT_TRUE(controller.IsEnabled());
     }
 } // namespace ${SanitizedCppName}
+
+AZ_UNIT_TEST_HOOK(DEFAULT_UNIT_TEST_ENV);

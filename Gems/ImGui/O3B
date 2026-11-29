@@ -1,0 +1,253 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+library = new Library {
+    name = "ImGui.imguilib"
+    namespace = "Gem"
+
+    sources {
+        "External/ImGui/v1.82/imgui/imconfig.h"
+        "External/ImGui/v1.82/imgui/imgui.cpp"
+        "External/ImGui/v1.82/imgui/imgui_demo.cpp"
+        "External/ImGui/v1.82/imgui/imgui.h"
+        "External/ImGui/v1.82/imgui/imgui_draw.cpp"
+        "External/ImGui/v1.82/imgui/imgui_internal.h"
+        "External/ImGui/v1.82/imgui/imgui_tables.cpp"
+        "External/ImGui/v1.82/imgui/imgui_user.h"
+        "External/ImGui/v1.82/imgui/imgui_user.inl"
+        "External/ImGui/v1.82/imgui/imgui_widgets.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+        interface {
+            "External/ImGui/v1.82"
+        }
+    }
+
+    compile_definitions {
+        private {
+            when (build.target.platform == "Windows") {
+                "IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS"
+            }
+        }
+        public {
+            "IMGUI_ENABLED"
+        }
+        interface {
+            when (!build.monolithic) {
+                "IMGUI_API_IMPORT"
+            }
+            "IMGUI_INCLUDE_IMGUI_USER_H"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+    }
+
+    attribution = new Attribution {
+        name = "Dear ImGui"
+        version = "1.82"
+        license = "MIT"
+        source_url = "https://github.com/ocornut/imgui"
+        license_files {
+            "External/ImGui/v1.82/imgui/LICENSE.txt"
+        }
+    }
+}
+
+utilities = new Library {
+    name = "ImGui.ImGuiLYUtils"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/LYImGuiUtils/HistogramContainer.h"
+        "Code/Include/LYImGuiUtils/HistogramGroup.h"
+        "Code/Include/LYImGuiUtils/ImGuiDrawHelpers.h"
+        "Code/Source/LYImGuiUtils/HistogramContainer.cpp"
+        "Code/Source/LYImGuiUtils/HistogramGroup.cpp"
+        "Code/Source/LYImGuiUtils/ImGuiDrawHelpers.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/ImGui.imguilib"
+            "Legacy/CryCommon"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ImGui.imguilib"
+    }
+}
+
+static_library = new Library {
+    name = "ImGui.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/ImGuiBus.h"
+        "Code/Include/ImGuiContextScope.h"
+        "Code/Source/ImGuiColorDefines.h"
+        "Code/Source/ImGuiManager.h"
+        "Code/Source/ImGuiManager.cpp"
+        glob("Code/Source/LYCommonMenu/ImGui*.{h,cpp}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/LmbrCentral"
+        }
+        public {
+            "Gem/ImGui.ImGuiLYUtils"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "ImGui"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ImGuiGem.h"
+        "Code/Source/ImGuiGem.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/ImGui.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+}
+
+editor = new Library {
+    name = "ImGui.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Editor/ImGuiEditorWindowModule.cpp"
+        "Code/Source/ImGuiGem.h"
+        "Code/Source/ImGuiGem.cpp"
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Source/ImGuiGem.cpp"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "IMGUI_GEM_EDITOR"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Editor"
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/ImGui.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+    }
+}
+
+gem = new Gem {
+    name = "ImGui"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

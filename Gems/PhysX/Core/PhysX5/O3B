@@ -1,0 +1,763 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+sdk = new Library {
+    name = "physx_5_dependency"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = supported
+
+    include_directories {
+        interface {
+            "../../../../cmake/Platform/Common/ciso646-include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "3rdParty/PhysX5"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "PhysX5"
+    namespace = "Gem"
+    output_name = "PhysX5.Gem"
+
+    compatibility = supported
+
+    sources {
+        "Source/Module.cpp"
+        "../Code/Source/ComponentDescriptors.cpp"
+        "../Code/Source/ComponentDescriptors.h"
+    }
+
+    unity {
+        excluded_sources {
+            "Source/Module.cpp"
+        }
+    }
+
+    include_directories {
+        private {
+            "Source/Platform/\(build.target.platform)"
+        }
+        public {
+            "../Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "PHYSX_ENABLE_MULTI_THREADING"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/PhysX5.Static"
+            "Gem/LmbrCentral.API"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+}
+
+editor = new Library {
+    name = "PhysX5.Editor"
+    namespace = "Gem"
+    output_name = "PhysX5.Editor.Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Source/Module.cpp"
+    }
+
+    unity {
+        excluded_sources {
+            "Source/Module.cpp"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "PHYSX_ENABLE_MULTI_THREADING"
+        }
+    }
+
+    include_directories {
+        private {
+            "../Code"
+            "../Code/Source"
+            "Source/Platform/\(build.target.platform)"
+        }
+        public {
+            "../Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/PhysX5.Editor.Static"
+        }
+    }
+}
+
+runtime_static = new Library {
+    name = "PhysX5.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = supported
+
+    sources {
+        "../Code/Source/SystemComponent.cpp"
+        "../Code/Source/SystemComponent.h"
+        "../Code/Include/PhysX/SystemComponentBus.h"
+        "../Code/Include/PhysX/ColliderComponentBus.h"
+        "../Code/Include/PhysX/NativeTypeIdentifiers.h"
+        "../Code/Include/PhysX/MeshColliderComponentBus.h"
+        "../Code/Include/PhysX/MeshAsset.h"
+        "../Code/Include/PhysX/HeightFieldAsset.h"
+        "../Code/Include/PhysX/HeightFieldAsset.cpp"
+        "../Code/Include/PhysX/UserDataTypes.h"
+        "../Code/Include/PhysX/UserDataTypes.inl"
+        "../Code/Include/PhysX/Utils.h"
+        "../Code/Include/PhysX/Utils.inl"
+        "../Code/Include/PhysX/MathConversion.h"
+        "../Code/Include/PhysX/ComponentTypeIds.h"
+        "../Code/Include/PhysX/ForceRegionComponentBus.h"
+        "../Code/Include/PhysX/ColliderShapeBus.h"
+        "../Code/Include/PhysX/PhysXLocks.h"
+        "../Code/Include/PhysX/CharacterControllerBus.h"
+        "../Code/Include/PhysX/CharacterGameplayBus.h"
+        "../Code/Include/PhysX/Material/PhysXMaterial.h"
+        "../Code/Include/PhysX/Material/PhysXMaterialConfiguration.h"
+        "../Code/Include/PhysX/ArticulationTypes.h"
+        "../Code/Include/PhysX/ArticulationJointBus.h"
+        "../Code/Include/PhysX/ArticulationSensorBus.h"
+        "../Code/Source/Articulation/ArticulationLinkConfiguration.h"
+        "../Code/Source/Articulation/ArticulationLinkConfiguration.cpp"
+        "../Code/Source/ArticulationLinkComponent.cpp"
+        "../Code/Source/ArticulationLinkComponent.h"
+        "../Code/Source/ArticulationUtils.cpp"
+        "../Code/Source/ArticulationUtils.h"
+        "../Code/Source/RigidBodyComponent.cpp"
+        "../Code/Source/RigidBodyComponent.h"
+        "../Code/Source/BaseColliderComponent.cpp"
+        "../Code/Source/BaseColliderComponent.h"
+        "../Code/Source/MeshColliderComponent.cpp"
+        "../Code/Source/MeshColliderComponent.h"
+        "../Code/Source/BoxColliderComponent.h"
+        "../Code/Source/BoxColliderComponent.cpp"
+        "../Code/Source/HeightfieldCollider.h"
+        "../Code/Source/HeightfieldCollider.cpp"
+        "../Code/Source/HeightfieldColliderComponent.h"
+        "../Code/Source/HeightfieldColliderComponent.cpp"
+        "../Code/Source/SphereColliderComponent.h"
+        "../Code/Source/SphereColliderComponent.cpp"
+        "../Code/Source/CapsuleColliderComponent.h"
+        "../Code/Source/CapsuleColliderComponent.cpp"
+        "../Code/Source/ShapeColliderComponent.cpp"
+        "../Code/Source/ShapeColliderComponent.h"
+        "../Code/Source/ForceRegionComponent.cpp"
+        "../Code/Source/ForceRegionComponent.h"
+        "../Code/Source/StaticRigidBodyComponent.cpp"
+        "../Code/Source/StaticRigidBodyComponent.h"
+        "../Code/Source/BallJointComponent.cpp"
+        "../Code/Source/BallJointComponent.h"
+        "../Code/Source/D6JointComponent.cpp"
+        "../Code/Source/D6JointComponent.h"
+        "../Code/Source/FixedJointComponent.cpp"
+        "../Code/Source/FixedJointComponent.h"
+        "../Code/Source/HingeJointComponent.cpp"
+        "../Code/Source/HingeJointComponent.h"
+        "../Code/Source/JointComponent.cpp"
+        "../Code/Source/JointComponent.h"
+        "../Code/Source/PrismaticJointComponent.cpp"
+        "../Code/Source/PrismaticJointComponent.h"
+        "../Code/Source/Pipeline/MeshAssetHandler.cpp"
+        "../Code/Source/Pipeline/MeshAssetHandler.h"
+        "../Code/Source/Pipeline/HeightFieldAssetHandler.cpp"
+        "../Code/Source/Pipeline/HeightFieldAssetHandler.h"
+        "../Code/Source/Pipeline/StreamWrapper.cpp"
+        "../Code/Source/Pipeline/StreamWrapper.h"
+        "../Code/Source/Utils.h"
+        "../Code/Source/Utils.cpp"
+        "../Code/Source/RigidBody.cpp"
+        "../Code/Source/RigidBody.h"
+        "../Code/Source/RigidBodyStatic.cpp"
+        "../Code/Source/RigidBodyStatic.h"
+        "../Code/Source/Articulation.cpp"
+        "../Code/Source/Articulation.h"
+        "../Code/Source/Collision.cpp"
+        "../Code/Source/Collision.h"
+        "../Code/Source/Shape.h"
+        "../Code/Source/Shape.cpp"
+        "../Code/Source/ForceRegionForces.cpp"
+        "../Code/Source/ForceRegionForces.h"
+        "../Code/Source/ForceRegion.cpp"
+        "../Code/Source/ForceRegion.h"
+        "../Code/Source/NameConstants.cpp"
+        "../Code/Source/NameConstants.h"
+        "../Code/Source/DefaultWorldComponent.cpp"
+        "../Code/Source/DefaultWorldComponent.h"
+        "../Code/Source/WindProvider.cpp"
+        "../Code/Source/WindProvider.h"
+        "../Code/Source/PhysXCharacters/API/CharacterController.cpp"
+        "../Code/Source/PhysXCharacters/API/CharacterController.h"
+        "../Code/Source/PhysXCharacters/API/Ragdoll.cpp"
+        "../Code/Source/PhysXCharacters/API/Ragdoll.h"
+        "../Code/Source/PhysXCharacters/API/RagdollNode.cpp"
+        "../Code/Source/PhysXCharacters/API/RagdollNode.h"
+        "../Code/Source/PhysXCharacters/API/CharacterUtils.cpp"
+        "../Code/Source/PhysXCharacters/API/CharacterUtils.h"
+        "../Code/Source/PhysXCharacters/Components/CharacterControllerComponent.cpp"
+        "../Code/Source/PhysXCharacters/Components/CharacterControllerComponent.h"
+        "../Code/Source/PhysXCharacters/Components/CharacterGameplayComponent.cpp"
+        "../Code/Source/PhysXCharacters/Components/CharacterGameplayComponent.h"
+        "../Code/Source/PhysXCharacters/Components/RagdollComponent.cpp"
+        "../Code/Source/PhysXCharacters/Components/RagdollComponent.h"
+        "../Code/Include/PhysX/Debug/PhysXDebugConfiguration.h"
+        "../Code/Include/PhysX/Debug/PhysXDebugInterface.h"
+        "../Code/Include/PhysX/Configuration/PhysXConfiguration.h"
+        "../Code/Include/PhysX/Joint/PhysXJointRequestsBus.h"
+        "../Code/Include/PhysX/Joint/Configuration/PhysXJointConfiguration.h"
+        "../Code/Source/Common/PhysXSceneQueryHelpers.h"
+        "../Code/Source/Common/PhysXSceneQueryHelpers.cpp"
+        "../Code/Source/Configuration/PhysXConfiguration.cpp"
+        "../Code/Source/Configuration/PhysXSettingsRegistryManager.h"
+        "../Code/Source/Configuration/PhysXSettingsRegistryManager.cpp"
+        "../Code/Source/Debug/PhysXDebug.h"
+        "../Code/Source/Debug/PhysXDebug.cpp"
+        "../Code/Source/Debug/Configuration/PhysXDebugConfiguration.cpp"
+        "../Code/Source/Joint/PhysXJoint.h"
+        "../Code/Source/Joint/PhysXJoint.cpp"
+        "../Code/Source/Joint/PhysXJointUtils.h"
+        "../Code/Source/Joint/PhysXJointUtils.cpp"
+        "../Code/Source/Joint/Configuration/PhysXJointConfiguration.cpp"
+        "../Code/Source/Material/PhysXMaterial.cpp"
+        "../Code/Source/Material/PhysXMaterialConfiguration.cpp"
+        "../Code/Source/Material/PhysXMaterialManager.h"
+        "../Code/Source/Material/PhysXMaterialManager.cpp"
+        "../Code/Source/Scene/PhysXScene.h"
+        "../Code/Source/Scene/PhysXScene.cpp"
+        "../Code/Source/Scene/PhysXSceneInterface.h"
+        "../Code/Source/Scene/PhysXSceneInterface.cpp"
+        "../Code/Source/Scene/PhysXSceneSimulationEventCallback.h"
+        "../Code/Source/Scene/PhysXSceneSimulationEventCallback.cpp"
+        "../Code/Source/Scene/PhysXSceneSimulationFilterCallback.h"
+        "../Code/Source/Scene/PhysXSceneSimulationFilterCallback.cpp"
+        "../Code/Source/System/PhysXAllocator.h"
+        "../Code/Source/System/PhysXAllocator.cpp"
+        "../Code/Source/System/PhysXCookingParams.h"
+        "../Code/Source/System/PhysXCookingParams.cpp"
+        "../Code/Source/System/PhysXCpuDispatcher.cpp"
+        "../Code/Source/System/PhysXCpuDispatcher.h"
+        "../Code/Source/System/PhysXJob.cpp"
+        "../Code/Source/System/PhysXJob.h"
+        "../Code/Source/System/PhysXJointInterface.h"
+        "../Code/Source/System/PhysXJointInterface.cpp"
+        "../Code/Source/System/PhysXSdkCallbacks.h"
+        "../Code/Source/System/PhysXSdkCallbacks.cpp"
+        "../Code/Source/System/PhysXSystem.h"
+        "../Code/Source/System/PhysXSystem.cpp"
+    }
+
+    include_directories {
+        public {
+            "../Code"
+            "../Code/Source"
+            "Source/Platform/\(build.target.platform)"
+            "../Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "PHYSX_ENABLE_MULTI_THREADING"
+            PHYSX_SETREG_GEM_NAME = "PhysX5"
+            when (build.configuration != Configuration.RELEASE) {
+                "AZ_PHYSICS_DEBUG_ENABLED"
+            }
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/physx_5_dependency"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Legacy/CryCommon"
+        }
+        private {
+            "Gem/LmbrCentral.API"
+        }
+    }
+}
+
+editor_static = new Library {
+    name = "PhysX5.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "../Code/Include/PhysX/EditorColliderComponentRequestBus.h"
+        "../Code/Include/PhysX/EditorHeightfieldColliderRequestBus.h"
+        "../Code/Include/PhysX/EditorJointBus.h"
+        "../Code/Source/ComponentDescriptors.cpp"
+        "../Code/Source/ComponentDescriptors.h"
+        "../Code/Source/EditorArticulationLinkComponent.cpp"
+        "../Code/Source/EditorArticulationLinkComponent.h"
+        "../Code/Source/EditorComponentDescriptors.cpp"
+        "../Code/Source/EditorComponentDescriptors.h"
+        "../Code/Source/EditorRigidBodyComponent.cpp"
+        "../Code/Source/EditorRigidBodyComponent.h"
+        "../Code/Source/EditorStaticRigidBodyComponent.cpp"
+        "../Code/Source/EditorStaticRigidBodyComponent.h"
+        "../Code/Source/EditorColliderComponent.cpp"
+        "../Code/Source/EditorColliderComponent.h"
+        "../Code/Source/EditorMeshColliderComponent.cpp"
+        "../Code/Source/EditorMeshColliderComponent.h"
+        "../Code/Source/EditorShapeColliderComponent.cpp"
+        "../Code/Source/EditorShapeColliderComponent.h"
+        "../Code/Source/EditorForceRegionComponent.cpp"
+        "../Code/Source/EditorForceRegionComponent.h"
+        "../Code/Source/EditorBallJointComponent.cpp"
+        "../Code/Source/EditorBallJointComponent.h"
+        "../Code/Source/EditorD6JointComponent.cpp"
+        "../Code/Source/EditorD6JointComponent.h"
+        "../Code/Source/EditorFixedJointComponent.cpp"
+        "../Code/Source/EditorFixedJointComponent.h"
+        "../Code/Source/EditorHingeJointComponent.cpp"
+        "../Code/Source/EditorHingeJointComponent.h"
+        "../Code/Source/EditorPrismaticJointComponent.cpp"
+        "../Code/Source/EditorPrismaticJointComponent.h"
+        "../Code/Source/EditorHeightfieldColliderComponent.cpp"
+        "../Code/Source/EditorHeightfieldColliderComponent.h"
+        "../Code/Source/EditorJointComponent.cpp"
+        "../Code/Source/EditorJointComponent.h"
+        "../Code/Source/EditorPhysXJointInterface.cpp"
+        "../Code/Source/EditorPhysXJointInterface.h"
+        "../Code/Source/EditorJointOptimizer.cpp"
+        "../Code/Source/EditorJointOptimizer.h"
+        "../Code/Source/Pipeline/MeshExporter.cpp"
+        "../Code/Source/Pipeline/MeshExporter.h"
+        "../Code/Source/Pipeline/MeshGroup.cpp"
+        "../Code/Source/Pipeline/MeshGroup.h"
+        "../Code/Source/Pipeline/MeshBehavior.cpp"
+        "../Code/Source/Pipeline/MeshBehavior.h"
+        "../Code/Source/Pipeline/PhysicsPrefabProcessor.cpp"
+        "../Code/Source/Pipeline/PhysicsPrefabProcessor.h"
+        "../Code/Source/Pipeline/PrimitiveShapeFitter/PrimitiveShapeFitter.cpp"
+        "../Code/Source/Pipeline/PrimitiveShapeFitter/PrimitiveShapeFitter.h"
+        "../Code/Source/Pipeline/PrimitiveShapeFitter/AbstractShapeParameterization.cpp"
+        "../Code/Source/Pipeline/PrimitiveShapeFitter/AbstractShapeParameterization.h"
+        "../Code/Source/Pipeline/PrimitiveShapeFitter/Utils.cpp"
+        "../Code/Source/Pipeline/PrimitiveShapeFitter/Utils.h"
+        "../Code/Source/PhysXCharacters/Components/EditorCharacterControllerComponent.cpp"
+        "../Code/Source/PhysXCharacters/Components/EditorCharacterControllerComponent.h"
+        "../Code/Source/PhysXCharacters/Components/EditorCharacterGameplayComponent.cpp"
+        "../Code/Source/PhysXCharacters/Components/EditorCharacterGameplayComponent.h"
+        "../Code/Editor/ConfigurationWidget.h"
+        "../Code/Editor/ConfigurationWidget.cpp"
+        "../Code/Editor/EditorWindow.h"
+        "../Code/Editor/EditorWindow.cpp"
+        "../Code/Editor/EditorWindow.ui"
+        "../Code/Editor/SettingsWidget.h"
+        "../Code/Editor/SettingsWidget.cpp"
+        "../Code/Editor/CollisionLayersWidget.h"
+        "../Code/Editor/CollisionLayersWidget.cpp"
+        "../Code/Editor/CollisionLayerWidget.h"
+        "../Code/Editor/CollisionLayerWidget.cpp"
+        "../Code/Editor/CollisionGroupWidget.h"
+        "../Code/Editor/CollisionGroupWidget.cpp"
+        "../Code/Editor/CollisionGroupsWidget.h"
+        "../Code/Editor/CollisionGroupsWidget.cpp"
+        "../Code/Editor/CollisionFilteringWidget.h"
+        "../Code/Editor/CollisionFilteringWidget.cpp"
+        "../Code/Editor/PropertyTypes.h"
+        "../Code/Editor/PropertyTypes.cpp"
+        "../Code/Editor/PvdWidget.h"
+        "../Code/Editor/PvdWidget.cpp"
+        "../Code/Editor/DocumentationLinkWidget.h"
+        "../Code/Editor/DocumentationLinkWidget.cpp"
+        "../Code/Editor/InertiaPropertyHandler.h"
+        "../Code/Editor/InertiaPropertyHandler.cpp"
+        "../Code/Editor/ColliderComponentMode.h"
+        "../Code/Editor/ColliderComponentMode.cpp"
+        "../Code/Editor/ColliderOffsetMode.h"
+        "../Code/Editor/ColliderOffsetMode.cpp"
+        "../Code/Editor/ColliderBoxMode.h"
+        "../Code/Editor/ColliderBoxMode.cpp"
+        "../Code/Editor/ColliderRotationMode.h"
+        "../Code/Editor/ColliderRotationMode.cpp"
+        "../Code/Editor/ColliderSphereMode.h"
+        "../Code/Editor/ColliderSphereMode.cpp"
+        "../Code/Editor/ColliderCapsuleMode.h"
+        "../Code/Editor/ColliderCapsuleMode.cpp"
+        "../Code/Editor/ColliderCylinderMode.h"
+        "../Code/Editor/ColliderCylinderMode.cpp"
+        "../Code/Editor/ColliderAssetScaleMode.h"
+        "../Code/Editor/ColliderAssetScaleMode.cpp"
+        "../Code/Editor/DebugDraw.cpp"
+        "../Code/Editor/DebugDraw.h"
+        "../Code/Editor/PolygonPrismMeshUtils.cpp"
+        "../Code/Editor/PolygonPrismMeshUtils.h"
+        "../Code/Editor/EditorJointCommon.h"
+        "../Code/Editor/EditorJointConfiguration.cpp"
+        "../Code/Editor/EditorJointConfiguration.h"
+        "../Code/Editor/EditorViewportEntityPicker.cpp"
+        "../Code/Editor/EditorViewportEntityPicker.h"
+        "../Code/Editor/KinematicDescriptionDialog.h"
+        "../Code/Editor/KinematicDescriptionDialog.cpp"
+        "../Code/Editor/KinematicDescriptionDialog.ui"
+        "../Code/Editor/Source/Components/EditorSystemComponent.h"
+        "../Code/Editor/Source/Components/EditorSystemComponent.cpp"
+        "../Code/Editor/Source/Components/EditorCameraCollision.cpp"
+        "../Code/Editor/Source/Components/EditorCameraCollision.h"
+        "../Code/Editor/Source/Components/Conversion/CollidersPrefabConversion.cpp"
+        "../Code/Editor/Source/Components/Conversion/PrefabConversionUtils.h"
+        "../Code/Editor/Source/Components/Conversion/PrefabConversionUtils.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsComponentMode.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsComponentMode.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsComponentModeBus.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsComponentModeCommon.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsComponentModeCommon.cpp"
+        "../Code/Editor/Source/ComponentModes/PhysXSubComponentModeBase.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeAngleCone.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeAngleCone.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeAnglePair.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeAnglePair.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeLinearFloat.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeLinearFloat.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeRotation.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeRotation.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeSnap.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeSnap.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeSnapPosition.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeSnapPosition.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeSnapRotation.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeSnapRotation.cpp"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeTranslate.h"
+        "../Code/Editor/Source/ComponentModes/Joints/JointsSubComponentModeTranslate.cpp"
+        "../Code/Editor/Source/Configuration/PhysXEditorSettingsRegistryManager.h"
+        "../Code/Editor/Source/Configuration/PhysXEditorSettingsRegistryManager.cpp"
+        "../Code/Editor/Source/Material/PhysXEditorMaterialAsset.cpp"
+        "../Code/Editor/Source/Material/PhysXEditorMaterialAsset.h"
+        "../Code/Editor/Source/Material/PhysXEditorMaterialAssetBuilder.cpp"
+        "../Code/Editor/Source/Material/PhysXEditorMaterialAssetBuilder.h"
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "../Code"
+        meta_objects {
+            "../Code/Editor/ConfigurationWidget.h"
+            "../Code/Editor/EditorWindow.h"
+            "../Code/Editor/SettingsWidget.h"
+            "../Code/Editor/CollisionLayersWidget.h"
+            "../Code/Editor/CollisionLayerWidget.h"
+            "../Code/Editor/CollisionGroupWidget.h"
+            "../Code/Editor/CollisionGroupsWidget.h"
+            "../Code/Editor/CollisionFilteringWidget.h"
+            "../Code/Editor/PvdWidget.h"
+            "../Code/Editor/InertiaPropertyHandler.h"
+            "../Code/Editor/KinematicDescriptionDialog.h"
+        }
+        user_interfaces {
+            "../Code/Editor/EditorWindow.ui"
+            "../Code/Editor/KinematicDescriptionDialog.ui"
+        }
+    }
+
+    include_directories {
+        private {
+            "../Code"
+            "../Code/Source"
+            "Source/Platform/\(build.target.platform)"
+        }
+        public {
+            "../Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "PHYSX_EDITOR"
+            "ENABLE_NON_COMPILED_CGF"
+        }
+    }
+
+    compile_options {
+        public {
+            when (build.target.platform == "Linux") {
+                "-fexceptions"
+            }
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/physx_5_dependency"
+            "3rdParty/poly2tri"
+            "3rdParty/v-hacd"
+            "Legacy/Editor.Headers"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "AZ/SceneCore"
+            "AZ/SceneData"
+            "Legacy/CryCommon"
+            "Gem/LmbrCentral.Editor"
+            "Gem/PhysX.NumericalMethods"
+            "Gem/PhysX5.Static"
+            "Gem/CommonFeaturesAtom.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/SceneCore"
+    }
+}
+
+tests = new Library {
+    name = "PhysX5.Tests"
+    namespace = "Gem"
+    output_name = "PhysX5.Tests.Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "../Code/Source/ComponentDescriptors.cpp"
+        "../Code/Source/ComponentDescriptors.h"
+        "../Code/Tests/PhysXComponentBusTests.cpp"
+        "../Code/Tests/PhysXGenericTestFixture.h"
+        "../Code/Tests/PhysXGenericTestFixture.cpp"
+        "../Code/Tests/PhysXTestCommon.h"
+        "../Code/Tests/PhysXTestCommon.inl"
+        "../Code/Tests/PhysXTestCommon.cpp"
+        "../Code/Tests/PhysXTestEnvironment.h"
+        "../Code/Tests/PhysXTestEnvironment.cpp"
+        "../Code/Tests/PhysXGenericTest.cpp"
+        "../Code/Tests/PhysXMaterialTest.cpp"
+        "../Code/Tests/PhysXSpecificTest.cpp"
+        "../Code/Tests/PhysXForceRegionTest.cpp"
+        "../Code/Tests/PhysXCollisionFilteringTest.cpp"
+        "../Code/Tests/PhysXJointsTest.cpp"
+        "../Code/Tests/PhysXSceneTests.cpp"
+        "../Code/Tests/PhysXSceneQueryTests.cpp"
+        "../Code/Tests/PhysXSystemTests.cpp"
+        "../Code/Tests/PhysXTestFixtures.h"
+        "../Code/Tests/PhysXTestFixtures.cpp"
+        "../Code/Tests/PhysXTestUtil.h"
+        "../Code/Tests/PhysXTestUtil.cpp"
+        "../Code/Tests/PhysXMultithreadingTest.cpp"
+        "../Code/Tests/PhysXScriptTest.cpp"
+        "../Code/Tests/CharacterControllerTests.cpp"
+        "../Code/Tests/CharacterGameplayControllerTests.cpp"
+        "../Code/Tests/RagdollConfiguration.h"
+        "../Code/Tests/RagdollTestData.h"
+        "../Code/Tests/RagdollTests.cpp"
+        "../Code/Tests/Benchmarks/PhysXBenchmarksUtilities.cpp"
+        "../Code/Tests/Benchmarks/PhysXBenchmarksUtilities.h"
+        "../Code/Tests/Benchmarks/PhysXBenchmarksCommon.h"
+        "../Code/Tests/Benchmarks/PhysXBenchmarksCommon.cpp"
+        "../Code/Tests/Benchmarks/PhysXBenchmarkWashingMachine.h"
+        "../Code/Tests/Benchmarks/PhysXBenchmarkWashingMachine.cpp"
+        "../Code/Tests/Benchmarks/PhysXCharactersBenchmarks.cpp"
+        "../Code/Tests/Benchmarks/PhysXCharactersRagdollBenchmarks.cpp"
+        "../Code/Tests/Benchmarks/PhysXGenericBenchmarks.cpp"
+        "../Code/Tests/Benchmarks/PhysXSceneQueryBenchmarks.cpp"
+        "../Code/Tests/Benchmarks/PhysXRigidBodyBenchmarks.cpp"
+        "../Code/Tests/Benchmarks/PhysXJointBenchmarks.cpp"
+    }
+
+    include_directories {
+        private {
+            "../Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTestShared"
+            "AZ/AzTest"
+            "Gem/PhysX5.Static"
+            "Gem/LmbrCentral"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:PhysX5.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "PhysX5.Editor.Tests"
+    namespace = "Gem"
+    output_name = "PhysX5.Editor.Tests.Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        "Source/Module.cpp"
+        "../Code/Tests/PhysXTestCommon.cpp"
+        "../Code/Tests/PhysXTestCommon.h"
+        "../Code/Tests/ColliderScalingTests.cpp"
+        "../Code/Tests/DebugDrawTests.cpp"
+        "../Code/Tests/EditorTestUtilities.cpp"
+        "../Code/Tests/EditorTestUtilities.h"
+        "../Code/Tests/PhysXEditorTest.cpp"
+        "../Code/Tests/PolygonPrismMeshUtilsTest.cpp"
+        "../Code/Tests/PhysXColliderComponentModeTests.cpp"
+        "../Code/Tests/PhysXMeshColliderComponentModeTests.cpp"
+        "../Code/Tests/PhysXMeshTestData.h"
+        "../Code/Tests/EditorColliderComponentTests.cpp"
+        "../Code/Tests/EditorMeshColliderComponentTests.cpp"
+        "../Code/Tests/EditorShapeColliderComponentTests.cpp"
+        "../Code/Tests/EditorHeightfieldColliderComponentTests.cpp"
+        "../Code/Tests/TestColliderComponent.h"
+        "../Code/Tests/TestMeshColliderComponent.h"
+        "../Code/Tests/SystemComponentTest.cpp"
+        "../Code/Tests/RigidBodyComponentTests.cpp"
+        "../Code/Tests/StaticRigidBodyComponentTests.cpp"
+        "../Code/Tests/PrimitiveShapeFitterTests.cpp"
+        "../Code/Tests/PrimitiveShapeFitterTestData.cpp"
+        "../Code/Tests/ShapeGeometryTests.cpp"
+        "../Code/Tests/EditorCharacterControllerTests.cpp"
+        "../Code/Tests/EditorGameplayControllerTests.cpp"
+        "../Code/Tests/EditorCameraCollisionTests.cpp"
+    }
+
+    source_options {
+        new {
+            files {
+                "Source/Module.cpp"
+            }
+            compile_definitions {
+                O3DE_GEM_NAME = raw_tokens("PhysX5")
+                O3DE_GEM_VERSION = raw_tokens("2.0.0")
+            }
+            unity {
+                enabled = false
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "../Code/Tests"
+            "../Code/Source"
+            "../Code"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Test"
+            "AZ/AzTestShared"
+            "AZ/AzTest"
+            "AZ/AzToolsFrameworkTestCommon"
+            "AZ/AzManipulatorTestFramework.Static"
+            "Gem/PhysX5.Static"
+            "Gem/PhysX.Mocks"
+            "Gem/PhysX5.Editor.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:PhysX5.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "PhysX5"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

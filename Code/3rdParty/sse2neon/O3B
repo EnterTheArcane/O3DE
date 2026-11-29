@@ -1,0 +1,28 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+headers = new Library {
+    name = "sse2neon"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://github.com/DLTcollab/sse2neon/archive/refs/tags/v1.9.1.tar.gz"
+            sha256 = "6b70e7cb8c5ce4641002b85deaafe97efdf9ade9b49884edeaf678b35f0e132f"
+        }
+    }
+
+    system_headers {
+        "sse2neon.h"
+    }
+
+    attribution {
+        name = "sse2neon"
+        version = "1.9.1"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

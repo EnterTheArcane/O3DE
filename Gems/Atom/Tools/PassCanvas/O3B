@@ -1,0 +1,102 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+
+pass_canvas = new Application {
+    name = "PassCanvas"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/main.cpp"
+        glob("Code/Source/PassCanvas*.{cpp,h}")
+        glob("Code/Source/Document/*.{cpp,h}")
+        glob("Code/Source/Window/*.{cpp,h,qrc}")
+        when (windows) {
+            "\(platform_sources)/PassCanvas.rc"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_sources
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/AtomToolsFramework.Static"
+            when (windows) {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/AtomToolsFramework.Editor"
+        when (windows) {
+            "Gem/QtForPython.Editor"
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "Code/Source/PassCanvasApplication.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "PassCanvas"
+            }
+        }
+    }
+
+    link_options {
+        private {
+            when (windows) {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    windows_resource_inputs {
+        when (windows) {
+            "\(platform_sources)/PassCanvas.ico"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Source/Window/PassCanvasMainWindow.h"
+        }
+        resources {
+            "Code/Source/Window/PassCanvas.qrc"
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = pass_canvas
+    role = TOOL
+}

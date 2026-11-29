@@ -1,0 +1,452 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local mac = build.target.platform == "Mac"
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+local public_sources = new Listing {
+    "Code/Source/ACES/AcesDisplayMapperFeatureProcessor.cpp"
+    "Code/Source/CoreLights/PhotometricValue.cpp"
+    "Code/Source/DisplayMapper/DisplayMapperConfigurationDescriptor.cpp"
+    "Code/Source/LightingChannel/LightingChannelConfiguration.cpp"
+    "Code/Source/MorphTargets/MorphTargetInputBuffers.cpp"
+    "Code/Source/Material/ConvertEmissiveUnitFunctor.cpp"
+    "Code/Source/RayTracing/RayTracingPass.cpp"
+    "Code/Source/SkinnedMesh/SkinnedMeshInputBuffers.cpp"
+    "Code/Source/SkinnedMesh/SkinnedMeshInstance.cpp"
+    "Code/Source/SkyBox/SkyBoxFogSettings.cpp"
+    "Code/Source/SplashScreen/SplashScreenSettings.cpp"
+    "Code/Source/Utils/FrameCaptureBus.cpp"
+    "Code/Source/Utils/GpuBufferHandler.cpp"
+    "Code/Source/Utils/LightingPreset.cpp"
+    "Code/Source/Utils/ModelPreset.cpp"
+}
+
+local module_sources = new Listing {
+    "Code/Source/CommonModule.cpp"
+    new Glob {
+        include {
+            "Assets/**/*.{azsli,lua,materialtype,azsl,shader,pass}"
+        }
+        exclude {
+            "Assets/Materials/ReflectionProbe/ReflectionProbeVisualization_Defines.azsli"
+            "Assets/Materials/Types/StandardMultilayerPBR_Defines.azsli"
+            "Assets/Materials/Types/Unlit*"
+            "Assets/Passes/MotionBlurParent.pass"
+            "Assets/ShaderLib/Atom/Features/Decals/DecalStructures.azsli"
+            "Assets/ShaderLib/Atom/Features/MeshInfo/MeshInfoBufferUtil.azsli"
+            "Assets/ShaderLib/Atom/Features/PBR/Lighting/LightingData.azsli"
+            "Assets/ShaderLib/Atom/Features/PBR/Lights/IblForward.azsli"
+            "Assets/ShaderLib/Atom/Features/PBR/Lights/LightStructures.azsli"
+            "Assets/ShaderLib/Atom/Features/PBR/Lights/LightUtilTemplate.azsli"
+            "Assets/ShaderLib/Atom/Features/Pipeline/Deferred/*"
+            "Assets/ShaderLib/Atom/Features/Pipeline/Forward/ForwardPass*Lighting.azsli"
+            "Assets/ShaderLib/Atom/Features/StreamTangentBitmask.azsli"
+            "Assets/ShaderResourceGroups/*SrgIncludesAll.azsli"
+            "Assets/ShaderResourceGroups/FallbackPBRMaterial/SceneSrg.azsli"
+            "Assets/ShaderResourceGroups/MeshInfo/SceneSrg.azsli"
+            "Assets/Shaders/DeferredPassSrg.*"
+            "Assets/Shaders/GradientGlobalIllumination/GradientGlobalIlluminationCubemap.*"
+            "Assets/Shaders/Materials/MaterialInputs/VertexColorInput.azsli"
+            "Assets/Shaders/Materials/Silhouette/SilhouetteGather_MaterialSrg.azsli"
+            "Assets/Shaders/Materials/StandardMultilayerPBR/StandardMultilayerPBR_MaterialInputs.azsli"
+            "Assets/Shaders/Unlit/*"
+        }
+    }
+    "Assets/ShaderLib/Atom/Features/Pipeline/Forward/Readme.md"
+    "Editor/Scripts/ColorGrading/__init__.py"
+    "Editor/Scripts/ColorGrading/initialize.py"
+    "Editor/Scripts/ColorGrading/azasset_converter_utils.py"
+    "Editor/Scripts/ColorGrading/from_3dl_to_azasset.py"
+    "Editor/Scripts/ColorGrading/tiff_to_3dl_azasset.py"
+    "Editor/Scripts/ColorGrading/activate_lut_asset.py"
+}
+
+implementation = new Library {
+    name = "Atom_Feature_Common.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        new Glob {
+            include {
+                "Code/Source/**/*.{h,cpp}"
+            }
+            exclude {
+                for (file in public_sources) {
+                    file
+                }
+                "Code/Source/Platform/**"
+                "Code/Source/Builders/**"
+                "Code/Source/CommonModule.cpp"
+                "Code/Source/CommonSystemComponent.h"
+                "Code/Source/EditorCommonSystemComponent.*"
+                "Code/Source/Utils/Editor*.cpp"
+                "Code/Source/Material/*SourceData.*"
+                "Code/Source/Material/MaterialConverterSystemComponent.*"
+                "Code/Source/PostProcessing/ExposureControlRenderProxy.cpp"
+            }
+        }
+        "\(platform_sources)/Atom_Feature_Traits_Platform.h"
+        "\(platform_sources)/Atom_Feature_Traits_\(build.target.platform).h"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+            platform_sources
+            "Code/3rdParty/ACES"
+            "Assets/ShaderLib"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "IMGUI_DISABLE_OBSOLETE_FUNCTIONS"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Utils.Static"
+            "Gem/ImGui.imguilib"
+            "3rdParty/TIFF"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ImGui.imguilib"
+    }
+}
+
+public = new Library {
+    name = "Atom_Feature_Common.Public"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/3rdParty/ACES/ACES/Aces.cpp"
+        "Code/3rdParty/ACES/ACES/Aces.h"
+        new Glob {
+            include {
+                "Code/Include/Atom/Feature/**/*.{h,inl}"
+            }
+            exclude {
+                "Code/Include/Atom/Feature/Utils/Editor*.{h,inl}"
+                "Code/Include/Atom/Feature/Debug/RayTracingDebugSettingsInterface.h"
+                "Code/Include/Atom/Feature/Utils/IndexableList.h"
+            }
+        }
+        for (file in public_sources) {
+            file
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_sources
+        }
+        public {
+            "Code/Include"
+            "Code/3rdParty/ACES"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "ATOM_FEATURE_COMMON_EXPORTS"
+            "IMGUI_DISABLE_OBSOLETE_FUNCTIONS"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_Feature_Common.Static"
+        }
+        public {
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Utils.Static"
+        }
+    }
+
+    attribution {
+        name = "ACES"
+        license = "LicenseRef-ACES"
+        license_files {
+            "Code/3rdParty/ACES/LICENSE.txt"
+        }
+        source_url = "https://developer.nvidia.com/high-dynamic-range-display-development"
+    }
+}
+
+runtime = new Library {
+    name = "Atom_Feature_Common"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    include_directories {
+        private {
+            platform_sources
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Atom_Feature_Common.Public"
+        }
+        private {
+            "Gem/Atom_Feature_Common.Static"
+        }
+    }
+
+    runtime_dependencies {
+        when (mac) {
+            "Gem/Atom_RHI_Metal.Private"
+        } else {
+            "Gem/Atom_RHI_Vulkan.Private"
+        }
+        when (build.target.platform == "Windows") {
+            "Gem/Atom_RHI_DX12.Private"
+            "Gem/Atom_RHI_Null.Private"
+        }
+    }
+}
+
+headless = new Library {
+    name = "Atom_Feature_Common.Headless"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    include_directories {
+        private {
+            platform_sources
+        }
+    }
+
+    compile_definitions {
+        private {
+            O3DE_HEADLESS_SERVER = 1
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_Feature_Common.Static"
+        }
+        public {
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+}
+
+editor = new Library {
+    name = "Atom_Feature_Common.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Include/Atom/Feature/RenderCommon.h"
+        "Code/Include/Atom/Feature/Utils/EditorRenderComponentAdapter.h"
+        "Code/Include/Atom/Feature/Utils/EditorRenderComponentAdapter.inl"
+        "Code/Include/Atom/Feature/Utils/EditorLightingPreset.h"
+        "Code/Source/Utils/EditorLightingPreset.cpp"
+        "Code/Include/Atom/Feature/Utils/EditorModelPreset.h"
+        "Code/Source/Utils/EditorModelPreset.cpp"
+        "Code/Source/EditorCommonSystemComponent.cpp"
+        "Code/Source/EditorCommonSystemComponent.h"
+        "Code/Source/CommonModule.cpp"
+        "Code/Source/Material/ConvertEmissiveUnitFunctorSourceData.cpp"
+        "Code/Source/Material/ConvertEmissiveUnitFunctorSourceData.h"
+        "Code/Source/Material/MaterialConverterSystemComponent.cpp"
+        "Code/Source/Material/MaterialConverterSystemComponent.h"
+        "Code/Source/Material/SubsurfaceTransmissionParameterFunctorSourceData.cpp"
+        "Code/Source/Material/SubsurfaceTransmissionParameterFunctorSourceData.h"
+        "Code/Source/Material/Transform2DFunctorSourceData.cpp"
+        "Code/Source/Material/Transform2DFunctorSourceData.h"
+        "Code/Source/Material/UseTextureFunctorSourceData.cpp"
+        "Code/Source/Material/UseTextureFunctorSourceData.h"
+    }
+
+    include_directories {
+        private {
+            platform_sources
+        }
+    }
+
+    compile_definitions {
+        private {
+            "ATOM_FEATURE_COMMON_EDITOR"
+            "ATOM_FEATURE_CORELIGHTS_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "AZ/SceneCore"
+            "Gem/Atom_RPI.Edit"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Utils.Static"
+            "Gem/Atom_Feature_Common.Static"
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Atom_RHI_Vulkan.Private"
+        "Gem/Atom_RHI_DX12.Private"
+        "Gem/Atom_RHI_Metal.Private"
+    }
+}
+
+builders = new Library {
+    name = "Atom_Feature_Common.Builders"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+            build.target.platform == Platform.LINUX || build.target.traits.direct3d12
+        }
+    }
+
+    sources {
+        "Code/Source/Builders/BuilderModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Builders"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Atom_RHI.Private"
+        "Gem/Atom_RHI_Metal.Builders"
+        "Gem/Atom_RHI_Vulkan.Builders"
+        "Gem/Atom_RHI_DX12.Builders"
+    }
+}
+
+tests = new Library {
+    name = "Atom_Feature_Common.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Mocks/MockMeshFeatureProcessor.h"
+        glob("Code/Tests/**/*.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+        public {
+            "Code/Mocks"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "AZ/AzTest"
+            "Gem/Atom_Feature_Common.Static"
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Atom_Feature_Common.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Atom_Feature_Common"
+
+    modules {
+        runtime
+        headless
+        editor
+        [builders] {
+            roles {
+                BUILDER
+            }
+        }
+    }
+}

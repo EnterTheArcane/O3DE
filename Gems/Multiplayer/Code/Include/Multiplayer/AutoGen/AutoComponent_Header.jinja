@@ -142,11 +142,9 @@ const {{ Property.attrib['Type'] }}& Get{{ PropertyName }}() const;
 
 #}
 {% macro DeclareRpcInvocation(Property, InvokeFrom, HandleOn) %}
-{%     set paramNames   = [] %}
-{%     set paramTypes   = [] %}
-{%     set paramDefines = [] %}
+{%     set params = namespace(names=[], types=[], definitions=[]) %}
 {%     set PropertyName = UpperFirst(Property.attrib['Name']) %}
-{{     AutoComponentMacros.ParseRpcParams(Property, paramNames, paramTypes, paramDefines, true) }}
+{{     AutoComponentMacros.ParseRpcParams(Property, params, true) }}
 //! {{ PropertyName }} Invocation
 //! {{ Property.attrib['Description'] }}
 //! HandleOn {{ HandleOn }}
@@ -155,8 +153,8 @@ const {{ Property.attrib['Type'] }}& Get{{ PropertyName }}() const;
 {% elif (InvokeFrom == 'Authority') or (InvokeFrom == 'Server') %}
 #if AZ_TRAIT_SERVER
 {% endif %}
-{% if paramDefines|count > 0 %}
-void {{ PropertyName }}([[maybe_unused]] {{ ', [[maybe_unused]] '.join(paramDefines) }});
+{% if params.definitions|count > 0 %}
+void {{ PropertyName }}([[maybe_unused]] {{ params.definitions | join(', [[maybe_unused]] ') }});
 {% else %}
 void {{ PropertyName }}();
 {% endif %}
@@ -349,30 +347,30 @@ namespace {{ Component.attrib['Namespace'] }}
         //! Sets the bits in the attached record that correspond to predictable network properties.
         void SetPredictableBits();
 
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Authority', 'Client') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
         AzNetworking::FixedSizeBitsetView m_authorityToClient;
 {% endif %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Authority', 'Server') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
         AzNetworking::FixedSizeBitsetView m_authorityToServer;
 {% endif %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Authority', 'Autonomous') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
         AzNetworking::FixedSizeBitsetView m_authorityToAutonomous;
 {% endif %}
-{% set networkPropertyCount = {'value' : 0} %}
+{% set networkPropertyCount = namespace(value=0) %}
 {% call(Property) AutoComponentMacros.ParseNetworkProperties(Component, 'Autonomous', 'Authority') %}
-{%-      if networkPropertyCount.update({'value': networkPropertyCount.value + 1}) %}{% endif -%}
+{%-      set networkPropertyCount.value = networkPropertyCount.value + 1 -%}
 {% endcall %}
 {% if networkPropertyCount.value > 0 %}
         AzNetworking::FixedSizeBitsetView m_autonomousToAuthority;

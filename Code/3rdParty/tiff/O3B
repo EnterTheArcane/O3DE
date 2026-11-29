@@ -1,16 +1,33 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target_platform == "Windows"
-local linux = build.target_platform == "Linux"
-local supported = (windows || linux) && build.architecture == Architecture.X64
+local windows = build.target.platform == "Windows"
+local linux = build.target.platform == "Linux"
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+        Platform.ANDROID
+        Platform.IOS
+        Platform.EMSCRIPTEN
+    }
+    // The configured TIFF headers use 64-bit size_t and signed byte counts.
+    architectures {
+        Architecture.X64
+        Architecture.A64
+        Architecture.W64
+    }
+}
 
 library = new Library {
     name = "TIFF"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
     output_name = "tiff"
-    available = supported
+
+    compatibility = supported
+
 
     source {
         new Archive {
@@ -71,8 +88,7 @@ library = new Library {
         when (windows) {
             "libtiff/tif_win32.c"
             "libtiff/tif_win32_versioninfo.rc"
-        }
-        when (linux) {
+        } else {
             "libtiff/tif_unix.c"
         }
     }
@@ -103,7 +119,7 @@ library = new Library {
                 "_CRT_SECURE_NO_WARNINGS"
                 "_CRT_NONSTDC_NO_WARNINGS"
             }
-            when (linux) {
+            when (!windows) {
                 _FILE_OFFSET_BITS = 64
             }
         }
@@ -111,7 +127,7 @@ library = new Library {
 
     system_libraries {
         private {
-            when (linux) {
+            when (linux || build.target.platform == Platform.ANDROID) {
                 "m"
             }
         }
@@ -144,33 +160,8 @@ lowercase = new Library {
     name = "tiff"
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
-    available = supported
 
-    dependencies {
-        interface {
-            "3rdParty/TIFF"
-        }
-    }
-}
-
-upstream = new Library {
-    name = "TIFF"
-    namespace = "TIFF"
-    linkage = Linkage.INTERFACE
-    available = supported
-
-    dependencies {
-        interface {
-            "3rdParty/TIFF"
-        }
-    }
-}
-
-upstream_lowercase = new Library {
-    name = "tiff"
-    namespace = "TIFF"
-    linkage = Linkage.INTERFACE
-    available = supported
+    compatibility = supported
 
     dependencies {
         interface {

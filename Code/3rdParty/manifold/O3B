@@ -1,0 +1,80 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+
+library = new Library {
+    name = "manifold"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/elalish/manifold/archive/refs/tags/v3.5.5.tar.gz"
+            sha256 = "e4542acaa8852e7151928a78f908711bf30f4da5132c0f735f1ba739997e19d1"
+        }
+
+        patch("manifold.patch")
+        patch("version.patch")
+    }
+
+    sources {
+        glob("src/*.cpp")
+        "src/cross_section/cross_section.cpp"
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/clipper2"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "MANIFOLD_CROSS_SECTION"
+            MANIFOLD_PAR = -1
+        }
+        private {
+            when (windows) {
+                "NOMINMAX"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (windows) {
+                "/std:c++17"
+                "/bigobj"
+                "/fp:precise"
+            } else {
+                "-std=c++17"
+                "-ffp-contract=off"
+            }
+        }
+        public {
+            if (windows) "/EHsc" else "-fexceptions"
+        }
+    }
+
+    attribution {
+        name = "Manifold"
+        version = "3.5.5"
+        license = "Apache-2.0"
+
+        source_license_files {
+            "LICENSE"
+        }
+    }
+}

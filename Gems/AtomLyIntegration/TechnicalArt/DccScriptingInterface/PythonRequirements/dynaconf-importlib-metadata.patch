@@ -1,0 +1,42 @@
+--- a/dynaconf/contrib/flask_dynaconf.py
++++ b/dynaconf/contrib/flask_dynaconf.py
+@@ -1,5 +1,6 @@
+ import warnings
+ from contextlib import suppress
++from importlib.metadata import EntryPoint
+ 
+ try:
+     from flask.config import Config
+@@ -11,7 +12,6 @@
+ 
+ 
+ import dynaconf
+-import pkg_resources
+ 
+ 
+ class FlaskDynaconf:
+@@ -200,11 +200,7 @@
+             return
+ 
+         for object_reference in app.config[key]:
+-            # add a placeholder `name` to create a valid entry point
+-            entry_point_spec = f"__name = {object_reference}"
+-            # parse the entry point specification
+-            entry_point = pkg_resources.EntryPoint.parse(entry_point_spec)
+-            # dynamically resolve the entry point
+-            initializer = entry_point.resolve()
++            entry_point = EntryPoint(name="__name", value=object_reference, group="dynaconf")
++            initializer = entry_point.load()
+             # Invoke extension initializer
+             initializer(app)
+--- a/dynaconf-3.1.4.dist-info/RECORD
++++ b/dynaconf-3.1.4.dist-info/RECORD
+@@ -9,7 +9,7 @@
+ dynaconf/validator_conditions.py,sha256=wvMtkovuG5cGRQDD4WZnE-akZnvioIBNc5Xz1idIK-U,1384
+ dynaconf/contrib/__init__.py,sha256=1_jAZVqCOoDCcNGf5xzZOUAjWUcXrtUKvlA2cAwMg6A,204
+ dynaconf/contrib/django_dynaconf_v2.py,sha256=O-HaARO-9B1VfBCkaTAeh5GOZFwu2ijcwwRb3ERyyhY,3998
+-dynaconf/contrib/flask_dynaconf.py,sha256=KpcjrUlFuf773oQpJuE_K2ufqOgXxr8d4dbn1zygXmA,7077
++dynaconf/contrib/flask_dynaconf.py,sha256=dzYRnD2n01SuhqEvQOI9zspZ2xVnOBUT-OrcwcFyLEs,6883
+ dynaconf/loaders/__init__.py,sha256=0ALsETu9E_bbfFNQour-KmukNgWwJFjiRznAr8hV9vo,6841
+ dynaconf/loaders/base.py,sha256=2sGzD0qYn-Iojh0qSv8OUNiFy64gkv3bFeL-CL9kfAY,5887
+ dynaconf/loaders/env_loader.py,sha256=FolQ-8a2jC6texFqxyo84bsE-jSSfrGGHv1nn7OsHJ8,2928

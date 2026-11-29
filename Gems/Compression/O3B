@@ -1,8 +1,28 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local editor_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
 
 api = new Library {
     name = "Compression.API"
@@ -32,16 +52,31 @@ api = new Library {
     }
 }
 
-runtime = new Gem {
+editor_api = new Library {
+    name = "Compression.Editor.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = editor_compatibility
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+runtime = new Library {
     name = "Compression"
     namespace = "Gem"
-    available = desktop
 
-    roles {
-        GemRole.CLIENT
-        GemRole.SERVER
-        GemRole.UNIFIED
-    }
+    compatibility = desktop
 
     sources {
         "Code/Source/Clients/CompressionModule.cpp"
@@ -51,27 +86,91 @@ runtime = new Gem {
         public {
             "Gem/Compression.API"
         }
+        private {
+            "Gem/Compression.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "Compression.Editor"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources {
+        "Code/Source/Tools/CompressionEditorModule.cpp"
     }
 
-    implementation {
-        sources {
-            "Code/Source/CompressionModuleInterface.cpp"
-            "Code/Source/CompressionModuleInterface.h"
-            "Code/Source/Clients/CompressionSystemComponent.cpp"
-            "Code/Source/Clients/CompressionSystemComponent.h"
-            "Code/Source/Clients/DecompressionRegistrarImpl.cpp"
-            "Code/Source/Clients/DecompressionRegistrarImpl.h"
-            "Code/Source/Clients/DecompressorLZ4Impl.cpp"
-            "Code/Source/Clients/DecompressorLZ4Impl.h"
-            "Code/Source/Clients/Streamer/DecompressorStackEntry.cpp"
-            "Code/Source/Clients/Streamer/DecompressorStackEntry.h"
+    dependencies {
+        public {
+            "Gem/Compression.Editor.API"
         }
+        private {
+            "Gem/Compression.Editor.Implementation"
+        }
+    }
+}
 
-        dependencies {
-            public {
-                "AZ/AzCore"
-                "AZ/AzFramework"
-            }
+runtime_implementation = new Library {
+    name = "Compression.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/CompressionModuleInterface.cpp"
+        "Code/Source/CompressionModuleInterface.h"
+        "Code/Source/Clients/CompressionSystemComponent.cpp"
+        "Code/Source/Clients/CompressionSystemComponent.h"
+        "Code/Source/Clients/DecompressionRegistrarImpl.cpp"
+        "Code/Source/Clients/DecompressionRegistrarImpl.h"
+        "Code/Source/Clients/DecompressorLZ4Impl.cpp"
+        "Code/Source/Clients/DecompressorLZ4Impl.h"
+        "Code/Source/Clients/Streamer/DecompressorStackEntry.cpp"
+        "Code/Source/Clients/Streamer/DecompressorStackEntry.h"
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "Compression.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = editor_compatibility
+
+    sources {
+        glob("Code/Source/Tools/CompressionEditorSystemComponent.{cpp,h}")
+        glob("Code/Source/Tools/CompressionRegistrarImpl.{cpp,h}")
+        glob("Code/Source/Tools/CompressorLZ4Impl.{cpp,h}")
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/Compression.Implementation"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
         }
     }
 }
@@ -79,7 +178,16 @@ runtime = new Gem {
 tests = new Library {
     name = "Compression.Tests"
     namespace = "Gem"
-    available = desktop && !build.monolithic
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
 
     sources {
         "Code/Tests/Clients/CompressionTest.cpp"
@@ -98,11 +206,8 @@ tests = new Library {
         private {
             "AZ/AzTest"
             "AZ/AzFramework"
+            "Gem/Compression.Implementation"
         }
-    }
-
-    gem_implementations {
-        "Gem/Compression"
     }
 
     tests {
@@ -113,6 +218,63 @@ tests = new Library {
                 "AzRunUnitTests"
                 "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
                 "--gtest_output=xml:Compression.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "Compression.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources {
+        glob("Code/Tests/Tools/*.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/Compression.Editor.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Compression.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Compression"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
             }
         }
     }

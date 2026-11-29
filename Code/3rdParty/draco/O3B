@@ -1,0 +1,92 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "draco"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/google/draco/archive/554628821c3448319d7d4ae48db170b8c63e1aaf.tar.gz"
+            sha256 = "a0805527f2c2f983e409a2b353d115606d30084177252f61241d4d5239213900"
+            subdirectories {
+                "src"
+            }
+        }
+        patch("features.patch")
+    }
+
+    sources {
+        new Glob {
+            include {
+                "src/draco/animation/*.cc"
+                "src/draco/attributes/*.cc"
+                "src/draco/compression/*.cc"
+                "src/draco/compression/attributes/*.cc"
+                "src/draco/compression/attributes/prediction_schemes/*.cc"
+                "src/draco/compression/bit_coders/*.cc"
+                "src/draco/compression/entropy/*.cc"
+                "src/draco/compression/mesh/*.cc"
+                "src/draco/compression/point_cloud/*.cc"
+                "src/draco/compression/point_cloud/algorithms/*.cc"
+                "src/draco/core/*.cc"
+                "src/draco/io/*.cc"
+                "src/draco/mesh/*.cc"
+                "src/draco/metadata/*.cc"
+                "src/draco/point_cloud/*.cc"
+            }
+            exclude {
+                "**/*_test.cc"
+                "src/draco/animation/animation.cc"
+                "src/draco/animation/skin.cc"
+                "src/draco/compression/point_cloud/algorithms/integer_points_kd_tree_decoder.cc"
+                "src/draco/compression/point_cloud/algorithms/integer_points_kd_tree_encoder.cc"
+                "src/draco/core/draco_test_utils.cc"
+                "src/draco/io/gltf_decoder.cc"
+                "src/draco/io/gltf_encoder.cc"
+                "src/draco/io/gltf_test_helper.cc"
+                "src/draco/io/gltf_utils.cc"
+                "src/draco/io/scene_io.cc"
+                "src/draco/io/texture_io.cc"
+                "src/draco/io/tiny_gltf_utils.cc"
+                "src/draco/mesh/mesh_splitter.cc"
+                "src/draco/mesh/mesh_utils.cc"
+            }
+        }
+    }
+
+    system_include_directories {
+        public {
+            "src"
+        }
+    }
+
+    compile_definitions {
+        public {
+            DRACO_CMAKE = 1
+        }
+        private {
+            NOMINMAX = 1
+            _CRT_SECURE_NO_DEPRECATE = 1
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "draco"
+        version = "1.5.9"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

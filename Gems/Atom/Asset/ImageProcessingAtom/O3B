@@ -1,0 +1,195 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local pal_source = "Code/Source/Platform/\(build.target.platform)"
+
+headers = new Library {
+    name = "ImageProcessingAtom.Headers"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/Atom/ImageProcessing/ImageProcessingDefines.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+}
+
+editor_library = new Library {
+    name = "ImageProcessingAtom.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Include/**/*.h")
+        new Glob {
+            include {
+                "Code/Source/**/*.{h,cpp,ui,qrc}"
+            }
+            exclude {
+                "Code/Source/Platform/**"
+                "Code/Source/ImageProcessingModule.cpp"
+            }
+        }
+        glob("External/CubeMapGen/*.{cpp,h}")
+        "\(pal_source)/ImageProcessing_Traits_Platform.h"
+        "\(pal_source)/ImageProcessing_Traits_\(build.target.platform).h"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+            pal_source
+            "Code"
+            "Code/Source"
+            "External/CubeMapGen"
+        }
+    }
+
+    compile_options {
+        private {
+            if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Widgets"
+            "3rdParty/Qt/Gui"
+            "3rdParty/astc-encoder"
+            "3rdParty/squish-ccr"
+            "3rdParty/TIFF"
+            "3rdParty/ISPCTexComp"
+            "3rdParty/OpenEXR"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AzQtComponents"
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_Utils.Static"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "Code"
+        meta_objects {
+            "Code/Source/Editor/ImagePopup.h"
+            "Code/Source/Editor/MipmapSettingWidget.h"
+            "Code/Source/Editor/PresetInfoPopup.h"
+            glob("Code/Source/Editor/ResolutionSetting{ItemWidget,Widget}.h")
+            glob("Code/Source/Editor/Texture{PresetSelectionWidget,PreviewWidget,PropertyEditor}.h")
+            "Code/Source/Previewer/ImagePreviewer.h"
+            "Code/Source/Thumbnail/ImageThumbnail.h"
+        }
+        user_interfaces {
+            glob("Code/Source/**/*.ui")
+        }
+        resources {
+            glob("Code/Source/**/*.qrc")
+        }
+    }
+
+    attribution {
+        name = "CubeMapGen"
+        version = "1.4"
+        license = "BSD-3-Clause"
+        source_url = "https://gpuopen.com/archive/gamescgi/cubemapgen/"
+        license_files {
+            "External/CubeMapGen/license.txt"
+        }
+    }
+}
+
+editor = new Library {
+    name = "ImageProcessingAtom.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/ImageProcessingModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/ImageProcessingAtom.Editor.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "ImageProcessingAtom.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/ImageProcessing_Test.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/ImageProcessingAtom.Editor.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ImageProcessingAtom.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ImageProcessingAtom"
+
+    modules {
+        editor
+    }
+}

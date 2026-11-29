@@ -1,0 +1,33 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "earcut"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://github.com/mapbox/earcut.hpp/archive/92acda9e2ed96ff1f910cda35de444727e9da7b0.tar.gz"
+            sha256 = "799dc5d93478f74ca5331eaba935946efa25772f00dc7274005e07e296d469a8"
+            subdirectories {
+                "include"
+            }
+        }
+    }
+
+    system_headers {
+        "include/mapbox/earcut.hpp"
+    }
+
+    system_header_directory = "mapbox"
+
+    attribution {
+        name = "earcut"
+        version = "3.2.4"
+        license = "ISC"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

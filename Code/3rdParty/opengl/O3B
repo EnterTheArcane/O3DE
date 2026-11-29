@@ -1,0 +1,41 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "OpenGLInterface"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    system_libraries {
+        interface {
+            when (build.target.platform == Platform.WINDOWS) {
+                "opengl32"
+            }
+            when (build.target.platform == Platform.LINUX) {
+                "GL"
+            }
+        }
+    }
+
+    when (build.target.platform == Platform.MAC) {
+        compile_definitions {
+            interface {
+                "GL_SILENCE_DEPRECATION"
+            }
+        }
+        link_options {
+            interface {
+                "-framework"
+                "OpenGL"
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+--- a/layers/VkLayer_khronos_validation.json.in
++++ b/layers/VkLayer_khronos_validation.json.in
+@@ -1,10 +1,10 @@
+ {
+     "file_format_version": "1.2.0",
+     "layer": {
+-        "name": "@JSON_LAYER_NAME@",
++        "name": "VK_LAYER_KHRONOS_validation",
+         "prefix": "vvl",
+         "type": "GLOBAL",
+-        "library_path": "@JSON_LIBRARY_PATH@",
++        "library_path": "./libVkLayer_khronos_validation.so",
+         "api_version": "1.4.363",
+         "implementation_version": "1",
+         "description": "Khronos Validation Layer",

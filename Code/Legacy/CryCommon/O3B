@@ -1,14 +1,18 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
-
 cry_common = new Library {
     name = "CryCommon"
     namespace = "Legacy"
     linkage = Linkage.STATIC
-    available = desktop
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
 
     sources {
         "ICmdLine.h"
@@ -97,7 +101,7 @@ cry_common = new Library {
         public {
             "."
             ".."
-            "Platform/\(build.target_platform)"
+            "Platform/\(build.target.platform)"
         }
     }
 
@@ -113,7 +117,10 @@ cry_common_mocks = new Library {
     name = "CryCommonMocks"
     namespace = "Legacy"
     linkage = Linkage.INTERFACE
-    available = desktop && !build.monolithic
+
+    compatibility {
+        monolithic = false
+    }
 
     sources {
         "Mocks/IConsoleMock.h"

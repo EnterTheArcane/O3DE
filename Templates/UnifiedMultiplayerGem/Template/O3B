@@ -1,0 +1,275 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+api = new Library {
+    name = "${Name}.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+            Platform.ANDROID
+            Platform.IOS
+        }
+    }
+
+    sources {
+        glob("Code/Include/${Name}/*.h")
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+editor_api = new Library {
+    name = "${Name}.Editor.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = host_tools
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+local module_sources: Listing<FileSelection> = new {
+    "Code/Source/Unified/${Name}Module.cpp"
+}
+
+local module_dependencies: StringsByVisibility = new {
+    public {
+        "Gem/${Name}.API"
+    }
+}
+
+local implementation_sources: Listing<FileSelection> = new {
+    "Code/Source/${Name}ModuleInterface.cpp"
+    "Code/Source/${Name}ModuleInterface.h"
+    "Code/Source/Unified/${Name}SystemComponent.cpp"
+    "Code/Source/Unified/${Name}SystemComponent.h"
+}
+
+local implementation_include_directories: StringsByVisibility = new {
+    private {
+        "Code/Include"
+        "Code/Source"
+    }
+}
+
+local function implementation_dependencies(multiplayer: String, support: String): StringsByVisibility = new {
+    public {
+        "AZ/AzCore"
+        "AZ/AzFramework"
+        multiplayer
+    }
+    private {
+        support
+    }
+}
+
+client = new Library {
+    name = "${Name}.Client"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    dependencies = (module_dependencies) {
+        private {
+            "Gem/${Name}.Client.Implementation"
+        }
+    }
+}
+
+client_implementation = new Library {
+    name = "${Name}.Client.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources = implementation_sources
+
+    dependencies = implementation_dependencies("Gem/Multiplayer.Client", "Gem/Multiplayer.Client.Static")
+
+    include_directories = implementation_include_directories
+}
+
+server = new Library {
+    name = "${Name}.Server"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    dependencies = (module_dependencies) {
+        private {
+            "Gem/${Name}.Server.Implementation"
+        }
+    }
+}
+
+server_implementation = new Library {
+    name = "${Name}.Server.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources = implementation_sources
+
+    dependencies = implementation_dependencies("Gem/Multiplayer.Server", "Gem/Multiplayer.Server.Static")
+
+    include_directories = implementation_include_directories
+}
+
+unified = new Library {
+    name = "${Name}"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    dependencies = (module_dependencies) {
+        private {
+            "Gem/${Name}.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "${Name}.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Tools/${Name}EditorModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/${Name}.Editor.API"
+        }
+        private {
+            "Gem/${Name}.Editor.Implementation"
+        }
+    }
+}
+
+unified_implementation = new Library {
+    name = "${Name}.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources = implementation_sources
+
+    dependencies = implementation_dependencies("Gem/Multiplayer", "Gem/Multiplayer.Unified.Static")
+
+    include_directories = implementation_include_directories
+}
+
+editor_implementation = new Library {
+    name = "${Name}.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
+        "Code/Source/Tools/${Name}EditorSystemComponent.h"
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/${Name}.Implementation"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "${Name}"
+
+    modules {
+        [client] {
+            roles {
+                CLIENT
+            }
+        }
+        [server] {
+            roles {
+                SERVER
+            }
+        }
+        [unified] {
+            roles {
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

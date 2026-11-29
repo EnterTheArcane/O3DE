@@ -8,10 +8,6 @@
 
 #pragma once
 
-#ifndef YieldProcessor
-#    define YieldProcessor _mm_pause
-#endif
-
 extern "C"
 {
     // forward declare to avoid windows.h
@@ -85,7 +81,11 @@ namespace AZStd
         {
             for (int i = 0; i < numLoops; ++i)
             {
-                YieldProcessor(); //pause instruction on x86, allows hyperthread to run
+#if defined(_M_ARM64) || defined(_M_ARM64EC)
+                __yield();
+#else
+                _mm_pause();
+#endif
             }
         }
 

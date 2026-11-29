@@ -1,0 +1,220 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local atom_dependencies = new Listing {
+    "Gem/Atom_Bootstrap.Headers"
+    "Gem/Atom_RHI.Public"
+    "Gem/Atom_RHI.Reflect"
+    "Gem/Atom_RPI.Public"
+}
+
+runtime = new Library {
+    name = "Maestro"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/MaestroModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Gem/Maestro.Implementation"
+        }
+        public = atom_dependencies
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+}
+
+editor = new Library {
+    name = "Maestro.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/MaestroModule.cpp"
+        glob("Code/Source/Components/EditorSequence{AgentComponent,Component}.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "MAESTRO_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Widgets"
+            "Legacy/CryCommon"
+            "Legacy/Editor.Headers"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "Gem/Maestro.Implementation"
+        }
+        public = atom_dependencies
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Maestro.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/Maestro/MaestroBus.h"
+        glob("Code/Source/MaestroSystemComponent.{cpp,h}")
+        glob("Code/Source/Components/Sequence{Agent,AgentComponent,Component}.{cpp,h}")
+        new Glob {
+            include {
+                "Code/Source/Cinematics/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/Cinematics/AnimNodeGroup.h"
+                "Code/Source/Cinematics/ScriptVarNode.h"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+        }
+        public = (atom_dependencies) {
+            "Gem/AudioSystem.API"
+        }
+    }
+}
+
+tests = new Library {
+    name = "Maestro.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("Code/Source/Cinematics/Tests/{AssetBlendTrackTest,EntityNodeTest}.cpp")
+        "Code/Tests/MaestroTest.cpp"
+        glob("Code/Tests/Tracks/{BoolTrackTest,AnimTrackTest}.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "MAESTRO_TESTS"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Legacy/CryCommon"
+            "Gem/Maestro.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Maestro.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Maestro"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

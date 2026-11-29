@@ -52,6 +52,10 @@
             "isTemplated": true
         },
         {
+            "file": "Gem/O3B",
+            "isTemplated": true
+        },
+        {
             "file": "Gem/Include/${Name}/${Name}Bus.h",
             "isTemplated": true
         },

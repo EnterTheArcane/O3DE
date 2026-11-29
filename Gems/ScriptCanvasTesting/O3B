@@ -1,0 +1,189 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local editor_definitions = new Dynamic {
+    "SCRIPTCANVAS_EDITOR"
+    "SCRIPTCANVAS"
+    "SCRIPTCANVAS_ERRORS_ENABLED"
+    ENABLE_EXTENDED_MATH_SUPPORT = 0
+}
+local node_definitions = glob("Code/Source/Nodes/**/*.ScriptCanvas{Nodeable,Function}.xml")
+
+editor = new Library {
+    name = "ScriptCanvasTesting.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/ScriptCanvasTestingEditorModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        private = editor_definitions
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "Gem/ScriptCanvasTesting.Editor.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptCanvas.Editor"
+    }
+}
+
+editor_implementation = new Library {
+    name = "ScriptCanvasTesting.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/ScriptCanvasTestBus.{cpp,h}")
+        glob("Code/Source/ScriptCanvasTestingSystemComponent.{cpp,h}")
+        glob("Code/Source/Framework/ScriptCanvasTestVerify.{cpp,h}")
+        glob("Code/Source/Nodes/**/*.{cpp,h}")
+        node_definitions
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        private = editor_definitions
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptCanvas"
+            "Gem/ScriptCanvas.Editor"
+            "Gem/GraphCanvasWidgets"
+            "Gem/ScriptEvents.Editor"
+            "Gem/ScriptCanvas.Extensions"
+        }
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptCanvas.Editor"
+        "Gem/GraphCanvasWidgets"
+        "Gem/ScriptEvents"
+    }
+
+    script_canvas {
+        inputs {
+            node_definitions
+        }
+        source_root = "Code"
+        template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+    }
+}
+
+tests = new Library {
+    name = "ScriptCanvasTesting.Editor.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "Code/Source/Framework/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/Framework/ScriptCanvasTestVerify.{cpp,h}"
+            }
+        }
+        glob("Code/Tests/*.cpp")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    compile_definitions {
+        private = editor_definitions
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "Gem/ScriptCanvas.Editor"
+            "Gem/ScriptCanvasTesting.Editor.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/GraphCanvas.Editor"
+        "Gem/ScriptCanvas.Editor"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ScriptCanvasTesting.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptCanvasTesting"
+
+    modules {
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

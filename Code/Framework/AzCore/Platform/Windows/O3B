@@ -92,7 +92,7 @@ extension = new TargetExtension {
         public {
             "NOMINMAX"
             "WIN32"
-            when (build.architecture == Architecture.X64 || build.architecture == Architecture.A64) {
+            when (build.target.architecture == Architecture.X64 || build.target.architecture == Architecture.A64) {
                 "WIN64"
             }
             "_ENABLE_EXTENDED_ALIGNED_STORAGE"

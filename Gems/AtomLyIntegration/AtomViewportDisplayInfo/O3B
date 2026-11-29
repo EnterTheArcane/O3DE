@@ -1,0 +1,96 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "AtomViewportDisplayInfo"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    sources {
+        "Code/Source/AtomViewportDisplayInfoSystemComponent.cpp"
+        "Code/Source/AtomViewportDisplayInfoSystemComponent.h"
+        "Code/Source/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Legacy/CryCommon"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+tests = new Library {
+    name = "AtomViewportDisplayInfo.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Source/Tests/test_Main.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AtomViewportDisplayInfo.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomViewportDisplayInfo"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                TOOL
+                UNIFIED
+            }
+        }
+    }
+}

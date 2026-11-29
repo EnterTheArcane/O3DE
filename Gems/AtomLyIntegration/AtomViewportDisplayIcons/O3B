@@ -1,0 +1,58 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+editor = new Library {
+    name = "AtomViewportDisplayIcons.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Source/AtomViewportDisplayIconsSystemComponent.{cpp,h}")
+        "Code/Source/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Svg"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Bootstrap.Headers"
+            "Gem/Atom_AtomBridge.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomViewportDisplayIcons"
+
+    modules {
+        editor
+    }
+}

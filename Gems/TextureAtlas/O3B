@@ -1,0 +1,135 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+static = new Library {
+    name = "TextureAtlas.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/TextureAtlas/TextureAtlasBus.h"
+        "Code/Include/TextureAtlas/TextureAtlasNotificationBus.h"
+        "Code/Include/TextureAtlas/TextureAtlas.h"
+        "Code/Source/TextureAtlasSystemComponent.cpp"
+        "Code/Source/TextureAtlasSystemComponent.h"
+        "Code/Source/TextureAtlasImpl.h"
+        "Code/Source/TextureAtlasImpl.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "TextureAtlas"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/TextureAtlasModule.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/TextureAtlas.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "TextureAtlas.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/TextureAtlasModule.cpp"
+        "Code/Source/Editor/AtlasBuilderComponent.h"
+        "Code/Source/Editor/AtlasBuilderComponent.cpp"
+        "Code/Source/Editor/AtlasBuilderWorker.h"
+        "Code/Source/Editor/AtlasBuilderWorker.cpp"
+    }
+
+    compile_definitions {
+        private {
+            "TEXTUREATLAS_EDITOR"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AssetBuilderSDK"
+            "Gem/TextureAtlas.Static"
+            "Gem/ImageProcessingAtom.Headers"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "TextureAtlas"
+
+    modules {
+        [runtime] {
+            roles {
+                SERVER
+                CLIENT
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

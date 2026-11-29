@@ -1,23 +1,37 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64
-local python_site_packages = if (build.target_platform == "Windows") "Lib/site-packages" else "lib/python3.15/site-packages"
+local python_site_packages = if (build.target.platform == "Windows") "Lib/site-packages" else "lib/python/site-packages"
 
 framework_tests = new Library {
     name = "AzToolsFramework.Tests"
     namespace = "AZ"
-    available = desktop && !build.monolithic
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
     include_directories {
         private {
             "."
         }
     }
+
     compile_definitions {
         private {
             O3DE_PYTHON_SITE_PACKAGE_SUBPATH = python_site_packages
         }
     }
+
     dependencies {
         private {
             "3rdParty/Qt/Test"
@@ -33,9 +47,11 @@ framework_tests = new Library {
             "AZ/AzTestShared"
         }
     }
+
     runtime_dependencies {
         "3rdParty/Qt/Test"
     }
+
     tests {
         ["main"] {
             runner = "AZ/AzTestRunner"
@@ -52,6 +68,7 @@ framework_tests = new Library {
             }
         }
     }
+
     sources {
         "Main.cpp"
         "ActionManager/ActionManagerFixture.cpp"

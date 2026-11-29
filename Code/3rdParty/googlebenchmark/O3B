@@ -4,6 +4,7 @@
 library = new Library {
     name = "GoogleBenchmark"
     namespace = "3rdParty"
+
     source {
         new Archive {
             url = "https://github.com/google/benchmark/archive/refs/tags/v1.10.0.tar.gz"
@@ -14,6 +15,7 @@ library = new Library {
             file = "googlebenchmark.patch"
         }
     }
+
     output_name = "benchmark"
 
     sources {
@@ -58,7 +60,7 @@ library = new Library {
             when (build.configuration != Configuration.DEBUG) {
                 "NDEBUG"
             }
-            when (build.target_platform == "Linux") {
+            when (build.target.platform == "Linux") {
                 "BENCHMARK_HAS_PTHREAD_AFFINITY"
             }
         }
@@ -70,10 +72,10 @@ library = new Library {
 
     system_libraries {
         private {
-            when (build.target_platform == "Windows") {
+            when (build.target.platform == "Windows") {
                 "shlwapi"
             }
-            when (build.target_platform == "Linux") {
+            when (build.target.platform == "Linux") {
                 "pthread"
                 "rt"
             }

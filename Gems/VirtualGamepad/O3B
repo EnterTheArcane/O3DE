@@ -1,0 +1,80 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+runtime = new Library {
+    name = "VirtualGamepad"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    asset_scan_gems_by_role {
+        ["builder"] {
+            "UiBasics"
+        }
+    }
+
+    sources {
+        "Code/Source/VirtualGamepadModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/VirtualGamepad.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "VirtualGamepad.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/VirtualGamepad/VirtualGamepadBus.h"
+        glob("Code/Source/InputDeviceVirtualGamepad.{cpp,h}")
+        glob("Code/Source/VirtualGamepad{Button,System,ThumbStick}Component.{cpp,h}")
+        glob("Code/Source/VirtualGamepad{Button,ThumbStick}RequestBus.h")
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/LyShine.API"
+            "Legacy/CryCommon"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "VirtualGamepad"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+
+                when (!build.monolithic && build.target.platform == build.host.platform) {
+                    TOOL
+                    BUILDER
+                }
+            }
+        }
+    }
+}

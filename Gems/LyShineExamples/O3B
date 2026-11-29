@@ -1,0 +1,94 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local runtime_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+implementation = new Library {
+    name = "LyShineExamples.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = runtime_compatibility
+
+    sources {
+        glob("Code/Include/LyShineExamples/*.h")
+        new Glob {
+            include {
+                "Code/Source/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/LyShineExamplesInternalBus.h"
+                "Code/Source/LyShineExamplesModule.cpp"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "Gem/LmbrCentral"
+        }
+        public {
+            "AZ/AzCore"
+            "Legacy/CryCommon"
+            "Gem/LyShine.API"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "LyShineExamples"
+    namespace = "Gem"
+
+    compatibility = runtime_compatibility
+
+    sources {
+        "Code/Source/LyShineExamplesModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/LyShineExamples.Static"
+            "Gem/LmbrCentral.API"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "LyShineExamples"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

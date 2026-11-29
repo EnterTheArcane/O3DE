@@ -1,0 +1,106 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "StartingPointCamera"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/StartingPointCameraGem.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/CameraFramework.Static"
+            "Gem/LmbrCentral.Static"
+            "Legacy/CryCommon"
+            "Gem/StartingPointCamera.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/CameraFramework"
+    }
+}
+
+runtime_implementation = new Library {
+    name = "StartingPointCamera.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/StartingPointCamera/StartingPointCameraConstants.h"
+        "Code/Include/StartingPointCamera/StartingPointCameraUtilities.h"
+        "Code/Source/StartingPointCamera/StartingPointCameraUtilities.cpp"
+        "Code/Source/CameraTargetAcquirers/AcquireByEntityId.h"
+        "Code/Source/CameraTargetAcquirers/AcquireByEntityId.cpp"
+        "Code/Source/CameraTargetAcquirers/AcquireByTag.h"
+        "Code/Source/CameraTargetAcquirers/AcquireByTag.cpp"
+        "Code/Source/CameraLookAtBehaviors/OffsetPosition.h"
+        "Code/Source/CameraLookAtBehaviors/OffsetPosition.cpp"
+        "Code/Source/CameraLookAtBehaviors/SlideAlongAxisBasedOnAngle.h"
+        "Code/Source/CameraLookAtBehaviors/SlideAlongAxisBasedOnAngle.cpp"
+        "Code/Source/CameraLookAtBehaviors/RotateCameraLookAt.h"
+        "Code/Source/CameraLookAtBehaviors/RotateCameraLookAt.cpp"
+        "Code/Source/CameraTransformBehaviors/FaceTarget.h"
+        "Code/Source/CameraTransformBehaviors/FaceTarget.cpp"
+        "Code/Source/CameraTransformBehaviors/FollowTargetFromDistance.h"
+        "Code/Source/CameraTransformBehaviors/FollowTargetFromDistance.cpp"
+        "Code/Source/CameraTransformBehaviors/FollowTargetFromAngle.h"
+        "Code/Source/CameraTransformBehaviors/FollowTargetFromAngle.cpp"
+        "Code/Source/CameraTransformBehaviors/OffsetCameraPosition.h"
+        "Code/Source/CameraTransformBehaviors/OffsetCameraPosition.cpp"
+        "Code/Source/CameraTransformBehaviors/Rotate.h"
+        "Code/Source/CameraTransformBehaviors/Rotate.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/CameraFramework.Static"
+            when (build.monolithic) {
+                "Gem/LmbrCentral"
+            } else {
+                "Gem/LmbrCentral.API"
+            }
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "StartingPointCamera"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

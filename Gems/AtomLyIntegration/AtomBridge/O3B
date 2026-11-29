@@ -1,0 +1,239 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported_runtime: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local function runtime_modules(headless: Boolean): Listing<String> = new {
+    "Gem/Atom_RHI.Private"
+    "Gem/Atom_RPI.Private"
+    "Gem/Atom_RHI_Null.Private"
+    if (headless) "Gem/Atom_Feature_Common.Headless" else "Gem/Atom_Feature_Common"
+    "Gem/Atom_Bootstrap"
+    "Gem/Atom_Component_DebugCamera"
+    "Gem/AtomImGuiTools"
+    "Gem/CommonFeaturesAtom"
+    "Gem/EMotionFX_Atom"
+    "Gem/ImguiAtom"
+    "Gem/AtomFont"
+    "Gem/AtomViewportDisplayInfo"
+
+    when (!headless) {
+        "Gem/Atom_RHI_Vulkan.Private"
+        when (build.target.platform == "Windows") {
+            "Gem/Atom_RHI_DX12.Private"
+        }
+    }
+}
+
+static = new Library {
+    name = "Atom_AtomBridge.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+    }
+
+    sources {
+        "Code/Include/AtomBridge/AtomBridgeBus.h"
+        "Code/Include/AtomBridge/FlyCameraInputBus.h"
+        "Code/Include/AtomBridge/PerViewportDynamicDrawInterface.h"
+        "Code/Source/AtomBridgeSystemComponent.cpp"
+        "Code/Source/AtomBridgeSystemComponent.h"
+        "Code/Source/AtomDebugDisplayViewportInterface.cpp"
+        "Code/Source/AtomDebugDisplayViewportInterface.h"
+        "Code/Source/FlyCameraInputComponent.cpp"
+        "Code/Source/FlyCameraInputComponent.h"
+        "Code/Source/PerViewportDynamicDrawManager.cpp"
+        "Code/Source/PerViewportDynamicDrawManager.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            ["ENABLE_ATOM_DEBUG_DISPLAY"] = 1
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Bootstrap.Headers"
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_AtomBridge"
+    namespace = "Gem"
+
+    compatibility = supported_runtime
+
+    sources {
+        "Code/Source/AtomBridgeModule.cpp"
+    }
+
+    compile_definitions {
+        private {
+            ["ENABLE_ATOM_DEBUG_DISPLAY"] = 1
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Atom_AtomBridge.Static"
+        }
+    }
+
+    runtime_dependencies = runtime_modules(false)
+}
+
+editor = new Library {
+    name = "Atom_AtomBridge.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/AtomBridgeEditorModule.cpp"
+        "Code/Source/AtomBridgeModule.cpp"
+        "Code/Source/AtomBridgeModule.h"
+        "Code/Source/Editor/AssetCollectionAsyncLoaderTestComponent.cpp"
+        "Code/Source/Editor/AssetCollectionAsyncLoaderTestComponent.h"
+    }
+
+    compile_definitions {
+        private {
+            "EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_Utils.Static"
+            "Gem/Atom_AtomBridge.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/Atom_RHI.Private"
+        "Gem/Atom_RPI.Builders"
+        "Gem/Atom_RPI.Editor"
+        "Gem/Atom_RHI_Null.Private"
+        "Gem/Atom_RHI_Null.Builders"
+        "Gem/Atom_Feature_Common.Builders"
+        "Gem/Atom_Feature_Common.Editor"
+        "Gem/Atom_Bootstrap"
+        "Gem/AtomShader.Builders"
+        "Gem/Atom_Component_DebugCamera"
+        "Gem/AtomImGuiTools"
+        "Gem/AtomRenderOptions.Editor"
+        "Gem/CommonFeaturesAtom.Editor"
+        "Gem/EMotionFX_Atom.Editor"
+        "Gem/ImageProcessingAtom.Editor"
+        "Gem/ImguiAtom"
+        "Gem/AtomFont"
+        "Gem/AtomToolsFramework.Editor"
+        "Gem/AtomViewportDisplayInfo"
+        "Gem/AtomViewportDisplayIcons.Editor"
+        "Gem/Atom_RHI_Vulkan.Private"
+        "Gem/Atom_RHI_DX12.Private"
+        "Gem/Atom_RHI_Metal.Private"
+        "Gem/Atom_RHI_Vulkan.Builders"
+        "Gem/Atom_RHI_DX12.Builders"
+        "Gem/Atom_RHI_Metal.Builders"
+    }
+
+    asset_scan_gems {
+        "MaterialCanvas"
+        "MaterialEditor"
+        "PassCanvas"
+        "ShaderManagementConsole"
+    }
+}
+
+headless = new Library {
+    name = "Atom_AtomBridge.Headless"
+    namespace = "Gem"
+
+    compatibility = supported_runtime
+
+    sources {
+        "Code/Source/AtomBridgeModule.cpp"
+    }
+
+    compile_definitions {
+        private {
+            ["ENABLE_ATOM_DEBUG_DISPLAY"] = 1
+            ["O3DE_HEADLESS_SERVER"] = 1
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Atom_AtomBridge.Static"
+        }
+    }
+
+    runtime_dependencies = runtime_modules(true)
+}
+
+gem = new Gem {
+    name = "Atom_AtomBridge"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+        [headless] {
+            roles {
+                HEADLESS_SERVER
+            }
+        }
+    }
+}

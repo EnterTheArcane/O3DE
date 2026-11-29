@@ -1,0 +1,85 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+runtime = new Library {
+    name = "Multiplayer_ScriptCanvas"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ScriptCanvasMultiplayerModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Gem/Multiplayer_ScriptCanvas.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Multiplayer_ScriptCanvas.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/ScriptCanvasMultiplayerSystemComponent.{cpp,h}")
+        glob("Code/Source/Nodes/Nodeables/*.{cpp,h,xml}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/ScriptCanvas.API"
+            "Gem/Multiplayer.Common.Static"
+        }
+    }
+
+    script_canvas {
+        source_root = "Code"
+        template_directory = "../../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+        inputs {
+            glob("Code/Source/Nodes/Nodeables/*.ScriptCanvasNodeable.xml")
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Multiplayer_ScriptCanvas"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

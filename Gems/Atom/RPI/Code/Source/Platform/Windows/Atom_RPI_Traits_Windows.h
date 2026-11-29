@@ -7,7 +7,11 @@
  */
 #pragma once
 
-#define AZ_TRAIT_MASKED_OCCLUSION_CULLING_SUPPORTED 1
+#if defined(_M_X64)
+    #define AZ_TRAIT_MASKED_OCCLUSION_CULLING_SUPPORTED 1
+#else
+    #define AZ_TRAIT_MASKED_OCCLUSION_CULLING_SUPPORTED 0
+#endif
 
 // size of the sampler array in the SceneMaterialSrg
 // Note: this must be the same value as the AZ_TRAITS_SCENE_MATERIALS_MAX_SAMPLERS define in the AzslcPlatformHeader.azsli

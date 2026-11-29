@@ -1,0 +1,282 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+api = new Library {
+    name = "RecastNavigation.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        glob("Code/Include/RecastNavigation/*.h")
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+            "3rdParty/RecastNavigation/Recast"
+            "3rdParty/RecastNavigation/Detour"
+            "3rdParty/RecastNavigation/DetourCrowd"
+        }
+    }
+}
+
+editor_api = new Library {
+    name = "RecastNavigation.Editor.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = host_tools
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "RecastNavigation"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/RecastNavigationModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/RecastNavigation.API"
+        }
+        private {
+            "Gem/RecastNavigation.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "RecastNavigation.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/RecastNavigationEditorModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/RecastNavigation.Editor.API"
+        }
+        private {
+            "Gem/RecastNavigation.Editor.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "RecastNavigation.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/RecastNavigationModuleInterface.h"
+        glob("Code/Source/RecastNavigationSystemComponent.{cpp,h}")
+        glob("Code/Source/Components/*.{cpp,h}")
+        glob("Code/Source/Misc/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzFramework"
+            "Gem/RecastNavigation.API"
+            "3rdParty/RecastNavigation/DebugUtils"
+            "Gem/LmbrCentral.Static"
+            "Gem/DebugDraw.API"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "RecastNavigation.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/RecastNavigationEditorSystemComponent.{cpp,h}")
+        glob("Code/Source/EditorComponents/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/RecastNavigation.Implementation"
+        }
+    }
+}
+
+tests = new Library {
+    name = "RecastNavigation.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/MockInterfaces.h"
+        "Code/Tests/NavigationMeshTest.cpp"
+        "Code/Tests/RecastNavigationTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/RecastNavigation.API"
+            "Gem/LmbrCentral.API"
+            "Gem/PhysX.Mocks"
+            "Gem/RecastNavigation.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:RecastNavigation.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "RecastNavigation.Editor.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/RecastNavigationEditorTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzToolsFramework"
+            "Gem/RecastNavigation.API"
+            "Gem/LmbrCentral.API"
+            "Gem/PhysX.Mocks"
+            "Gem/RecastNavigation.Implementation"
+            "Gem/RecastNavigation.Editor.Implementation"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "RecastNavigation"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

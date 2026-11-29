@@ -1,16 +1,15 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local linux = build.target_platform == "Linux"
-local mac = build.target_platform == "Mac"
-local supported = build.target_platform == "Windows" || linux || mac
+local linux = build.target.platform == "Linux"
+local android = build.target.platform == Platform.ANDROID
+local posix = List(Platform.LINUX, Platform.MAC, Platform.ANDROID, Platform.IOS, Platform.EMSCRIPTEN).contains(build.target.platform)
 
 library = new Library {
     name = "sqlite"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
     output_name = "sqlite3"
-    available = supported
 
     attribution {
         name = "SQLite"
@@ -54,12 +53,12 @@ library = new Library {
             "SQLITE_ENABLE_RTREE"
             "SQLITE_ENABLE_STMTVTAB"
             "SQLITE_ENABLE_UNLOCK_NOTIFY"
-            when (linux || mac) {
+            when (posix) {
                 HAVE_GMTIME_R = 1
                 HAVE_LOCALTIME_R = 1
                 HAVE_STRERROR_R = 1
             }
-            when (linux) {
+            when (linux || android) {
                 HAVE_FDATASYNC = 1
                 HAVE_POSIX_FALLOCATE = 1
             }
@@ -70,6 +69,8 @@ library = new Library {
         public {
             when (linux) {
                 "pthread"
+            }
+            when (linux || android) {
                 "dl"
                 "m"
             }
@@ -87,7 +88,6 @@ compatibility = new Library {
     name = "SQLite"
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
-    available = supported
 
     dependencies {
         interface {

@@ -1,0 +1,160 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+support = new Library {
+    name = "Meshlets.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/Meshlets/MeshletsBus.h"
+        "Code/Source/MeshletsModuleInterface.h"
+        "Code/Source/MeshletsSystemComponent.cpp"
+        "Code/Source/MeshletsSystemComponent.h"
+        glob("Code/Source/Meshlets/*.{cpp,h}")
+        glob("Assets/Passes/*.{azasset,pass}")
+        glob("Assets/Shaders/*.{azsl,azsli,shader}")
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+            "Code/Source"
+            "Code/Source/Meshlets"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/Atom_RPI.Public"
+            "3rdParty/meshoptimizer"
+        }
+    }
+}
+
+editor_support = new Library {
+    name = "Meshlets.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/MeshletsEditorSystemComponent.cpp"
+        "Code/Source/MeshletsEditorSystemComponent.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Source/Meshlets"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/Meshlets.Static"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Meshlets"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/MeshletsModule.cpp"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+            "Code/Source"
+            "Code/Source/Meshlets"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Meshlets.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "Meshlets.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/MeshletsEditorModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source/Meshlets"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Meshlets.Editor.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Meshlets"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

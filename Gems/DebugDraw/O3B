@@ -1,0 +1,138 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+api = new Library {
+    name = "DebugDraw.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/DebugDraw/DebugDrawBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+components = new Library {
+    name = "DebugDraw.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/DebugDraw/DebugDrawBus.h"
+        glob("Code/Source/DebugDraw*Component.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Bootstrap.Headers"
+            "Gem/Atom_Feature_Common.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "DebugDraw"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/DebugDrawModule.cpp"
+        glob("Assets/Shaders/{ObbIntersection,SphereIntersection}.{azsl,shader}")
+    }
+
+    dependencies {
+        private {
+            "Gem/DebugDraw.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "DebugDraw.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources = (components.sources) {
+        "Code/Source/DebugDrawModule.cpp"
+        glob("Code/Source/EditorDebugDraw*.{cpp,h}")
+    }
+
+    compile_definitions {
+        private {
+            DEBUGDRAW_GEM_EDITOR = 1
+        }
+    }
+
+    dependencies {
+        private = (components.dependencies.public) {
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "DebugDraw"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

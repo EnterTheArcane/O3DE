@@ -1,0 +1,323 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = List("Windows", "Linux").contains(build.target.platform) &&
+    build.target.architecture == Architecture.X64
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local stub = build.target.platform == "Emscripten"
+local test_helpers = glob("Code/Tests/{ActorHelper,TriangleInputHelper,UnitTestHelper}.{cpp,h}")
+
+runtime = new Library {
+    name = "NvCloth"
+    namespace = "Gem"
+    output_name = if (stub) "NvCloth.Stub" else "NvCloth.Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.EMSCRIPTEN
+        }
+
+        requires {
+            build.target.platform == Platform.EMSCRIPTEN || build.target.architecture == Architecture.X64
+        }
+    }
+
+    sources {
+        if (stub) "Code/Source/ModuleUnsupported.cpp" else "Code/Source/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+        }
+        private {
+            when (desktop) {
+                "Gem/NvCloth.Implementation"
+            }
+        }
+    }
+}
+
+editor = new Library {
+    name = "NvCloth.Editor"
+    namespace = "Gem"
+    output_name = "NvCloth.Editor.Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "NVCLOTH_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/NvCloth.Editor.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "NvCloth.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    sources {
+        glob("Code/Include/NvCloth/*.h")
+        glob("Code/Source/Components/{ClothComponent,ClothConfiguration}.{cpp,h}")
+        glob("Code/Source/Components/ClothComponentMesh/*.{cpp,h,inl}")
+        glob("Code/Source/{System,Utils}/*.{cpp,h,inl}")
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+        public {
+            "../../cmake/Platform/Common/ciso646-include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/NvCloth"
+            "AZ/AzFramework"
+            "Gem/CommonFeaturesAtom.Public"
+        }
+        private {
+            "Gem/EMotionFXStaticLib"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "NvCloth.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/Components/EditorClothComponent.{cpp,h}")
+        glob("Code/Source/Editor/*.{cpp,h}")
+        glob("Code/Source/Pipeline/SceneAPIExt/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "NVCLOTH_EDITOR"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "AZ/SceneCore"
+            "Gem/NvCloth.Implementation"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "Code/Source/Editor/MeshNodeHandler.h"
+        }
+    }
+}
+
+tests = new Library {
+    name = "NvCloth.Tests"
+    namespace = "Gem"
+    output_name = "NvCloth.Tests.Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        test_helpers
+        glob("Code/Tests/NvCloth{Test,TestEnvironment}.cpp")
+        "Code/Tests/Components/ClothComponentTest.cpp"
+        glob("Code/Tests/Components/ClothComponentMesh/*Test.cpp")
+        glob("Code/Tests/System/*Test.cpp")
+        "Code/Tests/Utils/ActorAssetHelperTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTestShared"
+            "AZ/AzTest"
+            "Gem/EMotionFXStaticLib"
+            "Gem/EMotionFX.Tests.Static"
+            "Gem/NvCloth.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/EMotionFX"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:NvCloth.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "NvCloth.Editor.Tests"
+    namespace = "Gem"
+    output_name = "NvCloth.Editor.Tests.Gem"
+
+    compatibility = host_tools
+
+    sources {
+        test_helpers
+        "Code/Tests/NvClothEditorTestEnvironment.cpp"
+        "Code/Tests/MeshVertexColorDataStub.h"
+        "Code/Tests/Components/EditorClothComponentTest.cpp"
+        "Code/Tests/Pipeline/SceneAPIExt/ClothRuleTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "NVCLOTH_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTestShared"
+            "AZ/AzTest"
+            "AZ/AzToolsFrameworkTestCommon"
+            "Gem/EMotionFX.Editor.Static"
+            "Gem/EMotionFX.Tests.Static"
+            "Gem/NvCloth.Editor.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/EMotionFX.Editor"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:NvCloth.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "NvCloth"
+
+    modules {
+        [runtime] {
+            roles {
+                when (desktop) {
+                    CLIENT
+                    SERVER
+                    UNIFIED
+                }
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

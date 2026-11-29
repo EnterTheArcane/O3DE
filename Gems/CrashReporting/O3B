@@ -1,0 +1,5 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+// The public platform definitions disable PAL_TRAIT_BUILD_EXTERNAL_CRASH_HANDLER_SUPPORTED.
+// Both the CrashReporting module and its uploader require that platform capability.

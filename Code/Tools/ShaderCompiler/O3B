@@ -1,0 +1,102 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local exceptions = if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
+
+compiler = new Library {
+    name = "ShaderCompiler"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "Source/**/*.{cpp,h,tpl,g4,ps1,py}"
+            }
+            exclude {
+                "Source/Main.cpp"
+            }
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                glob("Source/Grammar/*.cpp")
+            }
+            warnings_disabled = true
+            unity {
+                enabled = false
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "Source"
+        }
+    }
+
+    compile_options {
+        private {
+            exceptions
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "3rdParty/antlr4"
+            "3rdParty/jsoncpp"
+        }
+    }
+}
+
+azslc = new Application {
+    name = "Azslc"
+    namespace = "AZ"
+    output_name = "azslc"
+
+    compatibility = host_tools
+
+    sources {
+        "Source/Main.cpp"
+    }
+
+    include_directories {
+        private {
+            "Source"
+        }
+    }
+
+    compile_options {
+        private {
+            exceptions
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/ShaderCompiler"
+            "3rdParty/antlr4"
+            "3rdParty/cli11"
+            "3rdParty/jsoncpp"
+        }
+    }
+}

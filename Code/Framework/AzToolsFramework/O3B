@@ -1,26 +1,39 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64
-local python_site_packages = if (build.target_platform == "Windows") "Lib/site-packages" else "lib/python3.15/site-packages"
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+}
+local python_site_packages = if (build.target.platform == "Windows") "Lib/site-packages" else "lib/python/site-packages"
 
 framework_static = new Library {
     name = "AzToolsFramework.Static"
     namespace = "AZ"
-    available = desktop
     linkage = Linkage.STATIC
+
+    compatibility = desktop
+
     include_directories {
         public {
             "."
             "AzToolsFramework"
         }
     }
+
     dependencies {
         public {
             "AZ/AzCore"
             "AZ/AzQtComponents"
         }
     }
+
     qt {
         resources {
             "AzToolsFramework/AssetEditor/Resources/AssetEditorResources.qrc"
@@ -28,6 +41,7 @@ framework_static = new Library {
             "AzToolsFramework/UI/PropertyEditor/Resources/Icons.qrc"
         }
     }
+
     sources {
         "AzToolsFramework/UI/LegacyFramework/CustomMenus/CustomMenusCommon.h"
         "AzToolsFramework/UI/LegacyFramework/CustomMenus/CustomMenusCommon.cpp"
@@ -37,14 +51,17 @@ framework_static = new Library {
 framework = new Library {
     name = "AzToolsFramework"
     namespace = "AZ"
-    available = desktop
     linkage = Linkage.SHARED
+
+    compatibility = desktop
+
     include_directories {
         public {
             "."
             "AzToolsFramework"
         }
     }
+
     compile_definitions {
         private {
             "AZTF_EXPORTS"
@@ -54,6 +71,7 @@ framework = new Library {
             }
         }
     }
+
     dependencies {
         private {
             "3rdParty/sqlite"
@@ -69,6 +87,7 @@ framework = new Library {
             "AZ/AzQtComponents"
         }
     }
+
     unity {
         excluded_sources {
             "AzToolsFramework/AzToolsFrameworkModule.cpp"
@@ -82,13 +101,18 @@ framework = new Library {
             "AzToolsFramework/UI/PropertyEditor/PropertyCurveCtrl.cpp"
         }
     }
+
     qt {
         ui_include_root = "."
+        // Match the standalone moc calls used by CMake for these headers.
+        standalone_moc = true
+
         meta_objects {
             "AzToolsFramework/ActionManager/Action/EditorAction.h"
             "AzToolsFramework/AssetEditor/AssetEditorWidget.h"
             "AzToolsFramework/AssetEditor/AssetEditorHeader.h"
             "AzToolsFramework/AssetEditor/AssetEditorTab.h"
+            "AzToolsFramework/UI/PropertyEditor/PropertyCurveCtrl.hxx"
             "AzToolsFramework/UI/SearchWidget/SearchCriteriaWidget.hxx"
             "AzToolsFramework/Application/Ticker.h"
             "AzToolsFramework/Thumbnails/LoadingThumbnail.h"
@@ -234,6 +258,7 @@ framework = new Library {
             "AzToolsFramework/UI/Outliner/resources.qrc"
         }
     }
+
     sources {
         "AzToolsFramework/ActionManager/ActionManagerRegistrationNotificationBus.cpp"
         "AzToolsFramework/ActionManager/ActionManagerRegistrationNotificationBus.h"
@@ -705,6 +730,8 @@ framework = new Library {
         "AzToolsFramework/UI/PropertyEditor/PropertyCheckBoxCtrl.cpp"
         "AzToolsFramework/UI/PropertyEditor/PropertyColorCtrl.cpp"
         "AzToolsFramework/UI/PropertyEditor/PropertyColorGradientCtrl.cpp"
+        "AzToolsFramework/UI/PropertyEditor/PropertyCurveCtrl.cpp"
+        "AzToolsFramework/UI/PropertyEditor/PropertyCurveCtrl.hxx"
         "AzToolsFramework/UI/PropertyEditor/PropertyDoubleSliderCtrl.cpp"
         "AzToolsFramework/UI/PropertyEditor/PropertyDoubleSpinCtrl.cpp"
         "AzToolsFramework/UI/PropertyEditor/PropertyEditorAPI.h"
@@ -1172,13 +1199,27 @@ framework = new Library {
 test_common = new Library {
     name = "AzToolsFrameworkTestCommon"
     namespace = "AZ"
-    available = desktop && !build.monolithic
     linkage = Linkage.STATIC
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+    }
+
     include_directories {
         private {
             "."
         }
     }
+
     dependencies {
         private {
             "3rdParty/Qt/Test"
@@ -1190,11 +1231,14 @@ test_common = new Library {
             "AZ/AzTestShared"
         }
     }
+
     qt {
+        standalone_moc = true
         meta_objects {
             "AzToolsFramework/UnitTest/AzToolsFrameworkTestHelpers.h"
         }
     }
+
     sources {
         "AzToolsFramework/UnitTest/AzToolsFrameworkTestHelpers.cpp"
         "AzToolsFramework/UnitTest/Mocks/MockFocusModeInterface.h"

@@ -1,0 +1,435 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+support = new Library {
+    name = "AssetProcessor.Static"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "native/assetprocessor.h"
+        glob("native/{AssetDatabase,AssetManager,connection,FileProcessor,FileWatcher,InternalBuilders,resourcecompiler}/**/*.{cpp,h}")
+        new Glob {
+            include {
+                "native/utilities/*.{cpp,h,inl}"
+            }
+            exclude {
+                "native/utilities/{BatchApplication*,GUIApplication*,LogPanel,UnitTestShaderCompilerServer,windowscreen}.{cpp,h}"
+            }
+        }
+        glob("Platform/\(build.target.platform)/native/FileWatcher/*.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "."
+            "Platform/\(build.target.platform)"
+        }
+        private {
+            "native"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Network"
+            "3rdParty/RapidJSON"
+            "3rdParty/sqlite"
+            "3rdParty/xxhash"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzQtComponents"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "AZ/AssetBuilder.Static"
+        }
+    }
+
+    unity {
+        excluded_sources {
+            "native/resourcecompiler/JobsModel.cpp"
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "native/utilities/ApplicationManager.cpp"
+            }
+            compile_definitions {
+                LY_ASSET_BUILDERS = ""
+            }
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "native/AssetManager/AssetCatalog.h"
+            "native/AssetManager/assetProcessorManager.h"
+            "native/AssetManager/AssetRequestHandler.h"
+            "native/AssetManager/assetScanner.h"
+            "native/AssetManager/assetScannerWorker.h"
+            "native/AssetManager/ControlRequestHandler.h"
+            "native/connection/connection.h"
+            "native/connection/connectionManager.h"
+            "native/connection/connectionworker.h"
+            "native/FileProcessor/FileProcessor.h"
+            "native/FileWatcher/FileWatcher.h"
+            "native/FileWatcher/FileWatcherBase.h"
+            "native/resourcecompiler/JobsModel.h"
+            "native/resourcecompiler/rccontroller.h"
+            "native/resourcecompiler/rcjob.h"
+            "native/resourcecompiler/rcjoblistmodel.h"
+            "native/resourcecompiler/RCJobSortFilterProxyModel.h"
+            "native/resourcecompiler/RCQueueSortModel.h"
+            "native/utilities/ApplicationManager.h"
+            "native/utilities/ApplicationManagerBase.h"
+            "native/utilities/ApplicationServer.h"
+            "native/utilities/IniConfiguration.h"
+            "native/utilities/PlatformConfiguration.h"
+            "native/utilities/ThreadHelper.h"
+        }
+    }
+}
+
+gui = new Application {
+    name = "AssetProcessor"
+    namespace = "AZ"
+
+    compatibility = desktop
+
+    sources {
+        "native/AssetProcessorBuildTarget.cpp"
+        glob("native/FileServer/fileServer.{cpp,h}")
+        glob("native/ui/*.{cpp,h,ui}")
+        glob("native/ui/style/*.{qrc,qss,ini}")
+        glob("native/utilities/{GUIApplicationManager,GUIApplicationServer,LogPanel,windowscreen}.{cpp,h}")
+        "native/utilities/AssetUtilEBusHelper.h"
+        "native/main_gui.cpp"
+        when (windows) {
+            "Platform/Windows/AssetProcessor.rc"
+        }
+    }
+
+    windows_resource_inputs {
+        when (windows) {
+            "native/ui/style/o3de_assetprocessor.ico"
+        }
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+        private {
+            "native"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetProcessor.Static"
+            when (windows) {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/AssetBuilder"
+    }
+
+    link_options {
+        private {
+            when (windows) {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "native/AssetProcessorBuildTarget.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "AssetProcessor"
+            }
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "."
+        meta_objects {
+            "native/FileServer/fileServer.h"
+            "native/ui/AssetTreeFilterModel.h"
+            "native/ui/ConnectionEditDialog.h"
+            "native/ui/GoToButtonDelegate.h"
+            "native/ui/GoToButton.h"
+            "native/ui/JobTreeViewItemDelegate.h"
+            "native/ui/MainWindow.h"
+            "native/ui/BuilderData.h"
+            "native/ui/BuilderListModel.h"
+            "native/ui/BuilderInfoPatternsModel.h"
+            "native/ui/EnabledRelocationTypesModel.h"
+            "native/ui/ProductAssetDetailsPanel.h"
+            "native/ui/ProductDependencyTreeDelegate.h"
+            "native/ui/SourceAssetDetailsPanel.h"
+            "native/ui/SourceAssetTreeFilterModel.h"
+            "native/utilities/GUIApplicationServer.h"
+            "native/utilities/GUIApplicationManager.h"
+            "native/utilities/windowscreen.h"
+        }
+        user_interfaces {
+            glob("native/ui/*.ui")
+        }
+        resources {
+            "native/ui/style/AssetProcessor.qrc"
+        }
+    }
+}
+
+local batch_specialization = new SourceOptions {
+    files {
+        "native/AssetProcessorBatchBuildTarget.cpp"
+    }
+    compile_definitions {
+        LY_CMAKE_TARGET = "AssetProcessorBatch"
+    }
+}
+
+batch_support = new Library {
+    name = "AssetProcessorBatch.Static"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "native/AssetProcessorBatchBuildTarget.cpp"
+        glob("native/utilities/BatchApplication*.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+        private {
+            "native"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AssetProcessor.Static"
+        }
+    }
+
+    source_options {
+        batch_specialization
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            glob("native/utilities/BatchApplication*.h")
+        }
+    }
+}
+
+batch = new Application {
+    name = "AssetProcessorBatch"
+    namespace = "AZ"
+
+    compatibility = desktop
+
+    sources {
+        "native/main_batch.cpp"
+        "native/AssetProcessorBatchBuildTarget.cpp"
+        when (windows) {
+            "Platform/Windows/AssetProcessorBatch.rc"
+        }
+    }
+
+    windows_resource_inputs {
+        when (windows) {
+            "Platform/Windows/AssetProcessorBatch.ico"
+        }
+    }
+
+    include_directories {
+        private {
+            "."
+            "native"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetProcessorBatch.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/AssetBuilder"
+    }
+
+    source_options {
+        batch_specialization
+    }
+}
+
+local test_fixtures = List(
+    "testdata/config_broken_badplatform/AssetProcessorPlatformConfig.setreg",
+    "testdata/config_broken_noplatform/AssetProcessorPlatformConfig.setreg",
+    "testdata/config_broken_noscans/AssetProcessorPlatformConfig.setreg",
+    "testdata/config_broken_recognizers/AssetProcessorPlatformConfig.setreg",
+    "testdata/config_metadata/AssetProcessorPlatformConfig.setreg",
+    "testdata/config_regular/AssetProcessorPlatformConfig.setreg",
+    "testdata/config_regular_platform_scanfolder/AssetProcessorPlatformConfig.setreg",
+    "testdata/DummyProject/AssetProcessorGamePlatformConfig.setreg",
+    "testdata/EmptyDummyProject/AssetProcessorGamePlatformConfig.setreg"
+)
+
+tests = new Library {
+    name = "AssetProcessor.Tests"
+    namespace = "AZ"
+
+    compatibility = desktop
+
+    sources {
+        new Glob {
+            include {
+                "native/{tests,unittests}/**/*.{cpp,h}"
+            }
+            exclude {
+                "native/tests/assetBuilderSDK/AssetBuilderSDKBehaviorTests.cpp"
+            }
+        }
+        glob("native/utilities/UnitTestShaderCompilerServer.{cpp,h}")
+        for (fixture in test_fixtures) {
+            fixture
+        }
+    }
+
+    include_directories {
+        private {
+            "native"
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AssetProcessorBatch.Static"
+            "AZ/AzToolsFrameworkTestCommon"
+        }
+    }
+
+    source_options {
+        new {
+            files {
+                "native/unittests/UnitTestUtils.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "AssetProcessorBatch"
+            }
+        }
+    }
+
+    unity {
+        excluded_sources {
+            "native/tests/utilities/JobModelTest.cpp"
+            // Other test sources import the base AssetDatabaseConnection into this translation unit.
+            "native/tests/AssetProcessorMessagesTests.cpp"
+        }
+    }
+
+    qt {
+        standalone_moc = true
+        meta_objects {
+            "native/tests/assetmanager/MockAssetProcessorManager.h"
+            "native/tests/assetmanager/MockFileProcessor.h"
+            "native/unittests/AssetProcessorManagerUnitTests.h"
+            "native/unittests/AssetProcessorServerUnitTests.h"
+            "native/unittests/AssetRequestHandlerUnitTests.h"
+            "native/unittests/AssetScannerUnitTests.h"
+            "native/utilities/UnitTestShaderCompilerServer.h"
+        }
+    }
+
+    runtime_data {
+        for (fixture in test_fixtures) {
+            new {
+                input = fixture
+                destination = fixture
+            }
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+            }
+        }
+        ["periodic"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=*SUITE_periodic*"
+            }
+        }
+        ["sandbox"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=*SUITE_sandbox*"
+            }
+        }
+        ["benchmark"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunBenchmarks"
+                "--benchmark_out_format=json"
+            }
+        }
+    }
+}
+
+gui_gem_loading = new GemLoading {
+    application = gui
+    role = BUILDER
+}
+
+batch_gem_loading = new GemLoading {
+    application = batch
+    role = BUILDER
+}

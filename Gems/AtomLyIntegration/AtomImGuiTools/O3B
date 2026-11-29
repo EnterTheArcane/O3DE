@@ -1,0 +1,86 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+public = new Library {
+    name = "AtomImGuiTools.Public"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/AtomLyIntegration/AtomImGuiTools/AtomImGuiToolsBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+}
+
+library = new Library {
+    name = "AtomImGuiTools.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/AtomImGuiToolsSystemComponent.cpp"
+        "Code/Source/AtomImGuiToolsSystemComponent.h"
+        "Code/Source/MaterialShaderDetailsController.cpp"
+        "Code/Source/MaterialShaderDetailsController.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "Gem/ImguiAtom.Static"
+            "Gem/Atom_Utils.Static"
+            "Gem/AtomImGuiTools.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "AtomImGuiTools"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/AtomImGuiToolsModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/AtomImGuiTools.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "AtomImGuiTools"
+
+    modules {
+        runtime
+    }
+}

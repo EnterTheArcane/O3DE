@@ -74,69 +74,20 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 
 {# ----------------------------------------------------------------------------------------- #}
 
-{# Groups all tags that do not provide a DisplayGroup #}
-{% set global_standaloneTagMap = dict() %}
-
-{# Display Group Support #}
-{# The DisplayGroup dictionary is keyed by the DisplayGroup user provided name #}
-{# and the value is the XML tag that has the DisplayGroup #}
-{% set global_displayGroupMap = dict() %}
-{% macro CollectDisplayGroups(tagKind) %}
-{%      for item in Class.findall(tagKind) %}
-{%          set value = [] %}
-{%          if item.attrib['DisplayGroup'] is defined %}
-{%              set key = item.attrib['DisplayGroup'] %}
-{%              if key in global_displayGroupMap %}
-{%                  set value = global_displayGroupMap[key] %}
-{%              endif %}
-{%              if value.append(item) %}{% endif %}
-{%              set _dummy = global_displayGroupMap.update( { key: value })  %}
-{%          else %}
-{%              set key = tagKind %}
-{%              if key in global_standaloneTagMap %}
-{%                  set value = global_standaloneTagMap[key] %}
-{%              endif %}
-{%              if value.append(item) %}{% endif %}
-{%              set _dummy = global_standaloneTagMap.update( { key: value })  %}
-{%          endif %}
-{%      endfor %}
-{% endmacro %}
-
-{{CollectDisplayGroups('Input')}}
-{{CollectDisplayGroups('Output')}}
-{{CollectDisplayGroups('Parameter')}}
-
-{# ----------------------------------------------------------------------------------------- #}
-
 {% if attribute_Namespace is defined %}
 namespace {{attribute_Namespace}} 
 {
 {% endif %}
 
 {%- set nodeableNodeName = attribute_Name + 'Node' %}
-{% set list_outputs = [] %}
-{% for output in Class.iter('Output') %}
-    {% if list_outputs.append(output) %}{% endif %}
-{% endfor %}
-{% set latent_outputs = [] %}
-{% for output in Class.iter('Output') %}
-{%   if output.attrib['Latent'] is defined %}
-{%      if latent_outputs.append(output) %}{% endif %}
-{%   endif %}
-{% endfor %}
-{% for item in Class.iter('Output') %}
-{%      if item.attrib['DisplayGroup'] is defined %}{% set displayGroup = item.attrib['DisplayGroup'] %}{% endif %}
-{% endfor %}
-{% set branches = [] %}
+{% set branch_count = namespace(value=0) %}
 {% for method in Class.findall('Input') %}
-{%      for branch in method.findall('Branch') %}
-{%            if branches.append(branch) %}{% endif %}
-{%        endfor %}
+{%     set branch_count.value = branch_count.value + method.findall('Branch')|length %}
 {% endfor %}
 {# ExecutionOuts #}
 // ExecutionOuts begin
 {{ nodemacro.ExecutionOutDefinitions(Class, attribute_QualifiedName)}}
-{% if not Class.attrib['ExtendConfigureSlots'] is defined %} size_t {{attribute_QualifiedName}}::GetRequiredOutCount() const { return {{Class.findall('Output')|length + branches|length}}; }{% endif %}
+{% if not Class.attrib['ExtendConfigureSlots'] is defined %} size_t {{attribute_QualifiedName}}::GetRequiredOutCount() const { return {{Class.findall('Output')|length + branch_count.value}}; }{% endif %}
 // ExecutionOuts end
 {# Reflect #}
 
@@ -314,13 +265,7 @@ size_t Nodes::{{ nodeableNodeName }}::GenerateFingerprint() const
 
     size_t hash = 0;
 
-    {%- set methods = [] %}
-    {%- for method in xml.iter('Input') %}
-    {%- if methods.append(method) %}{% endif %}
-    {%- endfor %}
-    {%- for method in xml.iter('Output') %}
-    {%- if methods.append(method) %}{% endif %}
-    {%- endfor %}
+    {%- set methods = (xml.iter('Input')|list) + (xml.iter('Output')|list) %}
 
     {% for method in methods %}
         // {{method.attrib['Name']}}

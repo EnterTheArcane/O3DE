@@ -1,0 +1,277 @@
+// {BEGIN_LICENSE}
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+// {END_LICENSE}
+
+local runtime_supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local test_filter = "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+local test_includes: StringsByVisibility = new {
+    private {
+        "Code/Tests"
+        "Code/Source"
+        "Code/Include"
+    }
+}
+
+api = new Library {
+    name = "${Name}.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        glob("Code/Include/${Name}/*.h")
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+editor_api = new Library {
+    name = "${Name}.Editor.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility = host_tools
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzToolsFramework"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "${Name}"
+    namespace = "Gem"
+
+    compatibility = runtime_supported
+
+    sources {
+        "Code/Source/Clients/${Name}Module.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/${Name}.API"
+        }
+        private {
+            "Gem/${Name}.Implementation"
+        }
+    }
+}
+
+editor = new Library {
+    name = "${Name}.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/Tools/${Name}EditorModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/${Name}.Editor.API"
+        }
+        private {
+            "Gem/${Name}.Editor.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "${Name}.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = runtime_supported
+
+    sources {
+        glob("Code/Source/${Name}ModuleInterface.{cpp,h}")
+        glob("Code/Source/Clients/${Name}SystemComponent.{cpp,h}")
+        glob("Code/Source/Components/*.{cpp,h}")
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+editor_implementation = new Library {
+    name = "${Name}.Editor.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Source/Tools/${Name}EditorSystemComponent.{cpp,h}")
+        glob("Code/Source/Tools/Components/*.{cpp,h}")
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/${Name}.Implementation"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Source"
+        }
+    }
+}
+
+tests = new Library {
+    name = "${Name}.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/Clients/${Name}Test.cpp"
+    }
+
+    include_directories = test_includes
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/${Name}.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                test_filter
+                "--gtest_output=xml:${Name}.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "${Name}.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Tests/Tools/${Name}EditorTest.cpp"
+    }
+
+    include_directories = test_includes
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/${Name}.Editor.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                test_filter
+                "--gtest_output=xml:${Name}.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "${Name}"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

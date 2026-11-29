@@ -1,0 +1,160 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+local exceptions = if (windows) "/EHsc" else "-fexceptions"
+
+bindings = new Library {
+    name = "EditorPythonBindings.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Include/EditorPythonBindings/*.h")
+        glob("Code/Source/ActionManager/*.{cpp,h}")
+        glob("Code/Source/Python*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            when (windows) {
+                "HAVE_ROUND"
+            } else {
+                PY_VERSION_MAJOR_MINOR = "3.15"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            exceptions
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+        public {
+            "3rdParty/Python"
+            "3rdParty/pybind11"
+            "AZ/AzToolsFramework"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Python.Runtime"
+    }
+}
+
+editor = new Library {
+    name = "EditorPythonBindings.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Source/EditorPythonBindingsModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source/Platform/\(build.target.platform)"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/EditorPythonBindings.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "EditorPythonBindings.Tests"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Tests"
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        private = bindings.compile_definitions.private
+    }
+
+    compile_options {
+        private {
+            exceptions
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/EditorPythonBindings.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:EditorPythonBindings.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "EditorPythonBindings"
+
+    modules {
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

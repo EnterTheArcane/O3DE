@@ -1,0 +1,352 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local linux = build.target.platform == "Linux"
+local mac = build.target.platform == "Mac"
+local backend: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+local platform_include = "Code/Include/Platform/\(build.target.platform)"
+local platform_source = "Code/Source/Platform/\(build.target.platform)"
+
+glad = new Library {
+    name = "glad_vulkan"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "External/glad/2.0.0-beta/include/glad/vulkan.h"
+    }
+
+    system_include_directories {
+        interface {
+            "External/glad/2.0.0-beta/include"
+        }
+    }
+
+    compile_definitions {
+        interface {
+            when (windows) {
+                "VK_USE_PLATFORM_WIN32_KHR"
+                "GLAD_PLATFORM_WIN32"
+            }
+            when (linux && build.target.traits.xcb) {
+                "VK_USE_PLATFORM_XCB_KHR"
+            }
+            when (linux && build.target.traits.wayland) {
+                "VK_USE_PLATFORM_WAYLAND_KHR"
+            }
+            when (mac) {
+                "VK_USE_PLATFORM_MACOS_MVK"
+                "GLAD_PLATFORM_APPLE"
+            }
+        }
+    }
+
+    attribution {
+        name = "glad_vulkan"
+        version = "2.0.0-beta"
+        license = "(WTFPL OR CC0-1.0) AND Apache-2.0"
+        source_url = "https://github.com/Dav1dde/glad"
+        license_files {
+            "External/glad/2.0.0-beta/include/glad/license.txt"
+        }
+    }
+}
+
+loader = new Library {
+    name = "Atom_RHI_Vulkan.Glad.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    sources {
+        "Code/Source/RHI.Loader/LoaderContext.cpp"
+        "Code/Include/Atom/RHI.Loader/LoaderContext.h"
+        "Code/Include/Atom/RHI.Loader/Glad/vulkan/vulkan.h"
+        "\(platform_include)/Atom/RHI.Loader/Glad/Vulkan_Platform.h"
+        when (windows) {
+            "\(platform_include)/Atom/RHI.Loader/Glad/Vulkan_Windows.h"
+        }
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Source/RHI.Loader/LoaderContext.cpp"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+            "Code/Include/Atom/RHI.Loader/Glad"
+            platform_include
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+        public {
+            "3rdParty/glad_vulkan"
+        }
+    }
+}
+
+reflect = new Library {
+    name = "Atom_RHI_Vulkan.Reflect"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        new Glob {
+            include {
+                "Code/Include/Atom/RHI.Reflect/**/*.h"
+            }
+            exclude {
+                "Code/Include/Atom/RHI.Reflect/Vulkan/Base.h"
+            }
+        }
+        glob("Code/Source/RHI.Reflect/*.{cpp,inl}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+            platform_include
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Vulkan.Glad.Static"
+        }
+    }
+}
+
+builders = new Library {
+    name = "Atom_RHI_Vulkan.Builders"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI.Public"
+            "Gem/Atom_RHI_Vulkan.Reflect"
+            "Gem/Atom_RHI.Edit"
+            "Gem/Atom_RHI_Vulkan.Builders.Implementation"
+        }
+    }
+}
+
+builders_implementation = new Library {
+    name = "Atom_RHI_Vulkan.Builders.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = builders.compatibility
+
+    sources {
+        glob("Code/Source/RHI.Builders/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Vulkan.Reflect"
+        }
+    }
+}
+
+backend_static = new Library {
+    name = "Atom_RHI_Vulkan.Private.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = backend
+
+    sources {
+        new Glob {
+            include {
+                "Code/Source/RHI/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/RHI/Module.cpp"
+                "Code/Source/RHI/StreamingImagePoolResolver.cpp"
+            }
+        }
+        "\(platform_source)/RHI/WSISurface_\(build.target.platform).cpp"
+        "\(platform_source)/Vulkan_Traits_\(build.target.platform).h"
+        "\(platform_source)/Vulkan_Traits_Platform.h"
+        "\(platform_source)/Vulkan_Fence_Platform.h"
+        "\(platform_include)/Atom_RHI_Vulkan_Platform.h"
+        when (windows) {
+            "\(platform_source)/RHI/NsightAftermathGpuCrashTracker_Windows.cpp"
+            "\(platform_source)/RHI/NsightAftermathGpuCrashTracker_Windows.h"
+            "\(platform_source)/RHI/NsightAftermathHelpers.h"
+            "Code/Source/Platform/Common/VisualStudio/Natvis/vulkan.natvis"
+            "\(platform_include)/Atom_RHI_Vulkan_Windows.h"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+            platform_include
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzFramework.NativeUI"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Vulkan.Reflect"
+            "Gem/Atom_RHI_Vulkan.Glad.Static"
+            "3rdParty/vulkan-memory-allocator"
+        }
+    }
+}
+
+interface_api = new Library {
+    name = "Atom_RHI_Vulkan.Interface"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = backend
+
+    sources {
+        "Code/Source/RHI.Interface/RHIVulkanInterface.cpp"
+        "Code/Include/Atom/RHI.Interface/Vulkan/RHIVulkanInterface.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+            platform_include
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Atom_RHI_Vulkan.Private.Static"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Atom_RHI_Vulkan.Private"
+    namespace = "Gem"
+
+    compatibility = backend
+
+    sources {
+        "Code/Source/RHI/Module.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            platform_source
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Atom_RHI_Vulkan.Private.Static"
+            "Gem/Atom_RHI.Public"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/vulkan-validationlayers"
+    }
+}
+
+gem = new Gem {
+    name = "Atom_RHI_Vulkan"
+
+    modules {
+        [builders] {
+            roles {
+                BUILDER
+            }
+        }
+        runtime
+    }
+}

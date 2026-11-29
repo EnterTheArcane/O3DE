@@ -5,7 +5,17 @@ test_support = new Library {
     name = "AzCoreTestCommon"
     namespace = "AZ"
     linkage = Linkage.STATIC
-    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+            Platform.ANDROID
+        }
+
+        monolithic = false
+    }
 
     sources {
         "../AzCore/UnitTest/MockComponentApplication.h"
@@ -29,7 +39,17 @@ shared_test_support = new Library {
     name = "AzTestShared"
     namespace = "AZ"
     linkage = Linkage.STATIC
-    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+            Platform.ANDROID
+        }
+
+        monolithic = false
+    }
 
     sources {
         "AZTestShared/Utils/Utils.h"
@@ -55,8 +75,18 @@ shared_test_support = new Library {
 test_module = new Library {
     name = "AzCoreTestDLL"
     namespace = "AZ"
-    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
     linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+            Platform.ANDROID
+        }
+
+        monolithic = false
+    }
 
     sources {
         "DLLMainTest.cpp"
@@ -77,9 +107,9 @@ test_module = new Library {
 }
 
 local module_file =
-    if (build.target_platform == "Windows")
+    if (build.target.platform == "Windows")
         "AzCore.Tests.dll"
-    else if (build.target_platform == "Mac")
+    else if (build.target.platform == "Mac")
         "libAzCore.Tests.dylib"
     else
         "libAzCore.Tests.so"
@@ -87,7 +117,16 @@ local module_file =
 tests = new Library {
     name = "AzCore.Tests"
     namespace = "AZ"
-    available = !build.monolithic && List("Windows", "Linux", "Mac").contains(build.target_platform)
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
 
     sources {
         "Main.cpp"

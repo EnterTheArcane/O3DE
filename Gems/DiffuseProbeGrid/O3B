@@ -1,0 +1,156 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+local platform_directory = "Code/Source/Platform/\(build.target.platform)"
+local platform_headers = new Listing {
+    "\(platform_directory)/DiffuseProbeGrid_Traits_Platform.h"
+    "\(platform_directory)/DiffuseProbeGrid_Traits_\(build.target.platform).h"
+}
+
+support = new Library {
+    name = "DiffuseProbeGrid.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/DiffuseProbeGrid/*.h")
+        glob("Code/Source/Components/*.{cpp,h}")
+        new Glob {
+            include {
+                "Code/Source/Render/*.{cpp,h}"
+            }
+            exclude {
+                "Code/Source/Render/DiffuseProbeGridQueryFullscreenPassData.h"
+            }
+        }
+        ...platform_headers
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+        private {
+            "Code/Source"
+            platform_directory
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Utils.Static"
+            "Gem/Atom_Feature_Common"
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/LmbrCentral"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "DiffuseProbeGrid"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/DiffuseProbeGridModule.h"
+        "Code/Source/DiffuseProbeGridModule.cpp"
+        ...platform_headers
+    }
+
+    include_directories {
+        private {
+            platform_directory
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/DiffuseProbeGrid.Static"
+            "Gem/LmbrCentral.API"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+    }
+}
+
+editor = new Library {
+    name = "DiffuseProbeGrid.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("Code/Source/EditorComponents/*.{cpp,h}")
+        "Code/Source/DiffuseProbeGridModule.cpp"
+        "Code/Source/DiffuseProbeGridModule.h"
+        ...platform_headers
+    }
+
+    compile_definitions {
+        private {
+            "DIFFUSEPROBEGRID_EDITOR"
+        }
+    }
+
+    include_directories {
+        private {
+            platform_directory
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/DiffuseProbeGrid.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "DiffuseProbeGrid"
+
+    modules {
+        [runtime] {
+            roles {
+                SERVER
+                CLIENT
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

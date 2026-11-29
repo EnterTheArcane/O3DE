@@ -1,0 +1,204 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local abi = if (windows && build.configuration == Configuration.DEBUG) "_d" else ".abi3"
+local extension = if (windows) ".exe" else ""
+local site = if (windows) "lib/site-packages" else "lib/python/site-packages"
+local embedded_site = if (windows) "python/Lib/site-packages" else "python/lib/python/site-packages"
+local modules = List("Concurrent", "Core", "Gui", "Network", "OpenGL", "OpenGLWidgets", "Svg", "SvgWidgets", "UiTools", "Widgets", "Xml")
+local clang_lib = if (windows) "libclang.dll" else "libclang.so.20.1"
+local clang_location = if (windows) "bin" else "lib"
+local native_prefix = if (windows) "" else "lib"
+local native_suffix = if (windows) "\(abi).dll" else ".abi3.so.6.12"
+local shared_directory = if (windows) "bin" else "lib"
+// This PySide 6.12.0 build uses Qt 6.12.1's private ABI.
+local archive = new OciArchive {
+    reference = "ghcr.io/enterthearcane/3rdparty/pyside6@sha256:e58e791371ee15f5e2db630f8fa5d2fde10a9baa73543a09036fd4bc4d23a85b"
+    subdirectories {
+        "include"
+        "\(site)/PySide6"
+        "\(site)/shiboken6"
+        for (name in List("pyside6", "shiboken6")) {
+            when (windows) {
+                for (suffix in List(".abi3", "_d")) {
+                    "bin/\(name)\(suffix).dll"
+                    "bin/\(name)\(suffix).pdb"
+                    "lib/\(name)\(suffix).lib"
+                }
+            } else {
+                "\(shared_directory)/\(native_prefix)\(name)\(native_suffix)"
+            }
+        }
+        for (tool in List("lupdate", "shiboken6")) {
+            "bin/\(tool)\(extension)"
+        }
+        "\(clang_location)/\(clang_lib)"
+        "bin/shiboken_tool.py"
+        "bin/pyside_tool.py"
+        when (windows) {
+            "bin/shiboken6.pdb"
+        }
+        "licenses/LGPL-3.0-only.txt"
+        "licenses/Apache-2.0.txt"
+        "licenses/libclang.txt"
+    }
+}
+local package_license = new Attribution {
+    name = "Qt for Python"
+    version = "6.12.0"
+    license = "LGPL-3.0-only"
+    source_license_files {
+        "licenses/LGPL-3.0-only.txt"
+    }
+}
+
+pyside = new ImportedLibrary {
+    name = "pyside6"
+    namespace = "3rdParty"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    source {
+        archive
+    }
+
+    library_file = if (windows) "lib/pyside6\(abi).lib" else "lib/libpyside6\(native_suffix)"
+
+    system_include_directories {
+        interface {
+            "include"
+            "include/PySide6"
+            for (component in modules) {
+                "include/PySide6/Qt\(component)"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Python.Runtime"
+        for (component in modules) {
+            "3rdParty/Qt/\(component)"
+        }
+        "3rdParty/Qt/Test"
+    }
+
+    runtime_data {
+        for (name in List("PySide6", "shiboken6")) {
+            new {
+                input = "\(site)/\(name)"
+                destination = "\(embedded_site)/\(name)"
+                when (!windows) {
+                    elf_runpath = "$ORIGIN:$ORIGIN/../../../../.."
+                }
+            }
+        }
+        for (name in List("pyside6", "shiboken6")) {
+            new {
+                input = "\(shared_directory)/\(native_prefix)\(name)\(native_suffix)"
+                destination = "\(native_prefix)\(name)\(native_suffix)"
+                when (!windows) {
+                    elf_runpath = "$ORIGIN"
+                }
+            }
+            when (windows) {
+                new {
+                    input = "bin/\(name)\(abi).pdb"
+                    destination = "\(name)\(abi).pdb"
+                }
+            } else {
+                new {
+                    input = "lib/lib\(name)\(native_suffix)"
+                    destination = "lib\(name).abi3.so"
+                    elf_runpath = "$ORIGIN"
+                }
+            }
+        }
+    }
+
+    attribution = package_license
+}
+
+tools = new ImportedLibrary {
+    name = "Tools"
+    namespace = "3rdParty/pyside6"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+        architectures {
+            Architecture.X64
+        }
+        monolithic = false
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    source {
+        archive
+    }
+
+    library_file = if (windows) "lib/shiboken6\(abi).lib" else "lib/libshiboken6\(native_suffix)"
+
+    system_include_directories {
+        interface {
+            "include/shiboken6"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/pyside6"
+        when (windows) {
+            "3rdParty/Qt/HostCore"
+        }
+    }
+
+    runtime_data {
+        for (tool in List("lupdate", "shiboken6")) {
+            new {
+                input = "bin/\(tool)\(extension)"
+                destination = "\(tool)\(extension)"
+                when (!windows) {
+                    elf_runpath = "$ORIGIN"
+                }
+            }
+        }
+        for (script in List("pyside_tool.py", "shiboken_tool.py")) {
+            new {
+                input = "bin/\(script)"
+                destination = script
+            }
+        }
+        new {
+            input = "\(clang_location)/\(clang_lib)"
+            destination = clang_lib
+        }
+        when (windows) {
+            new {
+                input = "bin/shiboken6.pdb"
+                destination = "shiboken6.pdb"
+            }
+        }
+    }
+
+    attribution = (package_license) {
+        name = "Qt for Python tools"
+        license = "LGPL-3.0-only AND (Apache-2.0 WITH LLVM-exception)"
+        source_license_files {
+            "licenses/LGPL-3.0-only.txt"
+            "licenses/Apache-2.0.txt"
+            "licenses/libclang.txt"
+        }
+    }
+}

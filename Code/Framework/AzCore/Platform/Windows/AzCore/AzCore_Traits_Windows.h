@@ -10,9 +10,16 @@
 #define AZ_PLATFORM_WINDOWS
 
 // Hardware traits ...
-#define AZ_TRAIT_USE_PLATFORM_SIMD_SCALAR 0
-#define AZ_TRAIT_USE_PLATFORM_SIMD_NEON 0
-#define AZ_TRAIT_USE_PLATFORM_SIMD_SSE 1
+#if defined(_M_ARM64) || defined(_M_ARM64EC)
+// MSVC aliases NEON integer and floating-point vector types used in overloaded functions.
+#   define AZ_TRAIT_USE_PLATFORM_SIMD_SCALAR 1
+#   define AZ_TRAIT_USE_PLATFORM_SIMD_NEON 0
+#   define AZ_TRAIT_USE_PLATFORM_SIMD_SSE 0
+#else
+#   define AZ_TRAIT_USE_PLATFORM_SIMD_SCALAR 0
+#   define AZ_TRAIT_USE_PLATFORM_SIMD_NEON 0
+#   define AZ_TRAIT_USE_PLATFORM_SIMD_SSE 1
+#endif
 
 // OS traits ...
 #define AZ_TRAIT_OS_ALLOW_MULTICAST 1

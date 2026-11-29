@@ -1,0 +1,668 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local host_tools: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+extensions = new Library {
+    name = "ScriptCanvas.Extensions"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasFunction.xsd"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasAutoGenRegistry.cpp"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasAutoGenRegistry.h"
+        "Code/Include/ScriptCanvas/Data/DataMacros.h"
+        "Code/Include/ScriptCanvas/Data/DataTraitBase.h"
+        "Code/Include/ScriptCanvas/Data/DataType.cpp"
+        "Code/Include/ScriptCanvas/Data/DataType.h"
+        "Code/Include/ScriptCanvas/Data/DataTypeUtils.cpp"
+        "Code/Include/ScriptCanvas/Data/DataTypeUtils.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/ContainerTypeReflection.h"
+        "Code/Include/ScriptCanvas/Libraries/ScriptCanvasNodeRegistry.cpp"
+        "Code/Include/ScriptCanvas/Libraries/ScriptCanvasNodeRegistry.h"
+    }
+
+    include_directories {
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+debugger = new Library {
+    name = "ScriptCanvasDebugger"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/ScriptCanvas/Debugger/API.h"
+        "Code/Include/ScriptCanvas/Debugger/API.cpp"
+        "Code/Include/ScriptCanvas/Debugger/APIArguments.h"
+        "Code/Include/ScriptCanvas/Debugger/APIArguments.cpp"
+        "Code/Include/ScriptCanvas/Debugger/Bus.h"
+        "Code/Include/ScriptCanvas/Debugger/ClientTransceiver.h"
+        "Code/Include/ScriptCanvas/Debugger/ClientTransceiver.cpp"
+        "Code/Include/ScriptCanvas/Debugger/Debugger.h"
+        "Code/Include/ScriptCanvas/Debugger/Debugger.cpp"
+        "Code/Include/ScriptCanvas/Debugger/Logger.h"
+        "Code/Include/ScriptCanvas/Debugger/Logger.cpp"
+        "Code/Include/ScriptCanvas/Debugger/StatusBus.h"
+        "Code/Include/ScriptCanvas/Debugger/Messages/Notify.cpp"
+        "Code/Include/ScriptCanvas/Debugger/Messages/Notify.h"
+        "Code/Include/ScriptCanvas/Debugger/Messages/Request.cpp"
+        "Code/Include/ScriptCanvas/Debugger/Messages/Request.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ValidationEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/GraphTranslationValidation/GraphTranslationValidations.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/GraphTranslationValidation/GraphTranslationValidationIds.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ParsingValidation/ParsingValidations.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ParsingValidation/ParsingValidationIds.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/DataValidationEvents.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/DataValidationIds.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/DynamicDataTypeEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/InvalidExpressionEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/InvalidRandomSignalEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/InvalidVariableTypeEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/ScopedDataConnectionEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/SlotReferenceEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/UnknownEndpointEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/DataValidation/ScriptEventVersionMismatch.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ExecutionValidation/ExecutionValidationEvents.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ExecutionValidation/ExecutionValidationIds.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ExecutionValidation/UnusedNodeEvent.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ValidationEffects/FocusOnEffect.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ValidationEffects/HighlightEffect.h"
+        "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ValidationEffects/GreyOutEffect.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Include/ScriptCanvas"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "SCRIPTCANVAS_ERRORS_ENABLED"
+            when (build.configuration != Configuration.RELEASE) {
+                "SC_EXECUTION_TRACE_ENABLED"
+            }
+        }
+        private {
+            "SCRIPTCANVAS"
+            ENABLE_EXTENDED_MATH_SUPPORT = 0
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ScriptEvents.Static"
+        }
+    }
+}
+
+local api_xml = glob("Code/Include/ScriptCanvas/**/*.ScriptCanvas{Grammar,Nodeable,Function}.xml")
+
+api = new Library {
+    name = "ScriptCanvas.API"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        api_xml
+        "Code/Asset/RuntimeAssetSystemComponent.cpp"
+        "Code/Asset/RuntimeAssetSystemComponent.h"
+        glob("Code/Include/ScriptCanvas/*.h")
+        glob("Code/Include/ScriptCanvas/Asset/*.{cpp,h}")
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvas_Macros.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvas_Nodeable_Macros.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasFunction_Header.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasFunction_Source.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasGrammar_Header.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasGrammar_Source.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasNodeable_Header.jinja"
+        "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasNodeable_Source.jinja"
+        "Code/Include/ScriptCanvas/CodeGen/NodeableCodegen.h"
+        glob("Code/Include/ScriptCanvas/Core/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Core/Contracts/*.{cpp,h}")
+        "Code/Include/ScriptCanvas/Data/BehaviorContextObject.cpp"
+        "Code/Include/ScriptCanvas/Data/BehaviorContextObject.h"
+        "Code/Include/ScriptCanvas/Data/BehaviorContextObjectPtr.cpp"
+        "Code/Include/ScriptCanvas/Data/BehaviorContextObjectPtr.h"
+        "Code/Include/ScriptCanvas/Data/Constants.h"
+        "Code/Include/ScriptCanvas/Data/Data.cpp"
+        "Code/Include/ScriptCanvas/Data/Data.h"
+        "Code/Include/ScriptCanvas/Data/DataRegistry.cpp"
+        "Code/Include/ScriptCanvas/Data/DataRegistry.h"
+        "Code/Include/ScriptCanvas/Data/DataTrait.cpp"
+        "Code/Include/ScriptCanvas/Data/DataTrait.h"
+        "Code/Include/ScriptCanvas/Data/NumericData.h"
+        "Code/Include/ScriptCanvas/Data/PropertyTraits.cpp"
+        "Code/Include/ScriptCanvas/Data/PropertyTraits.h"
+        "Code/Include/ScriptCanvas/Data/Traits.h"
+        glob("Code/Include/ScriptCanvas/Deprecated/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Execution/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Execution/Interpreted/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Grammar/*.{cpp,h}")
+        "Code/Include/ScriptCanvas/Internal/Nodeables/BaseTimer.cpp"
+        "Code/Include/ScriptCanvas/Internal/Nodeables/BaseTimer.h"
+        glob("Code/Include/ScriptCanvas/Internal/Nodes/*.{cpp,h}")
+        "Code/Include/ScriptCanvas/Libraries/Libraries.cpp"
+        "Code/Include/ScriptCanvas/Libraries/Libraries.h"
+        glob("Code/Include/ScriptCanvas/Libraries/Compact/BasicOperators/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/Compact/MathematicalFunctions/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/Compact/Trigonometry/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/Comparison/*.h")
+        "Code/Include/ScriptCanvas/Libraries/Comparison/ComparisonLibrary.cpp"
+        glob("Code/Include/ScriptCanvas/Libraries/Core/*.cpp")
+        "Code/Include/ScriptCanvas/Libraries/Core/AzEventHandler.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/BinaryOperator.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/CoreLibrary.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/EBusEventHandler.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/EventHandlerTranslationUtility.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/ExtractProperty.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/ForEach.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/FunctionCallNode.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/FunctionCallNodeIsOutOfDate.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/FunctionDefinitionNode.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/GetVariable.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/Method.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/MethodOverloaded.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/Nodeling.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/ReceiveScriptEvent.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/ScriptEventBase.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/SendScriptEvent.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/SetVariable.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/Start.h"
+        "Code/Include/ScriptCanvas/Libraries/Core/UnaryOperator.h"
+        "Code/Include/ScriptCanvas/Libraries/Deprecated/DeprecatedNodeLibrary.cpp"
+        "Code/Include/ScriptCanvas/Libraries/Deprecated/DeprecatedNodeLibrary.h"
+        "Code/Include/ScriptCanvas/Libraries/Entity/EntityFunctions.cpp"
+        "Code/Include/ScriptCanvas/Libraries/Entity/EntityFunctions.h"
+        glob("Code/Include/ScriptCanvas/Libraries/Logic/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/Math/*.cpp")
+        "Code/Include/ScriptCanvas/Libraries/Math/AABB.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Color.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/CRC.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/MathExpression.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/MathFunctions.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/MathNodeUtilities.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Matrix3x3.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Matrix4x4.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/MatrixMxN.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/OBB.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Plane.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Quaternion.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Transform.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Vector2.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Vector3.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/Vector4.h"
+        "Code/Include/ScriptCanvas/Libraries/Math/VectorN.h"
+        "Code/Include/ScriptCanvas/Libraries/Operators/OperatorsLibrary.cpp"
+        "Code/Include/ScriptCanvas/Libraries/Operators/OperatorsLibrary.h"
+        glob("Code/Include/ScriptCanvas/Libraries/Operators/Math/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/Spawning/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/String/*.h")
+        "Code/Include/ScriptCanvas/Libraries/String/StringFunctions.cpp"
+        glob("Code/Include/ScriptCanvas/Libraries/Time/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Libraries/UnitTesting/*.{cpp,h}")
+        "Code/Include/ScriptCanvas/Libraries/UnitTesting/Auxiliary/Auxiliary.cpp"
+        "Code/Include/ScriptCanvas/Libraries/UnitTesting/Auxiliary/Auxiliary.h"
+        "Code/Include/ScriptCanvas/Results/ErrorText.h"
+        glob("Code/Include/ScriptCanvas/Serialization/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Translation/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Utils/*.{cpp,h}")
+        glob("Code/Include/ScriptCanvas/Variable/*.{cpp,h}")
+        "Code/Source/PerformanceStatistician.cpp"
+        "Code/Source/PerformanceTracker.cpp"
+        "Code/Source/ScriptCanvasCommonGem.cpp"
+        "Code/Source/SystemComponent.cpp"
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Include/ScriptCanvas/Libraries/Core/FunctionCallNode.h"
+            "Code/Include/ScriptCanvas/Libraries/Core/FunctionCallNodeIsOutOfDate.h"
+        }
+    }
+
+    script_canvas {
+        inputs {
+            api_xml
+        }
+        source_root = "Code"
+        template_directory = "Code/Include/ScriptCanvas/AutoGen"
+    }
+
+    include_directories {
+        public {
+            "Code"
+            "Code/Include"
+            "Code/Include/ScriptCanvas"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "SCRIPTCANVAS_ERRORS_ENABLED"
+            when (build.configuration != Configuration.RELEASE) {
+                "SC_EXECUTION_TRACE_ENABLED"
+            }
+        }
+        private {
+            "SCRIPTCANVAS"
+            ENABLE_EXTENDED_MATH_SUPPORT = 0
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptEvents.Static"
+            "Gem/ExpressionEvaluation.Static"
+            "Gem/ScriptCanvas.Extensions"
+        }
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ScriptCanvasDebugger"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptCanvasDebugger"
+    }
+}
+
+runtime = new Library {
+    name = "ScriptCanvas"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ScriptCanvasGem.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Include/ScriptCanvas"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "SCRIPTCANVAS_ERRORS_ENABLED"
+            "SCRIPTCANVAS_EDITOR"
+        }
+        private {
+            "SCRIPTCANVAS"
+            ENABLE_EXTENDED_MATH_SUPPORT = 0
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptCanvas.API"
+        }
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ScriptEvents.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptEvents"
+        "Gem/ExpressionEvaluation"
+    }
+}
+
+editor = new Library {
+    name = "ScriptCanvas.Editor"
+    namespace = "Gem"
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Editor/ScriptCanvasEditorGem.cpp"
+        "Code/Include/ScriptCanvas/ScriptCanvasGem.h"
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Editor/ScriptCanvasEditorGem.cpp"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Editor/Include"
+        }
+        private {
+            "Code"
+            "Code/Editor"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "SCRIPTCANVAS_ERRORS_ENABLED"
+        }
+        private {
+            "SCRIPTCANVAS_EDITOR"
+            "SCRIPTCANVAS"
+            ENABLE_EXTENDED_MATH_SUPPORT = 0
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptCanvas.Editor.Static"
+        }
+        private {
+            "AZ/AzToolsFramework"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Qt/Core"
+        "3rdParty/Qt/Gui"
+        "3rdParty/Qt/Widgets"
+        "Legacy/EditorCore"
+        "AZ/AzQtComponents"
+        "Gem/GraphCanvas.Editor"
+        "Gem/ScriptEvents.Editor"
+        "Gem/ExpressionEvaluation"
+    }
+}
+
+local editor_forms = new Glob {
+    include {
+        "Code/Editor/**/*.ui"
+    }
+    exclude {
+        "Code/Editor/View/Widgets/LoggingWindow.ui"
+        "Code/Editor/View/Widgets/LoggingWindowSession.ui"
+    }
+}
+
+editor_static = new Library {
+    name = "ScriptCanvas.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = host_tools
+
+    sources {
+        new Glob {
+            include {
+                "Code/Editor/**/*.{cpp,h,inl}"
+            }
+            exclude {
+                "Code/Editor/Assets/**"
+                "Code/Editor/GraphCanvas/PropertyInterfaces/ScriptCanvasEnumComboBoxPropertyDataInterface.h"
+                "Code/Editor/View/Widgets/AssetGraphSceneDataBus.h"
+            }
+        }
+        "Code/Editor/Assets/ScriptCanvasAssetHelpers.cpp"
+        "Code/Editor/Assets/ScriptCanvasAssetHelpers.h"
+        "Code/Editor/Assets/ScriptCanvasFileHandling.cpp"
+        "Code/Editor/Assets/ScriptCanvasUndoHelper.cpp"
+        "Code/Editor/Assets/ScriptCanvasUndoHelper.h"
+        editor_forms
+        "Code/Editor/View/Windows/ScriptCanvasEditorResources.qrc"
+        "Code/Asset/EditorAssetConversionBus.h"
+        glob("Code/Asset/EditorAssetSystemComponent.{cpp,h}")
+        glob("Code/Builder/*.{cpp,h}")
+        glob("Code/Tools/TranslationGeneration.{cpp,h}")
+        "Code/Source/ScriptCanvasGem.cpp"
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Editor/ScriptCanvasEditorGem.cpp"
+        }
+    }
+
+    include_directories {
+        public {
+            "Code/Editor/Include"
+        }
+        private {
+            "Code"
+            "Code/Editor"
+            "Code/Tools"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "SCRIPTCANVAS_ERRORS_ENABLED"
+        }
+        private {
+            "SCRIPTCANVAS"
+            ENABLE_EXTENDED_MATH_SUPPORT = 0
+            SCRIPTCANVAS_STANDALONE_APPLICATION = 0
+        }
+    }
+
+    dependencies {
+        public {
+            "Legacy/CryCommon"
+            "AZ/AzCore"
+            "AZ/AssetBuilderSDK"
+            "Gem/ScriptCanvas.API"
+            "Gem/ScriptEvents.Static"
+            "Gem/GraphCanvasWidgets"
+            "Gem/ExpressionEvaluation.Static"
+        }
+        private {
+            "Legacy/EditorCore"
+            "Gem/AtomToolsFramework.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/ScriptCanvas"
+    }
+
+    qt {
+        standalone_moc = true
+        ui_include_root = "Code"
+        meta_objects {
+            "Code/Editor/Model/UnitTestBrowserFilterModel.h"
+            "Code/Editor/View/Dialogs/SettingsDialog.h"
+            "Code/Editor/View/Dialogs/UnsavedChangesDialog.h"
+            "Code/Editor/View/Dialogs/ContainerWizard/ContainerTypeLineEdit.h"
+            "Code/Editor/View/Dialogs/ContainerWizard/ContainerWizard.h"
+            "Code/Editor/View/Widgets/CanvasWidget.h"
+            "Code/Editor/View/Widgets/GraphTabBar.h"
+            "Code/Editor/View/Widgets/PropertyGrid.h"
+            "Code/Editor/View/Widgets/PropertyGridContextMenu.h"
+            "Code/Editor/View/Widgets/CommandLine.h"
+            "Code/Editor/View/Widgets/LogPanel.h"
+            "Code/Editor/View/Widgets/MainWindowStatusWidget.h"
+            "Code/Editor/View/Widgets/ScriptCanvasNodePaletteDockWidget.h"
+            "Code/Editor/View/Widgets/SourceHandlePropertyAssetCtrl.h"
+            "Code/Editor/View/Widgets/DataTypePalette/DataTypePaletteModel.h"
+            "Code/Editor/View/Widgets/LoggingPanel/LoggingWindow.h"
+            "Code/Editor/View/Widgets/LoggingPanel/LoggingWindowSession.h"
+            "Code/Editor/View/Widgets/LoggingPanel/LiveWindowSession/LiveLoggingWindowSession.h"
+            "Code/Editor/View/Widgets/LoggingPanel/PivotTree/PivotTreeWidget.h"
+            "Code/Editor/View/Widgets/LoggingPanel/PivotTree/EntityPivotTree/EntityPivotTree.h"
+            "Code/Editor/View/Widgets/LoggingPanel/PivotTree/GraphPivotTree/GraphPivotTree.h"
+            "Code/Editor/View/Widgets/ValidationPanel/GraphValidationDockWidget.h"
+            "Code/Editor/View/Widgets/StatisticsDialog/ScriptCanvasStatisticsDialog.h"
+            "Code/Editor/View/Widgets/VariablePanel/GraphVariablesTableView.h"
+            "Code/Editor/View/Widgets/VariablePanel/VariableDockWidget.h"
+            "Code/Editor/View/Widgets/VariablePanel/VariablePaletteTableView.h"
+            "Code/Editor/View/Widgets/VariablePanel/VariableConfigurationWidget.h"
+            "Code/Editor/View/Widgets/UnitTestPanel/UnitTestDockWidget.h"
+            "Code/Editor/View/Widgets/UnitTestPanel/UnitTestTreeView.h"
+            "Code/Editor/View/Windows/EBusHandlerActionMenu.h"
+            "Code/Editor/View/Windows/MainWindow.h"
+            "Code/Editor/View/Windows/ScriptCanvasContextMenus.h"
+            "Code/Editor/View/Windows/Tools/InterpreterWidget/InterpreterWidget.h"
+            "Code/Editor/View/Windows/Tools/UpgradeTool/Controller.h"
+            "Code/Editor/View/Windows/Tools/UpgradeTool/UpgradeHelper.h"
+        }
+        user_interfaces {
+            editor_forms
+        }
+        resources {
+            "Code/Editor/View/Windows/ScriptCanvasEditorResources.qrc"
+        }
+    }
+}
+
+tests = new Library {
+    name = "ScriptCanvas.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/AutoGen/ScriptCanvasAutoGenRegistryTest.cpp"
+        glob("Code/Tests/Data/*.cpp")
+        "Code/Tests/Framework/ScriptCanvasUnitTestFixture.h"
+        glob("Code/Tests/Libraries/**/*.cpp")
+        "Code/Tests/ScriptCanvasTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Include"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzCoreTestCommon"
+            "AZ/AzFramework"
+            "AZ/AzTest"
+            "Gem/ScriptCanvas.API"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ScriptCanvas.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "ScriptCanvas.Editor.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility = host_tools
+
+    sources {
+        "Code/Tests/Editor/Components/NodeReplacementSystemTest.cpp"
+        "Code/Tests/Framework/ScriptCanvasUnitTestFixture.h"
+        "Code/Tests/ScriptCanvasTest.cpp"
+        "Code/Tests/ScriptCanvasBuilderTests.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Builder"
+            "Code/Editor"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCoreTestCommon"
+            "AZ/AzTest"
+            "Gem/ScriptCanvas.API"
+            "Gem/ScriptCanvas.Editor.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ScriptCanvas.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptCanvas"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

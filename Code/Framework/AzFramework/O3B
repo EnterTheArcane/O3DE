@@ -1,13 +1,17 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
 
 runtime = new Library {
     name = "AzFramework"
     namespace = "AZ"
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         "AzFramework/Asset/AssetSystemComponentHelper.cpp"
@@ -528,7 +532,8 @@ runtime = new Library {
 native_ui = new Library {
     name = "AzFramework.NativeUI"
     namespace = "AZ"
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         "AzFramework/AzFrameworkNativeUIModule.h"

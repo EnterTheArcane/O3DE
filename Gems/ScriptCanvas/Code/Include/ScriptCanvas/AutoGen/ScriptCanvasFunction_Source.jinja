@@ -56,7 +56,7 @@ false
 
 #include <ScriptCanvas/Libraries/Core/ContainerTypeReflection.h>
 
-{% set includeFile = "{0}.h".format(((outputFile|basename)|splitext)[0]) %}
+{% set includeFile = filename ~ ".h" %}
 #include "{{ includeFile }}"
 
 {% for ScriptCanvas in dataFiles %}

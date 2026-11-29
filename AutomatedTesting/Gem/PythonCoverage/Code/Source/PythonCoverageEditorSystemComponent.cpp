@@ -10,10 +10,12 @@
 
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/JSON/document.h>
+#include <AzCore/JSON/pointer.h>
 #include <AzCore/Module/ModuleManagerBus.h>
 #include <AzCore/Module/Module.h>
 #include <AzCore/Module/DynamicModuleHandle.h>
 #include <AzCore/Serialization/SerializeContext.h>
+#include <AzCore/Settings/SettingsRegistry.h>
 #include <AzCore/std/string/regex.h>
 #include <AzCore/StringFunc/StringFunc.h>
 
@@ -72,17 +74,26 @@ namespace PythonCoverage
     {
         m_coverageState = CoverageState::Disabled;
 
-#if defined(LY_TEST_IMPACT_DEFAULT_CONFIG_FILE)
-        const AZStd::string configFilePath = LY_TEST_IMPACT_DEFAULT_CONFIG_FILE;
+        AZStd::string configFilePath;
+        if (auto* settings = AZ::SettingsRegistry::Get())
+        {
+            settings->Get(configFilePath, "/O3DE/TestImpactFramework/ConfigFile");
+        }
 
+#if defined(LY_TEST_IMPACT_DEFAULT_CONFIG_FILE)
         if (configFilePath.empty())
         {
-            AZ_Warning(LogCallSite, false, "No test impact analysis framework config file specified.");
+            configFilePath = LY_TEST_IMPACT_DEFAULT_CONFIG_FILE;
+            AZ_Warning(LogCallSite, !configFilePath.empty(), "No test impact analysis framework config file specified.");
+        }
+#endif
+        if (configFilePath.empty())
+        {
             return m_coverageState;
         }
 
         const auto fileSize = AZ::IO::SystemFile::Length(configFilePath.c_str());
-        if(!fileSize)
+        if (!fileSize)
         {
             AZ_Error(LogCallSite, false, "Test impact analysis framework config file '%s' does not exist", configFilePath.c_str());
             return m_coverageState;
@@ -104,11 +115,17 @@ namespace PythonCoverage
             return m_coverageState;
         }
 
-        m_coverageDir = configurationFile["python"]["workspace"]["temp"]["coverage_artifact_dir"].GetString();
+        const auto* coverageDirectory = rapidjson::Pointer("/python/workspace/temp/coverage_artifact_dir").Get(configurationFile);
+        if (!coverageDirectory || !coverageDirectory->IsString() || coverageDirectory->GetStringLength() == 0)
+        {
+            AZ_Error(LogCallSite, false, "Test impact analysis framework config must specify the Python coverage artifact directory");
+            return m_coverageState;
+        }
+
+        m_coverageDir = coverageDirectory->GetString();
 
         // Everything is good to go, await the first python test case
         m_coverageState = CoverageState::Idle;
-#endif
         return m_coverageState;
     }
     

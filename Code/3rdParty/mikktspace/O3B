@@ -31,7 +31,7 @@ library = new Library {
 
     system_libraries {
         public {
-            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target_platform)) {
+            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target.platform)) {
                 "m"
             }
         }

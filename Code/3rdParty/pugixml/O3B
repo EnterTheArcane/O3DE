@@ -27,7 +27,7 @@ library = new Library {
 
     compile_options {
         public {
-            if (build.target_platform == "Windows") "/EHsc" else "-fexceptions"
+            if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
         }
     }
 

@@ -10,7 +10,7 @@ local upstream: Source = new {
 
 local upstream_compile_options: StringsByVisibility = new {
     private {
-        when (build.target_platform != "Windows") {
+        when (build.target.platform != "Windows") {
             "-fvisibility=default"
             "-fno-fast-math"
         }
@@ -51,7 +51,7 @@ test_library = new Library {
 
     system_libraries {
         public {
-            when (build.target_platform == "Linux") {
+            when (build.target.platform == "Linux") {
                 "pthread"
             }
         }

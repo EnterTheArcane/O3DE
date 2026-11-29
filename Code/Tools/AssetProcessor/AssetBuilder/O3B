@@ -1,0 +1,132 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+support = new Library {
+    name = "AssetBuilder.Static"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("AssetBuilderStatic.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+        }
+    }
+}
+
+builder = new Application {
+    name = "AssetBuilder"
+    namespace = "AZ"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        glob("{AssetBuilderApplication,AssetBuilderComponent,AssetBuilderInfo,TraceMessageHook}.{cpp,h}")
+        "main.cpp"
+        when (windows) {
+            "AssetBuilder.rc"
+            "Platform/Windows/AssetBuilderApplication_windows.cpp"
+        } else {
+            "Platform/Linux/AssetBuilderApplication_linux.cpp"
+        }
+    }
+
+    windows_resource_inputs {
+        when (windows) {
+            "AssetBuilder.ico"
+        }
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetBuilder.Static"
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Network"
+            "AZ/AzCore"
+            "AZ/AssetBuilderSDK"
+            "AZ/AzToolsFramework"
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/SceneBuilder"
+    }
+
+    source_options {
+        new {
+            files {
+                "AssetBuilderComponent.cpp"
+            }
+            compile_definitions {
+                LY_ASSET_BUILDERS = ""
+            }
+        }
+        new {
+            files {
+                "AssetBuilderApplication.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "AssetBuilder"
+            }
+        }
+    }
+}
+
+gem_loading = new GemLoading {
+    application = builder
+    role = BUILDER
+}

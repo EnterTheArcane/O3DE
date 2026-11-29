@@ -1,0 +1,251 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local module_sources = new Listing {
+    glob("Code/Source/TerrainModule.{cpp,h}")
+}
+
+runtime = new Library {
+    name = "Terrain"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = (module_sources) {
+        "Code/Source/TerrainProfiler.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/LmbrCentral.API"
+            "Gem/Terrain.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+        "Gem/SurfaceData"
+        "Gem/GradientSignal"
+    }
+}
+
+editor = new Library {
+    name = "Terrain.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources = (module_sources) {
+        glob("Code/Source/Editor{TerrainModule,SurfaceTagListProvider}.{cpp,h}")
+        glob("Code/Source/EditorComponents/*.{cpp,h}")
+        glob("Code/Source/TerrainRenderer/EditorComponents/*.{cpp,h}")
+    }
+
+    compile_definitions {
+        private {
+            "TERRAIN_EDITOR"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/Atom_RPI.Edit"
+            "Gem/GradientSignal.Editor.Static"
+            "Gem/Terrain.Implementation"
+        }
+        public {
+            "AZ/AzToolsFramework"
+            "Gem/GradientSignal.Static"
+            "Gem/LmbrCentral.API"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/SurfaceData.Editor"
+        "Gem/GradientSignal.Editor"
+    }
+}
+
+runtime_implementation = new Library {
+    name = "Terrain.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/Terrain/TerrainDataConstants.h"
+        "Code/Include/Terrain/Ebuses/TerrainAreaSurfaceRequestBus.h"
+        glob("Code/Source/{Components,TerrainRaycast,TerrainSystem}/*.{cpp,h}")
+        glob("Code/Source/TerrainRenderer/*.{cpp,h,inl}")
+        glob("Code/Source/TerrainRenderer/{Components,Passes}/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_Utils.Static"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/CommonFeaturesAtom.Static"
+            "Gem/GradientSignal.Static"
+            "Gem/SurfaceData.Static"
+            "Gem/LmbrCentral.API"
+        }
+    }
+}
+
+mocks = new Library {
+    name = "Terrain.Mocks"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        monolithic = false
+    }
+
+    sources {
+        glob("Code/Mocks/Terrain/*.h")
+    }
+
+    include_directories {
+        interface {
+            "Code/Mocks"
+        }
+    }
+}
+
+tests = new Library {
+    name = "Terrain.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        glob("Code/Tests/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFrameworkTestShared"
+            "AZ/AzTestShared"
+            "AZ/AzFramework"
+            "Gem/Atom_RPI.TestUtils"
+            "Gem/GradientSignal.Tests.Static"
+            "Gem/LmbrCentral.Mocks"
+            "Gem/GradientSignal.Mocks"
+            "Gem/Terrain.Mocks"
+            "Gem/Terrain.Implementation"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/GradientSignal"
+        "Gem/LmbrCentral"
+        "Gem/SurfaceData"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Terrain.Tests.main.xml"
+            }
+        }
+        ["benchmark"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunBenchmarks"
+                "--benchmark_out_format=json"
+                "--benchmark_out=Terrain.Benchmarks.json"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Terrain"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

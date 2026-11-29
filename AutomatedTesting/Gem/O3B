@@ -1,0 +1,76 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local component_inputs = new Listing {
+    "Code/Source/AutoGen/NetworkTestPlayerComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/NetworkTestLevelEntityComponent.AutoComponent.xml"
+    "Code/Source/AutoGen/SimpleScriptPlayerComponent.AutoComponent.xml"
+}
+
+runtime = new Library {
+    name = "AutomatedTesting"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+    }
+
+    sources {
+        "Code/Include/AutomatedTesting/AutomatedTestingBus.h"
+        "Code/Source/AutomatedTestingModule.cpp"
+        glob("Code/Source/AutomatedTestingSystemComponent.{cpp,h}")
+        for (input in component_inputs) {
+            input
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzNetworking"
+        }
+        private {
+            "AZ/AzCore"
+            "Gem/Atom_AtomBridge.Static"
+            "Gem/Multiplayer.Unified.Static"
+        }
+    }
+
+    auto_components {
+        source_root = "Code"
+        template_directory = "../../Gems/Multiplayer/Code/Include/Multiplayer/AutoGen"
+        inputs = component_inputs
+    }
+}
+
+gem = new Gem {
+    name = "AutomatedTesting"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

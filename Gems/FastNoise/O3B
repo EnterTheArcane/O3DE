@@ -1,0 +1,272 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local editor_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+local module_sources: Listing<FileSelection> = new {
+    glob("Code/Source/FastNoiseModule.{cpp,h}")
+}
+
+components = new Library {
+    name = "FastNoise.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Include/FastNoise/Ebuses/*.h")
+        glob("Code/Source/FastNoise{Gradient,System}Component.{cpp,h}")
+        glob("Code/External/FastNoise/FastNoise.{cpp,h}")
+    }
+
+    include_directories {
+        public {
+            "Code/Source"
+            "Code"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "Gem/LmbrCentral"
+        }
+        public {
+            "Gem/GradientSignal"
+            "AZ/AzCore"
+        }
+    }
+
+    attribution {
+        name = "FastNoise"
+        version = "0.4.1"
+        license = "MIT"
+        license_files {
+            "Code/External/FastNoise/LICENSE"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "FastNoise"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources = module_sources
+
+    dependencies {
+        private {
+            "Gem/FastNoise.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral"
+        "Gem/GradientSignal"
+    }
+}
+
+editor_components = new Library {
+    name = "FastNoise.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = editor_compatibility
+
+    sources {
+        glob("Code/Source/EditorFastNoiseGradientComponent.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "FASTNOISE_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "Gem/LmbrCentral.Editor"
+            "Gem/GradientSignal.Editor.Static"
+        }
+        public {
+            "Gem/FastNoise.Static"
+            "AZ/AzToolsFramework"
+            "Gem/SurfaceData"
+        }
+    }
+}
+
+editor = new Library {
+    name = "FastNoise.Editor"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources = (module_sources) {
+        glob("Code/Source/FastNoiseEditorModule.{cpp,h}")
+    }
+
+    dependencies {
+        private {
+            "Gem/FastNoise.Editor.Static"
+            "Gem/LmbrCentral.Editor"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/LmbrCentral.Editor"
+        "Gem/SurfaceData.Editor"
+    }
+}
+
+tests = new Library {
+    name = "FastNoise.Tests"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        monolithic = false
+    }
+
+    sources = (module_sources) {
+        "Code/Tests/FastNoiseBenchmarks.cpp"
+        "Code/Tests/FastNoiseTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/FastNoise.Static"
+            "Gem/GradientSignal"
+            "Gem/GradientSignal.Tests.Static"
+            "Gem/LmbrCentral"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/GradientSignal"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:FastNoise.Tests.main.xml"
+            }
+        }
+        ["benchmark"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunBenchmarks"
+                "--benchmark_out_format=json"
+                "--benchmark_out=FastNoise.Benchmarks.json"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "FastNoise.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources = (module_sources) {
+        "Code/Tests/FastNoiseEditorTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/FastNoise.Editor.Static"
+            "Gem/LmbrCentral.Editor"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/GradientSignal"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:FastNoise.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "FastNoise"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

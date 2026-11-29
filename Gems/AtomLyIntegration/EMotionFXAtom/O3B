@@ -1,0 +1,144 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+library = new Library {
+    name = "EMotionFX_Atom.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/Actor{Asset,SystemComponent}.{cpp,h}")
+        glob("Code/Source/Atom*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/EMotionFXStaticLib"
+            "Gem/Atom_Utils.Static"
+            "Gem/Atom_Feature_Common"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/Atom_RPI.Public"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/CommonFeaturesAtom.Public"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "EMotionFX_Atom"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ActorModule.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "Gem/EMotionFX_Atom.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/EMotionFX"
+    }
+}
+
+editor = new Library {
+    name = "EMotionFX_Atom.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Assets/Icons/Resources.qrc"
+        "Code/Source/ActorModule.cpp"
+        glob("Code/Source/Editor/EditorSystemComponent.{cpp,h}")
+        glob("Code/Tools/EMStudio/*.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tools"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "EMOTIONFXATOM_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/EMotionFX_Atom.Static"
+            "Gem/EMotionFX.Editor.Static"
+            "Gem/AtomToolsFramework.Static"
+            "Gem/AtomToolsFramework.Editor"
+            "Gem/Atom_Component_DebugCamera.Static"
+            "Gem/Atom_Feature_Common.Public"
+            "Gem/CommonFeaturesAtom.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "Gem/EMotionFX.Editor"
+    }
+
+    qt {
+        resources {
+            "Assets/Icons/Resources.qrc"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "EMotionFX_Atom"
+
+    modules {
+        runtime
+        editor
+    }
+}

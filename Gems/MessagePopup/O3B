@@ -1,0 +1,77 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+implementation = new Library {
+    name = "MessagePopup.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Include/MessagePopup/MessagePopupBus.h"
+        glob("Code/Source/{LyShineMessagePopup,MessagePopupManager,MessagePopupSystemComponent}.{cpp,h}")
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+        }
+        public {
+            "AZ/AzCore"
+            "Gem/LyShine.API"
+            "Legacy/CryCommon"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "MessagePopup"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    asset_scan_gems_by_role {
+        ["builder"] {
+            "UiBasics"
+        }
+    }
+
+    sources {
+        "Code/Source/MessagePopupModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/MessagePopup.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "MessagePopup"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+            }
+        }
+    }
+}

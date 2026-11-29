@@ -1,8 +1,28 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
-    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+local editor_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+
+    architectures {
+        Architecture.X64
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
 
 api = new Library {
     name = "LmbrCentral.API"
@@ -59,7 +79,8 @@ implementation = new Library {
     name = "LmbrCentral.Static"
     namespace = "Gem"
     linkage = Linkage.STATIC
-    available = desktop
+
+    compatibility = desktop
 
     sources {
         for (header in api.sources) {
@@ -200,16 +221,11 @@ implementation = new Library {
     }
 }
 
-runtime = new Gem {
+runtime = new Library {
     name = "LmbrCentral"
     namespace = "Gem"
-    available = desktop
 
-    roles {
-        GemRole.CLIENT
-        GemRole.SERVER
-        GemRole.UNIFIED
-    }
+    compatibility = desktop
 
     sources {
         "Code/Source/LmbrCentral.h"
@@ -236,11 +252,102 @@ runtime = new Gem {
     }
 }
 
+editor_support = new Library {
+    name = "LmbrCentral.Editor.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = editor_compatibility
+
+    sources {
+        "Code/include/LmbrCentral/Shape/EditorPolygonPrismShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/EditorSplineComponentBus.h"
+        "Code/include/LmbrCentral/Shape/EditorTubeShapeComponentBus.h"
+        "Code/include/LmbrCentral/Component/EditorWrappedComponentBase.h"
+        "Code/include/LmbrCentral/Component/EditorWrappedComponentBase.inl"
+        glob("Code/Source/Audio/Editor*.{cpp,h}")
+        glob("Code/Source/Scripting/Editor*.{cpp,h}")
+        glob("Code/Source/Shape/Editor*.{cpp,h}")
+        glob("Code/Source/Builders/**/*.{cpp,h}")
+        "Code/Source/Editor/EditorCommentComponent.h"
+        "Code/Source/Editor/EditorCommentComponent.cpp"
+        "Code/Source/Shape/TubeShape.h"
+        "Code/Source/Shape/TubeShape.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Platform/\(build.target.platform)"
+        }
+        public {
+            "Code/include"
+        }
+    }
+
+    compile_definitions {
+        public {
+            "LMBR_CENTRAL_EDITOR"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/Qt/Widgets"
+            "Legacy/CryCommon"
+            "Legacy/Editor.Headers"
+            "AZ/AzToolsFramework"
+            "AZ/AssetBuilderSDK"
+            "Gem/AudioSystem.API"
+        }
+    }
+}
+
+editor = new Library {
+    name = "LmbrCentral.Editor"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources {
+        "Code/Source/LmbrCentral.h"
+        "Code/Source/LmbrCentral.cpp"
+        "Code/Source/LmbrCentralEditor.h"
+        "Code/Source/LmbrCentralEditor.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Platform/\(build.target.platform)"
+        }
+        public {
+            "Code/include"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Gui"
+            "AZ/AzCore"
+            "Gem/LmbrCentral.Static"
+            "Gem/LmbrCentral.Editor.Static"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Qt/lrelease"
+    }
+}
+
 mocks = new Library {
     name = "LmbrCentral.Mocks"
     namespace = "Gem"
     linkage = Linkage.INTERFACE
-    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
+
+    compatibility {
+        monolithic = false
+    }
 
     sources {
         "Code/Mocks/LmbrCentral/Shape/MockShapes.h"
@@ -256,7 +363,16 @@ mocks = new Library {
 tests = new Library {
     name = "LmbrCentral.Tests"
     namespace = "Gem"
-    available = desktop && !build.monolithic
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
 
     sources {
         "Code/Tests/AudioComponentTests.cpp"
@@ -308,6 +424,89 @@ tests = new Library {
                 "AzRunUnitTests"
                 "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
                 "--gtest_output=xml:LmbrCentral.Tests.main.xml"
+            }
+        }
+    }
+}
+
+editor_tests = new Library {
+    name = "LmbrCentral.Editor.Tests"
+    namespace = "Gem"
+
+    compatibility = editor_compatibility
+
+    sources {
+        "Code/Tests/LmbrCentralEditorTest.cpp"
+        "Code/Tests/LmbrCentralReflectionTest.h"
+        "Code/Tests/EditorComponentIntersectionTests.cpp"
+        "Code/Tests/EditorAxisAlignedBoxShapeComponentTests.cpp"
+        "Code/Tests/EditorBoxShapeComponentTests.cpp"
+        "Code/Tests/EditorSphereShapeComponentTests.cpp"
+        "Code/Tests/EditorCapsuleShapeComponentTests.cpp"
+        "Code/Tests/EditorCompoundShapeComponentTests.cpp"
+        "Code/Tests/EditorCylinderShapeComponentTests.cpp"
+        "Code/Tests/EditorPolygonPrismShapeComponentTests.cpp"
+        "Code/Tests/EditorShapeTestUtils.cpp"
+        "Code/Tests/EditorShapeTestUtils.h"
+        "Code/Tests/EditorTubeShapeComponentTests.cpp"
+        glob("Code/Tests/Builders/*.cpp")
+        "Code/Source/LmbrCentral.cpp"
+        "Code/Source/LmbrCentralEditor.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "Legacy/CryCommon"
+            "Legacy/Editor.Headers"
+            "AZ/AzTest"
+            "AZ/AzCore"
+            "AZ/AzTestShared"
+            "AZ/AzToolsFramework"
+            "AZ/AzToolsFrameworkTestCommon"
+            "AZ/AssetBuilderSDK"
+            "AZ/AzManipulatorTestFramework.Static"
+            "Gem/LmbrCentral.Static"
+            "Gem/LmbrCentral.Editor.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:LmbrCentral.Editor.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "LmbrCentral"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
             }
         }
     }

@@ -993,6 +993,25 @@ cleanup:
         }
     }
 
+    static DWORD InitializeStackFrame(STACKFRAME64& frame, const CONTEXT& context)
+    {
+#if defined(_M_ARM64)
+        const DWORD imageType = IMAGE_FILE_MACHINE_ARM64;
+        frame.AddrPC.Offset = context.Pc;
+        frame.AddrFrame.Offset = context.Fp;
+        frame.AddrStack.Offset = context.Sp;
+#else
+        const DWORD imageType = IMAGE_FILE_MACHINE_AMD64;
+        frame.AddrPC.Offset = context.Rip;
+        frame.AddrFrame.Offset = context.Rsp;
+        frame.AddrStack.Offset = context.Rsp;
+#endif
+        frame.AddrPC.Mode = AddrModeFlat;
+        frame.AddrFrame.Mode = AddrModeFlat;
+        frame.AddrStack.Mode = AddrModeFlat;
+        return imageType;
+    }
+
 #else
     using namespace AZ::Debug;
 #endif
@@ -1039,16 +1058,8 @@ cleanup:
             context.ContextFlags = CONTEXT_ALL;
             GetThreadContext(hThread, &context);
 
-            STACKFRAME64 sf;
-            memset(&sf, 0, sizeof(STACKFRAME64));
-            DWORD imageType = IMAGE_FILE_MACHINE_AMD64;
-
-            sf.AddrPC.Offset = context.Rip;
-            sf.AddrPC.Mode = AddrModeFlat;
-            sf.AddrFrame.Offset = context.Rsp;
-            sf.AddrFrame.Mode = AddrModeFlat;
-            sf.AddrStack.Offset = context.Rsp;
-            sf.AddrStack.Mode = AddrModeFlat;
+            STACKFRAME64 sf{};
+            const DWORD imageType = InitializeStackFrame(sf, context);
 
             EnterCriticalSection(&g_csDbgHelpDll);
             for (s32 frame = -static_cast<s32>(suppressCount); frame < static_cast<s32>(maxNumOfFrames); ++frame)
@@ -1095,18 +1106,8 @@ cleanup:
         HANDLE hThread;
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &hThread, 0, false, DUPLICATE_SAME_ACCESS);       
 
-        PCONTEXT nativeContextType = reinterpret_cast<PCONTEXT>(nativeContext);
-        STACKFRAME64 sf;
-        memset(&sf, 0, sizeof(STACKFRAME64));
-
-        DWORD imageType = IMAGE_FILE_MACHINE_AMD64;
-
-        sf.AddrPC.Offset = nativeContextType->Rip;
-        sf.AddrPC.Mode = AddrModeFlat;
-        sf.AddrFrame.Offset = nativeContextType->Rsp;
-        sf.AddrFrame.Mode = AddrModeFlat;
-        sf.AddrStack.Offset = nativeContextType->Rsp;
-        sf.AddrStack.Mode = AddrModeFlat;
+        STACKFRAME64 sf{};
+        const DWORD imageType = InitializeStackFrame(sf, *static_cast<PCONTEXT>(nativeContext));
 
         EnterCriticalSection(&g_csDbgHelpDll);
         for (unsigned int frame = 0; frame < maxNumOfFrames; ++frame)

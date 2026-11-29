@@ -1,0 +1,79 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "libsamplerate"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    output_name = "samplerate"
+
+    source {
+        new Archive {
+            url = "https://github.com/libsndfile/libsamplerate/archive/refs/tags/0.2.2.tar.gz"
+            sha256 = "16e881487f184250deb4fcb60432d7556ab12cb58caea71ef23960aec6c0405a"
+            subdirectories {
+                "include"
+                "src"
+            }
+        }
+    }
+
+    sources {
+        "src/samplerate.c"
+        "src/src_linear.c"
+        "src/src_sinc.c"
+        "src/src_zoh.c"
+    }
+
+    system_headers {
+        "include/samplerate.h"
+    }
+
+    include_directories {
+        private {
+            "src"
+        }
+    }
+
+    compile_definitions {
+        private {
+            PACKAGE = "libsamplerate"
+            VERSION = "0.2.2"
+            "HAVE_STDBOOL_H"
+            "ENABLE_SINC_FAST_CONVERTER"
+            "ENABLE_SINC_MEDIUM_CONVERTER"
+            "ENABLE_SINC_BEST_CONVERTER"
+        }
+    }
+
+    when (build.target.platform != "Windows") {
+        compile_options {
+            private {
+                "-std=c99"
+            }
+        }
+    }
+
+    when (build.target.platform == "Linux") {
+        system_libraries {
+            private {
+                "m"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "libsamplerate"
+        version = "0.2.2"
+        license = "BSD-2-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

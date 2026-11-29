@@ -1,0 +1,126 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+runtime = new Library {
+    name = "ScriptCanvasPhysics"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/ScriptCanvasPhysicsModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "Gem/ScriptCanvasPhysics.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "ScriptCanvasPhysics.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        glob("Code/Source/ScriptCanvasPhysicsSystemComponent.{cpp,h}")
+        glob("Code/Source/World.{cpp,h}")
+        "Code/Source/World.ScriptCanvasFunction.xml"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/ScriptCanvas.Extensions"
+        }
+        private {
+            "Legacy/CryCommon"
+        }
+    }
+
+    script_canvas {
+        inputs {
+            "Code/Source/World.ScriptCanvasFunction.xml"
+        }
+        source_root = "Code"
+        template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+    }
+}
+
+tests = new Library {
+    name = "ScriptCanvasPhysics.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/ScriptCanvasPhysicsTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "AZ/AzTest"
+            "Legacy/CryCommon"
+            "Gem/ScriptCanvasPhysics.Implementation"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:ScriptCanvasPhysics.Tests.main.xml"
+            }
+        }
+    }
+}
+
+gem = new Gem {
+    name = "ScriptCanvasPhysics"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+                TOOL
+                BUILDER
+            }
+        }
+    }
+}

@@ -1,0 +1,32 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "stb"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://github.com/nothings/stb/archive/4e9b368bfc071e97206ea5c6adba68dd0cbf8897.tar.gz"
+            sha256 = "e60706ab084e0cae35ee7282deb4a7f283e4a28be1896d097437205da01a0683"
+        }
+        patch("stb.patch")
+    }
+
+    system_headers {
+        glob("stb_*.h")
+        "stb_vorbis.c"
+    }
+
+    system_header_directory = "stb"
+
+    attribution {
+        name = "stb"
+        version = "4e9b368b"
+        license = "MIT OR Unlicense"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

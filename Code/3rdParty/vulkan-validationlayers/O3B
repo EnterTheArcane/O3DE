@@ -1,0 +1,132 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local linux = build.target.platform == "Linux"
+
+library = new Library {
+    name = "vulkan-validationlayers"
+    namespace = "3rdParty"
+    linkage = Linkage.MODULE
+    output_name = "VkLayer_khronos_validation"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+
+    source {
+        new Archive {
+            url = "https://github.com/KhronosGroup/Vulkan-ValidationLayers/archive/refs/tags/vulkan-sdk-1.4.363.1.tar.gz"
+            sha256 = "e79809a172639518c4a3a0703ec16dfc41f95a3c15e3f390745c51c326819790"
+            subdirectories {
+                "layers"
+            }
+        }
+        patch(if (windows) "manifest_windows.patch" else "manifest_linux.patch")
+        move("layers/VkLayer_khronos_validation.json.in", "layers/VkLayer_khronos_validation.json")
+    }
+
+    sources {
+        new Glob {
+            include {
+                "layers/**/*.cpp"
+            }
+            exclude {
+                "layers/profiling/profiling.cpp"
+            }
+        }
+    }
+
+    include_directories {
+        private {
+            "layers"
+            "layers/vulkan"
+            "layers/gpuav/spirv"
+        }
+    }
+
+    system_header_directory = "vma"
+
+    system_headers {
+        "layers/external/vma/vma.h"
+    }
+
+    dependencies {
+        private {
+            "3rdParty/parallel-hashmap"
+            "3rdParty/spirv-tools"
+            "3rdParty/vulkan-memory-allocator"
+            "3rdParty/vulkan-utility-libraries"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "USE_CUSTOM_HASH_MAP"
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+            when (windows) {
+                "NOMINMAX"
+                "_CRT_SECURE_NO_WARNINGS"
+                "WIN32_LEAN_AND_MEAN"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (windows) {
+                "/GR"
+                "/bigobj"
+            }
+            when (linux) {
+                "-frtti"
+                "-fvisibility=hidden"
+                "-fvisibility-inlines-hidden"
+                "-pthread"
+            }
+        }
+    }
+
+    export_file = if (windows) "layers/VkLayer_khronos_validation.def" else "layers/VkLayer_khronos_validation.map"
+
+    when (linux) {
+        system_libraries {
+            private {
+                "dl"
+            }
+        }
+        link_options {
+            private {
+                "-pthread"
+            }
+        }
+    }
+
+    runtime_data {
+        new {
+            input = "layers/VkLayer_khronos_validation.json"
+            destination = "VkLayer_khronos_validation.json"
+        }
+    }
+
+    warnings_disabled = true
+
+    unity {
+        enabled = false
+    }
+
+    attribution {
+        name = "vulkan-validationlayers"
+        version = "1.4.363.1"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

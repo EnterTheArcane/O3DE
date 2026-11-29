@@ -1,0 +1,268 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == "Windows"
+local desktop: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+    architectures {
+        Architecture.X64
+    }
+}
+local package = if (windows) "OpenEXR-3.1.3-rev5-windows" else "OpenEXR-3.1.3-rev4-linux"
+local function library_path(component: String): String =
+    if (windows)
+        if (build.configuration == Configuration.DEBUG) "OpenEXR/lib/\(component)-3_1_d.lib" else "OpenEXR/lib/\(component)-3_1.lib"
+    else
+        "OpenEXR/lib/lib\(component)-3_1.a"
+local archive: Source = new {
+    new Archive {
+        url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
+        sha256 = if (windows)
+            "bff6dc78412bb1b04ded243753bee36e9229fdaf9a9e1fa85b1059238fba4c9b"
+        else
+            "fcbac68cfb4e3b694580bc3741443e111aced5f08fde21a92e0c768e8803c7af"
+        strip_top_directory = false
+        subdirectories {
+            "OpenEXR/include"
+            for (component in List("Imath", "Iex", "IlmThread", "OpenEXRCore", "OpenEXR", "OpenEXRUtil")) {
+                library_path(component)
+            }
+        }
+    }
+}
+local license_info = new Attribution {
+    name = "Imath"
+    version = "3.1.3"
+    license = "BSD-3-Clause"
+    license_files {
+        "LICENSE.md"
+    }
+}
+local function config_includes(directory: String): StringsByVisibility = new StringsByVisibility {
+    interface {
+        "OpenEXR/include"
+        "OpenEXR/include/\(directory)"
+    }
+}
+local compiler_options = new StringsByVisibility {
+    interface {
+        when (windows) {
+            "/EHsc"
+        }
+    }
+}
+
+imath_config = new ImportedLibrary {
+    name = "ImathConfig"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "ImathConfig headers"
+    }
+
+    system_include_directories = config_includes("Imath")
+}
+
+openexr_config = new ImportedLibrary {
+    name = "OpenEXRConfig"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "OpenEXRConfig headers"
+    }
+
+    system_include_directories = config_includes("OpenEXR")
+}
+
+iex_config = new ImportedLibrary {
+    name = "IexConfig"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "IexConfig headers"
+    }
+
+    system_include_directories = config_includes("OpenEXR")
+}
+
+thread_config = new ImportedLibrary {
+    name = "IlmThreadConfig"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "IlmThreadConfig headers"
+    }
+
+    system_include_directories = config_includes("OpenEXR")
+}
+
+imath = new ImportedLibrary {
+    name = "Imath"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+    attribution = license_info
+    library_file = library_path("Imath")
+    compile_options = compiler_options
+
+    dependencies {
+        interface {
+            "3rdParty/ImathConfig"
+        }
+    }
+}
+
+iex = new ImportedLibrary {
+    name = "Iex"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "Iex"
+    }
+
+    library_file = library_path("Iex")
+    compile_options = compiler_options
+
+    dependencies {
+        interface {
+            "3rdParty/IlmThreadConfig"
+        }
+    }
+}
+
+thread = new ImportedLibrary {
+    name = "IlmThread"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "IlmThread"
+    }
+
+    library_file = library_path("IlmThread")
+    compile_options = compiler_options
+
+    dependencies {
+        interface {
+            "3rdParty/IlmThreadConfig"
+            "3rdParty/Iex"
+        }
+    }
+
+    system_libraries {
+        interface {
+            when (!windows) {
+                "pthread"
+            }
+        }
+    }
+}
+
+core = new ImportedLibrary {
+    name = "OpenEXRCore"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "OpenEXRCore"
+    }
+
+    library_file = library_path("OpenEXRCore")
+    compile_options = compiler_options
+
+    dependencies {
+        interface {
+            "3rdParty/IlmThreadConfig"
+            "3rdParty/zlib"
+        }
+    }
+
+    system_libraries {
+        interface {
+            when (!windows) {
+                "m"
+            }
+        }
+    }
+}
+
+openexr = new ImportedLibrary {
+    name = "OpenEXR"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "OpenEXR"
+    }
+
+    library_file = library_path("OpenEXR")
+    compile_options = compiler_options
+
+    dependencies {
+        interface {
+            "3rdParty/IlmThreadConfig"
+            "3rdParty/Imath"
+            "3rdParty/Iex"
+            "3rdParty/IlmThread"
+            "3rdParty/zlib"
+        }
+    }
+}
+
+utilities = new ImportedLibrary {
+    name = "OpenEXRUtil"
+    namespace = "3rdParty"
+
+    compatibility = desktop
+
+    source = archive
+
+    attribution = (license_info) {
+        name = "OpenEXRUtil"
+    }
+
+    library_file = library_path("OpenEXRUtil")
+    compile_options = compiler_options
+
+    dependencies {
+        interface {
+            "3rdParty/IlmThreadConfig"
+            "3rdParty/OpenEXR"
+            "3rdParty/OpenEXRCore"
+        }
+    }
+}

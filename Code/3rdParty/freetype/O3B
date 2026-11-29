@@ -1,0 +1,131 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target.platform == Platform.WINDOWS
+local unix = List(Platform.LINUX, Platform.MAC, Platform.ANDROID, Platform.IOS, Platform.EMSCRIPTEN).contains(build.target.platform)
+
+library = new Library {
+    name = "Freetype"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    output_name = "freetype"
+
+    source {
+        new Archive {
+            url = "https://github.com/freetype/freetype/archive/refs/tags/VER-2-15-0.tar.gz"
+            sha256 = "87c7f1f8699b91e89f773f7dcfa505b044e1dae67f62a55d4e29c3afdcac4fb8"
+        }
+        new Patch {
+            file = "system-zlib.patch"
+        }
+        when (unix) {
+            new Patch {
+                file = "posix-headers.patch"
+            }
+        }
+    }
+
+    sources {
+        "src/autofit/autofit.c"
+        "src/base/ftbase.c"
+        "src/base/ftbbox.c"
+        "src/base/ftbdf.c"
+        "src/base/ftbitmap.c"
+        "src/base/ftcid.c"
+        "src/base/ftfstype.c"
+        "src/base/ftgasp.c"
+        "src/base/ftglyph.c"
+        "src/base/ftgxval.c"
+        "src/base/ftinit.c"
+        "src/base/ftmm.c"
+        "src/base/ftotval.c"
+        "src/base/ftpatent.c"
+        "src/base/ftpfr.c"
+        "src/base/ftstroke.c"
+        "src/base/ftsynth.c"
+        "src/base/fttype1.c"
+        "src/base/ftwinfnt.c"
+        "src/bdf/bdf.c"
+        "src/bzip2/ftbzip2.c"
+        "src/cache/ftcache.c"
+        "src/cff/cff.c"
+        "src/cid/type1cid.c"
+        "src/gzip/ftgzip.c"
+        "src/hvf/hvf.c"
+        "src/lzw/ftlzw.c"
+        "src/pcf/pcf.c"
+        "src/pfr/pfr.c"
+        "src/psaux/psaux.c"
+        "src/pshinter/pshinter.c"
+        "src/psnames/psnames.c"
+        "src/raster/raster.c"
+        "src/sdf/sdf.c"
+        "src/sfnt/sfnt.c"
+        "src/smooth/smooth.c"
+        "src/svg/svg.c"
+        "src/truetype/truetype.c"
+        "src/type1/type1.c"
+        "src/type42/type42.c"
+        "src/winfonts/winfnt.c"
+
+        when (windows) {
+            "builds/windows/ftsystem.c"
+            "builds/windows/ftdebug.c"
+            "src/base/ftver.rc"
+        } else {
+            if (unix) "builds/unix/ftsystem.c" else "src/base/ftsystem.c"
+            "src/base/ftdebug.c"
+        }
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    include_directories {
+        private {
+            "include/freetype/config"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "FT2_BUILD_LIBRARY"
+            when (windows) {
+                "_CRT_SECURE_NO_WARNINGS"
+                "_CRT_NONSTDC_NO_WARNINGS"
+            }
+        }
+    }
+
+    when (build.target.platform == "Linux") {
+        compile_options {
+            private {
+                "-fvisibility=hidden"
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/zlib"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "FreeType"
+        version = "2.15.0"
+        license = "FTL"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

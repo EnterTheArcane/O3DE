@@ -4,17 +4,20 @@
 framework = new TargetExtension {
     name = "AzToolsFramework"
     namespace = "AZ"
+
     include_directories {
         public {
             "."
         }
     }
+
     compile_definitions {
         private {
-            IMPLICIT_LOAD_PYTHON_SHARED_LIBRARY = "libpython3.15.so.1.0"
+            IMPLICIT_LOAD_PYTHON_SHARED_LIBRARY = "libpython.so"
             "AZ_TRAIT_PYTHON_LOADER_PYTHON_HOME_BIN_SUBPATH"
         }
     }
+
     sources {
         "../Common/LinuxLike/AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp"
         "AzToolsFramework/API/EditorAssetSystemAPI_Linux.cpp"

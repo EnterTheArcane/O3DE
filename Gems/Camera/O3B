@@ -1,0 +1,124 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop: Compatibility = new {
+    requires {
+        build.target.traits.desktop
+    }
+}
+
+components = new Library {
+    name = "Camera.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/CameraComponent.cpp"
+        "Code/Source/CameraComponent.h"
+        "Code/Source/CameraSystemComponent.cpp"
+        "Code/Source/CameraSystemComponent.h"
+        "Code/Source/CameraComponentConverter.cpp"
+        "Code/Source/CameraComponentController.cpp"
+        "Code/Source/CameraComponentController.h"
+        "Code/Source/CameraViewRegistrationBus.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        public {
+            "Gem/Atom_RPI.Public"
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+runtime = new Library {
+    name = "Camera"
+    namespace = "Gem"
+
+    compatibility = desktop
+
+    sources {
+        "Code/Source/CameraGem.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/Camera.Static"
+        }
+    }
+}
+
+editor = new Library {
+    name = "Camera.Editor"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.X64
+        }
+
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
+        }
+    }
+
+    sources {
+        "Code/Source/CameraGem.cpp"
+        "Code/Source/EditorCameraComponent.cpp"
+        "Code/Source/EditorCameraComponent.h"
+        "Code/Source/CameraEditorSystemComponent.h"
+        "Code/Source/CameraEditorSystemComponent.cpp"
+        "Code/Source/ViewportCameraSelectorWindow.h"
+        "Code/Source/ViewportCameraSelectorWindow.cpp"
+    }
+
+    compile_definitions {
+        private {
+            "CAMERA_EDITOR"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzToolsFramework"
+            "Gem/Camera.Static"
+            "Gem/AtomToolsFramework.Static"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "Camera"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+        [editor] {
+            roles {
+                BUILDER
+                TOOL
+            }
+        }
+    }
+}

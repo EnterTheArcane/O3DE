@@ -1,0 +1,91 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+runtime = new Library {
+    name = "StreamerProfiler"
+    namespace = "Gem"
+
+    sources {
+        "Code/Source/StreamerProfilerModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/StreamerProfiler.Implementation"
+        }
+    }
+}
+
+runtime_implementation = new Library {
+    name = "StreamerProfiler.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+
+    sources {
+        "Code/Source/StreamerProfilerModuleInterface.h"
+        "Code/Source/StreamerProfilerSystemComponent.cpp"
+        "Code/Source/StreamerProfilerSystemComponent.h"
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "Gem/ImGui.imguilib"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+    }
+}
+
+tests = new Library {
+    name = "StreamerProfiler.Tests"
+    namespace = "Gem"
+    linkage = Linkage.MODULE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.MAC
+        }
+
+        monolithic = false
+    }
+
+    sources {
+        "Code/Tests/StreamerProfilerTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+            "Gem/StreamerProfiler.Implementation"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "StreamerProfiler"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                SERVER
+                UNIFIED
+            }
+        }
+    }
+}

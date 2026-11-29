@@ -8,8 +8,8 @@
  */
 // {END_LICENSE}
 
-#include <Tools/Components/Editor${SanitizedCppName}Component.h>
-#include <Components/${SanitizedCppName}Component.h>
+#include <Tools/Components/EditorExampleComponent.h>
+#include <Components/ExampleComponent.h>
 #include <${Name}/${SanitizedCppName}TypeIds.h>
 
 #include <AzCore/Serialization/SerializeContext.h>
