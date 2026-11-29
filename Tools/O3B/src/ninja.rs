@@ -1,0 +1,1952 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, ExitStatus};
+
+use ninja_writer::{BuildVariables, Ninja, RuleVariables, Variables, escape, escape_build};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::Result;
+use crate::ispc;
+use crate::model::{Kind, Optimization, SourceOptions, Workspace};
+use crate::toolchain::{Family, Toolchain};
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Configuration {
+    Debug,
+    #[default]
+    Profile,
+    Release,
+}
+
+impl Configuration {
+    pub const ALL: [Self; 3] = [Self::Debug, Self::Profile, Self::Release];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Debug => "Debug",
+            Self::Profile => "Profile",
+            Self::Release => "Release",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Operation {
+    Archive,
+    Assembly,
+    AutoGen,
+    Bundle,
+    C,
+    Copy,
+    Cxx,
+    ElfRunpath,
+    Ispc,
+    Link,
+    Moc,
+    ObjectiveCxx,
+    Rcc,
+    Sign,
+    Uic,
+    WaylandScanner,
+    WindowsResource,
+}
+
+impl Operation {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Archive => "ARCHIVE",
+            Self::Assembly => "ASM",
+            Self::AutoGen => "AUTOGEN",
+            Self::C => "C",
+            Self::Copy => "COPY",
+            Self::Cxx => "CXX",
+            Self::ElfRunpath => "RUNPATH",
+            Self::Ispc => "ISPC",
+            Self::Link => "LINK",
+            Self::Moc => "MOC",
+            Self::ObjectiveCxx => "OBJCXX",
+            Self::Rcc => "RCC",
+            Self::Sign | Self::Bundle => "SIGN",
+            Self::Uic => "UIC",
+            Self::WaylandScanner => "WAYLAND",
+            Self::WindowsResource => "RC",
+        }
+    }
+
+    fn uses_response_file(self) -> bool {
+        (self.is_compilation() && self != Self::Ispc) || matches!(self, Self::Archive | Self::Link)
+    }
+
+    fn is_compilation(self) -> bool {
+        matches!(
+            self,
+            Self::C | Self::Cxx | Self::ObjectiveCxx | Self::Assembly | Self::Ispc
+        )
+    }
+
+    fn is_cpp(self) -> bool {
+        matches!(self, Self::Cxx | Self::ObjectiveCxx)
+    }
+}
+
+pub struct Action {
+    pub owner: String,
+    pub operation: Operation,
+    pub description: String,
+    pub program: PathBuf,
+    pub arguments: Vec<String>,
+    pub outputs: Vec<PathBuf>,
+    pub inputs: Vec<PathBuf>,
+    pub implicit: Vec<PathBuf>,
+    pub order_only: Vec<PathBuf>,
+}
+
+#[derive(Default)]
+pub struct BuildPlan {
+    pub actions: Vec<Action>,
+    pub files: BTreeMap<PathBuf, Vec<u8>>,
+    pub targets: BTreeMap<String, Vec<PathBuf>>,
+    pub artifacts: BTreeMap<String, BTreeSet<PathBuf>>,
+    pub include_directories: BTreeMap<String, Vec<PathBuf>>,
+}
+
+#[derive(Default)]
+struct Product {
+    outputs: Vec<PathBuf>,
+    objects: Vec<PathBuf>,
+    link_input: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy)]
+enum HeaderCompiler {
+    Msvc,
+    Gcc,
+    Clang,
+}
+
+impl BuildPlan {
+    pub fn lower(
+        workspace: &Workspace,
+        tools: &Toolchain,
+        configuration: Configuration,
+        unity: bool,
+        executable: &Path,
+        mac_sign_identity: Option<&str>,
+    ) -> Result<Self> {
+        let mut plan = Self::default();
+        let mut products = BTreeMap::<&str, Product>::new();
+        let mut deployment = BTreeMap::new();
+        let patchelf = std::cell::LazyCell::new(|| crate::toolchain::find_program("patchelf").ok());
+        let ispc_compiler = std::cell::LazyCell::new(|| {
+            crate::toolchain::find_program("ispc")
+                .ok()
+                .map(|path| fs::canonicalize(path).map(native_path))
+                .transpose()
+        });
+        let mut generated_outputs = BTreeMap::<String, Vec<PathBuf>>::new();
+        let bin = PathBuf::from("bin").join(configuration.name());
+        let msvc = tools.family == Family::Msvc;
+        let mut header_compilers = BTreeMap::<PathBuf, HeaderCompiler>::new();
+        let order = workspace.order()?;
+        plan.files
+            .insert("toolchain.stamp".into(), fingerprint(tools)?);
+
+        for name in order {
+            let target = &workspace.targets[name];
+            let source_options = target.resolve_source_options(name)?;
+            let inherited_options = SourceOptions::default();
+            let stem = target
+                .output_name
+                .as_deref()
+                .unwrap_or_else(|| name.rsplit('/').next().unwrap());
+            if stem.is_empty()
+                || !stem
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+                || matches!(stem, "." | "..")
+            {
+                return Err(format!("invalid artifact name for {name}").into());
+            }
+            let identity = digest(name.as_bytes());
+            let intermediate = PathBuf::from("obj").join(format!("{stem}-{}", &identity[..12]));
+            let mut product = Product::default();
+            let usage = workspace.compile_usage(name)?;
+            let mut includes = usage.includes;
+            let mut system_includes = usage.system_includes;
+            let mut generated = Vec::new();
+            let modules = workspace.launchers.get(name);
+            if let Some(modules) = modules.filter(|modules| modules.monolithic) {
+                let directory = PathBuf::from("generated").join(&identity[..16]);
+                let header = directory.join("StaticModules.inl");
+                plan.files.insert(header.clone(), modules.static_header()?);
+                plan.artifacts
+                    .entry(name.into())
+                    .or_default()
+                    .insert(header.clone());
+                includes.push(directory);
+                generated.push(header);
+            }
+            let mut individual = Vec::new();
+            let mut staged_inputs = BTreeMap::new();
+            let stage = PathBuf::from("generated")
+                .join(&identity[..16])
+                .join("sources");
+            for original in &target.staged_sources {
+                let source = stage.join(staged_filename(original)?);
+                plan.actions
+                    .push(copy_action(name, executable, original, source.clone())?);
+                let options = source_options.get(original).unwrap_or(&inherited_options);
+                if let Some(operation) = translation_unit(
+                    name,
+                    &source,
+                    options.compile_c_as_cpp.unwrap_or(target.compile_c_as_cpp),
+                )? {
+                    individual.push((
+                        source.clone(),
+                        operation,
+                        Vec::new(),
+                        path_text(original)?.into(),
+                    ));
+                } else {
+                    generated.push(source.clone());
+                }
+                staged_inputs.insert(source, original);
+            }
+
+            if !target.auto_packets.inputs.is_empty() {
+                let root = PathBuf::from("generated").join(&identity[..16]);
+                let (action, inputs, contents) =
+                    target.auto_packets.action(name, &root, executable)?;
+                plan.files.insert(inputs.clone(), contents);
+                plan.artifacts
+                    .entry(name.into())
+                    .or_default()
+                    .insert(inputs);
+                for source in action
+                    .outputs
+                    .iter()
+                    .filter(|path| path.extension().is_some_and(|ext| ext == "cpp"))
+                {
+                    individual.push((
+                        source.clone(),
+                        Operation::Cxx,
+                        Vec::new(),
+                        path_text(source)?.to_owned(),
+                    ));
+                }
+                generated_outputs.insert(name.into(), action.outputs.clone());
+                plan.actions.push(action);
+            }
+            if !target.wayland_protocols.is_empty() {
+                let root = PathBuf::from("generated")
+                    .join(&identity[..16])
+                    .join("wayland");
+                for action in
+                    crate::generators::wayland_actions(name, &target.wayland_protocols, &root)?
+                {
+                    let output = &action.outputs[0];
+                    if output.extension().is_some_and(|ext| ext == "c") {
+                        individual.push((
+                            output.clone(),
+                            Operation::C,
+                            Vec::new(),
+                            path_text(output)?.to_owned(),
+                        ));
+                    } else {
+                        generated_outputs
+                            .entry(name.into())
+                            .or_default()
+                            .push(output.clone());
+                    }
+                    plan.actions.push(action);
+                }
+            }
+            if !target.qt.is_empty() {
+                let root = PathBuf::from("generated").join(&identity[..16]).join("qt");
+                if usage.qt_tools.len() > 1 {
+                    return Err(format!(
+                        "{name}: dependencies provide conflicting Qt tool directories"
+                    )
+                    .into());
+                }
+                for action in target.qt.actions(
+                    name,
+                    &root,
+                    &includes,
+                    &system_includes,
+                    &usage.definitions,
+                    usage.qt_tools.first().map(PathBuf::as_path),
+                )? {
+                    let source = &action.outputs[0];
+                    if source.extension().is_some_and(|ext| ext == "cpp") {
+                        individual.push((
+                            source.clone(),
+                            Operation::Cxx,
+                            Vec::new(),
+                            path_text(source)?.to_owned(),
+                        ));
+                    }
+                    generated_outputs
+                        .entry(name.into())
+                        .or_default()
+                        .push(source.clone());
+                    plan.actions.push(action);
+                }
+            }
+
+            let mut ispc_units = Vec::new();
+            let mut ispc_headers = BTreeSet::new();
+            for source in target
+                .sources
+                .iter()
+                .chain(staged_inputs.keys())
+                .filter(|path| ispc::is_source(path))
+            {
+                if matches!(target.kind, Kind::Interface | Kind::Imported) {
+                    return Err(format!(
+                        "{name}: target has no compilation product for {}",
+                        source.display()
+                    )
+                    .into());
+                }
+                let headers = PathBuf::from("generated")
+                    .join(&identity[..16])
+                    .join("ispc");
+                let outputs = target.ispc.outputs(
+                    source,
+                    &intermediate,
+                    &headers,
+                    if msvc { "obj" } else { "o" },
+                )?;
+                for header in &outputs.headers {
+                    if !ispc_headers.insert(header.clone()) {
+                        return Err(format!(
+                            "{name}: multiple ISPC inputs generate {}",
+                            header.display()
+                        )
+                        .into());
+                    }
+                }
+                ispc_units.push((source, outputs));
+            }
+            if !ispc_headers.is_empty() {
+                generated_outputs
+                    .entry(name.into())
+                    .or_default()
+                    .extend(ispc_headers.iter().cloned());
+            }
+            for generator_owner in usage.generated_by {
+                let generator_digest = digest(generator_owner.as_bytes());
+                let include = PathBuf::from("generated").join(&generator_digest[..16]);
+                includes.push(include.clone());
+                if let Some(outputs) = generated_outputs.get(&generator_owner) {
+                    let target = &workspace.targets[&generator_owner];
+                    if !target.auto_packets.inputs.is_empty() {
+                        includes.push(include.join("packets"));
+                    }
+                    if !target.qt.is_empty() {
+                        includes.push(include.join("qt"));
+                    }
+                    if !target.wayland_protocols.is_empty() {
+                        includes.push(include.join("wayland"));
+                    }
+                    if target.has_ispc_sources() {
+                        includes.push(include.join("ispc"));
+                    }
+                    generated.extend(
+                        outputs
+                            .iter()
+                            .filter(|path| path.extension().is_some_and(|ext| ext != "cpp"))
+                            .cloned(),
+                    );
+                }
+                let generator = &workspace.targets[&generator_owner];
+                for header in &generator.generated_headers {
+                    validate_leaf(&header.name)?;
+                    let output = include.join(&header.name);
+                    generated.push(output.clone());
+                    if generator_owner == name {
+                        plan.actions
+                            .push(copy_action(name, executable, &header.input, output)?);
+                    }
+                }
+                if !generator.system_headers.is_empty() {
+                    let system = include.join("system");
+                    let directory = header_directory(
+                        system.clone(),
+                        generator.system_header_directory.as_deref(),
+                    )?;
+                    for header in &generator.system_headers {
+                        let output = directory.join(staged_filename(header)?);
+                        generated.push(output.clone());
+                        if generator_owner == name {
+                            plan.actions
+                                .push(copy_action(name, executable, header, output)?);
+                        }
+                    }
+                    system_includes.push(system);
+                }
+            }
+
+            for (source, outputs) in ispc_units {
+                let original = staged_inputs.get(source).copied().unwrap_or(source);
+                let options = source_options.get(original).unwrap_or(&inherited_options);
+                let include_paths = includes
+                    .iter()
+                    .chain(&options.include_directories)
+                    .chain(&system_includes)
+                    .chain(&options.system_include_directories);
+                let arguments = target.ispc.arguments(
+                    source,
+                    &outputs,
+                    configuration,
+                    tools.architecture,
+                    target,
+                    options,
+                    include_paths,
+                    options.definitions(&usage.definitions)?,
+                )?;
+                let compiler = ispc_compiler
+                    .as_ref()
+                    .map_err(|error| format!("{name}: resolve ISPC compiler: {error}"))?;
+                let mut implicit: Vec<_> = generated
+                    .iter()
+                    .filter(|path| !ispc_headers.contains(*path))
+                    .cloned()
+                    .collect();
+                implicit.extend(compiler.iter().cloned());
+                product.objects.extend(outputs.objects.iter().cloned());
+                plan.actions.push(Action {
+                    owner: name.into(),
+                    operation: Operation::Ispc,
+                    description: path_text(original)?.into(),
+                    program: compiler.clone().unwrap_or_else(|| PathBuf::from("ispc")),
+                    arguments,
+                    outputs: outputs.objects.into_iter().chain(outputs.headers).collect(),
+                    inputs: vec![source.clone()],
+                    implicit,
+                    order_only: Vec::new(),
+                });
+            }
+
+            let mut batches = [Vec::new(), Vec::new()];
+            for source in &target.sources {
+                let options = source_options.get(source).unwrap_or(&inherited_options);
+                let Some(operation) = translation_unit(
+                    name,
+                    source,
+                    options.compile_c_as_cpp.unwrap_or(target.compile_c_as_cpp),
+                )?
+                else {
+                    continue;
+                };
+                let unity_enabled = options.unity.enabled.unwrap_or_else(|| {
+                    target.unity.enabled && !target.unity.excluded_sources.contains(source)
+                });
+                if unity
+                    && matches!(operation, Operation::C | Operation::Cxx)
+                    && unity_enabled
+                    && !options.changes_compilation()
+                {
+                    batches[usize::from(operation == Operation::Cxx)].push(source);
+                } else {
+                    individual.push((
+                        source.clone(),
+                        operation,
+                        Vec::new(),
+                        path_text(source)?.to_owned(),
+                    ));
+                }
+            }
+            for (index, sources) in batches.into_iter().enumerate() {
+                let (language, operation) = [("c", Operation::C), ("cpp", Operation::Cxx)][index];
+                for (batch, members) in sources.chunks(8).enumerate() {
+                    let source = intermediate.join(format!("unity_{batch}.{language}"));
+                    let mut contents = String::new();
+                    for member in members {
+                        let path = path_text(member)?.replace('\\', "/");
+                        if path.contains('"') {
+                            return Err(
+                                format!("unity source cannot contain a quote: {path}").into()
+                            );
+                        }
+                        contents.push_str(&format!("#include \"{path}\"\n"));
+                    }
+                    plan.files.insert(source.clone(), contents.into_bytes());
+                    plan.artifacts
+                        .entry(name.into())
+                        .or_default()
+                        .insert(source.clone());
+                    let description = format!(
+                        "{} ({} sources)",
+                        source.file_name().unwrap().to_string_lossy(),
+                        members.len()
+                    );
+                    individual.push((
+                        source,
+                        operation,
+                        members.iter().map(|path| (*path).clone()).collect(),
+                        description,
+                    ));
+                }
+            }
+
+            for (source, operation, members, description) in individual {
+                if matches!(target.kind, Kind::Interface | Kind::Imported) {
+                    return Err(format!(
+                        "{name}: target has no compilation product for {}",
+                        source.display()
+                    )
+                    .into());
+                }
+                let key = digest(path_text(&source)?.as_bytes());
+                let output =
+                    intermediate
+                        .join(&key[..20])
+                        .with_extension(if msvc { "obj" } else { "o" });
+                let original = staged_inputs.get(&source).copied().unwrap_or(&source);
+                let options = source_options.get(original).unwrap_or(&inherited_options);
+                let definitions = options.definitions(&usage.definitions)?;
+                if operation == Operation::WindowsResource {
+                    let program = tools.resource_compiler.as_ref().ok_or_else(|| {
+                        format!(
+                            "{name}: {} requires the Windows SDK resource compiler",
+                            source.display()
+                        )
+                    })?;
+                    let output = output.with_extension("res");
+                    let mut arguments = vec!["/nologo".into(), "/x".into()];
+                    // rc.exe resolves embedded asset filenames through its include path.
+                    if let Some(directory) = original.parent() {
+                        arguments.push(format!("/I{}", path_text(directory)?));
+                    }
+                    for directory in includes
+                        .iter()
+                        .chain(&options.include_directories)
+                        .chain(&system_includes)
+                        .chain(&options.system_include_directories)
+                        .chain(&tools.includes)
+                    {
+                        arguments.push(format!("/I{}", path_text(directory)?));
+                    }
+                    for definition in definitions {
+                        arguments.push(format!("/D{definition}"));
+                    }
+                    arguments.extend([
+                        format!("/fo{}", path_text(&output)?),
+                        path_text(&source)?.to_owned(),
+                    ]);
+                    let mut implicit = generated.clone();
+                    implicit.push("toolchain.stamp".into());
+                    implicit.extend(target.windows_resource_inputs.iter().cloned());
+                    plan.actions.push(Action {
+                        owner: name.into(),
+                        operation,
+                        description,
+                        program: program.clone(),
+                        arguments,
+                        outputs: vec![output.clone()],
+                        inputs: vec![source],
+                        implicit,
+                        order_only: Vec::new(),
+                    });
+                    product.objects.push(output);
+                    continue;
+                }
+                let optimization = options.optimization.or(target.optimization);
+                let mut arguments = Vec::new();
+                if options
+                    .warnings_disabled
+                    .unwrap_or(target.warnings_disabled)
+                {
+                    arguments.push(if msvc { "/w" } else { "-w" }.into());
+                }
+                for include in includes
+                    .iter()
+                    .chain(&options.include_directories)
+                    .chain(&tools.includes)
+                {
+                    arguments.push(format!(
+                        "{}{}",
+                        if msvc { "/I" } else { "-I" },
+                        path_text(include)?
+                    ));
+                }
+                if !system_includes.is_empty() || !options.system_include_directories.is_empty() {
+                    if msvc {
+                        arguments.push("/external:W0".into());
+                    }
+                    for include in system_includes
+                        .iter()
+                        .chain(&options.system_include_directories)
+                    {
+                        let path = path_text(include)?;
+                        if msvc {
+                            arguments.push(format!("/external:I{path}"));
+                        } else {
+                            arguments.extend(["-isystem".into(), path.into()]);
+                        }
+                    }
+                }
+                for definition in definitions {
+                    arguments.push(format!("{}{}", if msvc { "/D" } else { "-D" }, definition));
+                }
+                arguments.extend(usage.options.iter().cloned());
+                arguments.extend(options.compile_options.iter().cloned());
+                if let Some(optimization) = optimization {
+                    arguments.push(optimization_argument(tools.family, optimization).into());
+                }
+                let mut implicit = generated.clone();
+                implicit.push("toolchain.stamp".into());
+                let program = if operation.is_cpp() {
+                    &tools.cpp
+                } else {
+                    &tools.c
+                };
+                let mut action = Action {
+                    owner: name.into(),
+                    operation,
+                    description,
+                    program: program.clone(),
+                    arguments,
+                    outputs: vec![output.clone()],
+                    inputs: vec![source],
+                    implicit,
+                    order_only: Vec::new(),
+                };
+                let mut precompiled_header = target.precompiled_header.clone();
+                precompiled_header.merge(&options.precompiled_header);
+                if let Some(header) = precompiled_header
+                    .active()
+                    .filter(|_| operation != Operation::Assembly)
+                {
+                    let compiler = match header_compilers.entry(program.clone()) {
+                        std::collections::btree_map::Entry::Occupied(entry) => *entry.get(),
+                        std::collections::btree_map::Entry::Vacant(entry) => {
+                            *entry.insert(header_compiler(tools.family, program)?)
+                        }
+                    };
+                    if let Some(object) = plan.use_precompiled_header(
+                        &mut action,
+                        header,
+                        &intermediate,
+                        compiler,
+                        configuration,
+                        optimization,
+                    )? {
+                        product.objects.push(object);
+                    }
+                }
+                let mut arguments = compile_arguments(
+                    tools.family,
+                    configuration,
+                    operation,
+                    &action.inputs[0],
+                    &output,
+                    optimization.is_none(),
+                )?;
+                arguments.append(&mut action.arguments);
+                action.arguments = arguments;
+                action.implicit.extend(members);
+                plan.actions.push(action);
+                product.objects.push(output);
+            }
+
+            let dependencies = workspace.link_dependencies(name);
+            let mut link_inputs = product.objects.clone();
+            let mut included_objects = BTreeSet::new();
+            let mut order_only = Vec::new();
+            for (dependency, include_objects) in &dependencies {
+                let dependency = &products[dependency];
+                if let Some(input) = &dependency.link_input {
+                    link_inputs.push(input.clone());
+                } else if dependency.outputs.is_empty() && *include_objects {
+                    for object in &dependency.objects {
+                        if included_objects.insert(object.clone()) {
+                            link_inputs.push(object.clone());
+                        }
+                    }
+                } else {
+                    order_only.extend(dependency.outputs.clone());
+                }
+            }
+
+            if target.kind == Kind::Imported {
+                product.link_input =
+                    Some(target.library_file.clone().ok_or_else(|| {
+                        format!("{name}: imported library requires library_file")
+                    })?);
+            } else if !matches!(target.kind, Kind::Interface | Kind::Object) {
+                let (operation, program, arguments, outputs, link_input, inputs) = match target.kind
+                {
+                    Kind::Static => {
+                        let archive = if msvc {
+                            format!("{stem}.lib")
+                        } else {
+                            format!("lib{stem}.a")
+                        };
+                        let output = intermediate.join(archive);
+                        let mut args = if msvc {
+                            vec!["/nologo".into(), format!("/OUT:{}", path_text(&output)?)]
+                        } else {
+                            vec!["rcs".into(), path_text(&output)?.into()]
+                        };
+                        let mut inputs = product.objects.clone();
+                        inputs.extend(included_objects);
+                        args.extend(text_paths(&inputs)?);
+                        (
+                            Operation::Archive,
+                            tools.librarian.clone(),
+                            args,
+                            vec![output.clone()],
+                            Some(output),
+                            inputs,
+                        )
+                    }
+                    _ => {
+                        let bundled = cfg!(target_os = "macos") && target.macos_bundle.is_some();
+                        let output_dir = if bundled { &intermediate } else { &bin };
+                        let (outputs, mut args, link_input) =
+                            link_outputs(tools, configuration, target.kind, output_dir, stem)?;
+                        if bundled {
+                            args.push("-Wl,-rpath,@executable_path/../Frameworks".into());
+                        }
+                        let apple_linker = cfg!(target_os = "macos") && !msvc;
+                        if !msvc {
+                            // Resolve explicitly linked archives before dylibs that export the same symbols.
+                            let direct_archives = target
+                                .dependencies
+                                .own()
+                                .filter_map(|dependency| {
+                                    products[dependency.as_str()].link_input.as_ref()
+                                })
+                                .filter(|path| {
+                                    path.extension().is_some_and(|extension| extension == "a")
+                                })
+                                .cloned();
+                            let first_library = product.objects.len();
+                            link_inputs.splice(first_library..first_library, direct_archives);
+                        }
+                        if apple_linker {
+                            // The Apple linker revisits archives during symbol resolution.
+                            let mut seen = BTreeSet::new();
+                            link_inputs.retain(|input| seen.insert(input.clone()));
+                        }
+                        args.extend(target.link_options.own().cloned());
+                        args.extend(text_paths(&link_inputs)?);
+                        let mut system_libraries = BTreeSet::new();
+                        for library in
+                            target
+                                .system_libraries
+                                .own()
+                                .chain(dependencies.iter().flat_map(|(name, _)| {
+                                    let dep = &workspace.targets[*name];
+                                    if matches!(dep.kind, Kind::Static | Kind::Object) {
+                                        dep.system_libraries.all().collect::<Vec<_>>()
+                                    } else {
+                                        dep.system_libraries.exported().collect()
+                                    }
+                                }))
+                        {
+                            if apple_linker && !system_libraries.insert(library) {
+                                continue;
+                            }
+                            args.push(if msvc {
+                                format!("{library}.lib")
+                            } else {
+                                format!("-l{library}")
+                            });
+                        }
+                        for (dependency, _) in &dependencies {
+                            args.extend(
+                                workspace.targets[*dependency]
+                                    .link_options
+                                    .exported()
+                                    .cloned(),
+                            );
+                        }
+                        (
+                            Operation::Link,
+                            tools.linker.clone(),
+                            args,
+                            outputs,
+                            link_input,
+                            link_inputs,
+                        )
+                    }
+                };
+                plan.actions.push(Action {
+                    owner: name.into(),
+                    operation,
+                    description: outputs[0]
+                        .file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned(),
+                    program,
+                    arguments,
+                    outputs: outputs.clone(),
+                    inputs,
+                    implicit: vec!["toolchain.stamp".into()],
+                    order_only,
+                });
+                product.outputs = outputs;
+                product.link_input = link_input;
+            }
+
+            let mut selected = product.outputs.clone();
+            if let Some(modules) = modules.filter(|modules| !modules.monolithic) {
+                let file = format!(
+                    "o3b_dependencies.{}.setreg",
+                    modules.specialization.to_ascii_lowercase()
+                );
+                let output = bin.join("Registry").join(file);
+                let contents = modules.registry(|module| {
+                    products.get(module)?.outputs.first().map(PathBuf::as_path)
+                })?;
+                plan.files.insert(output.clone(), contents);
+                plan.artifacts
+                    .entry(name.into())
+                    .or_default()
+                    .insert(output.clone());
+                selected.push(output);
+            }
+            selected.extend(staged_inputs.into_keys());
+            let system_headers = header_directory(
+                PathBuf::from("generated")
+                    .join(&identity[..16])
+                    .join("system"),
+                target.system_header_directory.as_deref(),
+            )?;
+            for header in &target.system_headers {
+                selected.push(system_headers.join(staged_filename(header)?));
+            }
+            if let Some(outputs) = generated_outputs.get(name) {
+                selected.extend(outputs.iter().cloned());
+            }
+            if target.kind == Kind::Imported {
+                selected.extend(product.link_input.iter().cloned());
+            }
+            selected.extend(
+                target
+                    .dependencies
+                    .own()
+                    .chain(target.runtime_targets())
+                    .map(|dependency| alias(dependency)),
+            );
+            if target.kind == Kind::Object {
+                selected.extend(product.objects.clone());
+            }
+            let generated_root = PathBuf::from("generated").join(&identity[..16]);
+            selected.extend(
+                target
+                    .generated_headers
+                    .iter()
+                    .map(|header| generated_root.join(&header.name)),
+            );
+            let mut runtime_files = Vec::new();
+            for source in &target.runtime_files {
+                let filename = source.file_name().ok_or("runtime file has no filename")?;
+                runtime_files.push((source, bin.join(filename), None));
+            }
+            for entry in &target.runtime_data {
+                validate_owned(&entry.destination)?;
+                runtime_files.push((
+                    &entry.input,
+                    bin.join(&entry.destination),
+                    entry.elf_runpath.as_deref(),
+                ));
+            }
+            for (source, output, runpath) in runtime_files {
+                if let Some(previous) = deployment.get(&output) {
+                    if previous != &(source, runpath) {
+                        return Err(
+                            format!("conflicting files deployed to {}", output.display()).into(),
+                        );
+                    }
+                } else {
+                    let action = if let Some(runpath) = runpath {
+                        if !cfg!(target_os = "linux")
+                            || runpath.is_empty()
+                            || runpath.starts_with('@')
+                        {
+                            return Err(format!(
+                                "{name}: elf_runpath requires a literal Linux RUNPATH"
+                            )
+                            .into());
+                        }
+                        Action {
+                            owner: name.into(),
+                            operation: Operation::ElfRunpath,
+                            description: output.display().to_string(),
+                            program: patchelf.clone().unwrap_or_else(|| "patchelf".into()),
+                            arguments: vec![
+                                "--set-rpath".into(),
+                                runpath.into(),
+                                "--output".into(),
+                                path_text(&output)?.into(),
+                                path_text(source)?.into(),
+                            ],
+                            inputs: vec![source.clone()],
+                            outputs: vec![output.clone()],
+                            implicit: patchelf.iter().cloned().collect(),
+                            order_only: vec![],
+                        }
+                    } else {
+                        copy_action(name, executable, source, output.clone())?
+                    };
+                    plan.actions.push(action);
+                    deployment.insert(output.clone(), (source, runpath));
+                }
+                selected.push(output);
+            }
+            includes.extend(tools.includes.iter().cloned());
+            includes.extend(system_includes);
+            plan.include_directories.insert(name.into(), includes);
+            plan.targets.insert(name.into(), selected);
+            plan.artifacts.entry(name.into()).or_default();
+            products.insert(name, product);
+        }
+
+        if cfg!(target_os = "macos") {
+            for (name, target) in &workspace.targets {
+                if let Some(bundle) = &target.macos_bundle {
+                    bundle.lower(
+                        &mut plan,
+                        workspace,
+                        name,
+                        &bin,
+                        executable,
+                        mac_sign_identity.unwrap_or("-"),
+                    )?;
+                }
+            }
+        }
+        let mut owners = BTreeMap::new();
+        for action in &mut plan.actions {
+            if let Some(response) = unicode_response(action, tools.family)? {
+                let contents: Vec<u8> = std::iter::once(0xfeff)
+                    .chain(arguments(action, tools.family)?.encode_utf16())
+                    .flat_map(u16::to_le_bytes)
+                    .collect();
+                plan.files.insert(response.clone(), contents);
+                plan.artifacts
+                    .entry(action.owner.clone())
+                    .or_default()
+                    .insert(response.clone());
+                action.implicit.push(response);
+            }
+            for path in &action.outputs {
+                validate_owned(path)?;
+                let key = ownership_key(path)?;
+                if let Some(previous) = owners.insert(key, &action.owner) {
+                    return Err(format!(
+                        "output {} produced by {previous} and {}",
+                        path.display(),
+                        action.owner
+                    )
+                    .into());
+                }
+                if !deployment.contains_key(path) {
+                    plan.artifacts
+                        .entry(action.owner.clone())
+                        .or_default()
+                        .insert(path.clone());
+                }
+            }
+        }
+        plan.artifacts
+            .insert(String::new(), deployment.into_keys().collect());
+        Ok(plan)
+    }
+
+    pub fn linked_output(&self, name: &str) -> Option<&Path> {
+        self.actions
+            .iter()
+            .rev()
+            .find(|action| {
+                action.owner == name
+                    && matches!(action.operation, Operation::Link | Operation::Bundle)
+            })
+            .map(|action| action.outputs[0].as_path())
+    }
+
+    fn use_precompiled_header(
+        &mut self,
+        compilation: &mut Action,
+        header: &Path,
+        intermediate: &Path,
+        compiler: HeaderCompiler,
+        configuration: Configuration,
+        optimization: Option<Optimization>,
+    ) -> Result<Option<PathBuf>> {
+        let header_name = path_text(header)?.replace('\\', "/");
+        if header_name.contains('"') {
+            return Err(
+                format!("precompiled header path cannot contain a quote: {header_name}").into(),
+            );
+        }
+        let key = digest(&serde_json::to_vec(&(
+            &header_name,
+            compilation.operation.label(),
+            &compilation.arguments,
+            optimization,
+        ))?);
+        let stem = intermediate.join(format!("pch-{}", &key[..20]));
+        let msvc = matches!(compiler, HeaderCompiler::Msvc);
+        let wrapper = if msvc {
+            stem.with_extension(if compilation.operation == Operation::C {
+                "c"
+            } else {
+                "cpp"
+            })
+        } else {
+            stem.with_extension("h")
+        };
+        let pch = match compiler {
+            HeaderCompiler::Msvc | HeaderCompiler::Clang => stem.with_extension("pch"),
+            HeaderCompiler::Gcc => stem.with_extension("h.gch"),
+        };
+        let pch_name = path_text(&pch)?.to_owned();
+        let mut companion = None;
+        if let std::collections::btree_map::Entry::Vacant(entry) = self.files.entry(wrapper.clone())
+        {
+            entry.insert(format!("#include \"{header_name}\"\n").into_bytes());
+            self.artifacts
+                .entry(compilation.owner.clone())
+                .or_default()
+                .insert(wrapper.clone());
+            let mut outputs = vec![pch.clone()];
+            if msvc {
+                let object = stem.with_extension("obj");
+                outputs.insert(0, object.clone());
+                companion = Some(object);
+            }
+            let mut arguments = compile_arguments(
+                if msvc { Family::Msvc } else { Family::Unix },
+                configuration,
+                compilation.operation,
+                &wrapper,
+                &outputs[0],
+                optimization.is_none(),
+            )?;
+            arguments.extend(compilation.arguments.iter().cloned());
+            if msvc {
+                arguments.extend([format!("/Yc{header_name}"), format!("/Fp{pch_name}")]);
+            } else {
+                let language = match compilation.operation {
+                    Operation::C => "c-header",
+                    Operation::Cxx => "c++-header",
+                    Operation::ObjectiveCxx => "objective-c++-header",
+                    _ => unreachable!(),
+                };
+                arguments.splice(..0, ["-x".into(), language.into()]);
+            }
+            self.actions.push(Action {
+                owner: compilation.owner.clone(),
+                operation: compilation.operation,
+                description: format!("precompile {}", header.display()),
+                program: compilation.program.clone(),
+                arguments,
+                outputs,
+                inputs: vec![wrapper.clone(), header.to_path_buf()],
+                implicit: compilation.implicit.clone(),
+                order_only: Vec::new(),
+            });
+        }
+        match compiler {
+            HeaderCompiler::Msvc => compilation.arguments.extend([
+                format!("/FI{header_name}"),
+                format!("/Yu{header_name}"),
+                format!("/Fp{pch_name}"),
+            ]),
+            HeaderCompiler::Clang => compilation
+                .arguments
+                .extend(["-include-pch".into(), pch_name]),
+            HeaderCompiler::Gcc => compilation.arguments.extend([
+                "-include".into(),
+                path_text(&wrapper)?.into(),
+                "-Werror=invalid-pch".into(),
+            ]),
+        }
+        compilation.implicit.push(pch);
+        Ok(companion)
+    }
+
+    pub fn emit(&self, family: Family) -> Result<String> {
+        let ninja = Ninja::new();
+        ninja.comment("Generated by o3b. Use o3b build to validate configuration inputs.");
+        ninja.variable("ninja_required_version", "1.10");
+        let compile = ninja
+            .rule("compile", "$program @$response")
+            .description("$description")
+            .rspfile("$response", "$arguments");
+        let compile = if family == Family::Msvc {
+            compile.deps_msvc()
+        } else {
+            compile.deps_gcc().depfile("$out.d")
+        };
+        let run = ninja
+            .rule("run", "$program @$response")
+            .description("$description")
+            .rspfile("$response", "$arguments");
+        let elf_shared_link = (cfg!(target_os = "linux") && family == Family::Unix).then(|| {
+            // Preserve the SONAME and linker-created permissions. Only publish a complete ELF.
+            ninja.rule(
+                "elf_shared_link",
+                concat!(
+                    "dir=$$(mktemp -d -- \"$$(dirname -- $out)/.o3b-link.XXXXXX\") && ",
+                    "trap 'rm -f -- \"$$dir/product\"; rmdir -- \"$$dir\"' EXIT && ",
+                    "$program @$response -o \"$$dir/product\" && mv -fT -- \"$$dir/product\" $out",
+                ),
+            )
+            .description("$description")
+            .rspfile("$response", "$arguments")
+        });
+        let unicode_compile = ninja
+            .rule("compile_unicode", "$program @$response")
+            .description("$description")
+            .deps_msvc();
+        let unicode_run = ninja
+            .rule("run_unicode", "$program @$response")
+            .description("$description");
+        let copy = ninja
+            .rule("copy", "$program $arguments")
+            .description("$description")
+            .restat();
+        let moc = ninja
+            .rule("moc", "$program $arguments")
+            .description("$description")
+            .depfile("$out.d")
+            .deps_gcc()
+            .restat();
+        let ispc = ninja
+            .rule("ispc", "$program $arguments")
+            .description("$description")
+            .depfile("$depfile")
+            .deps_gcc();
+        for action in &self.actions {
+            let unicode = unicode_response(action, family)?;
+            let rule = match action.operation {
+                Operation::C | Operation::Cxx if unicode.is_some() => &unicode_compile,
+                Operation::Archive | Operation::Link if unicode.is_some() => &unicode_run,
+                Operation::C | Operation::Cxx | Operation::ObjectiveCxx | Operation::Assembly => {
+                    &compile
+                }
+                Operation::Moc => &moc,
+                Operation::Ispc => &ispc,
+                Operation::Copy
+                | Operation::ElfRunpath
+                | Operation::WindowsResource
+                | Operation::AutoGen
+                | Operation::Rcc
+                | Operation::Uic
+                | Operation::WaylandScanner => &copy,
+                Operation::Sign | Operation::Bundle => &copy,
+                Operation::Archive if family == Family::Unix => {
+                    let rule = ninja
+                        .rule(
+                            format!(
+                                "archive_{}",
+                                digest(path_text(&action.outputs[0])?.as_bytes())
+                            ),
+                            "$command",
+                        )
+                        .description("$description");
+                    let output = path_text(&action.outputs[0])?;
+                    let mut command = format!(
+                        "rm -f -- {} && {}",
+                        quote_unix(output),
+                        quote_unix(path_text(&action.program)?)
+                    );
+                    for arg in &action.arguments {
+                        command.push(' ');
+                        command.push_str(&quote_unix(arg));
+                    }
+                    rule.build(tokens(&action.outputs)?)
+                        .with(tokens(&action.inputs)?)
+                        .with_implicit(tokens(&action.implicit)?)
+                        .variable("command", escape(&command).into_owned())
+                        .variable("description", description(action)?);
+                    continue;
+                }
+                Operation::Link
+                    if action.arguments.iter().any(|arg| arg == "-shared")
+                        && action.outputs.len() == 1 =>
+                {
+                    elf_shared_link.as_ref().unwrap_or(&run)
+                }
+                Operation::Archive | Operation::Link => &run,
+            };
+            let mut edge = rule
+                .build(tokens(&action.outputs)?)
+                .with(tokens(&action.inputs)?)
+                .with_implicit(tokens(&action.implicit)?)
+                .with_order_only(tokens(&action.order_only)?)
+                .variable("description", description(action)?)
+                .variable(
+                    "program",
+                    escape(&command_argument(path_text(&action.program)?)).into_owned(),
+                )
+                .variable(
+                    "arguments",
+                    escape(&arguments(action, family)?).into_owned(),
+                );
+            if family == Family::Msvc
+                && action.operation == Operation::Link
+                && action.outputs.len() > 1
+            {
+                // MSVC can keep the existing import library when the exports are unchanged.
+                edge = edge.variable("restat", "1");
+            }
+            if action.operation == Operation::Ispc {
+                edge.variable(
+                    "depfile",
+                    path_text(&ispc::depfile(&action.outputs[0]))?.to_owned(),
+                );
+            } else if let Some(response) = unicode {
+                edge.variable("response", path_text(&response)?);
+            } else if action.operation.uses_response_file() {
+                edge.variable(
+                    "response",
+                    format!("{}.rsp", path_text(&action.outputs[0])?),
+                );
+            }
+        }
+        let mut defaults = Vec::new();
+        for (name, paths) in &self.targets {
+            let target = alias(name);
+            ninja
+                .phony(tokens(std::slice::from_ref(&target))?)
+                .with(tokens(paths)?);
+            defaults.push(target);
+        }
+        if !defaults.is_empty() {
+            ninja.defaults(tokens(&defaults)?);
+        }
+        Ok(ninja.to_string())
+    }
+}
+
+fn header_directory(mut system: PathBuf, directory: Option<&str>) -> Result<PathBuf> {
+    if let Some(directory) = directory {
+        validate_leaf(directory)?;
+        system.push(directory);
+    }
+    Ok(system)
+}
+
+fn staged_filename(path: &Path) -> Result<&str> {
+    let name = path
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or("cannot stage a file without a name")?;
+    validate_leaf(name)?;
+    Ok(name)
+}
+
+fn translation_unit(
+    owner: &str,
+    source: &Path,
+    compile_c_as_cpp: bool,
+) -> Result<Option<Operation>> {
+    let extension = source.extension().and_then(OsStr::to_str).unwrap_or("");
+    match extension {
+        "c" if compile_c_as_cpp => Ok(Some(Operation::Cxx)),
+        "c" => Ok(Some(Operation::C)),
+        "cpp" | "cxx" | "cc" | "C" => Ok(Some(Operation::Cxx)),
+        "mm" => Ok(Some(Operation::ObjectiveCxx)),
+        "S" => Ok(Some(Operation::Assembly)),
+        ext if ext.eq_ignore_ascii_case("rc") => Ok(Some(Operation::WindowsResource)),
+        ext if ext.eq_ignore_ascii_case("ispc") || ext.eq_ignore_ascii_case("isph") => Ok(None),
+        "h" | "hpp" | "hxx" | "hh" | "inl" | "inc" | "ipp" | "natvis" | "natstepfilter"
+        | "natjmc" | "jinja" | "xml" | "ui" | "qrc" | "azsli" => Ok(None),
+        _ => Err(format!(
+            "{owner}: unsupported source extension {extension:?} in {}",
+            source.display()
+        )
+        .into()),
+    }
+}
+
+fn unicode_response(action: &Action, family: Family) -> Result<Option<PathBuf>> {
+    if family == Family::Msvc
+        && action.operation.uses_response_file()
+        && action.arguments.iter().any(|arg| !arg.is_ascii())
+    {
+        return Ok(Some(PathBuf::from(format!(
+            "{}.utf16.rsp",
+            path_text(&action.outputs[0])?
+        ))));
+    }
+    Ok(None)
+}
+
+fn description(action: &Action) -> Result<String> {
+    let description = format!(
+        "{:<8}  {}  {}",
+        action.operation.label(),
+        action.owner,
+        action.description
+    );
+    check_text(&description)?;
+    Ok(escape(&description).into_owned())
+}
+
+pub fn alias(name: &str) -> PathBuf {
+    PathBuf::from(format!("target-{}", &digest(name.as_bytes())[..20]))
+}
+
+fn copy_action(owner: &str, executable: &Path, input: &Path, output: PathBuf) -> Result<Action> {
+    Ok(Action {
+        owner: owner.into(),
+        operation: Operation::Copy,
+        description: output.display().to_string(),
+        program: executable.into(),
+        arguments: vec![
+            "internal-copy".into(),
+            path_text(input)?.into(),
+            path_text(&output)?.into(),
+        ],
+        outputs: vec![output],
+        inputs: vec![input.into()],
+        implicit: vec![executable.into()],
+        order_only: vec![],
+    })
+}
+
+fn header_compiler(family: Family, program: &Path) -> Result<HeaderCompiler> {
+    if family == Family::Msvc {
+        return Ok(HeaderCompiler::Msvc);
+    }
+    let version = Command::new(program).arg("--version").output()?;
+    if !version.status.success() {
+        return Err(format!(
+            "could not identify the precompiled-header compiler {}",
+            program.display()
+        )
+        .into());
+    }
+    if String::from_utf8_lossy(&version.stdout)
+        .to_ascii_lowercase()
+        .contains("clang")
+    {
+        Ok(HeaderCompiler::Clang)
+    } else {
+        Ok(HeaderCompiler::Gcc)
+    }
+}
+
+fn compile_arguments(
+    family: Family,
+    configuration: Configuration,
+    operation: Operation,
+    source: &Path,
+    output: &Path,
+    use_default_optimization: bool,
+) -> Result<Vec<String>> {
+    if family == Family::Msvc && operation == Operation::Assembly {
+        return Err(format!(
+            "preprocessed assembly requires a GCC-compatible compiler: {}",
+            source.display()
+        )
+        .into());
+    }
+    if family == Family::Msvc && operation == Operation::ObjectiveCxx {
+        return Err(format!(
+            "Objective-C++ requires a compatible compiler: {}",
+            source.display()
+        )
+        .into());
+    }
+    let force_cpp = operation == Operation::Cxx && source.extension().is_some_and(|ext| ext == "c");
+    let source = path_text(source)?;
+    let output = path_text(output)?;
+    let default_optimization = match configuration {
+        Configuration::Debug => Optimization::None,
+        _ => Optimization::Speed,
+    };
+    let args = if family == Family::Msvc {
+        let language = if operation == Operation::C {
+            "/TC"
+        } else {
+            "/TP"
+        };
+        let mut args = vec![
+            "/nologo".into(),
+            "/c".into(),
+            "/showIncludes".into(),
+            "/utf-8".into(),
+            language.into(),
+            source.into(),
+            format!("/Fo{output}"),
+            "/Z7".into(),
+            "/MD".into(),
+        ];
+        if operation.is_cpp() {
+            args.extend([
+                "/std:c++20".into(),
+                "/Zc:__cplusplus".into(),
+                "/EHsc".into(),
+            ]);
+        }
+        if use_default_optimization {
+            args.push(optimization_argument(family, default_optimization).into());
+        }
+        args
+    } else {
+        let mut args = vec!["-c".into()];
+        if force_cpp {
+            args.extend(["-x".into(), "c++".into()]);
+        }
+        args.extend([
+            source.into(),
+            "-o".into(),
+            output.into(),
+            "-MD".into(),
+            "-MF".into(),
+            format!("{output}.d"),
+            "-fPIC".into(),
+            "-g".into(),
+        ]);
+        if operation != Operation::Assembly {
+            args.push("-fvisibility=hidden".into());
+        }
+        if operation.is_cpp() {
+            args.extend(["-std=c++20".into(), "-fvisibility-inlines-hidden".into()]);
+        }
+        if use_default_optimization {
+            args.push(optimization_argument(family, default_optimization).into());
+        }
+        args
+    };
+    Ok(args)
+}
+
+fn optimization_argument(family: Family, optimization: Optimization) -> &'static str {
+    match (family, optimization) {
+        (Family::Msvc, Optimization::None) => "/Od",
+        (Family::Msvc, Optimization::Size) => "/O1",
+        (Family::Msvc, Optimization::Speed) => "/O2",
+        (Family::Unix, Optimization::None) => "-O0",
+        (Family::Unix, Optimization::Size) => "-Os",
+        (Family::Unix, Optimization::Speed) => "-O2",
+    }
+}
+
+fn link_outputs(
+    tools: &Toolchain,
+    configuration: Configuration,
+    kind: Kind,
+    bin: &Path,
+    stem: &str,
+) -> Result<(Vec<PathBuf>, Vec<String>, Option<PathBuf>)> {
+    let shared = matches!(kind, Kind::Shared | Kind::Module);
+    let msvc = tools.family == Family::Msvc;
+    let filename = if shared && msvc {
+        format!("{stem}.dll")
+    } else if shared {
+        let extension = if cfg!(target_os = "macos") {
+            "dylib"
+        } else {
+            "so"
+        };
+        format!("lib{stem}.{extension}")
+    } else if msvc {
+        format!("{stem}.exe")
+    } else {
+        stem.into()
+    };
+    let output = bin.join(&filename);
+    let mut outputs = vec![output.clone()];
+    let mut link_input = None;
+    let mut args = if msvc {
+        let mut args = vec![
+            "/NOLOGO".into(),
+            "/INCREMENTAL:NO".into(),
+            format!("/OUT:{}", path_text(&output)?),
+        ];
+        if !matches!(configuration, Configuration::Release) {
+            let pdb = output.with_extension("pdb");
+            args.extend(["/DEBUG".into(), format!("/PDB:{}", path_text(&pdb)?)]);
+            outputs.push(pdb);
+        }
+        if shared {
+            args.push("/DLL".into());
+            if kind == Kind::Shared {
+                let import = output.with_extension("lib");
+                args.push(format!("/IMPLIB:{}", path_text(&import)?));
+                outputs.push(import.with_extension("exp"));
+                outputs.push(import.clone());
+                link_input = Some(import);
+            } else {
+                let import = output.with_extension("lib");
+                args.push(format!("/IMPLIB:{}", path_text(&import)?));
+                // O3DE modules export their registration entrypoint.
+                outputs.extend([import.with_extension("exp"), import]);
+            }
+        }
+        for path in &tools.libraries {
+            args.push(format!("/LIBPATH:{}", path_text(path)?));
+        }
+        args
+    } else {
+        let mut args = vec!["-o".into(), path_text(&output)?.into()];
+        let macos = cfg!(target_os = "macos");
+        args.push(
+            if macos {
+                "-Wl,-rpath,@loader_path"
+            } else {
+                "-Wl,-rpath,$ORIGIN"
+            }
+            .into(),
+        );
+        if shared {
+            if macos {
+                args.extend([
+                    "-dynamiclib".into(),
+                    format!("-Wl,-install_name,@rpath/{filename}"),
+                ]);
+            } else {
+                args.extend(["-shared".into(), format!("-Wl,-soname,{filename}")]);
+            }
+            if kind == Kind::Shared {
+                link_input = Some(output);
+            }
+        }
+        args
+    };
+    if matches!(configuration, Configuration::Release) && msvc {
+        args.push("/OPT:REF".into());
+    }
+    Ok((outputs, args, link_input))
+}
+
+fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {
+    let mut stamp = format!("{tools:?}\n");
+    for tool in [&tools.c, &tools.cpp, &tools.linker, &tools.librarian]
+        .into_iter()
+        .chain(&tools.resource_compiler)
+    {
+        let metadata = fs::metadata(tool)?;
+        stamp.push_str(&format!("{} {:?}\n", metadata.len(), metadata.modified()?));
+    }
+    for variable in [
+        "PATH",
+        "CPATH",
+        "C_INCLUDE_PATH",
+        "CPLUS_INCLUDE_PATH",
+        "LIBRARY_PATH",
+        "SDKROOT",
+        "DEVELOPER_DIR",
+    ] {
+        stamp.push_str(&format!("{variable}={:?}\n", std::env::var_os(variable)));
+    }
+    Ok(stamp.into_bytes())
+}
+
+fn arguments(action: &Action, family: Family) -> Result<String> {
+    let mut result = Vec::new();
+    for argument in &action.arguments {
+        check_text(argument)?;
+        let quoted = if !action.operation.uses_response_file() {
+            command_argument(argument)
+        } else if family == Family::Msvc {
+            quote_windows(argument)
+        } else {
+            quote_unix_response(argument)
+        };
+        result.push(quoted);
+    }
+    Ok(result.join(" "))
+}
+
+pub(crate) fn command_argument(value: &str) -> String {
+    if cfg!(windows) {
+        quote_windows(value)
+    } else {
+        quote_unix(value)
+    }
+}
+
+fn quote_unix(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn quote_unix_response(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn quote_windows(value: &str) -> String {
+    let mut output = String::from("\"");
+    let mut backslashes = 0;
+    for character in value.chars() {
+        if character == '\\' {
+            backslashes += 1;
+            continue;
+        }
+        if character == '"' {
+            output.extend(std::iter::repeat_n('\\', backslashes + 1));
+        }
+        output.extend(std::iter::repeat_n('\\', backslashes));
+        backslashes = 0;
+        output.push(character);
+    }
+    output.extend(std::iter::repeat_n('\\', backslashes * 2));
+    output.push('"');
+    output
+}
+
+fn check_text(text: &str) -> Result<()> {
+    if text.contains(['\r', '\n', '\t', '\0']) {
+        return Err(format!("unsupported characters in Ninja input {text:?}").into());
+    }
+    Ok(())
+}
+
+pub(crate) fn path_text(path: &Path) -> Result<&str> {
+    let text = path
+        .to_str()
+        .ok_or_else(|| format!("Ninja requires a UTF-8 path: {}", path.display()))?;
+    check_text(text)?;
+    Ok(text)
+}
+
+fn tokens(paths: &[PathBuf]) -> Result<Vec<String>> {
+    paths
+        .iter()
+        .map(|path| {
+            let text = path_text(path)?;
+            if text.contains('|') {
+                return Err(format!("Ninja path contains a pipe: {text}").into());
+            }
+            Ok(escape_build(text).into_owned())
+        })
+        .collect()
+}
+
+fn text_paths(paths: &[PathBuf]) -> Result<Vec<String>> {
+    paths
+        .iter()
+        .map(|path| Ok(path_text(path)?.into()))
+        .collect()
+}
+
+fn validate_leaf(value: &str) -> Result<()> {
+    if value.contains(['/', '\\', ':'])
+        || !matches!(
+            Path::new(value).components().collect::<Vec<_>>().as_slice(),
+            [Component::Normal(_)]
+        )
+    {
+        return Err(format!("expected a single output filename, got {value:?}").into());
+    }
+    Ok(())
+}
+
+pub(crate) fn digest(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn ownership_key(path: &Path) -> Result<String> {
+    let key = path_text(path)?.replace('\\', "/");
+    Ok(if cfg!(windows) {
+        key.to_lowercase()
+    } else {
+        key
+    })
+}
+
+pub(crate) fn validate_owned(path: &Path) -> Result<()> {
+    if path.as_os_str().is_empty()
+        || path
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_)))
+    {
+        return Err(format!("unsafe build output path {}", path.display()).into());
+    }
+    Ok(())
+}
+
+fn validate_artifact(path: &Path) -> Result<()> {
+    validate_owned(path)?;
+    let mut components = path.components();
+    if !components.next().is_some_and(|part| {
+        ["obj", "generated", "bin"]
+            .iter()
+            .any(|root| part.as_os_str() == *root)
+    }) || components.next().is_none()
+    {
+        return Err(format!(
+            "path is outside the artifact directories: {}",
+            path.display()
+        )
+        .into());
+    }
+    Ok(())
+}
+
+pub fn write_changed(path: &Path, contents: &[u8]) -> Result<()> {
+    if fs::read(path).is_ok_and(|old| old == contents) {
+        return Ok(());
+    }
+    let parent = path.parent().ok_or("output must have a parent")?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(contents)?;
+    temporary.persist(path)?;
+    Ok(())
+}
+
+pub struct BuildDirectory {
+    path: PathBuf,
+    _lock: File,
+}
+
+impl BuildDirectory {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn write_ide(&self, files: BTreeMap<PathBuf, String>) -> Result<PathBuf> {
+        let directory = self.checked(Path::new("ide"))?;
+        fs::create_dir_all(&directory)?;
+        for (relative, contents) in files {
+            let path = self.checked(&Path::new("ide").join(relative))?;
+            write_changed(&path, contents.as_bytes())?;
+        }
+        Ok(directory.join("Workspace.slnx"))
+    }
+
+    pub fn open(path: &Path) -> Result<Self> {
+        fs::create_dir_all(path)?;
+        let path = fs::canonicalize(path)?;
+        let lock = path.join(".o3b-lock");
+        if let Ok(metadata) = fs::symlink_metadata(&lock)
+            && (reparse_point(&metadata) || !metadata.is_file())
+        {
+            return Err("invalid build directory lock file".into());
+        }
+        let lock = File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(lock)?;
+        lock.lock()?;
+        Ok(Self { path, _lock: lock })
+    }
+
+    pub fn open_workspace(workspace: &Path, relative: &Path) -> Result<Self> {
+        validate_owned(relative)?;
+        let mut path = fs::canonicalize(workspace)?;
+        for component in relative.components() {
+            path.push(component);
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) if reparse_point(&metadata) || !metadata.is_dir() => {
+                    return Err(format!("invalid build directory {}", path.display()).into());
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => fs::create_dir_all(&path)?,
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Self::open(&path)
+    }
+
+    pub(crate) fn checked(&self, relative: &Path) -> Result<PathBuf> {
+        validate_owned(relative)?;
+        let mut path = self.path.clone();
+        for component in relative.components() {
+            path.push(component);
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) if reparse_point(&metadata) => {
+                    return Err(format!(
+                        "build output crosses a link or junction: {}",
+                        path.display()
+                    )
+                    .into());
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(path)
+    }
+
+    fn ownership(&self) -> Result<BTreeMap<String, BTreeSet<PathBuf>>> {
+        let manifest = self.checked(Path::new("o3b-outputs.json"))?;
+        match fs::read(&manifest) {
+            Ok(bytes) => {
+                let ownership: BTreeMap<String, BTreeSet<PathBuf>> =
+                    serde_json::from_slice(&bytes)?;
+                for artifact in ownership.values().flatten() {
+                    validate_artifact(artifact)?;
+                    self.checked(artifact)?;
+                }
+                Ok(ownership)
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn remove(&self, input: &Path) -> Result<()> {
+        let path = self.checked(input)?;
+        if let Err(error) = fs::remove_file(&path)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            return Err(format!("cannot remove {}: {error}", input.display()).into());
+        }
+        if let Some(bundle) = input.ancestors().find(|ancestor| {
+            ancestor.extension().is_some_and(|ext| ext == "app")
+                && input.starts_with(ancestor.join("Contents"))
+        }) {
+            let bundle = self.path.join(bundle);
+            for directory in path
+                .ancestors()
+                .skip(1)
+                .take_while(|dir| dir.starts_with(&bundle))
+            {
+                match fs::remove_dir(directory) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => break,
+                    Err(error) => return Err(error.into()),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn clean(&self, target: Option<&str>) -> Result<()> {
+        let ownership = self.ownership()?;
+        if ownership.is_empty() {
+            return Ok(());
+        }
+        if let Some(target) = target {
+            let outputs = ownership
+                .get(target)
+                .ok_or_else(|| format!("no recorded outputs for {target}"))?;
+            for output in outputs {
+                self.remove(output)?;
+            }
+        } else {
+            for output in ownership.values().flatten() {
+                self.remove(output)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn publish(&self, plan: &BuildPlan, family: Family) -> Result<()> {
+        let manifest = plan.emit(family)?;
+        for output in plan.actions.iter().flat_map(|edge| &edge.outputs) {
+            validate_artifact(output)?;
+            let path = self.checked(output)?;
+            fs::create_dir_all(path.parent().unwrap())?;
+        }
+        for (relative, bytes) in &plan.files {
+            let path = self.checked(relative)?;
+            fs::create_dir_all(path.parent().unwrap())?;
+            write_changed(&path, bytes)?;
+        }
+        let current: BTreeSet<_> = plan.artifacts.values().flatten().collect();
+        for output in self.ownership()?.values().flatten() {
+            if !current.contains(output) {
+                self.remove(output)?;
+            }
+        }
+        let recorded = self.checked(Path::new("o3b-outputs.json"))?;
+        write_changed(&recorded, &serde_json::to_vec(&plan.artifacts)?)?;
+        write_changed(
+            &self.checked(Path::new("build.ninja"))?,
+            manifest.as_bytes(),
+        )?;
+        write_changed(
+            &self.checked(Path::new("compile_commands.json"))?,
+            &self.compilation_database(plan)?,
+        )?;
+        Ok(())
+    }
+
+    fn compilation_database(&self, plan: &BuildPlan) -> Result<Vec<u8>> {
+        #[derive(Serialize)]
+        struct Entry {
+            directory: PathBuf,
+            file: PathBuf,
+            output: PathBuf,
+            arguments: Vec<String>,
+        }
+        let directory = native_path(self.path.clone());
+        let mut entries = Vec::new();
+        for action in &plan.actions {
+            if !action.operation.is_compilation() {
+                continue;
+            }
+            let mut arguments = vec![path_text(&action.program)?.into()];
+            arguments.extend(action.arguments.iter().cloned());
+            entries.push(Entry {
+                directory: directory.clone(),
+                file: directory.join(&action.inputs[0]),
+                output: directory.join(&action.outputs[0]),
+                arguments,
+            });
+        }
+        Ok(serde_json::to_vec_pretty(&entries)?)
+    }
+
+    pub fn build<'a>(
+        &self,
+        ninja: &Path,
+        tools: &Toolchain,
+        targets: impl IntoIterator<Item = &'a str>,
+        jobs: Option<usize>,
+        verbose: bool,
+    ) -> Result<ExitStatus> {
+        let mut command: Command = tools.command(ninja);
+        command.current_dir(&self.path);
+        if let Some(jobs) = jobs {
+            command.arg("-j").arg(jobs.to_string());
+        }
+        if verbose {
+            command.arg("-v");
+        }
+        command.args(targets.into_iter().map(alias));
+        Ok(command.status()?)
+    }
+}
+
+pub fn native_path(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(text) = path.to_str() {
+        if let Some(unc) = text.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{unc}"));
+        }
+        if let Some(drive) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(drive);
+        }
+    }
+    path
+}
+
+pub(crate) fn reparse_point(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}

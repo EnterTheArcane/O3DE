@@ -10,6 +10,7 @@
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/Settings/SettingsRegistryMergeUtils.h>
 #include <AzCore/Utils/Utils.h>
+#include <AzCore/std/string/conversions.h>
 
 #include <AzFramework/Archive/Archive.h>
 #include <AzFramework/Components/NativeUISystemComponent.h>
@@ -183,6 +184,7 @@ namespace AzGameFramework
             filename.Native() += launcherType;
             filename.Native() += '.';
             filename.Native() += AZ_BUILD_CONFIGURATION_TYPE ".setreg";
+            AZStd::to_lower(filename.Native());
 
             AZ::IO::FixedMaxPath cacheRootPath;
             if (registry.Get(cacheRootPath.Native(), AZ::SettingsRegistryMergeUtils::FilePathKey_CacheRootFolder))

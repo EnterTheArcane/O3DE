@@ -1,0 +1,18 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+remote_console = new TargetExtension {
+    name = "RemoteConsoleCore"
+    namespace = "Legacy"
+
+    sources {
+        "RemoteConsole_Traits_Platform.h"
+        "RemoteConsole_Traits_Linux.h"
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+}

@@ -1,0 +1,32 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "RapidXML"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "RapidXML"
+        version = "1.13"
+        license = "BSL-1.0 OR MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+        source_url = "https://sourceforge.net/projects/rapidxml/files/rapidxml/rapidxml%201.13/rapidxml-1.13.zip/download"
+    }
+
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Include/rapidxml/rapidxml.h"
+        "Include/rapidxml/rapidxml_iterators.h"
+        "Include/rapidxml/rapidxml_print.h"
+        "Include/rapidxml/rapidxml_utils.h"
+    }
+
+    system_include_directories {
+        interface {
+            "Include"
+        }
+    }
+}

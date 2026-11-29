@@ -1,0 +1,85 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target_platform == "Windows"
+local linux = build.target_platform == "Linux" && build.architecture == Architecture.X64
+local supported = windows || linux
+
+library = new Library {
+    name = "expat"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+    available = supported
+
+    attribution {
+        name = "expat"
+        version = "2.10.0"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/libexpat/libexpat/archive/refs/tags/R_2_10_0.tar.gz"
+            sha256 = "b3644a12f62d7762b62c444f69d169ba0234f13138d0240244bca64cbe35286f"
+            subdirectories {
+                "expat/lib"
+            }
+        }
+
+        new Patch {
+            file = "config.patch"
+        }
+    }
+
+    sources {
+        "expat/lib/xcs.c"
+        "expat/lib/xmlparse.c"
+        "expat/lib/xmlrole.c"
+        "expat/lib/xmltok.c"
+        when (windows) {
+            "expat/lib/random_rand_s.c"
+        }
+        when (linux) {
+            "expat/lib/random_dev_urandom.c"
+            "expat/lib/random_getrandom.c"
+            "expat/lib/random_linux.c"
+        }
+    }
+
+    system_headers {
+        "expat/lib/expat.h"
+        "expat/lib/expat_external.h"
+        "expat/lib/expat_config.h"
+    }
+
+    compile_definitions {
+        public {
+            "XML_STATIC"
+        }
+    }
+
+    compile_options {
+        private {
+            when (linux) {
+                "-fvisibility=hidden"
+            }
+        }
+    }
+
+    system_libraries {
+        public {
+            when (linux) {
+                "m"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

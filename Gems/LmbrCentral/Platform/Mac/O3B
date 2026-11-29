@@ -1,0 +1,29 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+implementation = new TargetExtension {
+    name = "LmbrCentral.Static"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Platform/Mac/LmbrCentral_Traits_Platform.h"
+        "../../Code/Platform/Mac/LmbrCentral_Traits_Mac.h"
+    }
+
+    include_directories {
+        private {
+            "../../Code/Platform/Mac"
+        }
+    }
+}
+
+runtime = new TargetExtension {
+    name = "LmbrCentral"
+    namespace = "Gem"
+
+    include_directories {
+        private {
+            "../../Code/Platform/Mac"
+        }
+    }
+}

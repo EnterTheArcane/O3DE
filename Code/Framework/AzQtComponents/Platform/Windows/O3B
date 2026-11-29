@@ -1,0 +1,28 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+widgets = new TargetExtension {
+    name = "AzQtComponents"
+    namespace = "AZ"
+    include_directories {
+        public {
+            "."
+        }
+    }
+    system_libraries {
+        private {
+            "Magnification"
+        }
+    }
+    sources {
+        "../../AzQtComponents/natvis/qt.natvis"
+        "AzQtComponents/Utilities/HandleDpiAwareness_Windows.cpp"
+        "AzQtComponents/Utilities/DesktopUtilities_Windows.cpp"
+        "../../AzQtComponents/Utilities/MouseHider_win.cpp"
+        "../../AzQtComponents/Utilities/QtWindowUtilities_win.cpp"
+        "../../AzQtComponents/Utilities/ScreenGrabber_win.cpp"
+        "AzQtComponents/Components/StyledDockWidget_Windows.cpp"
+        "AzQtComponents/AzQtComponents_Traits_Windows.h"
+        "AzQtComponents/AzQtComponents_Traits_Platform.h"
+    }
+}

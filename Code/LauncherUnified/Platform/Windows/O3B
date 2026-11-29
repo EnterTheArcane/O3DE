@@ -1,0 +1,53 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows_sources: Listing<String> = new {
+    "Launcher_Windows.cpp"
+    "Launcher_Traits_Windows.h"
+    "Launcher_Traits_Platform.h"
+}
+
+launcher = new TargetExtension {
+    name = "Launcher.Static"
+    namespace = "AZ"
+    sources = windows_sources
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    system_libraries {
+        private {
+            "user32"
+        }
+    }
+}
+
+headless_launcher = new TargetExtension {
+    name = "Launcher.Headless.Static"
+    namespace = "AZ"
+    sources = windows_sources
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    system_libraries {
+        private {
+            "user32"
+        }
+    }
+}
+
+game_launcher = new TargetExtension {
+    name = "Launcher.Game.Static"
+    namespace = "AZ"
+
+    sources {
+        "Launcher_Game_Windows.cpp"
+    }
+}

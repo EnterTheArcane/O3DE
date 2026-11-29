@@ -1,0 +1,79 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "Lua"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "Lua"
+        version = "5.5.1"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/lua/lua/archive/refs/tags/v5.5.1.tar.gz"
+            sha256 = "ffed0b0e2987e66b0142491b26c63170ffd2d86e425ff3703799f4933fd91810"
+        }
+
+        new Patch {
+            file = "lua.patch"
+        }
+    }
+    output_name = "lua"
+
+    sources {
+        "onelua.c"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    system_headers {
+        "lauxlib.h"
+        "lua.h"
+        "luaconf.h"
+        "lualib.h"
+    }
+
+    system_header_directory = "Lua"
+
+    compile_definitions {
+        private {
+            "MAKE_LIB"
+            when (build.target_platform == "Mac") {
+                "LUA_USE_MACOSX"
+            }
+            when (build.target_platform == "Linux") {
+                "LUA_USE_LINUX"
+            }
+            when (build.target_platform == "Windows") {
+                "_CRT_SECURE_NO_WARNINGS"
+            }
+        }
+    }
+
+    system_libraries {
+        public {
+            when (List("Linux", "Android").contains(build.target_platform)) {
+                "dl"
+            }
+            when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target_platform)) {
+                "m"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

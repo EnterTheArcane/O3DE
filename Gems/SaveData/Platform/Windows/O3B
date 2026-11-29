@@ -1,0 +1,26 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+extension = new TargetExtension {
+    name = "SaveData.Static"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Source/Platform/Windows/SaveData_SystemComponent_Windows.cpp"
+        "../../Code/Source/Platform/Windows/SaveData_Traits_Platform.h"
+        "../../Code/Source/Platform/Windows/SaveData_Traits_Windows.h"
+    }
+
+    include_directories {
+        public {
+            "../../Code/Source/Platform/Windows"
+        }
+    }
+
+    system_libraries {
+        private {
+            "shell32"
+            "ole32"
+        }
+    }
+}

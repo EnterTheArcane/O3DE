@@ -1,0 +1,110 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64
+
+implementation = new Library {
+    name = "CrySystem.Static"
+    namespace = "Legacy"
+    linkage = Linkage.STATIC
+    available = supported
+
+    sources {
+        "AZCrySystemInitLogSink.cpp"
+        "CmdLine.cpp"
+        "CmdLineArg.cpp"
+        "ConsoleBatchFile.cpp"
+        "DebugCallStack.cpp"
+        "IDebugCallStack.cpp"
+        "Log.cpp"
+        "System.cpp"
+        "SystemCFG.cpp"
+        "SystemEventDispatcher.cpp"
+        "SystemInit.cpp"
+        "SystemWin32.cpp"
+        "XConsole.cpp"
+        "XConsoleVariable.cpp"
+        "AZCrySystemInitLogSink.h"
+        "AZCoreLogSink.h"
+        "CmdLine.h"
+        "CmdLineArg.h"
+        "ConsoleBatchFile.h"
+        "DebugCallStack.h"
+        "IDebugCallStack.h"
+        "Log.h"
+        "SimpleStringPool.h"
+        "CrySystem_precompiled.h"
+        "System.h"
+        "SystemEventDispatcher.h"
+        "XConsole.h"
+        "XConsoleVariable.h"
+        "XML/SerializeXMLReader.cpp"
+        "XML/SerializeXMLWriter.cpp"
+        "XML/xml.cpp"
+        "XML/XmlUtils.cpp"
+        "XML/SerializeXMLReader.h"
+        "XML/SerializeXMLWriter.h"
+        "XML/xml.h"
+        "XML/XmlUtils.h"
+        "LocalizedStringManager.cpp"
+        "LocalizedStringManager.h"
+        "Huffman.cpp"
+        "Huffman.h"
+        "RemoteConsole/RemoteConsole.cpp"
+        "RemoteConsole/RemoteConsole.h"
+        "RemoteConsole/RemoteConsole_impl.inl"
+        "RemoteConsole/RemoteConsole_none.inl"
+        "LevelSystem/LevelSystem.cpp"
+        "LevelSystem/LevelSystem.h"
+        "LevelSystem/SpawnableLevelSystem.cpp"
+        "LevelSystem/SpawnableLevelSystem.h"
+        "WindowsErrorReporting.cpp"
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "3rdParty/expat"
+            "3rdParty/lz4"
+            "3rdParty/TIFF"
+            "3rdParty/zstd"
+            "Legacy/CryCommon"
+            "Legacy/CrySystem.XMLBinary"
+            "Legacy/RemoteConsoleCore"
+            "AZ/AzFramework"
+        }
+
+        public {
+            "Gem/AudioSystem.API"
+        }
+    }
+}
+
+library = new Library {
+    name = "CrySystem"
+    namespace = "Legacy"
+    available = supported
+
+    sources {
+        "DllMain.cpp"
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CrySystem.Static"
+            "AZ/AzCore"
+            "Legacy/CryCommon"
+        }
+    }
+}

@@ -1,0 +1,314 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+api = new Library {
+    name = "LmbrCentral.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/include/LmbrCentral/Animation/AttachmentComponentBus.h"
+        "Code/include/LmbrCentral/Animation/SkeletalHierarchyRequestBus.h"
+        "Code/include/LmbrCentral/Audio/AudioEnvironmentComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioListenerComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioMultiPositionComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioPreloadComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioProxyComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioRtpcComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioSwitchComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioSystemComponentBus.h"
+        "Code/include/LmbrCentral/Audio/AudioTriggerComponentBus.h"
+        "Code/include/LmbrCentral/Bundling/BundlingSystemComponentBus.h"
+        "Code/include/LmbrCentral/Geometry/GeometrySystemComponentBus.h"
+        "Code/include/LmbrCentral/Dependency/DependencyMonitor.h"
+        "Code/include/LmbrCentral/Dependency/DependencyMonitor.inl"
+        "Code/include/LmbrCentral/Dependency/DependencyNotificationBus.h"
+        "Code/include/LmbrCentral/Rendering/TextureAsset.h"
+        "Code/include/LmbrCentral/Scripting/EditorTagComponentBus.h"
+        "Code/include/LmbrCentral/Scripting/GameplayNotificationBus.h"
+        "Code/include/LmbrCentral/Scripting/SimpleStateComponentBus.h"
+        "Code/include/LmbrCentral/Scripting/TagComponentBus.h"
+        "Code/include/LmbrCentral/Shape/EditorShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/ShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/SphereShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/BoxShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/CylinderShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/CapsuleShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/DiskShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/CompoundShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/QuadShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/SplineComponentBus.h"
+        "Code/include/LmbrCentral/Shape/PolygonPrismShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/TubeShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/ReferenceShapeComponentBus.h"
+        "Code/include/LmbrCentral/Shape/SplineAttribute.h"
+        "Code/include/LmbrCentral/Shape/SplineAttribute.inl"
+    }
+
+    include_directories {
+        interface {
+            "Code/include"
+        }
+    }
+}
+
+implementation = new Library {
+    name = "LmbrCentral.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+    available = desktop
+
+    sources {
+        for (header in api.sources) {
+            header
+        }
+        "Code/Source/Audio/AudioAreaEnvironmentComponent.h"
+        "Code/Source/Audio/AudioAreaEnvironmentComponent.cpp"
+        "Code/Source/Audio/AudioEnvironmentComponent.h"
+        "Code/Source/Audio/AudioEnvironmentComponent.cpp"
+        "Code/Source/Audio/AudioListenerComponent.h"
+        "Code/Source/Audio/AudioListenerComponent.cpp"
+        "Code/Source/Audio/AudioMultiPositionComponent.h"
+        "Code/Source/Audio/AudioMultiPositionComponent.cpp"
+        "Code/Source/Audio/AudioPreloadComponent.h"
+        "Code/Source/Audio/AudioPreloadComponent.cpp"
+        "Code/Source/Audio/AudioProxyComponent.h"
+        "Code/Source/Audio/AudioProxyComponent.cpp"
+        "Code/Source/Audio/AudioRtpcComponent.h"
+        "Code/Source/Audio/AudioRtpcComponent.cpp"
+        "Code/Source/Audio/AudioSwitchComponent.h"
+        "Code/Source/Audio/AudioSwitchComponent.cpp"
+        "Code/Source/Audio/AudioSystemComponent.h"
+        "Code/Source/Audio/AudioSystemComponent.cpp"
+        "Code/Source/Audio/AudioTriggerComponent.h"
+        "Code/Source/Audio/AudioTriggerComponent.cpp"
+        "Code/Source/Asset/AssetSystemDebugComponent.h"
+        "Code/Source/Asset/AssetSystemDebugComponent.cpp"
+        "Code/Source/Bundling/BundlingSystemComponent.h"
+        "Code/Source/Bundling/BundlingSystemComponent.cpp"
+        "Code/Source/Events/ReflectScriptableEvents.h"
+        "Code/Source/Events/ReflectScriptableEvents.cpp"
+        "Code/Source/Geometry/GeometrySystemComponent.h"
+        "Code/Source/Geometry/GeometrySystemComponent.cpp"
+        "Code/Source/Rendering/EntityDebugDisplayComponent.h"
+        "Code/Source/Rendering/EntityDebugDisplayComponent.cpp"
+        "Code/Source/Scripting/LookAtComponent.h"
+        "Code/Source/Scripting/LookAtComponent.cpp"
+        "Code/Source/Scripting/SimpleStateComponent.h"
+        "Code/Source/Scripting/SimpleStateComponent.cpp"
+        "Code/Source/Scripting/TagComponent.h"
+        "Code/Source/Scripting/TagComponent.cpp"
+        "Code/Source/Shape/ShapeDisplay.h"
+        "Code/Source/Shape/ShapeComponent.cpp"
+        "Code/Source/Shape/SphereShape.h"
+        "Code/Source/Shape/SphereShape.cpp"
+        "Code/Source/Shape/SphereShapeComponent.h"
+        "Code/Source/Shape/SphereShapeComponent.cpp"
+        "Code/Source/Shape/AxisAlignedBoxShape.h"
+        "Code/Source/Shape/AxisAlignedBoxShape.cpp"
+        "Code/Source/Shape/AxisAlignedBoxShapeComponent.h"
+        "Code/Source/Shape/AxisAlignedBoxShapeComponent.cpp"
+        "Code/Source/Shape/BoxShape.h"
+        "Code/Source/Shape/BoxShape.cpp"
+        "Code/Source/Shape/BoxShapeComponent.h"
+        "Code/Source/Shape/BoxShapeComponent.cpp"
+        "Code/Source/Shape/CylinderShape.h"
+        "Code/Source/Shape/CylinderShape.cpp"
+        "Code/Source/Shape/CylinderShapeComponent.h"
+        "Code/Source/Shape/CylinderShapeComponent.cpp"
+        "Code/Source/Shape/CapsuleShape.h"
+        "Code/Source/Shape/CapsuleShape.cpp"
+        "Code/Source/Shape/CapsuleShapeComponent.h"
+        "Code/Source/Shape/CapsuleShapeComponent.cpp"
+        "Code/Source/Shape/DiskShape.h"
+        "Code/Source/Shape/DiskShape.cpp"
+        "Code/Source/Shape/DiskShapeComponent.h"
+        "Code/Source/Shape/DiskShapeComponent.cpp"
+        "Code/Source/Shape/CompoundShapeComponent.h"
+        "Code/Source/Shape/CompoundShapeComponent.cpp"
+        "Code/Source/Shape/QuadShape.h"
+        "Code/Source/Shape/QuadShape.cpp"
+        "Code/Source/Shape/QuadShapeComponent.h"
+        "Code/Source/Shape/QuadShapeComponent.cpp"
+        "Code/Source/Shape/SplineComponent.h"
+        "Code/Source/Shape/SplineComponent.cpp"
+        "Code/Source/Shape/PolygonPrismShape.h"
+        "Code/Source/Shape/PolygonPrismShape.cpp"
+        "Code/Source/Shape/PolygonPrismShapeComponent.h"
+        "Code/Source/Shape/PolygonPrismShapeComponent.cpp"
+        "Code/Source/Shape/TubeShapeComponent.h"
+        "Code/Source/Shape/TubeShapeComponent.cpp"
+        "Code/Source/Shape/ReferenceShapeComponent.h"
+        "Code/Source/Shape/ReferenceShapeComponent.cpp"
+        "Code/Source/Shape/ShapeComponentConverters.h"
+        "Code/Source/Shape/ShapeComponentConverters.cpp"
+        "Code/Source/Shape/ShapeComponentConverters.inl"
+        "Code/Source/Shape/ShapeGeometryUtil.h"
+        "Code/Source/Shape/ShapeGeometryUtil.cpp"
+        "Code/Source/Unhandled/Other/AudioAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Other/AudioAssetTypeInfo.h"
+        "Code/Source/Unhandled/Other/CharacterPhysicsAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Other/CharacterPhysicsAssetTypeInfo.h"
+        "Code/Source/Unhandled/Other/EntityPrototypeLibraryAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Other/EntityPrototypeLibraryAssetTypeInfo.h"
+        "Code/Source/Unhandled/Other/GameTokenAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Other/GameTokenAssetTypeInfo.h"
+        "Code/Source/Unhandled/Other/GroupAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Other/GroupAssetTypeInfo.h"
+        "Code/Source/Unhandled/Other/PrefabsLibraryAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Other/PrefabsLibraryAssetTypeInfo.h"
+        "Code/Source/Unhandled/Texture/SubstanceAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Texture/SubstanceAssetTypeInfo.h"
+        "Code/Source/Unhandled/Texture/TextureAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Texture/TextureAssetTypeInfo.h"
+        "Code/Source/Unhandled/Hidden/TextureMipmapAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/Hidden/TextureMipmapAssetTypeInfo.h"
+        "Code/Source/Unhandled/UI/EntityIconAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/UI/EntityIconAssetTypeInfo.h"
+        "Code/Source/Unhandled/UI/FontAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/UI/FontAssetTypeInfo.h"
+        "Code/Source/Unhandled/UI/UICanvasAssetTypeInfo.cpp"
+        "Code/Source/Unhandled/UI/UICanvasAssetTypeInfo.h"
+    }
+
+    unity {
+        excluded_sources {
+            "Code/Source/Shape/ShapeComponent.cpp"
+        }
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "AZ/AzFramework"
+        }
+        public {
+            "Gem/AudioSystem.API"
+        }
+    }
+}
+
+runtime = new Gem {
+    name = "LmbrCentral"
+    namespace = "Gem"
+    available = desktop
+
+    roles {
+        GemRole.CLIENT
+        GemRole.SERVER
+        GemRole.UNIFIED
+    }
+
+    sources {
+        "Code/Source/LmbrCentral.h"
+        "Code/Source/Shape/TubeShape.h"
+        "Code/Source/Shape/TubeShape.cpp"
+        "Code/Source/LmbrCentral.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/include"
+        }
+    }
+
+    dependencies {
+        private {
+            "Legacy/CryCommon"
+            "AZ/AzFramework"
+            "Gem/LmbrCentral.Static"
+        }
+    }
+}
+
+mocks = new Library {
+    name = "LmbrCentral.Mocks"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
+
+    sources {
+        "Code/Mocks/LmbrCentral/Shape/MockShapes.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Mocks"
+        }
+    }
+}
+
+tests = new Library {
+    name = "LmbrCentral.Tests"
+    namespace = "Gem"
+    available = desktop && !build.monolithic
+
+    sources {
+        "Code/Tests/AudioComponentTests.cpp"
+        "Code/Tests/AxisAlignedBoxShapeTest.cpp"
+        "Code/Tests/BoxShapeTest.cpp"
+        "Code/Tests/BundlingSystemComponentTests.cpp"
+        "Code/Tests/SphereShapeTest.cpp"
+        "Code/Tests/CylinderShapeTest.cpp"
+        "Code/Tests/CapsuleShapeTest.cpp"
+        "Code/Tests/PolygonPrismShapeTest.cpp"
+        "Code/Tests/QuadShapeTest.cpp"
+        "Code/Tests/TubeShapeTest.cpp"
+        "Code/Tests/LmbrCentralReflectionTest.h"
+        "Code/Tests/LmbrCentralTest.cpp"
+        "Code/Tests/ShapeGeometryUtilTest.cpp"
+        "Code/Tests/SplineComponentTests.cpp"
+        "Code/Tests/DiskShapeTest.cpp"
+        "Code/Tests/ReferenceShapeTests.cpp"
+        "Code/Tests/ShapeThreadsafeTest.cpp"
+        "Code/Tests/ShapeThreadsafeTest.h"
+        "Code/Tests/ShapeTestUtils.cpp"
+        "Code/Tests/ShapeTestUtils.h"
+        "Code/Source/LmbrCentral.cpp"
+        "Code/Source/Shape/TubeShape.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+            "Code/Tests"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "Legacy/CryCommon"
+            "AZ/AzFramework"
+            "Gem/LmbrCentral.Static"
+            "Gem/LmbrCentral.Mocks"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:LmbrCentral.Tests.main.xml"
+            }
+        }
+    }
+}

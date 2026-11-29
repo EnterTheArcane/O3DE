@@ -1,0 +1,119 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+api = new Library {
+    name = "Compression.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/Compression/CompressionBus.h"
+        "Code/Include/Compression/CompressionInterfaceAPI.h"
+        "Code/Include/Compression/CompressionInterfaceAPI.inl"
+        "Code/Include/Compression/CompressionInterfaceStructs.h"
+        "Code/Include/Compression/CompressionLZ4API.h"
+        "Code/Include/Compression/DecompressionInterfaceAPI.h"
+        "Code/Include/Compression/DecompressionInterfaceAPI.inl"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}
+
+runtime = new Gem {
+    name = "Compression"
+    namespace = "Gem"
+    available = desktop
+
+    roles {
+        GemRole.CLIENT
+        GemRole.SERVER
+        GemRole.UNIFIED
+    }
+
+    sources {
+        "Code/Source/Clients/CompressionModule.cpp"
+    }
+
+    dependencies {
+        public {
+            "Gem/Compression.API"
+        }
+    }
+
+    implementation {
+        sources {
+            "Code/Source/CompressionModuleInterface.cpp"
+            "Code/Source/CompressionModuleInterface.h"
+            "Code/Source/Clients/CompressionSystemComponent.cpp"
+            "Code/Source/Clients/CompressionSystemComponent.h"
+            "Code/Source/Clients/DecompressionRegistrarImpl.cpp"
+            "Code/Source/Clients/DecompressionRegistrarImpl.h"
+            "Code/Source/Clients/DecompressorLZ4Impl.cpp"
+            "Code/Source/Clients/DecompressorLZ4Impl.h"
+            "Code/Source/Clients/Streamer/DecompressorStackEntry.cpp"
+            "Code/Source/Clients/Streamer/DecompressorStackEntry.h"
+        }
+
+        dependencies {
+            public {
+                "AZ/AzCore"
+                "AZ/AzFramework"
+            }
+        }
+    }
+}
+
+tests = new Library {
+    name = "Compression.Tests"
+    namespace = "Gem"
+    available = desktop && !build.monolithic
+
+    sources {
+        "Code/Tests/Clients/CompressionTest.cpp"
+        "Code/Tests/Clients/CompressionLZ4Test.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "AZ/AzFramework"
+        }
+    }
+
+    gem_implementations {
+        "Gem/Compression"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:Compression.Tests.main.xml"
+            }
+        }
+    }
+}

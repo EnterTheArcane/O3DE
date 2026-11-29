@@ -1,0 +1,320 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+typealias ArchitectureValue = "x64" | "a64" | "w32" | "w64"
+
+local const Architecture = new {
+    X64 = "x64"
+    A64 = "a64"
+    W32 = "w32"
+    W64 = "w64"
+}
+
+typealias ConfigurationValue = "Debug" | "Profile" | "Release"
+
+local const Configuration = new {
+    DEBUG = "Debug"
+    PROFILE = "Profile"
+    RELEASE = "Release"
+}
+
+class StringsByVisibility {
+    private: Listing<String> = new {}
+    public: Listing<String> = new {}
+    interface: Listing<String> = new {}
+}
+
+class Glob {
+    include: Listing<String> = new {}
+    exclude: Listing<String> = new {}
+}
+
+typealias FileSelection = String | Glob
+
+local function glob(pattern: String): Glob = new Glob {
+    include {
+        pattern
+    }
+}
+
+class CompileDefinitionsByVisibility {
+    private: Dynamic = new {}
+    public: Dynamic = new {}
+    interface: Dynamic = new {}
+}
+
+class PreprocessorTokens {
+    text: String
+}
+
+local function raw_tokens(tokens: String): PreprocessorTokens = new PreprocessorTokens {
+    text = tokens
+}
+
+// Project the two kinds of Dynamic members into one renderable list.
+local const function normalize_compile_definitions(definitions: Dynamic) = new Listing {
+    for (element in definitions.toList()) {
+        new {
+            name = if (element is String) element else throw("unkeyed compile definitions must be strings")
+            raw = false
+            replacement = null
+        }
+    }
+    for (macro_name, macro_value in definitions.toMap()) {
+        new {
+            name = macro_name
+            raw = macro_value is PreprocessorTokens
+            replacement = if (raw) macro_value.text
+                else if (macro_value is String || macro_value is Int || macro_value is Boolean) macro_value
+                else throw("compile definition \(macro_name) requires a string, integer, boolean, or raw_tokens()")
+        }
+    }
+}
+
+class UnitySettings {
+    enabled: Boolean = true
+    excluded_sources: Listing<FileSelection> = new {}
+}
+
+class SourceUnitySettings {
+    enabled: Boolean? = null
+}
+
+class PrecompiledHeaderSettings {
+    file: String? = null
+    disabled: Boolean? = null
+}
+
+typealias OptimizationValue = "none" | "size" | "speed"
+
+local const Optimization = new {
+    NONE = "none"
+    SIZE = "size"
+    SPEED = "speed"
+}
+
+class SourceOptions {
+    files: Listing<FileSelection> = new {}
+    hidden compile_definitions: Dynamic = new {}
+    fixed compile_definition_members = normalize_compile_definitions(compile_definitions)
+    compile_options: Listing<String> = new {}
+    include_directories: Listing<String> = new {}
+    system_include_directories: Listing<String> = new {}
+    optimization: OptimizationValue? = null
+    warnings_disabled: Boolean? = null
+    compile_c_as_cpp: Boolean? = null
+    unity: SourceUnitySettings = new {}
+    precompiled_header: PrecompiledHeaderSettings = new {}
+}
+
+class GeneratedHeader {
+    input: String
+    name: String
+}
+
+class AutoPacketsSettings {
+    inputs: Listing<FileSelection> = new {}
+    template_directory: String = ""
+}
+
+class IspcSettings {
+    instruction_sets: Listing<String> = new {}
+    compile_options: Listing<String> = new {}
+}
+
+class QtSettings {
+    ui_include_root: String?
+    meta_objects: Listing<FileSelection> = new {}
+    user_interfaces: Listing<FileSelection> = new {}
+    resources: Listing<FileSelection> = new {}
+}
+
+class Attribution {
+    name: String
+    version: String? = null
+    license: String
+    license_files: Listing<FileSelection> = new {}
+    source_url: String? = null
+}
+
+class RuntimeFile {
+    input: String
+    destination: String
+    elf_runpath: String?
+}
+
+class MacOSBundle {
+    info_plist: String
+    resources: Listing<RuntimeFile> = new {}
+    entitlements: String? = null
+    hardened_runtime: Boolean = false
+}
+
+class TestInvocation {
+    runner: String? = null
+    arguments: Listing<String> = new {}
+    timeout_seconds: Int = 1500
+}
+
+open class TargetSettings {
+    output_name: String? = null
+    attribution: Attribution?
+    attribution_manifest: String?
+    sources: Listing<FileSelection> = new {}
+    dependencies: StringsByVisibility = new {}
+    include_directories: StringsByVisibility = new {}
+    system_include_directories: StringsByVisibility = new {}
+    hidden compile_definitions: CompileDefinitionsByVisibility = new {}
+    fixed compile_definition_scopes = new {
+        private = normalize_compile_definitions(compile_definitions.private)
+        public = normalize_compile_definitions(compile_definitions.public)
+        interface = normalize_compile_definitions(compile_definitions.interface)
+    }
+    compile_options: StringsByVisibility = new {}
+    compile_c_as_cpp: Boolean = false
+    system_libraries: StringsByVisibility = new {}
+    link_options: StringsByVisibility = new {}
+    unity: UnitySettings = new {}
+    precompiled_header: PrecompiledHeaderSettings = new {}
+    optimization: OptimizationValue? = null
+    generated_headers: Listing<GeneratedHeader> = new {}
+    system_headers: Listing<FileSelection> = new {}
+    system_header_directory: String? = null
+    staged_sources: Listing<FileSelection> = new {}
+    // Local headers and file-backed resources read by Windows resource scripts.
+    windows_resource_inputs: Listing<FileSelection> = new {}
+    source_options: Listing<SourceOptions> = new {}
+    runtime_files: Listing<FileSelection> = new {}
+    runtime_data: Listing<RuntimeFile> = new {}
+    macos_bundle: MacOSBundle?
+    runtime_dependencies: Listing<String> = new {}
+    tests: Mapping<String, TestInvocation> = new {}
+    warnings_disabled: Boolean = false
+    auto_packets: AutoPacketsSettings = new {}
+    ispc: IspcSettings = new {}
+    qt: QtSettings = new {}
+    wayland_protocols: Listing<String> = new {}
+}
+
+typealias LinkageValue = "automatic" | "static" | "shared" | "module" | "object" | "interface"
+
+local const Linkage = new {
+    AUTOMATIC = "automatic"
+    STATIC = "static"
+    SHARED = "shared"
+    MODULE = "module"
+    OBJECT = "object"
+    INTERFACE = "interface"
+}
+
+class Library extends TargetSettings {
+    name: String
+    namespace: String? = null
+    linkage: LinkageValue = Linkage.AUTOMATIC
+    available: Boolean = true
+    source: Source?
+    gem_implementations: Listing<String> = new {}
+}
+
+typealias Source = Listing<SourceStep>
+
+abstract class SourceStep {
+    fixed kind: String
+}
+
+class Archive extends SourceStep {
+    fixed kind = "archive"
+    url: String
+    sha256: String
+    subdirectories: Listing<String> = new {}
+}
+
+class Git extends SourceStep {
+    fixed kind = "git"
+    url: String
+    revision: String
+}
+
+class GitHub extends SourceStep {
+    fixed kind = "github"
+    repository: String
+    revision: String
+    tree_sha256: String? = null
+}
+
+class Patch extends SourceStep {
+    fixed kind = "patch"
+    file: FileSelection
+}
+
+class Move extends SourceStep {
+    fixed kind = "move"
+    from: FileSelection
+    to: String
+}
+
+class ConfigureOpenSsl extends SourceStep {
+    fixed kind = "configure_open_ssl"
+    configuration: String
+}
+
+local function github(repo: String, commit: String): GitHub = new GitHub {
+    repository = repo
+    revision = commit
+}
+
+local function patch(path: FileSelection): Patch = new Patch {
+    file = path
+}
+
+local function move(origin: FileSelection, destination: String): Move = new Move {
+    from = origin
+    to = destination
+}
+
+class Application extends TargetSettings {
+    name: String
+    namespace: String? = null
+    available: Boolean = true
+}
+
+class ImportedLibrary extends TargetSettings {
+    name: String
+    namespace: String? = null
+    available: Boolean = true
+    installed_package: String?
+    qt_tools_directory: String?
+    library_file: String
+}
+
+class TargetExtension extends TargetSettings {
+    name: String
+    namespace: String? = null
+    available: Boolean? = null
+}
+
+typealias GemRoleValue = "client" | "server" | "headless_server" | "unified" | "tool" | "builder"
+
+local const GemRole = new {
+    CLIENT = "client"
+    SERVER = "server"
+    HEADLESS_SERVER = "headless_server"
+    UNIFIED = "unified"
+    TOOL = "tool"
+    BUILDER = "builder"
+}
+
+open class ModuleSettings extends TargetSettings {
+    roles: Listing<GemRoleValue> = new {}
+    implementation: TargetSettings = new {}
+}
+
+class EditorSettings extends ModuleSettings {
+    uses_runtime_implementation: Boolean = false
+}
+
+class Gem extends ModuleSettings {
+    name: String
+    namespace: String? = null
+    available: Boolean = true
+    editor: EditorSettings? = null
+}

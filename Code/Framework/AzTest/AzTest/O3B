@@ -1,0 +1,38 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "AzTest"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+    available = !build.monolithic && List("Windows", "Linux", "Mac", "Android").contains(build.target_platform)
+
+    sources {
+        "AzTest.h"
+        "AzTest.cpp"
+        "ColorizedOutput.cpp"
+        "Platform.h"
+        "Printers.h"
+        "Printers.inl"
+        "Printers.cpp"
+        "Utils.h"
+        "Utils.cpp"
+        "GemTestEnvironment.cpp"
+        "GemTestEnvironment.h"
+    }
+
+    include_directories {
+        public {
+            ".."
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/GoogleMock"
+            "3rdParty/GoogleTest"
+            "3rdParty/GoogleBenchmark"
+            "AZ/AzCore"
+        }
+    }
+}

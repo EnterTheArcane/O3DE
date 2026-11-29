@@ -1,0 +1,240 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop_tests = !build.monolithic && (
+    (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+)
+
+test_support = new Library {
+    name = "AzFrameworkTestShared"
+    namespace = "AZ"
+    available = desktop_tests
+    linkage = Linkage.STATIC
+
+    sources {
+        "DocumentPropertyEditor/DocumentPropertyEditorFixture.h"
+        "DocumentPropertyEditor/DocumentPropertyEditorFixture.cpp"
+        "DeviceAttribute/TestDeviceAttribute.h"
+        "DeviceAttribute/TestDeviceAttribute.cpp"
+        "Mocks/MockSpawnableEntitiesInterface.h"
+        "Mocks/MockWindowRequests.h"
+        "Mocks/MockViewportRequests.h"
+        "Utils/Utils.h"
+        "Utils/Printers.h"
+        "Utils/Printers.cpp"
+        "FrameworkApplicationFixture.h"
+        "../AzFramework/Physics/Mocks/MockHeightfieldProviderBus.h"
+        "Mocks/Terrain/MockTerrainDataRequestBus.h"
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+        public {
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+        }
+    }
+}
+
+process_launcher = new Application {
+    name = "ProcessLaunchTest"
+    namespace = "AZ"
+    available = desktop_tests
+
+    sources {
+        "ProcessLaunchMain.cpp"
+        "ProcessLaunchTestTokens.h"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+framework_tests = new Library {
+    name = "AzFramework.Tests"
+    namespace = "AZ"
+    available = desktop_tests
+
+    sources {
+        "Main.cpp"
+        "Spawnable/SpawnableEntitiesInterfaceTests.cpp"
+        "Spawnable/SpawnableEntitiesManagerTests.cpp"
+        "Spawnable/SpawnableScriptMediatorTests.cpp"
+        "Spawnable/SpawnableTests.cpp"
+        "ArchiveCompressionTests.cpp"
+        "ArchiveTests.cpp"
+        "BehaviorEntityTests.cpp"
+        "BinToTextEncode.cpp"
+        "CameraInputTests.cpp"
+        "ClickDetectorTests.cpp"
+        "CursorStateTests.cpp"
+        "InputDeviceIdReflectionTests.cpp"
+        "InputDeviceMouseReflectionTests.cpp"
+        "EntityContext.cpp"
+        "FileIO.cpp"
+        "FileTagTests.cpp"
+        "GenAppDescriptors.cpp"
+        "OctreePerformanceTests.cpp"
+        "OctreeTests.cpp"
+        "AssetCatalog.cpp"
+        "AssetProcessorConnection.cpp"
+        "ProcessLaunchParseTests.cpp"
+        "Application.cpp"
+        "PlatformHelper.cpp"
+        "Scene.cpp"
+        "CameraState.cpp"
+        "DocumentPropertyEditor/AdapterBuilderTests.cpp"
+        "DocumentPropertyEditor/SchemaTests.cpp"
+        "DocumentPropertyEditor/CvarAdapterTests.cpp"
+        "DocumentPropertyEditor/SettingsRegistryAdapterTests.cpp"
+        "PaintBrush/MockPaintBrushNotificationHandler.h"
+        "PaintBrush/PaintBrushBaseTests.cpp"
+        "PaintBrush/PaintBrushPaintLocationTests.cpp"
+        "PaintBrush/PaintBrushPaintSettingsTests.cpp"
+        "PaintBrush/PaintBrushSmoothLocationTests.cpp"
+        "QualitySystemComponentTests.cpp"
+        "DeviceAttributeSystemComponentTests.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "AZ/AzFrameworkTestShared"
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/ProcessLaunchTest"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AzFramework.Tests.main.xml"
+            }
+        }
+    }
+}
+
+native_ui_tests = new Library {
+    name = "AzFramework.NativeUI.Tests"
+    namespace = "AZ"
+    available = desktop_tests
+
+    sources {
+        "Main.cpp"
+        "NativeWindow.cpp"
+        "InputTests.cpp"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "AZ/AzFramework.NativeUI"
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "AZ/AzFrameworkTestShared"
+        }
+    }
+
+    runtime_dependencies {
+        "AZ/ProcessLaunchTest"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:AzFramework.NativeUI.Tests.main.xml"
+            }
+        }
+    }
+}
+
+// Keep the XCB test module buildable. The shared NativeUI library prevents these mocks from replacing XCB calls.
+xcb_tests = new Library {
+    name = "AzFramework.Xcb.Tests"
+    namespace = "AZ"
+    available = desktop_tests && build.target_platform == "Linux" && build.linux_xcb
+    linkage = Linkage.MODULE
+
+    sources {
+        "Platform/Common/Xcb/Actions.h"
+        "Platform/Common/Xcb/Main.cpp"
+        "Platform/Common/Xcb/Matchers.h"
+        "Platform/Common/Xcb/MockXcbInterface.cpp"
+        "Platform/Common/Xcb/MockXcbInterface.h"
+        "Platform/Common/Xcb/Printers.cpp"
+        "Platform/Common/Xcb/Printers.h"
+        "Platform/Common/Xcb/XcbBaseTestFixture.cpp"
+        "Platform/Common/Xcb/XcbBaseTestFixture.h"
+        "Platform/Common/Xcb/XcbInputDeviceKeyboardTests.cpp"
+        "Platform/Common/Xcb/XcbInputDeviceMouseTests.cpp"
+        "Platform/Common/Xcb/XcbTestApplication.h"
+    }
+
+    include_directories {
+        private {
+            "."
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            "AZ/AzFramework.NativeUI"
+            "AZ/AzTest"
+            "AZ/AzTestShared"
+            "AZ/AzFrameworkTestShared"
+        }
+    }
+
+    system_libraries {
+        private {
+            "xcb"
+            "xcb-xkb"
+            "xcb-xfixes"
+            "xcb-xinput"
+            "xcb-keysyms"
+        }
+    }
+}

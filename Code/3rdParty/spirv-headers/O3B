@@ -1,0 +1,33 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "spirv-headers"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz"
+            sha256 = "5b3a0d099f5c7649e29c0938476c462e71d66ad89a0bde42fa1ba3eb476956c9"
+            subdirectories {
+                "include"
+            }
+        }
+    }
+
+    system_include_directories {
+        interface {
+            "include"
+        }
+    }
+
+    attribution {
+        name = "SPIRV-Headers"
+        version = "1.4.363.0"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

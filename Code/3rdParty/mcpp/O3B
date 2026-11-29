@@ -1,0 +1,58 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "mcpp"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/o3de/mcpp/archive/ea985ce7beb7d3f750f1a7a3f452568bae06b2e7.tar.gz"
+            sha256 = "1129651b911761c137f720ef574fc65d9e8b63556db056c6b40d85426f285213"
+            subdirectories {
+                "include"
+                "src"
+            }
+        }
+    }
+
+    sources {
+        "src/directive.c"
+        "src/eval.c"
+        "src/expand.c"
+        "src/main.c"
+        "src/mbchar.c"
+        "src/support.c"
+        "src/system.c"
+    }
+
+    compile_definitions {
+        private {
+            MCPP_LIB = 1
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    attribution {
+        name = "mcpp"
+        version = "2.7.2"
+        license = "BSD-2-Clause AND (Apache-2.0 OR MIT)"
+        license_files {
+            "LICENSE.txt"
+            "LICENSE_APACHE2.txt"
+            "LICENSE_MIT.txt"
+        }
+    }
+}

@@ -1,0 +1,33 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+api = new Library {
+    name = "AudioSystem.API"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Code/Include/Engine/ATLCommon.h"
+        "Code/Include/Engine/ATLEntityData.h"
+        "Code/Include/Engine/AudioAllocators.h"
+        "Code/Include/Engine/AudioFileUtils.h"
+        "Code/Include/Engine/AudioRingBuffer.h"
+        "Code/Include/Engine/IAudioInterfacesCommonData.h"
+        "Code/Include/Engine/IAudioSystem.h"
+        "Code/Include/Engine/IAudioSystemImplementation.h"
+        "Code/Include/Engine/MicrophoneBus.h"
+        "Code/Include/Engine/NullAudioSystem.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include/Engine"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+        }
+    }
+}

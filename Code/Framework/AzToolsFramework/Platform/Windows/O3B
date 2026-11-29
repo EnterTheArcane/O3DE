@@ -1,0 +1,18 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+framework = new TargetExtension {
+    name = "AzToolsFramework"
+    namespace = "AZ"
+    include_directories {
+        public {
+            "."
+        }
+    }
+    sources {
+        "AzToolsFramework/API/EditorAssetSystemAPI_Windows.cpp"
+        "AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp"
+        "AzToolsFramework/AzToolsFramework_Traits_Platform.h"
+        "AzToolsFramework/AzToolsFramework_Traits_Windows.h"
+    }
+}

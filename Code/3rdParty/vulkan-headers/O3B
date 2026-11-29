@@ -1,0 +1,33 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "vulkan-headers"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.368.tar.gz"
+            sha256 = "5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda"
+            subdirectories {
+                "include"
+            }
+        }
+    }
+
+    system_include_directories {
+        interface {
+            "include"
+        }
+    }
+
+    attribution {
+        name = "Vulkan-Headers"
+        version = "1.4.368"
+        license = "Apache-2.0 OR MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

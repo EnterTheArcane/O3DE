@@ -1,0 +1,79 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local x64 = build.architecture == Architecture.X64
+local a64 = build.architecture == Architecture.A64
+
+library = new Library {
+    name = "ISPCTexComp"
+    namespace = "3rdParty"
+    available = List("Windows", "Linux", "Mac").contains(build.target_platform) && (x64 || a64)
+    linkage = Linkage.SHARED
+    output_name = "ispc_texcomp"
+
+    attribution {
+        name = "ISPC Texture Compressor"
+        version = "81961fc6496dae85581fda0c509273c211300842"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new GitHub {
+            repository = "EnterTheArcane/ispc-texture-compressor"
+            revision = "81961fc6496dae85581fda0c509273c211300842"
+            tree_sha256 = "d3f39cf3283d05fbceb3383ac52f1c2d64f58bab19baa417394d5f23ed4825b8"
+        }
+    }
+
+    sources {
+        "src/ispc_texcomp.cpp"
+        "src/ispc_texcomp_astc.cpp"
+        "src/kernel.ispc"
+        "src/kernel_astc.ispc"
+    }
+
+    ispc {
+        instruction_sets {
+            when (x64) {
+                "sse2-i32x4"
+                "avx1-i32x8"
+                "avx2-i32x8"
+                "avx512skx-x16"
+            }
+            when (a64) {
+                "neon-i32x4"
+            }
+        }
+        compile_options {
+            "--opt=disable-fma"
+        }
+    }
+
+    include_directories {
+        private {
+            "include"
+        }
+    }
+
+    system_headers {
+        "include/ispc_texcomp.h"
+    }
+    system_header_directory = "ISPC"
+
+    compile_definitions {
+        public {
+            "ISPC_TEXCOMP_SHARED"
+        }
+        private {
+            "ISPC_TEXCOMP_EXPORTS"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+    warnings_disabled = true
+}

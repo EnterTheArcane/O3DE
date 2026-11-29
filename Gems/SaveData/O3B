@@ -1,0 +1,93 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+runtime = new Gem {
+    name = "SaveData"
+    namespace = "Gem"
+    available = desktop
+
+    roles {
+        GemRole.CLIENT
+    }
+
+    sources {
+        "Code/Source/SaveDataModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/SaveData.Static"
+        }
+    }
+}
+
+tests = new Library {
+    name = "SaveData.Tests"
+    namespace = "Gem"
+    available = desktop && !build.monolithic
+
+    sources {
+        "Code/Tests/SaveDataTest.h"
+        "Code/Tests/SaveDataTest.cpp"
+        "Code/Source/Platform/Common/Unimplemented/SaveDataTest_Unimplemented.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/SaveData.Static"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:SaveData.Tests.main.xml"
+            }
+        }
+    }
+}
+
+support = new Library {
+    name = "SaveData.Static"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+    available = desktop
+
+    sources {
+        "Code/Include/SaveData/SaveDataNotificationBus.h"
+        "Code/Include/SaveData/SaveDataRequestBus.h"
+        "Code/Source/SaveDataSystemComponent.cpp"
+        "Code/Source/SaveDataSystemComponent.h"
+    }
+
+    include_directories {
+        private {
+            "Code/Source"
+        }
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}

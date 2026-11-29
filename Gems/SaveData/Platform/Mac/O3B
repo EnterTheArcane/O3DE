@@ -1,0 +1,19 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+extension = new TargetExtension {
+    name = "SaveData.Static"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Source/Platform/Common/Apple/SaveData_SystemComponent_Apple.mm"
+        "../../Code/Source/Platform/Mac/SaveData_Traits_Platform.h"
+        "../../Code/Source/Platform/Mac/SaveData_Traits_Mac.h"
+    }
+
+    include_directories {
+        public {
+            "../../Code/Source/Platform/Mac"
+        }
+    }
+}

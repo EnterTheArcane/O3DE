@@ -1,0 +1,23 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+implementation = new TargetExtension {
+    name = "CrySystem.Static"
+    namespace = "Legacy"
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    system_libraries {
+        private {
+            "version"
+            "shell32"
+            "user32"
+            "advapi32"
+            "ole32"
+        }
+    }
+}

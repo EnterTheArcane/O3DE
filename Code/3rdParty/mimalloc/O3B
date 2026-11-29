@@ -1,0 +1,99 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "mimalloc"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "mimalloc"
+        version = "3.7.1"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.7.1.tar.gz"
+            sha256 = "8bc9f820eaf3dad3509d7930d80c40512bc51e04989641f892ee64c46b7ab0d8"
+        }
+    }
+
+    sources {
+        "src/alloc/alloc-aligned.c"
+        "src/alloc/alloc-generic.c"
+        "src/alloc/alloc-posix.c"
+        "src/alloc/alloc.c"
+        "src/alloc/page-queue.c"
+        "src/alloc/page.c"
+        "src/arena/arena-alloc.c"
+        "src/arena/arena-heap.c"
+        "src/arena/arena-page-alloc.c"
+        "src/arena/arena-page.c"
+        "src/arena/arena.c"
+        "src/arena/bitmap-chunk.c"
+        "src/arena/bitmap.c"
+        "src/heap/heap.c"
+        "src/heap/page-map.c"
+        "src/heap/process.c"
+        "src/heap/subproc.c"
+        "src/heap/theap.c"
+        "src/prim/os.c"
+        "src/prim/prim-tls.c"
+        "src/prim/prim.c"
+        "src/profile/pprof-os.c"
+        "src/profile/pprof-write.c"
+        "src/profile/pprof.c"
+        "src/profile/sample-guarded.c"
+        "src/profile/sample-profile.c"
+        "src/util/libc.c"
+        "src/util/memid.c"
+        "src/util/options.c"
+        "src/util/random.c"
+        "src/util/stats.c"
+        "src/util/threadlocal.c"
+    }
+
+    system_include_directories {
+        public {
+            "include"
+        }
+    }
+
+    compile_c_as_cpp = true
+
+    compile_definitions {
+        private {
+            MI_OPT_SIMD = 1
+            MI_SKIP_COLLECT_ON_EXIT = 1
+            MI_PROFILE = 0
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (build.target_platform != "Windows") {
+                "-ftls-model=initial-exec"
+            }
+        }
+    }
+
+    system_libraries {
+        private {
+            when (build.target_platform == "Windows") {
+                "advapi32"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

@@ -61,7 +61,7 @@ AZStd::fixed_vector<{{ element.attrib['Type'] }}, {{ element.attrib['Count'] }}>
     }
 
 {%  endmacro %}
-{% set includeFile = "{0}.h".format(((outputFile|basename)|splitext)[0]) %}
+{% set includeFile = filename ~ ".h" %}
 #include "{{ includeFile }}"
 
 {%  for xml in dataFiles %}

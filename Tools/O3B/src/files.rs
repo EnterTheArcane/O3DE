@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use serde::{Deserialize, Serialize};
+
+use crate::Result;
+use crate::model::Target;
+
+/// File lists stay as selectors until their source root is available.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileList {
+    Sources,
+    StagedSources,
+    SystemHeaders,
+    WindowsResourceInputs,
+    RuntimeFiles,
+    UnityExclusions,
+    QtMetaObjects,
+    QtUserInterfaces,
+    QtResources,
+    AutoPackets,
+    LicenseFiles,
+}
+
+impl FileList {
+    pub(crate) const FIELDS: &[(Self, &[&str])] = &[
+        (Self::Sources, &["sources"]),
+        (Self::StagedSources, &["staged_sources"]),
+        (Self::SystemHeaders, &["system_headers"]),
+        (Self::WindowsResourceInputs, &["windows_resource_inputs"]),
+        (Self::RuntimeFiles, &["runtime_files"]),
+        (Self::UnityExclusions, &["unity", "excluded_sources"]),
+        (Self::QtMetaObjects, &["qt", "meta_objects"]),
+        (Self::QtUserInterfaces, &["qt", "user_interfaces"]),
+        (Self::QtResources, &["qt", "resources"]),
+        (Self::AutoPackets, &["auto_packets", "inputs"]),
+        (Self::LicenseFiles, &["attribution", "license_files"]),
+    ];
+
+    pub(crate) fn paths(self, target: &mut Target) -> Result<&mut Vec<PathBuf>> {
+        Ok(match self {
+            Self::Sources => &mut target.sources,
+            Self::StagedSources => &mut target.staged_sources,
+            Self::SystemHeaders => &mut target.system_headers,
+            Self::WindowsResourceInputs => &mut target.windows_resource_inputs,
+            Self::RuntimeFiles => &mut target.runtime_files,
+            Self::UnityExclusions => &mut target.unity.excluded_sources,
+            Self::QtMetaObjects => &mut target.qt.meta_objects,
+            Self::QtUserInterfaces => &mut target.qt.user_interfaces,
+            Self::QtResources => &mut target.qt.resources,
+            Self::AutoPackets => &mut target.auto_packets.inputs,
+            Self::LicenseFiles => {
+                &mut target
+                    .attribution
+                    .as_mut()
+                    .ok_or("license files require attribution")?
+                    .license_files
+            }
+        })
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum FileSelection {
+    Literal(PathBuf),
+    Glob(Glob),
+}
+
+impl FileSelection {
+    pub(crate) fn select(
+        &self,
+        index: &mut FileIndex,
+        root: &Path,
+        project: bool,
+    ) -> Result<Vec<PathBuf>> {
+        match self {
+            Self::Literal(path) => Ok(vec![path.clone()]),
+            Self::Glob(glob) => {
+                let matcher = glob.matcher()?;
+                let matches: Vec<_> = index
+                    .files(root, project)?
+                    .iter()
+                    .filter(|path| matcher.matches(path))
+                    .cloned()
+                    .collect();
+                if matches.is_empty() {
+                    return Err(format!(
+                        "glob matched no files in {}: include {:?}, exclude {:?}",
+                        root.display(),
+                        glob.include,
+                        glob.exclude
+                    )
+                    .into());
+                }
+                Ok(matches)
+            }
+        }
+    }
+}
+
+impl From<PathBuf> for FileSelection {
+    fn from(path: PathBuf) -> Self {
+        Self::Literal(path)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Glob {
+    pub include: Vec<String>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
+}
+
+impl Glob {
+    pub(crate) fn matcher(&self) -> Result<FileMatcher> {
+        if self.include.is_empty() {
+            return Err("glob requires at least one include pattern".into());
+        }
+        Ok(FileMatcher {
+            include: pattern_set(&self.include)?,
+            exclude: pattern_set(&self.exclude)?,
+        })
+    }
+}
+
+pub(crate) struct FileMatcher {
+    include: GlobSet,
+    exclude: GlobSet,
+}
+
+impl FileMatcher {
+    pub(crate) fn matches(&self, path: &Path) -> bool {
+        self.include.is_match(path) && !self.exclude.is_match(path)
+    }
+}
+
+fn pattern_set(patterns: &[String]) -> Result<GlobSet> {
+    let mut builder = GlobSetBuilder::new();
+    for pattern in patterns {
+        let relative = pattern.trim_start_matches("./");
+        if relative.is_empty()
+            || Path::new(relative).components().any(|component| {
+                matches!(
+                    component,
+                    Component::Prefix(_) | Component::RootDir | Component::ParentDir
+                )
+            })
+        {
+            return Err(
+                format!("invalid glob {pattern:?}: expected a source-relative pattern").into(),
+            );
+        }
+        builder.add(
+            GlobBuilder::new(relative)
+                .literal_separator(true)
+                .backslash_escape(true)
+                .case_insensitive(cfg!(windows))
+                .build()
+                .map_err(|error| format!("invalid glob {pattern:?}: {error}"))?,
+        );
+    }
+    Ok(builder.build()?)
+}
+
+pub(crate) struct Entry {
+    pub(crate) name: OsString,
+    pub(crate) directory: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct FileIndex {
+    directories: BTreeMap<PathBuf, Arc<[Entry]>>,
+    trees: BTreeMap<(PathBuf, bool), Vec<PathBuf>>,
+    excluded: BTreeSet<PathBuf>,
+}
+
+impl FileIndex {
+    pub(crate) fn excluding(excluded: BTreeSet<PathBuf>) -> Self {
+        Self {
+            excluded,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn entries(&mut self, directory: &Path) -> Result<Arc<[Entry]>> {
+        if let Some(entries) = self.directories.get(directory) {
+            return Ok(entries.clone());
+        }
+        let mut entries = Vec::new();
+        for entry in
+            fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?
+        {
+            let entry = entry?;
+            let metadata = entry.metadata()?;
+            if !crate::ninja::reparse_point(&metadata) && (metadata.is_file() || metadata.is_dir())
+            {
+                entries.push(Entry {
+                    name: entry.file_name(),
+                    directory: metadata.is_dir(),
+                });
+            }
+        }
+        let entries: Arc<[Entry]> = entries.into();
+        self.directories
+            .insert(directory.to_owned(), entries.clone());
+        Ok(entries)
+    }
+
+    pub(crate) fn files(&mut self, root: &Path, project: bool) -> Result<&[PathBuf]> {
+        let key = (root.to_owned(), project);
+        if !self.trees.contains_key(&key) {
+            let mut files = Vec::new();
+            self.collect(root, Path::new(""), project, &mut files)?;
+            files.sort();
+            self.trees.insert(key.clone(), files);
+        }
+        Ok(&self.trees[&key])
+    }
+
+    fn collect(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        project: bool,
+        files: &mut Vec<PathBuf>,
+    ) -> Result<()> {
+        let directory = root.join(relative);
+        if project && self.excluded.contains(&directory) {
+            return Ok(());
+        }
+        let entries = self.entries(&directory)?;
+        if project
+            && !relative.as_os_str().is_empty()
+            && entries.iter().any(|entry| {
+                !entry.directory
+                    && (entry.name == "O3B"
+                        || entry.name == "project.json"
+                        || entry.name == "engine.json")
+            })
+        {
+            return Ok(());
+        }
+        for entry in entries.iter() {
+            let path = relative.join(&entry.name);
+            if entry.directory {
+                if !project || !crate::discovery::ignored_directory_name(Path::new(&entry.name)) {
+                    self.collect(root, &path, project, files)?;
+                }
+            } else {
+                files.push(path);
+            }
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,87 @@
+diff --git a/expat/lib/expat_config.h b/expat/lib/expat_config.h
+new file mode 100644
+--- /dev/null
++++ b/expat/lib/expat_config.h
+@@ -0,0 +1,58 @@
++/* Copyright (c) Contributors to the Open 3D Engine Project.
++ * SPDX-License-Identifier: Apache-2.0 OR MIT
++ */
++#ifndef EXPAT_CONFIG_H
++#define EXPAT_CONFIG_H 1
++
++#define BYTEORDER 1234
++#define HAVE_FCNTL_H
++#define HAVE_INTTYPES_H
++#define HAVE_MEMORY_H
++#define HAVE_STDINT_H
++#define HAVE_STDLIB_H
++#define HAVE_STRING_H
++#define HAVE_SYS_STAT_H
++#define HAVE_SYS_TYPES_H
++#ifndef STDC_HEADERS
++#define STDC_HEADERS
++#endif
++
++#ifdef __linux__
++#include <features.h>
++#ifndef __GLIBC__
++#error "This Expat configuration requires a glibc Linux target"
++#endif
++#if __GLIBC_PREREQ(2, 36)
++#define HAVE_ARC4RANDOM
++#define HAVE_ARC4RANDOM_BUF
++#endif
++#if __GLIBC_PREREQ(2, 25)
++#define HAVE_GETRANDOM
++#define HAVE_GETENTROPY
++#endif
++#define HAVE_DLFCN_H
++#define HAVE_GETPAGESIZE
++#define HAVE_MMAP
++#define HAVE_STRINGS_H
++#define HAVE_SYSCALL_GETRANDOM
++#define HAVE_UNISTD_H
++#define XML_DEV_URANDOM
++#endif
++
++#define PACKAGE "expat"
++#define PACKAGE_BUGREPORT "https://github.com/libexpat/libexpat/issues"
++#define PACKAGE_NAME "expat"
++#define PACKAGE_STRING "expat 2.10.0"
++#define PACKAGE_TARNAME "expat"
++#define PACKAGE_URL ""
++#define PACKAGE_VERSION "2.10.0"
++
++#define XML_CONTEXT_BYTES 1024
++#define XML_DTD
++#define XML_GE 1
++#define XML_NS
++#ifdef _MSC_VER
++#define __func__ __FUNCTION__
++#endif
++
++#endif
+diff --git a/expat/lib/random_linux.c b/expat/lib/random_linux.c
+new file mode 100644
+--- /dev/null
++++ b/expat/lib/random_linux.c
+@@ -0,0 +1,19 @@
++/* Copyright (c) Contributors to the Open 3D Engine Project.
++ * SPDX-License-Identifier: Apache-2.0 OR MIT
++ */
++
++/* These entropy providers depend on which APIs the target libc exposes. */
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE 1
++#endif
++#include "expat_config.h"
++
++#ifdef HAVE_ARC4RANDOM
++#include "random_arc4random.c"
++#endif
++#ifdef HAVE_ARC4RANDOM_BUF
++#include "random_arc4random_buf.c"
++#endif
++#ifdef HAVE_GETENTROPY
++#include "random_getentropy.c"
++#endif

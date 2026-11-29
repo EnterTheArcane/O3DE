@@ -1,0 +1,541 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand, ValueEnum};
+use o3b::Result;
+use o3b::discovery;
+use o3b::frontend::{BuildContext, LinuxWindowManager};
+use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, native_path};
+use o3b::toolchain::{Architecture, Toolchain, find_program};
+
+#[derive(Parser)]
+#[command(name = env!("CARGO_BIN_NAME"), version, about = "O3DE build tool")]
+struct Cli {
+    #[arg(long, global = true)]
+    workspace: Option<PathBuf>,
+    #[arg(long, global = true)]
+    project: Option<PathBuf>,
+    #[arg(
+        long,
+        global = true,
+        value_enum,
+        ignore_case = true,
+        default_value = "Profile"
+    )]
+    config: Mode,
+    #[arg(long, global = true)]
+    platform: Option<String>,
+    #[arg(long, global = true, value_enum, ignore_case = true)]
+    arch: Option<Architecture>,
+    /// Linux NativeUI backends to compile (defaults to xcb).
+    #[arg(long, global = true, value_enum)]
+    linux_window_manager: Option<LinuxWindowManager>,
+    /// Sign macOS application bundles with this identity (defaults to ad hoc).
+    #[arg(long, global = true)]
+    mac_sign_identity: Option<String>,
+    #[arg(long, global = true)]
+    monolithic: bool,
+    #[arg(long, global = true)]
+    no_unity: bool,
+    /// Use locally cached packages only.
+    #[arg(long, global = true)]
+    offline: bool,
+    #[arg(long, global = true)]
+    target: Option<String>,
+    #[arg(short = 'j', long, global = true, value_parser = clap::value_parser!(u32).range(1..))]
+    jobs: Option<u32>,
+    #[arg(short, long, global = true)]
+    verbose: bool,
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+#[value(rename_all = "PascalCase")]
+enum Mode {
+    Debug,
+    Profile,
+    Release,
+}
+
+impl From<Mode> for Configuration {
+    fn from(value: Mode) -> Self {
+        match value {
+            Mode::Debug => Self::Debug,
+            Mode::Profile => Self::Profile,
+            Mode::Release => Self::Release,
+        }
+    }
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Validate workspace definitions.
+    Check,
+    /// List the logical targets in the selected configuration.
+    Targets,
+    /// Populate the source cache without compiling.
+    Fetch,
+    /// Write an SPDX manifest and third-party notices for the selected targets.
+    Licenses {
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// Validate the workspace and generate its Ninja manifest.
+    Configure,
+    /// Generate an IDE solution.
+    Generate,
+    /// Validate the workspace and build through Ninja.
+    Build,
+    /// Build one runtime target and stage its payload and third-party licenses.
+    Install {
+        #[arg(long)]
+        output: PathBuf,
+        /// Include the public compile and link files for SDK consumers.
+        #[arg(long)]
+        sdk: bool,
+    },
+    /// Build and run the selected test suite.
+    Test {
+        #[arg(long, default_value = "main")]
+        suite: String,
+        #[arg(last = true)]
+        arguments: Vec<String>,
+    },
+    /// Remove previously recorded build outputs.
+    Clean,
+    /// Clean and build under one configuration lock.
+    Rebuild,
+    /// Keep package definitions current, optionally building after edits.
+    Watch {
+        #[command(subcommand)]
+        action: Option<WatchAction>,
+    },
+    #[command(hide = true)]
+    InternalCopy {
+        source: PathBuf,
+        destination: PathBuf,
+    },
+    #[command(hide = true)]
+    InternalEvaluate,
+    #[command(hide = true)]
+    InternalAutogen { manifest: PathBuf },
+    #[command(hide = true)]
+    InternalMacSign {
+        source: PathBuf,
+        destination: PathBuf,
+        #[arg(long)]
+        bundle: bool,
+        #[arg(long)]
+        hardened_runtime: bool,
+        #[arg(long)]
+        entitlements: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum WatchAction {
+    /// Build after a settled change.
+    Build,
+}
+
+fn run() -> Result<ExitCode> {
+    let cli = Cli::parse();
+    if let Commands::InternalMacSign {
+        source,
+        destination,
+        bundle,
+        hardened_runtime,
+        entitlements,
+    } = &cli.command
+    {
+        o3b::macos_bundle::sign(
+            source,
+            destination,
+            *bundle,
+            cli.mac_sign_identity.as_deref().unwrap_or("-"),
+            *hardened_runtime,
+            entitlements.as_deref(),
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if matches!(cli.command, Commands::InternalEvaluate) {
+        o3b::frontend::worker()?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalAutogen { manifest } = &cli.command {
+        o3b::autogen::generate(manifest)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalCopy {
+        source,
+        destination,
+    } = cli.command
+    {
+        let contents = std::fs::read(source)?;
+        o3b::ninja::write_changed(&destination, &contents)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    execute(&cli, &cli.command)
+}
+
+fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
+    let root = discovery::root(&std::env::current_dir()?, cli.workspace.as_deref())?;
+    let configuration = Configuration::from(cli.config);
+    let platform = match std::env::consts::OS {
+        "windows" => "Windows",
+        "linux" => "Linux",
+        "macos" => "Mac",
+        other => return Err(format!("unsupported host platform {other}").into()),
+    };
+    let target_platform = cli.platform.as_deref().unwrap_or(platform);
+    if cli.linux_window_manager.is_some() && target_platform != "Linux" {
+        return Err("--linux-window-manager requires a Linux target".into());
+    }
+    if cli.mac_sign_identity.is_some() && target_platform != "Mac" {
+        return Err("--mac-sign-identity requires a Mac target".into());
+    }
+    let host_architecture = Architecture::host()?;
+    let context = BuildContext {
+        host_platform: platform,
+        target_platform,
+        linux_window_manager: cli.linux_window_manager.unwrap_or_default(),
+        architecture: cli.arch.unwrap_or(host_architecture),
+        configuration: configuration.name(),
+        monolithic: cli.monolithic,
+        direct3d12_available: cfg!(windows)
+            && std::env::var_os("SystemRoot")
+                .is_some_and(|root| PathBuf::from(root).join("System32/d3d12.dll").is_file()),
+    };
+    let path = root.join("build/o3b");
+    let project = o3b::project::path(&root, cli.project.as_deref())?;
+    if let Commands::Watch { action } = command {
+        let followup = match action {
+            Some(WatchAction::Build) => Commands::Build,
+            None => Commands::Check,
+        };
+        let roots = || discovery::source_roots(&root, project.as_deref());
+        o3b::watch::run(roots, || {
+            let status = execute(cli, &followup)?;
+            if status == ExitCode::SUCCESS {
+                Ok(())
+            } else {
+                Err("workspace build failed".into())
+            }
+        })?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let checking = matches!(command, Commands::Check | Commands::Targets);
+    if !checking
+        && !matches!(command, Commands::Fetch | Commands::Licenses { .. })
+        && (context.target_platform != context.host_platform
+            || (context.architecture != host_architecture
+                && !(cfg!(windows)
+                    && matches!(context.architecture, Architecture::X64 | Architecture::A64))))
+    {
+        return Err("native builds require the host platform and architecture".into());
+    }
+    if matches!(command, Commands::Test { .. }) && context.architecture != host_architecture {
+        return Err("running tests requires the host architecture".into());
+    }
+    let project_key = project.as_ref().map(std::fs::canonicalize).transpose()?;
+    let label = project_key.as_deref().unwrap_or(&root);
+    let tuple = tuple_directory(&path, label, &context, cli.no_unity);
+    let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
+    if matches!(command, Commands::Clean) {
+        output.clean(cli.target.as_deref())?;
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let cache_path = path.join("definitions");
+    let _cache = BuildDirectory::open_workspace(&root, cache_path.strip_prefix(&root)?)?;
+    let mut workspace = discovery::load(&root, project.as_deref(), &context, Some(&cache_path))?;
+    drop(_cache);
+    if workspace.targets.is_empty() {
+        return Err(format!("no O3B targets found in {}", root.display()).into());
+    }
+    if cli.target.is_some() || matches!(command, Commands::Build | Commands::Rebuild) {
+        workspace.validate_launcher_selection(cli.target.as_deref())?;
+    }
+    if let Some(target) = &cli.target
+        && (!workspace.targets.contains_key(target) || workspace.hidden.contains(target))
+    {
+        return Err(format!("unknown target {target}").into());
+    }
+    let install = if let Commands::Install { output, sdk } = command {
+        let target = cli.target.as_deref().ok_or("install requires --target")?;
+        if *sdk && cli.monolithic {
+            return Err("SDK export requires a modular build".into());
+        }
+        if !matches!(
+            workspace.targets[target].kind,
+            o3b::model::Kind::Executable | o3b::model::Kind::Shared | o3b::model::Kind::Module
+        ) {
+            return Err(
+                format!("{target}: install requires an executable or a loadable library").into(),
+            );
+        }
+        Some((target, output, *sdk))
+    } else {
+        None
+    };
+    if matches!(command, Commands::Targets) {
+        for target in workspace
+            .targets
+            .keys()
+            .filter(|target| !workspace.hidden.contains(*target))
+        {
+            println!("{target}");
+        }
+    }
+    if checking {
+        if matches!(command, Commands::Check) {
+            for name in workspace.order_for(cli.target.as_deref())? {
+                workspace.compile_usage(name)?;
+                workspace.targets[name].resolve_source_options(name)?;
+            }
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::Licenses { output } = command {
+        discovery::validate_installed(&workspace, cli.target.as_deref())?;
+        o3b::spdx::write(&workspace, cli.target.as_deref(), output)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let prepare = |target: Option<&str>| {
+        discovery::validate_installed(&workspace, target)?;
+        o3b::packages::prepare(&root, &workspace, target, cli.offline)
+    };
+    if matches!(command, Commands::Fetch) {
+        prepare(cli.target.as_deref())?;
+        discovery::resolve_acquired_files(&mut workspace, &root)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::Test { suite, .. } = command {
+        for (target, _) in o3b::testing::select(&workspace, cli.target.as_deref(), suite)? {
+            prepare(Some(target))?;
+        }
+    } else {
+        prepare(cli.target.as_deref())?;
+    }
+    discovery::resolve_acquired_files(&mut workspace, &root)?;
+    let tools = Toolchain::for_architecture(context.architecture)?;
+    let plan = BuildPlan::lower(
+        &workspace,
+        &tools,
+        configuration,
+        !cli.no_unity,
+        &std::env::current_exe()?,
+        cli.mac_sign_identity.as_deref(),
+    )?;
+    if matches!(command, Commands::Rebuild) {
+        output.clean(cli.target.as_deref())?;
+    }
+    output.publish(&plan, tools.family)?;
+    if let Commands::Test { suite, arguments } = command {
+        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        let ninja = find_program("ninja")?;
+        let status = output.build(
+            &ninja,
+            &tools,
+            tests.iter().map(|(name, _)| *name),
+            cli.jobs.map(|jobs| jobs as usize),
+            cli.verbose,
+        )?;
+        if status.success() && o3b::testing::run(&plan, output.path(), &tests, suite, arguments)? {
+            return Ok(ExitCode::SUCCESS);
+        }
+        return Ok(ExitCode::FAILURE);
+    }
+    if matches!(command, Commands::Generate) {
+        let mut arguments = vec![
+            "--workspace".into(),
+            native_path(root.clone())
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "IDE requires a UTF-8 workspace path")?,
+        ];
+        if let Some(project) = &project {
+            arguments.extend([
+                "--project".into(),
+                native_path(project.clone())
+                    .into_os_string()
+                    .into_string()
+                    .map_err(|_| "IDE requires a UTF-8 project path")?,
+            ]);
+        }
+        if cli.no_unity {
+            arguments.push("--no-unity".into());
+        }
+        if cli.offline {
+            arguments.push("--offline".into());
+        }
+        if cli.monolithic {
+            arguments.push("--monolithic".into());
+        }
+        if let Some(backend) = cli.linux_window_manager {
+            arguments.extend([
+                "--linux-window-manager".into(),
+                backend.to_possible_value().unwrap().get_name().to_owned(),
+            ]);
+        }
+        if let Some(identity) = &cli.mac_sign_identity {
+            arguments.push(format!("--mac-sign-identity={identity}"));
+        }
+        let executable = std::env::current_exe()?;
+        let mut variants = vec![o3b::ide::Variant {
+            architecture: context.architecture,
+            configuration,
+            workspace,
+            plan,
+            directory: output.path().to_owned(),
+        }];
+        drop(output);
+        for architecture in o3b::ide::architectures()? {
+            for config in Configuration::ALL {
+                if architecture == context.architecture && config == configuration {
+                    continue;
+                }
+                let variant_context = BuildContext {
+                    architecture,
+                    configuration: config.name(),
+                    ..context.clone()
+                };
+                let load_variant = || -> Result<o3b::ide::Variant> {
+                    let tools = Toolchain::for_architecture(architecture)?;
+                    let mut workspace = {
+                        let _cache =
+                            BuildDirectory::open_workspace(&root, cache_path.strip_prefix(&root)?)?;
+                        discovery::load(
+                            &root,
+                            project.as_deref(),
+                            &variant_context,
+                            Some(&cache_path),
+                        )?
+                    };
+                    let target = cli
+                        .target
+                        .as_deref()
+                        .filter(|name| workspace.targets.contains_key(*name));
+                    discovery::validate_installed(&workspace, target)?;
+                    // A build can fetch missing packages when the user selects this variant.
+                    o3b::packages::prepare(&root, &workspace, target, true)?;
+                    discovery::resolve_acquired_files(&mut workspace, &root)?;
+                    let plan = BuildPlan::lower(
+                        &workspace,
+                        &tools,
+                        config,
+                        !cli.no_unity,
+                        &executable,
+                        cli.mac_sign_identity.as_deref(),
+                    )?;
+                    let directory = tuple_directory(&path, label, &variant_context, cli.no_unity);
+                    let variant_output =
+                        BuildDirectory::open_workspace(&root, directory.strip_prefix(&root)?)?;
+                    variant_output.publish(&plan, tools.family)?;
+                    Ok(o3b::ide::Variant {
+                        architecture,
+                        configuration: config,
+                        workspace,
+                        plan,
+                        directory: variant_output.path().to_owned(),
+                    })
+                };
+                match load_variant() {
+                    Ok(variant) => variants.push(variant),
+                    Err(error) => eprintln!(
+                        "o3b: IDE metadata for {} {} is unavailable: {error}",
+                        config.name(),
+                        architecture.name()
+                    ),
+                }
+            }
+        }
+        let files = o3b::ide::generate(&variants, &executable, &arguments)?;
+        let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
+        println!("{}", native_path(output.write_ide(files)?).display());
+        return Ok(ExitCode::SUCCESS);
+    }
+    if matches!(
+        command,
+        Commands::Build | Commands::Rebuild | Commands::Install { .. }
+    ) {
+        let ninja = find_program("ninja")?;
+        let selected: Vec<_> = match install {
+            Some((target, _, sdk)) => workspace
+                .deployment_closure(target, sdk)
+                .into_iter()
+                .collect(),
+            None => cli.target.as_deref().into_iter().collect(),
+        };
+        let status = output.build(
+            &ninja,
+            &tools,
+            selected,
+            cli.jobs.map(|jobs| jobs as usize),
+            cli.verbose,
+        )?;
+        if status.success()
+            && let Some((target, destination, sdk)) = install
+        {
+            o3b::install::runtime(
+                &workspace,
+                &plan,
+                &output,
+                configuration,
+                context.architecture,
+                target,
+                destination,
+                sdk,
+            )?;
+        }
+        return Ok(ExitCode::from(
+            status
+                .code()
+                .and_then(|code| code.try_into().ok())
+                .unwrap_or(1),
+        ));
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn tuple_directory(
+    path: &Path,
+    project: &Path,
+    context: &BuildContext<'_>,
+    no_unity: bool,
+) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let key = Sha256::digest(project.as_os_str().as_encoded_bytes());
+    let key: String = key[..8].iter().map(|byte| format!("{byte:02x}")).collect();
+    let unity = if no_unity { "individual" } else { "unity" };
+    let linkage = if context.monolithic {
+        "-monolithic"
+    } else {
+        ""
+    };
+    path.join(key).join(format!(
+        "{}-{}-{}-{unity}{linkage}{}",
+        context.host_platform,
+        context.architecture.name(),
+        context.configuration,
+        match context.linux_window_manager {
+            LinuxWindowManager::Xcb => "",
+            LinuxWindowManager::Wayland => "-wayland",
+            LinuxWindowManager::Both => "-xcb-wayland",
+        },
+    ))
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("o3b: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

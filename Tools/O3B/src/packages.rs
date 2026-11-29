@@ -1,0 +1,1276 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::collections::BTreeSet;
+use std::fs::{self, File};
+use std::io::{self, Read};
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, ExitStatus};
+
+use flate2::read::GzDecoder;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::Result;
+use crate::files::{FileIndex, FileSelection};
+use crate::model::Workspace;
+use crate::ninja::{BuildDirectory, digest, native_path};
+use crate::toolchain::find_program;
+
+mod openssl;
+
+pub type Source = Vec<Box<dyn SourceStep>>;
+pub type ResolveFiles<'a> = dyn FnMut(&FileSelection) -> Result<Vec<(PathBuf, PathBuf)>> + 'a;
+
+#[typetag::serde(tag = "kind")]
+pub trait SourceStep: std::fmt::Debug + Send + Sync {
+    // An acquisition identifies its upstream for SPDX. Transformations have no upstream.
+    fn provenance(&self) -> Option<(String, Option<&str>, String)> {
+        None
+    }
+
+    fn resolve(&mut self, _resolve_files: &mut ResolveFiles<'_>) -> Result<String> {
+        Ok(String::new())
+    }
+
+    fn cache_directory(&self) -> Option<String> {
+        None
+    }
+
+    fn apply(&self, context: &SourceContext<'_>) -> Result<()>;
+}
+
+pub struct SourceContext<'a> {
+    pub stage: &'a Path,
+    pub source: &'a Path,
+    pub offline: bool,
+    pub package: Option<&'a str>,
+}
+
+#[derive(Debug)]
+pub struct PreparedSource {
+    steps: Source,
+    cache_key: PathBuf,
+    package: Option<String>,
+}
+
+impl PreparedSource {
+    pub(crate) fn resolve(
+        mut steps: Source,
+        package: Option<&str>,
+        mut resolve_files: impl FnMut(&FileSelection) -> Result<Vec<(PathBuf, PathBuf)>>,
+    ) -> Result<Self> {
+        if steps.first().is_none_or(|step| step.provenance().is_none())
+            || steps.iter().skip(1).any(|step| step.provenance().is_some())
+        {
+            return Err("source pipeline must start with exactly one acquisition step".into());
+        }
+
+        let mut inputs = Vec::new();
+        for step in &mut steps {
+            inputs.push(step.resolve(&mut resolve_files)?);
+        }
+        let directory = if steps.len() == 1 {
+            steps[0].cache_directory()
+        } else {
+            None
+        };
+        let directory = match directory {
+            Some(directory) => directory,
+            None => format!(
+                "pipeline-v1-{}",
+                digest(&serde_json::to_vec(&(&steps, inputs))?)
+            ),
+        };
+
+        Ok(Self {
+            steps,
+            cache_key: PathBuf::from("build/o3b/packages").join(directory),
+            package: package.map(str::to_owned),
+        })
+    }
+
+    pub(crate) fn source_path(&self, workspace: &Path) -> PathBuf {
+        native_path(workspace.join(&self.cache_key).join("source"))
+    }
+
+    pub(crate) fn provenance(&self) -> (String, Option<&str>, String) {
+        let (location, checksum, mut description) = self.steps[0].provenance().unwrap();
+        if self.steps.len() > 1 {
+            if !description.is_empty() {
+                description.push(' ');
+            }
+            description.push_str("Build applies local transformations to the upstream source.");
+        }
+        (location, checksum, description)
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Archive {
+    url: String,
+    sha256: String,
+    #[serde(default)]
+    subdirectories: Vec<PathBuf>,
+}
+
+#[typetag::serde(name = "archive")]
+impl SourceStep for Archive {
+    fn provenance(&self) -> Option<(String, Option<&str>, String)> {
+        Some((self.url.clone(), Some(&self.sha256), String::new()))
+    }
+
+    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+        if self
+            .url
+            .strip_prefix("https://")
+            .or_else(|| self.url.strip_prefix("http://"))
+            .is_none_or(str::is_empty)
+        {
+            return Err("source archive URL must use HTTP or HTTPS".into());
+        }
+        validate_sha256(&self.sha256)?;
+        for path in &self.subdirectories {
+            let name = path.to_str().ok_or("archive subdirectory must use UTF-8")?;
+            if !name.split('/').all(valid_component) {
+                return Err(format!("unsupported archive subdirectory {name:?}").into());
+            }
+        }
+        Ok(String::new())
+    }
+
+    fn cache_directory(&self) -> Option<String> {
+        // Preserve verified archive caches from before source pipelines.
+        let format = if self.is_zip() { "zip" } else { "tar-gz" };
+        let mut name = format!("{format}-v1-{}", self.sha256);
+        if !self.subdirectories.is_empty() {
+            for path in &self.subdirectories {
+                let directory = path.to_str().unwrap();
+                name.push_str(&format!("-directory-{}-{directory}", directory.len()));
+            }
+            name = format!("download-v1-{}", digest(name.as_bytes()));
+        }
+        Some(name)
+    }
+
+    fn apply(&self, context: &SourceContext<'_>) -> Result<()> {
+        let archive = context.stage.join("archive");
+        if let Some(legacy) = self
+            .legacy_download(context.package)
+            .filter(|path| path.is_file())
+        {
+            fs::copy(&legacy, &archive)?;
+            if file_hash(&archive)? != self.sha256 {
+                return Err(format!("mismatched SHA-256 at {}", legacy.display()).into());
+            }
+        } else {
+            if context.offline {
+                return Err(format!(
+                    "no verified archive cached for SHA-256 {} while offline",
+                    self.sha256
+                )
+                .into());
+            }
+            let status = download_http(&self.url, &archive)?;
+            if !status.success() {
+                return Err(format!("archive download failed with {status}: {}", self.url).into());
+            }
+            if file_hash(&archive)? != self.sha256 {
+                return Err(format!("archive SHA-256 mismatch, expected {}", self.sha256).into());
+            }
+        }
+        if self.is_zip() {
+            extract_zip(&archive, context.source, &self.subdirectories)
+                .map_err(|error| format!("extract source archive: {error}").into())
+        } else {
+            extract_gzip(&archive, context.source, &self.subdirectories, None)
+        }
+    }
+}
+
+impl Archive {
+    fn filename(&self) -> Option<&str> {
+        let (_, location) = self.url.split_once("://")?;
+        let path = location.split(['?', '#']).next()?;
+        let (_, filename) = path.rsplit_once('/')?;
+        Some(filename)
+    }
+
+    fn is_zip(&self) -> bool {
+        self.filename()
+            .and_then(|name| name.rsplit_once('.'))
+            .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("zip"))
+    }
+
+    fn legacy_download(&self, package: Option<&str>) -> Option<PathBuf> {
+        let filename = self.filename()?;
+        if !(filename.ends_with(".tar.gz") || self.is_zip())
+            || !filename
+                .bytes()
+                .all(|ch| ch.is_ascii_alphanumeric() || b"._-".contains(&ch))
+        {
+            return None;
+        }
+        cached_download(package?, &self.sha256, filename)
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Git {
+    url: String,
+    revision: String,
+}
+
+#[typetag::serde(name = "git")]
+impl SourceStep for Git {
+    fn provenance(&self) -> Option<(String, Option<&str>, String)> {
+        Some((
+            self.url.clone(),
+            None,
+            format!("Git commit {}.", self.revision),
+        ))
+    }
+
+    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+        validate_revision(&self.revision)?;
+        if !["https://", "ssh://", "file://"].iter().any(|scheme| {
+            self.url
+                .strip_prefix(scheme)
+                .is_some_and(|rest| !rest.is_empty())
+        }) {
+            return Err("Git repository must use HTTPS, SSH, or a file URL".into());
+        }
+        Ok(String::new())
+    }
+
+    fn cache_directory(&self) -> Option<String> {
+        Some(format!("git-v1-{}", self.revision))
+    }
+
+    fn apply(&self, context: &SourceContext<'_>) -> Result<()> {
+        if context.offline {
+            return Err(format!(
+                "no Git source cached for commit {} while offline",
+                self.revision
+            )
+            .into());
+        }
+        acquire_git(&self.url, &self.revision, context.stage, context.source)
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct GitHub {
+    repository: String,
+    revision: String,
+    tree_sha256: Option<String>,
+}
+
+#[typetag::serde(name = "github")]
+impl SourceStep for GitHub {
+    fn provenance(&self) -> Option<(String, Option<&str>, String)> {
+        Some((
+            format!(
+                "https://github.com/{}/archive/{}.tar.gz",
+                self.repository, self.revision
+            ),
+            None,
+            format!("Git commit {} from GitHub.", self.revision),
+        ))
+    }
+
+    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+        let Some((owner, repository)) = self.repository.split_once('/') else {
+            return Err("GitHub repository must use owner/repository form".into());
+        };
+        for component in [owner, repository] {
+            if !valid_component(component)
+                || !component
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+            {
+                return Err("GitHub repository must use owner/repository form".into());
+            }
+        }
+        validate_revision(&self.revision)?;
+        if let Some(sha256) = &self.tree_sha256 {
+            validate_sha256(sha256)?;
+        }
+        Ok(String::new())
+    }
+
+    fn apply(&self, context: &SourceContext<'_>) -> Result<()> {
+        let repository = format!("https://github.com/{}", self.repository);
+        acquire_github(
+            &format!(
+                "https://codeload.github.com/{}/tar.gz/{}",
+                self.repository, self.revision
+            ),
+            &Git {
+                url: repository,
+                revision: self.revision.clone(),
+            },
+            self.tree_sha256.as_deref(),
+            context,
+        )
+    }
+}
+
+fn acquire_github(
+    url: &str,
+    git: &Git,
+    tree_sha256: Option<&str>,
+    context: &SourceContext<'_>,
+) -> Result<()> {
+    if context.offline {
+        return Err(format!(
+            "no GitHub source cached for commit {} while offline",
+            git.revision
+        )
+        .into());
+    }
+    let archive = context.stage.join("archive.tar.gz");
+    let status = download_http(url, &archive)?;
+    if status.success() {
+        extract_gzip(&archive, context.source, &[], Some(&git.revision))?;
+    } else if matches!(status.code(), Some(5 | 6 | 7 | 18 | 22 | 28 | 52 | 55 | 56)) {
+        eprintln!(
+            "o3b: archive download failed with {status}. Trying pinned Git commit {}.",
+            git.revision
+        );
+        git.apply(context)?;
+    } else {
+        return Err(format!("GitHub archive download failed with {status}: {url}").into());
+    }
+    if let Some(expected) = tree_sha256 {
+        let actual = tree_hash(context.source)?;
+        if actual != expected {
+            return Err(
+                format!("source tree SHA-256 mismatch, expected {expected}, got {actual}").into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Patch {
+    file: FileSelection,
+    #[serde(skip)]
+    patches: Vec<(PathBuf, Vec<u8>)>,
+}
+
+#[typetag::serde(name = "patch")]
+impl SourceStep for Patch {
+    fn resolve(&mut self, resolve_files: &mut ResolveFiles<'_>) -> Result<String> {
+        let mut paths = resolve_files(&self.file)?;
+        paths.sort_by(|(left, _), (right, _)| left.cmp(right));
+        self.patches.clear();
+        let mut inputs = Vec::new();
+        for (relative, absolute) in paths {
+            let bytes =
+                fs::read(&absolute).map_err(|error| format!("{}: {error}", absolute.display()))?;
+            let name = relative
+                .to_str()
+                .ok_or_else(|| format!("patch path must use UTF-8: {}", relative.display()))?;
+            inputs.push((name.replace(std::path::MAIN_SEPARATOR, "/"), digest(&bytes)));
+            self.patches.push((relative, bytes));
+        }
+        if matches!(self.file, FileSelection::Literal(_))
+            && let [(_, hash)] = inputs.as_slice()
+        {
+            return Ok(hash.clone());
+        }
+        Ok(digest(&serde_json::to_vec(&inputs)?))
+    }
+
+    fn apply(&self, context: &SourceContext<'_>) -> Result<()> {
+        for (name, bytes) in &self.patches {
+            apply_patch(context.stage, context.source, name, bytes)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Move {
+    from: FileSelection,
+    to: PathBuf,
+}
+
+#[typetag::serde(name = "move")]
+impl SourceStep for Move {
+    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+        validate_move_path(&self.to)?;
+        match &self.from {
+            FileSelection::Literal(from) => {
+                validate_move_path(from)?;
+                if self.to.starts_with(from) {
+                    return Err("a source move cannot place a path inside itself".into());
+                }
+                Ok(String::new())
+            }
+            FileSelection::Glob(glob) => {
+                glob.matcher()?;
+                // Staged file selection and destination name collisions depend on the host.
+                Ok(format!("move-glob-v1-{}", std::env::consts::OS))
+            }
+        }
+    }
+
+    fn apply(&self, context: &SourceContext<'_>) -> Result<()> {
+        let to = context.source.join(&self.to);
+        match &self.from {
+            FileSelection::Literal(from) => {
+                if to.try_exists()? {
+                    return Err(format!(
+                        "source move destination already exists: {}",
+                        self.to.display()
+                    )
+                    .into());
+                }
+                fs::create_dir_all(to.parent().unwrap())?;
+                move_path(&context.source.join(from), &to)
+            }
+            FileSelection::Glob(_) => {
+                let files = self
+                    .from
+                    .select(&mut FileIndex::default(), context.source, false)?;
+                fs::create_dir_all(&to)?;
+                // Reserve every basename before moving inputs. The staging filesystem decides name equivalence.
+                for from in &files {
+                    let destination = to.join(from.file_name().unwrap());
+                    File::create_new(&destination).map_err(|error| {
+                        format!(
+                            "reserve source move destination {}: {error}",
+                            destination.display()
+                        )
+                    })?;
+                }
+                for from in files {
+                    move_path(
+                        &context.source.join(&from),
+                        &to.join(from.file_name().unwrap()),
+                    )?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+fn validate_move_path(path: &Path) -> Result<()> {
+    if !path
+        .to_str()
+        .is_some_and(|path| path.split('/').all(valid_component))
+    {
+        return Err(format!("invalid source move path {}", path.display()).into());
+    }
+    Ok(())
+}
+
+fn move_path(from: &Path, to: &Path) -> Result<()> {
+    fs::rename(from, to)
+        .map_err(|error| format!("move {} to {}: {error}", from.display(), to.display()).into())
+}
+
+fn validate_revision(revision: &str) -> Result<()> {
+    if revision.len() != 40 || !lowercase_hex(revision) {
+        return Err("Git source requires a full lowercase commit ID".into());
+    }
+    Ok(())
+}
+
+fn validate_sha256(sha256: &str) -> Result<()> {
+    if sha256.len() != 64 || !lowercase_hex(sha256) {
+        return Err("source requires a lowercase SHA-256 digest".into());
+    }
+    Ok(())
+}
+
+fn lowercase_hex(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
+    if path.as_os_str().is_empty()
+        || path
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_) | Component::CurDir))
+    {
+        return Err(format!(
+            "expected a path inside the source archive, got {}",
+            path.display()
+        )
+        .into());
+    }
+    let mut resolved = source.to_path_buf();
+    resolved.extend(
+        path.components()
+            .filter(|part| matches!(part, Component::Normal(_))),
+    );
+    Ok(resolved)
+}
+
+pub fn prepare(
+    workspace: &Path,
+    graph: &Workspace,
+    target: Option<&str>,
+    offline: bool,
+) -> Result<()> {
+    let mut prepared = BTreeSet::new();
+    for name in graph.order_for(target)? {
+        let target = &graph.targets[name];
+        let Some(source) = &target.source else {
+            continue;
+        };
+        if prepared.insert(&source.cache_key) {
+            acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
+        }
+        for file in target
+            .sources
+            .iter()
+            .chain(&target.runtime_files)
+            .chain(target.runtime_data.iter().map(|entry| &entry.input))
+            .chain(&target.system_headers)
+            .chain(&target.staged_sources)
+            .chain(&target.windows_resource_inputs)
+            .chain(target.generated_headers.iter().map(|entry| &entry.input))
+            .chain(&target.precompiled_header.file)
+            .chain(
+                target
+                    .source_options
+                    .iter()
+                    .filter_map(|options| options.precompiled_header.file.as_ref()),
+            )
+        {
+            if !file.is_file() {
+                return Err(
+                    format!("{name}: archive sources are missing {}", file.display()).into(),
+                );
+            }
+        }
+        for directory in target
+            .include_directories
+            .all()
+            .chain(target.system_include_directories.all())
+            .chain(target.source_options.iter().flat_map(|options| {
+                options
+                    .include_directories
+                    .iter()
+                    .chain(&options.system_include_directories)
+            }))
+        {
+            if !directory.is_dir() {
+                return Err(format!(
+                    "{name}: archive is missing include directory {}",
+                    directory.display()
+                )
+                .into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn acquire(workspace: &Path, pipeline: &PreparedSource, offline: bool) -> Result<()> {
+    let cache = BuildDirectory::open_workspace(workspace, &pipeline.cache_key)
+        .map_err(|error| format!("open package cache: {error}"))?;
+    let installed = cache.checked(Path::new("source"))?;
+    if installed.is_dir() {
+        return Ok(());
+    }
+    if installed.exists() {
+        return Err(format!("invalid package cache entry {}", installed.display()).into());
+    }
+
+    let stage = tempfile::tempdir_in(cache.path())
+        .map_err(|error| format!("stage archive in {}: {error}", cache.path().display()))?;
+    let extracted = stage.path().join("source");
+    fs::create_dir(&extracted)?;
+    let context = SourceContext {
+        stage: stage.path(),
+        source: &extracted,
+        offline,
+        package: pipeline.package.as_deref(),
+    };
+    for step in &pipeline.steps {
+        step.apply(&context)?;
+    }
+    publish_directory(&extracted, &installed).map_err(|error| {
+        format!(
+            "publish extracted archive to {}: {error}",
+            installed.display()
+        )
+    })?;
+    Ok(())
+}
+
+fn apply_patch(stage: &Path, source: &Path, name: &Path, bytes: &[u8]) -> Result<()> {
+    let git = find_program("git")?;
+    let stage = native_path(stage.into());
+    let directory = format!(
+        "--directory={}",
+        source.file_name().unwrap().to_string_lossy()
+    );
+    fs::write(stage.join("package.patch"), bytes)?;
+    let status = Command::new(&git)
+        .current_dir(&stage)
+        .env("GIT_CEILING_DIRECTORIES", stage.parent().unwrap())
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .args([
+            "apply",
+            "--no-index",
+            "--whitespace=nowarn",
+            &directory,
+            "package.patch",
+        ])
+        .status()?;
+    if !status.success() {
+        return Err(format!("apply patch {}: Git exited with {status}", name.display()).into());
+    }
+    validate_patched_tree(source)
+}
+
+fn validate_patched_tree(directory: &Path) -> Result<()> {
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if !name.to_str().is_some_and(valid_component) {
+            return Err(format!("unsupported patched path {}", entry.path().display()).into());
+        }
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            validate_patched_tree(&entry.path())?;
+        } else if !kind.is_file() {
+            return Err(format!(
+                "unsupported patched file type at {}",
+                entry.path().display()
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+fn download_http(url: &str, download: &Path) -> Result<ExitStatus> {
+    let curl = find_program("curl")?;
+    let protocols = if url.starts_with("https://") {
+        "=https"
+    } else {
+        "=http,https"
+    };
+    let status = Command::new(curl)
+        .args([
+            "-q",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--globoff",
+            "--proto",
+            protocols,
+            "--proto-redir",
+            protocols,
+            "--max-redirs",
+            "5",
+            "--connect-timeout",
+            "15",
+            "--max-time",
+            "300",
+            "--retry",
+            "2",
+            "--output",
+        ])
+        .arg(download)
+        .arg("--")
+        .arg(url)
+        .status()?;
+    Ok(status)
+}
+
+fn extract_gzip(
+    archive: &Path,
+    source: &Path,
+    subdirectories: &[PathBuf],
+    revision: Option<&str>,
+) -> Result<()> {
+    let mut gzip = extract(
+        GzDecoder::new(File::open(archive)?),
+        source,
+        subdirectories,
+        revision,
+    )
+    .map_err(|error| format!("extract source archive: {error}"))?;
+    io::copy(&mut gzip, &mut io::sink())?;
+    Ok(())
+}
+
+fn acquire_git(repository: &str, revision: &str, stage: &Path, extracted: &Path) -> Result<()> {
+    let git = find_program("git")?;
+    let stage = native_path(stage.into());
+    let repo = stage.join("repository");
+    let status = Command::new(&git)
+        .current_dir(&stage)
+        .args([
+            "init",
+            "--bare",
+            "--quiet",
+            "--template=",
+            "--object-format=sha1",
+        ])
+        .arg("repository")
+        .status()?;
+    if !status.success() {
+        return Err(format!("initializing Git source repository failed with {status}").into());
+    }
+    let status = Command::new(&git)
+        .current_dir(&repo)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .args([
+            "-c",
+            "protocol.allow=never",
+            "-c",
+            "protocol.https.allow=always",
+            "-c",
+            "protocol.ssh.allow=always",
+            "-c",
+            "protocol.file.allow=always",
+            "-c",
+            "fetch.fsckObjects=true",
+            "fetch",
+            "--quiet",
+            "--depth=1",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--",
+            repository,
+            revision,
+        ])
+        .status()?;
+    if !status.success() {
+        return Err(format!("fetching Git commit {revision} failed with {status}").into());
+    }
+    let head = Command::new(&git)
+        .current_dir(&repo)
+        .args(["rev-parse", "--verify", "FETCH_HEAD^{commit}"])
+        .output()?;
+    if !head.status.success() || std::str::from_utf8(&head.stdout)?.trim() != revision {
+        return Err(format!("Git did not fetch the pinned commit {revision}").into());
+    }
+    let status = Command::new(&git)
+        .current_dir(&repo)
+        .env("GIT_ATTR_NOSYSTEM", "1")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env(
+            "GIT_CONFIG_GLOBAL",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        )
+        .args([
+            "-c",
+            "core.attributesFile=",
+            "-c",
+            "core.autocrlf=false",
+            "-c",
+            "core.eol=lf",
+        ])
+        .args(["archive", "--format=tar", "--prefix=source/", "--output"])
+        .arg("../source.tar")
+        .arg(revision)
+        .status()?;
+    if !status.success() {
+        return Err(format!("archiving Git commit {revision} failed with {status}").into());
+    }
+    extract(
+        File::open(stage.join("source.tar"))?,
+        extracted,
+        &[],
+        Some(revision),
+    )?;
+    Ok(())
+}
+
+fn publish_directory(source: &Path, destination: &Path) -> io::Result<()> {
+    // Windows can briefly deny the rename after files inside the staging tree are closed.
+    for delay in [15, 30, 60, 120, 240] {
+        match fs::rename(source, destination) {
+            Err(error) if cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+            }
+            result => return result,
+        }
+    }
+    fs::rename(source, destination)
+}
+
+fn cached_download(package: &str, digest: &str, filename: &str) -> Option<PathBuf> {
+    if package.is_empty()
+        || matches!(package, "." | "..")
+        || !package
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || b"._-".contains(&ch))
+    {
+        return None;
+    }
+    let legacy_cache = std::env::var_os("LY_PACKAGE_DOWNLOAD_CACHE_LOCATION")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("LY_3RDPARTY_PATH")
+                .map(|root| PathBuf::from(root).join("downloaded_packages"))
+        })
+        .or_else(|| {
+            std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+                .map(|root| PathBuf::from(root).join(".o3de/3rdParty/downloaded_packages"))
+        })?;
+    Some(
+        legacy_cache
+            .join(package)
+            .join(format!("{digest}-{filename}")),
+    )
+}
+
+fn file_hash(path: &Path) -> Result<String> {
+    let mut hash = Sha256::new();
+    let mut file = File::open(path)?;
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        hash.update(&buffer[..count]);
+    }
+    Ok(hash
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+// Hash the exported names and file bytes independently of tar headers and gzip encoding.
+fn tree_hash(root: &Path) -> Result<String> {
+    fn visit(path: &Path, prefix: &str, hash: &mut Sha256) -> Result<()> {
+        let mut entries = fs::read_dir(path)?
+            .map(|entry| {
+                let entry = entry?;
+                let name = entry
+                    .file_name()
+                    .into_string()
+                    .map_err(|_| "source name must use UTF-8")?;
+                Ok((name, entry))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        for (name, entry) in entries {
+            let relative = format!("{prefix}{name}");
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                visit(&entry.path(), &format!("{relative}/"), hash)?;
+            } else {
+                hash.update((relative.len() as u64).to_le_bytes());
+                hash.update(relative.as_bytes());
+                hash.update(file_hash(&entry.path())?.as_bytes());
+            }
+        }
+        Ok(())
+    }
+
+    let mut hash = Sha256::new();
+    visit(root, "", &mut hash)?;
+    Ok(hash
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+fn extract<Input: Read>(
+    input: Input,
+    destination: &Path,
+    subdirectories: &[PathBuf],
+    revision: Option<&str>,
+) -> Result<Input> {
+    let mut archive = tar::Archive::new(input);
+    let mut output = ArchiveOutput::new(destination, subdirectories);
+    let mut commit_verified = false;
+    for entry in archive.entries()? {
+        let mut entry = entry?;
+        let kind = entry.header().entry_type();
+        if kind.is_pax_global_extensions() {
+            if let Some(extensions) = entry.pax_extensions()? {
+                for extension in extensions {
+                    let extension = extension?;
+                    if extension.key_bytes() != b"comment" {
+                        return Err("unsupported global archive metadata".into());
+                    }
+                    if let Some(expected) = revision {
+                        if commit_verified || extension.value_bytes() != expected.as_bytes() {
+                            return Err(
+                                format!("archive commit ID mismatch, expected {expected}").into()
+                            );
+                        }
+                        commit_verified = true;
+                    }
+                }
+            }
+            continue;
+        }
+        let bytes = entry.path_bytes().into_owned();
+        let path = std::str::from_utf8(&bytes)?;
+        let kind = if kind.is_dir() {
+            ArchiveMember::Directory
+        } else if kind.is_file() {
+            ArchiveMember::File
+        } else {
+            ArchiveMember::Unsupported
+        };
+        output.write(path, kind, &mut entry)?;
+    }
+    if let Some(expected) = revision
+        && !commit_verified
+    {
+        return Err(format!("archive is missing pinned commit ID {expected}").into());
+    }
+    output.finish()?;
+    Ok(archive.into_inner())
+}
+
+fn extract_zip(archive: &Path, destination: &Path, subdirectories: &[PathBuf]) -> Result<()> {
+    let mut archive = zip::ZipArchive::new(File::open(archive)?)?;
+    if archive.has_duplicate_names() {
+        return Err("source archive has duplicate member paths".into());
+    }
+    let mut output = ArchiveOutput::new(destination, subdirectories);
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        let path = entry.name()?.into_owned();
+        let file_type = entry.unix_mode().unwrap_or_default() & 0o170000;
+        let kind = match (entry.is_dir(), file_type) {
+            (true, 0 | 0o040000) => ArchiveMember::Directory,
+            (false, 0 | 0o100000) => ArchiveMember::File,
+            _ => ArchiveMember::Unsupported,
+        };
+        output.write(&path, kind, &mut entry)?;
+    }
+    output.finish()
+}
+
+enum ArchiveMember {
+    Directory,
+    File,
+    Unsupported,
+}
+
+struct ArchiveOutput<'a> {
+    destination: &'a Path,
+    subdirectories: &'a [PathBuf],
+    root: Option<String>,
+    has_files: bool,
+}
+
+impl<'a> ArchiveOutput<'a> {
+    fn new(destination: &'a Path, subdirectories: &'a [PathBuf]) -> Self {
+        Self {
+            destination,
+            subdirectories,
+            root: None,
+            has_files: false,
+        }
+    }
+
+    fn write(&mut self, path: &str, kind: ArchiveMember, input: &mut impl Read) -> Result<()> {
+        let path = path.trim_end_matches('/');
+        let mut parts = path.split('/');
+        let prefix = parts.next().unwrap_or_default();
+        if !valid_component(prefix) || self.root.as_deref().is_some_and(|root| root != prefix) {
+            return Err(format!("archive must have one enclosing directory, got {path:?}").into());
+        }
+        self.root.get_or_insert_with(|| prefix.to_owned());
+        let mut member = PathBuf::new();
+        for component in parts {
+            if !valid_component(component) {
+                return Err(format!("unsupported archive member path {path:?}").into());
+            }
+            member.push(component);
+        }
+        if !self.subdirectories.is_empty()
+            && !self
+                .subdirectories
+                .iter()
+                .any(|directory| member.starts_with(directory))
+        {
+            return Ok(());
+        }
+        let output = self.destination.join(member);
+        match kind {
+            ArchiveMember::Directory => fs::create_dir_all(output)?,
+            ArchiveMember::File if output != self.destination => {
+                fs::create_dir_all(output.parent().unwrap())?;
+                let mut file = File::options()
+                    .write(true)
+                    .create_new(true)
+                    .open(&output)
+                    .map_err(|error| format!("{}: {error}", output.display()))?;
+                io::copy(input, &mut file)
+                    .map_err(|error| format!("{}: {error}", output.display()))?;
+                self.has_files = true;
+            }
+            _ => return Err(format!("unsupported archive member type at {path:?}").into()),
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<()> {
+        if !self.has_files {
+            return Err("source archive contains no files".into());
+        }
+        Ok(())
+    }
+}
+
+fn valid_component(value: &str) -> bool {
+    let valid = !value.is_empty()
+        && !matches!(value, "." | "..")
+        && !value.ends_with(['.', ' '])
+        && !value.contains(['\\', ':', '\0']);
+    if !valid || !cfg!(windows) {
+        return valid;
+    }
+    let stem = value.split('.').next().unwrap().to_ascii_uppercase();
+    !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        && !stem
+            .strip_prefix("COM")
+            .or_else(|| stem.strip_prefix("LPT"))
+            .is_some_and(|suffix| {
+                matches!(
+                    suffix,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    #[test]
+    fn zip_archives_select_directories_and_reject_unsafe_members() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let archive = fixture.path().join("source.zip");
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        let mut zip = zip::ZipWriter::new(File::create(&archive)?);
+        for name in ["wrapped/src/value.h", "wrapped/docs/readme.txt"] {
+            zip.start_file(name, options)?;
+            zip.write_all(b"contents")?;
+        }
+        zip.finish()?;
+        let destination = fixture.path().join("source");
+        extract_zip(&archive, &destination, &["src".into()])?;
+        assert_eq!(fs::read(destination.join("src/value.h"))?, b"contents");
+        assert!(!destination.join("docs").exists());
+
+        let mut zip = zip::ZipWriter::new(File::create(&archive)?);
+        zip.add_symlink("wrapped/link", "../outside", options)?;
+        zip.finish()?;
+        let error = extract_zip(&archive, &destination, &[]).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("unsupported archive member type")
+        );
+        assert!(!destination.join("link").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn zip_archives_reject_duplicate_member_paths() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let archive = fixture.path().join("source.zip");
+        let mut zip = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for name in ["wrapped/one", "wrapped/two"] {
+            zip.start_file(name, options)?;
+            zip.write_all(b"contents")?;
+        }
+        let mut bytes = zip.finish()?.into_inner();
+        let member = b"wrapped/two";
+        let offsets: Vec<_> = bytes
+            .windows(member.len())
+            .enumerate()
+            .filter_map(|(index, bytes)| (bytes == member).then_some(index))
+            .collect();
+        assert_eq!(offsets.len(), 2);
+        for offset in offsets {
+            bytes[offset..offset + member.len()].copy_from_slice(b"wrapped/one");
+        }
+        fs::write(&archive, bytes)?;
+
+        let destination = fixture.path().join("source");
+        let error = extract_zip(&archive, &destination, &[]).unwrap_err();
+        assert!(error.to_string().contains("duplicate member paths"));
+        assert!(!destination.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn github_fallback_preserves_the_export_and_rejects_integrity_errors() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let repository = fixture.path().join("upstream");
+        fs::create_dir(&repository)?;
+        let git_command = |args: &[&str]| -> Result<String> {
+            let result = Command::new(find_program("git")?)
+                .current_dir(&repository)
+                .args([
+                    "-c",
+                    "user.name=O3B Test",
+                    "-c",
+                    "user.email=o3b@example.invalid",
+                ])
+                .args(args)
+                .output()?;
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            Ok(String::from_utf8(result.stdout)?.trim().into())
+        };
+        git_command(&["init", "--quiet", "--template=", "--object-format=sha1"])?;
+        fs::write(repository.join("file.h"), "#define VALUE 19\n")?;
+        fs::write(repository.join(".gitattributes"), "ignored export-ignore\n")?;
+        fs::write(repository.join("ignored"), "out of export")?;
+        git_command(&["add", "."])?;
+        git_command(&["commit", "--quiet", "--no-gpg-sign", "-m", "initial"])?;
+        let revision = git_command(&["rev-parse", "HEAD"])?;
+        git_command(&[
+            "archive",
+            "--format=tar.gz",
+            "--prefix=wrapped/",
+            "-o",
+            "../archive.tar.gz",
+            "HEAD",
+        ])?;
+        let pinned = fs::read(fixture.path().join("archive.tar.gz"))?;
+
+        fs::write(repository.join("file.h"), "#define VALUE 99\n")?;
+        git_command(&["commit", "--quiet", "--no-gpg-sign", "-am", "later"])?;
+        git_command(&[
+            "archive",
+            "--format=tar.gz",
+            "--prefix=wrapped/",
+            "-o",
+            "../archive.tar.gz",
+            "HEAD",
+        ])?;
+        let wrong_commit = fs::read(fixture.path().join("archive.tar.gz"))?;
+
+        let repository = repository.to_str().unwrap().replace('\\', "/");
+        let scheme = if cfg!(windows) { "file:///" } else { "file://" };
+        let git = Git {
+            url: format!("{scheme}{repository}"),
+            revision,
+        };
+        let expected = fixture.path().join("expected");
+        fs::create_dir(&expected)?;
+        fs::write(expected.join("file.h"), "#define VALUE 19\n")?;
+        fs::write(expected.join(".gitattributes"), "ignored export-ignore\n")?;
+        let pin = tree_hash(&expected)?;
+        let wrong_pin = "0".repeat(64);
+
+        for (response, bytes, checksum, expected_error) in [
+            ("200 OK", pinned.as_slice(), pin.as_str(), None),
+            ("404 Not Found", &[][..], pin.as_str(), None),
+            (
+                "200 OK",
+                wrong_commit.as_slice(),
+                pin.as_str(),
+                Some("archive commit ID mismatch"),
+            ),
+            (
+                "200 OK",
+                pinned.as_slice(),
+                wrong_pin.as_str(),
+                Some("source tree SHA-256 mismatch"),
+            ),
+            (
+                "404 Not Found",
+                &[][..],
+                wrong_pin.as_str(),
+                Some("source tree SHA-256 mismatch"),
+            ),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0")?;
+            let address = listener.local_addr()?;
+            let stage = tempfile::tempdir_in(fixture.path())?;
+            let source = stage.path().join("source");
+            fs::create_dir(&source)?;
+            let context = SourceContext {
+                stage: stage.path(),
+                source: &source,
+                offline: false,
+                package: None,
+            };
+            std::thread::scope(|scope| -> Result<()> {
+                let server = scope.spawn(move || -> Result<()> {
+                    listener.set_nonblocking(true)?;
+                    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                    let mut client = loop {
+                        match listener.accept() {
+                            Ok((client, _)) => break client,
+                            Err(error)
+                                if error.kind() == io::ErrorKind::WouldBlock
+                                    && std::time::Instant::now() < deadline =>
+                            {
+                                std::thread::sleep(Duration::from_millis(10));
+                            }
+                            Err(error) => return Err(error.into()),
+                        }
+                    };
+                    client.set_nonblocking(false)?;
+                    client.set_read_timeout(Some(Duration::from_secs(5)))?;
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") && request.len() < 8192 {
+                        let mut byte = [0];
+                        client.read_exact(&mut byte)?;
+                        request.push(byte[0]);
+                    }
+                    write!(
+                        client,
+                        "HTTP/1.1 {response}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        bytes.len()
+                    )?;
+                    client.write_all(bytes)?;
+                    Ok(())
+                });
+                let result = acquire_github(
+                    &format!("http://{address}/archive"),
+                    &git,
+                    Some(checksum),
+                    &context,
+                );
+                server.join().expect("HTTP fixture panicked")?;
+                if let Some(error) = expected_error {
+                    let diagnostic = result.unwrap_err().to_string();
+                    assert!(diagnostic.contains(error), "{diagnostic}");
+                } else {
+                    result?;
+                    assert_eq!(tree_hash(&source)?, pin);
+                    assert!(!source.join("ignored").exists());
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
+}

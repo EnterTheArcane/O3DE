@@ -1,0 +1,22 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+extension = new TargetExtension {
+    name = "AzTest"
+    namespace = "AZ"
+
+    sources {
+        "../Common/WinAPI/AzTest/ColorizedOutput_WinAPI.cpp"
+        "../Common/WinAPI/AzTest/Utils_WinAPI.cpp"
+        "Platform_Windows.cpp"
+        "ScopedAutoTempDirectory_Windows.cpp"
+        "AzTest_Traits_Platform.h"
+        "AzTest_Traits_Windows.h"
+    }
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+}

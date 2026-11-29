@@ -1,0 +1,58 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+application = new Application {
+    name = "AzTestRunner"
+    namespace = "AZ"
+    available = !build.monolithic && List("Windows", "Linux", "Mac").contains(build.target_platform)
+
+    sources {
+        "src/aztestrunner.h"
+        "src/main.cpp"
+    }
+
+    include_directories {
+        private {
+            "src"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "AZ_TEST_EXECUTABLE"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzTest"
+        }
+    }
+}
+
+tests = new Library {
+    name = "AzTestRunner.Tests"
+    namespace = "AZ"
+    available = !build.monolithic && List("Windows", "Linux", "Mac").contains(build.target_platform)
+
+    sources {
+        "test/RunnerTest.cpp"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+        }
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+            }
+        }
+    }
+}

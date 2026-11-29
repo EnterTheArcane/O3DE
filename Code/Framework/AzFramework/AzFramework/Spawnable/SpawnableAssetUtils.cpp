@@ -6,6 +6,8 @@
  *
  */
 
+#include <AzFramework/Spawnable/SpawnableAssetUtils.h>
+
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/sort.h>
 #include <AzFramework/Spawnable/Spawnable.h>

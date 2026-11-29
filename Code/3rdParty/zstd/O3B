@@ -1,0 +1,122 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local use_assembly = build.target_platform != "Windows" && build.architecture == Architecture.X64
+local use_threads = !List("Android", "Emscripten").contains(build.target_platform)
+
+library = new Library {
+    name = "zstd"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "zstd"
+        version = "1.5.7"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/facebook/zstd/archive/refs/tags/v1.5.7.tar.gz"
+            sha256 = "37d7284556b20954e56e1ca85b80226768902e2edabd3b649e9e72c0c9012ee3"
+
+            subdirectories {
+                "lib"
+            }
+        }
+    }
+
+    sources {
+        "lib/common/debug.c"
+        "lib/common/entropy_common.c"
+        "lib/common/error_private.c"
+        "lib/common/fse_decompress.c"
+        "lib/common/pool.c"
+        "lib/common/threading.c"
+        "lib/common/xxhash.c"
+        "lib/common/zstd_common.c"
+        "lib/compress/fse_compress.c"
+        "lib/compress/hist.c"
+        "lib/compress/huf_compress.c"
+        "lib/compress/zstd_compress_literals.c"
+        "lib/compress/zstd_compress_sequences.c"
+        "lib/compress/zstd_compress_superblock.c"
+        "lib/compress/zstd_compress.c"
+        "lib/compress/zstd_double_fast.c"
+        "lib/compress/zstd_fast.c"
+        "lib/compress/zstd_lazy.c"
+        "lib/compress/zstd_ldm.c"
+        "lib/compress/zstd_opt.c"
+        "lib/compress/zstd_preSplit.c"
+        "lib/compress/zstdmt_compress.c"
+        "lib/decompress/huf_decompress.c"
+        "lib/decompress/zstd_ddict.c"
+        "lib/decompress/zstd_decompress_block.c"
+        "lib/decompress/zstd_decompress.c"
+        "lib/dictBuilder/cover.c"
+        "lib/dictBuilder/divsufsort.c"
+        "lib/dictBuilder/fastcover.c"
+        "lib/dictBuilder/zdict.c"
+        "lib/legacy/zstd_v04.c"
+        "lib/legacy/zstd_v05.c"
+        "lib/legacy/zstd_v06.c"
+        "lib/legacy/zstd_v07.c"
+        when (use_assembly) {
+            "lib/decompress/huf_decompress_amd64.S"
+        }
+    }
+
+    include_directories {
+        private {
+            "lib"
+            "lib/common"
+            "lib/legacy"
+        }
+    }
+
+    system_headers {
+        "lib/zstd.h"
+        "lib/zstd_errors.h"
+        "lib/zdict.h"
+    }
+
+    compile_definitions {
+        private {
+            ZSTD_LEGACY_SUPPORT = 4
+            when (!use_assembly) {
+                "ZSTD_DISABLE_ASM"
+            }
+            when (build.target_platform == "Windows") {
+                ZSTD_HEAPMODE = 0
+                "_CRT_SECURE_NO_WARNINGS"
+            }
+            when (use_threads) {
+                "ZSTD_MULTITHREAD"
+            }
+        }
+    }
+
+    compile_options {
+        private {
+            when (build.target_platform != "Windows") {
+                "-std=gnu99"
+            }
+        }
+    }
+
+    system_libraries {
+        private {
+            when (use_threads && List("Linux", "Mac", "iOS").contains(build.target_platform)) {
+                "pthread"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

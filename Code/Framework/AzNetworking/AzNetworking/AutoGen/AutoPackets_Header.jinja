@@ -103,5 +103,5 @@ namespace {{ xml.attrib['Name'] }}
 }
 {%  endfor %}
 
-{% set inlineFile = "{0}.inl".format(((outputFile|basename)|splitext)[0]) %}
+{% set inlineFile = filename ~ ".inl" %}
 #include "{{ inlineFile }}"

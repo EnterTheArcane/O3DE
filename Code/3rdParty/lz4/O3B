@@ -1,0 +1,52 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "lz4"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "lz4"
+        version = "1.11.1"
+        license = "BSD-2-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new GitHub {
+            repository = "lz4/lz4"
+            revision = "aa4647fad575d01a874aaaadcdbe8e6a40e072f5"
+            tree_sha256 = "fe084045dc09ca7df9354613c8585557bc259aa262c041e70cf19d980c7bfa7b"
+        }
+    }
+
+    // Keep the bundled xxHash header out of the source directory's include search.
+    staged_sources {
+        "lib/lz4.c"
+        "lib/lz4.h"
+        "lib/lz4frame.c"
+        "lib/lz4frame.h"
+        "lib/lz4hc.c"
+        "lib/lz4hc.h"
+    }
+
+    system_headers {
+        "lib/lz4.h"
+        "lib/lz4frame.h"
+        "lib/lz4hc.h"
+    }
+
+    dependencies {
+        public {
+            "3rdParty/xxhash"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}

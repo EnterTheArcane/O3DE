@@ -1,0 +1,128 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local upstream: Source = new {
+    new Archive {
+        url = "https://github.com/google/googletest/archive/refs/tags/v1.18.0.tar.gz"
+        sha256 = "6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5"
+    }
+}
+
+local upstream_compile_options: StringsByVisibility = new {
+    private {
+        when (build.target_platform != "Windows") {
+            "-fvisibility=default"
+            "-fno-fast-math"
+        }
+    }
+}
+
+test_library = new Library {
+    name = "GoogleTest"
+    namespace = "3rdParty"
+    source = upstream
+    output_name = "gtest"
+
+    sources {
+        "googletest/src/gtest-all.cc"
+    }
+
+    include_directories {
+        private {
+            "googletest"
+        }
+    }
+
+    system_include_directories {
+        public {
+            "googletest/include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    compile_options = upstream_compile_options
+
+    system_libraries {
+        public {
+            when (build.target_platform == "Linux") {
+                "pthread"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "GoogleTest"
+        version = "1.18.0"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}
+
+mock_library = new Library {
+    name = "GoogleMock"
+    namespace = "3rdParty"
+    source = upstream
+    output_name = "gmock"
+
+    sources {
+        "googlemock/src/gmock-all.cc"
+    }
+
+    include_directories {
+        private {
+            "googlemock"
+        }
+    }
+
+    system_include_directories {
+        public {
+            "googlemock/include"
+        }
+    }
+
+    dependencies {
+        public {
+            "3rdParty/GoogleTest"
+        }
+    }
+
+    compile_options = upstream_compile_options
+
+    compile_definitions {
+        private {
+            when (build.configuration != Configuration.DEBUG) {
+                "NDEBUG"
+            }
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "GoogleMock"
+        version = "1.18.0"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

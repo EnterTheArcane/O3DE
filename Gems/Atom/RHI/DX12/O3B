@@ -1,0 +1,29 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "OpenSSL_md5"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+    available = build.target_platform == "Windows" && build.direct3d12_available
+
+    attribution {
+        name = "Solar Designer MD5"
+        license = "LicenseRef-Solar-Designer-MD5"
+        license_files {
+            "External/md5/LICENSE.txt"
+        }
+        source_url = "https://openwall.info/wiki/people/solar/software/public-domain-source-code/md5"
+    }
+
+    sources {
+        "External/md5/openssl/md5.c"
+        "External/md5/openssl/md5.h"
+    }
+
+    include_directories {
+        interface {
+            "External/md5"
+        }
+    }
+}

@@ -1,0 +1,48 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "pugixml"
+    namespace = "3rdParty"
+    linkage = Linkage.STATIC
+
+    source {
+        new Archive {
+            url = "https://github.com/zeux/pugixml/archive/c8033ce9d039e7f9d134877c363397b3cfe20816.tar.gz"
+            sha256 = "4ae8941bc2c19e176c13153e5f53cefa8498aacab0063823b1efdebc719797d9"
+            subdirectories {
+                "src"
+            }
+        }
+    }
+
+    sources {
+        "src/pugixml.cpp"
+    }
+
+    system_headers {
+        "src/pugixml.hpp"
+        "src/pugiconfig.hpp"
+    }
+
+    compile_options {
+        public {
+            if (build.target_platform == "Windows") "/EHsc" else "-fexceptions"
+        }
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+
+    attribution {
+        name = "pugixml"
+        version = "1.16"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+}

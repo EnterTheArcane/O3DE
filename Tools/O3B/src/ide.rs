@@ -1,0 +1,484 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use quick_xml::escape::escape;
+
+use crate::Result;
+use crate::model::{Kind, Workspace};
+use crate::ninja::{BuildPlan, Configuration, alias, command_argument, digest, native_path};
+use crate::toolchain::Architecture;
+
+const MSBUILD: &str = "http://schemas.microsoft.com/developer/msbuild/2003";
+const OPERATIONS: [(&str, &str); 3] = [
+    ("Build", "Build"),
+    ("Clean", "Clean"),
+    ("Rebuild", "ReBuild"),
+];
+
+pub struct Variant {
+    pub architecture: Architecture,
+    pub configuration: Configuration,
+    pub workspace: Workspace,
+    pub plan: BuildPlan,
+    pub directory: PathBuf,
+}
+
+pub fn architectures() -> Result<Vec<Architecture>> {
+    if cfg!(windows) {
+        Ok(vec![Architecture::X64, Architecture::A64])
+    } else {
+        Ok(vec![Architecture::host()?])
+    }
+}
+
+fn project_platform(architecture: Architecture) -> &'static str {
+    match architecture {
+        Architecture::X64 => "x64",
+        Architecture::A64 => "ARM64",
+        _ => unreachable!("unsupported IDE platform"),
+    }
+}
+
+pub fn generate(
+    variants: &[Variant],
+    executable: &Path,
+    arguments: &[String],
+) -> Result<BTreeMap<PathBuf, String>> {
+    let primary = &variants[0];
+    // Some solution readers use the first declared combination as their default.
+    let mut configurations = Configuration::ALL;
+    configurations.sort_by_key(|configuration| *configuration != primary.configuration);
+    let mut architectures = architectures()?;
+    architectures.sort_by_key(|architecture| *architecture != primary.architecture);
+    let variants_by_combination = |configuration, architecture| {
+        variants.iter().find(|variant| {
+            variant.configuration == configuration && variant.architecture == architecture
+        })
+    };
+    let mut files = BTreeMap::new();
+    let mut solution = String::from("<Solution>\n  <Configurations>\n");
+    for configuration in configurations {
+        writeln!(
+            solution,
+            "    <BuildType Name=\"{}\" />",
+            configuration.name()
+        )?;
+    }
+    for architecture in &architectures {
+        writeln!(
+            solution,
+            "    <Platform Name=\"{}\" />",
+            architecture.name().to_ascii_uppercase()
+        )?;
+    }
+    writeln!(solution, "  </Configurations>")?;
+    let mut folders = BTreeMap::<&str, String>::new();
+    let targets: BTreeSet<_> = variants
+        .iter()
+        .flat_map(|variant| {
+            variant
+                .workspace
+                .targets
+                .keys()
+                .filter(|name| !variant.workspace.hidden.contains(*name))
+                .map(String::as_str)
+        })
+        .collect();
+    for selection in std::iter::once(None).chain(targets.into_iter().map(Some)) {
+        let name = selection.unwrap_or("Build Workspace");
+        let (namespace, short_name) = name.rsplit_once('/').unwrap_or(("", name));
+        let project_file = if selection.is_some() {
+            alias(name).with_extension("vcxproj")
+        } else {
+            PathBuf::from("Workspace.vcxproj")
+        };
+        let guid = guid(name);
+        let file_name = project_file.to_str().ok_or("invalid IDE project name")?;
+        let indent = if namespace.is_empty() { "  " } else { "    " };
+        let entries = folders.entry(namespace).or_default();
+        writeln!(
+            entries,
+            "{indent}<Project Path=\"{file_name}\" Id=\"{guid}\">"
+        )?;
+        for &architecture in &architectures {
+            writeln!(
+                entries,
+                "{indent}  <Platform Solution=\"*|{}\" Project=\"{}\" />",
+                architecture.name().to_ascii_uppercase(),
+                project_platform(architecture)
+            )?;
+        }
+        if selection.is_some() {
+            writeln!(entries, "{indent}  <Build Project=\"false\" />")?;
+        }
+        writeln!(entries, "{indent}</Project>")?;
+        let mut project = format!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Project DefaultTargets=\"Build\" xmlns=\"{MSBUILD}\">\n"
+        );
+        writeln!(
+            project,
+            "  <PropertyGroup>\n    <Configuration Condition=\"'$(Configuration)' == ''\">{}</Configuration>\n    <Platform Condition=\"'$(Platform)' == ''\">{}</Platform>\n  </PropertyGroup>\n  <ItemGroup Label=\"ProjectConfigurations\">",
+            primary.configuration.name(),
+            project_platform(primary.architecture)
+        )?;
+        for configuration in configurations.map(Configuration::name) {
+            for &architecture in &architectures {
+                let platform = project_platform(architecture);
+                writeln!(
+                    project,
+                    "    <ProjectConfiguration Include=\"{configuration}|{platform}\">\n      <Configuration>{configuration}</Configuration>\n      <Platform>{platform}</Platform>\n    </ProjectConfiguration>"
+                )?;
+            }
+        }
+        writeln!(project, "  </ItemGroup>")?;
+        writeln!(
+            project,
+            "  <PropertyGroup Label=\"Globals\">\n    <ProjectGuid>{{{guid}}}</ProjectGuid>\n    <ProjectName>{}</ProjectName>\n    <Keyword>MakeFileProj</Keyword>\n    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>\n  </PropertyGroup>",
+            escape(short_name)
+        )?;
+        if cfg!(windows) {
+            writeln!(
+                project,
+                "  <Import Project=\"$(VCTargetsPath)\\Microsoft.Cpp.Default.props\" />\n  <PropertyGroup Label=\"Configuration\">\n    <ConfigurationType>Makefile</ConfigurationType>\n  </PropertyGroup>\n  <Import Project=\"$(VCTargetsPath)\\Microsoft.Cpp.props\" />"
+            )?;
+        }
+        writeln!(project, "  <PropertyGroup>")?;
+        if cfg!(windows) {
+            writeln!(
+                project,
+                "    <TargetName>$(MSBuildProjectName)</TargetName>\n    <OutDir>$(MSBuildProjectDirectory)\\msbuild\\$(MSBuildProjectName)\\out\\</OutDir>\n    <IntDir>$(MSBuildProjectDirectory)\\msbuild\\$(MSBuildProjectName)\\int\\</IntDir>"
+            )?;
+        }
+        writeln!(project, "  </PropertyGroup>")?;
+        let mut sources = BTreeSet::new();
+        let mut resources = BTreeSet::new();
+        let mut links = BTreeMap::new();
+        for configuration in configurations {
+            for &architecture in &architectures {
+                let platform = project_platform(architecture);
+                writeln!(
+                    project,
+                    "  <PropertyGroup Condition=\"'$(Configuration)|$(Platform)' == '{}|{platform}'\">",
+                    configuration.name()
+                )?;
+                for (operation, property) in OPERATIONS {
+                    let mut tokens = vec![display_path(executable)?];
+                    tokens.push(operation.to_ascii_lowercase());
+                    tokens.extend(arguments.iter().cloned());
+                    tokens.extend([
+                        "--config".into(),
+                        configuration.name().into(),
+                        "--arch".into(),
+                        architecture.name().into(),
+                    ]);
+                    if let Some(target) = selection {
+                        tokens.extend(["--target".into(), target.into()]);
+                    }
+                    let command = tokens
+                        .iter()
+                        .map(|token| command_argument(token))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    writeln!(
+                        project,
+                        "    <NMake{property}CommandLine>{}</NMake{property}CommandLine>",
+                        escape(msbuild_literal(&command))
+                    )?;
+                }
+                if let Some(target) = selection
+                    && let Some(variant) = variants_by_combination(configuration, architecture)
+                    && let Some(declaration) = variant.workspace.targets.get(target)
+                {
+                    let Variant {
+                        workspace,
+                        plan,
+                        directory,
+                        ..
+                    } = variant;
+                    let usage = workspace.compile_usage(target)?;
+                    let include_dirs = plan.include_directories[target]
+                        .iter()
+                        .map(|path| {
+                            display_path(&directory.join(path)).map(|value| msbuild_literal(&value))
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    let definitions: Vec<_> = usage
+                        .definitions
+                        .iter()
+                        .map(|value| msbuild_literal(value))
+                        .collect();
+                    writeln!(
+                        project,
+                        "    <NMakeIncludeSearchPath>{}</NMakeIncludeSearchPath>\n    <NMakePreprocessorDefinitions>{}</NMakePreprocessorDefinitions>",
+                        escape(include_dirs.join(";")),
+                        escape(definitions.join(";"))
+                    )?;
+                    let language = if cfg!(windows) {
+                        "/std:c++20"
+                    } else {
+                        "-std=c++20"
+                    };
+                    writeln!(
+                        project,
+                        "    <AdditionalOptions>{language}</AdditionalOptions>"
+                    )?;
+                    if let Some(output) = plan.linked_output(target) {
+                        let path = directory.join(output);
+                        writeln!(
+                            project,
+                            "    <NMakeOutput>{}</NMakeOutput>",
+                            escape(msbuild_literal(&display_path(&path)?))
+                        )?;
+                        let test = declaration.tests.get("main");
+                        if declaration.kind == Kind::Executable || test.is_some() {
+                            let mut launch =
+                                crate::testing::launch_command(plan, directory, target, test)?;
+                            if let Some(path) = workspace
+                                .launchers
+                                .get(target)
+                                .and_then(|launcher| launcher.project.as_deref())
+                            {
+                                launch.arg(format!("--project-path={}", display_path(path)?));
+                            }
+                            write_debugger(&mut project, &launch)?;
+                        }
+                    }
+                    let hidden = declaration
+                        .dependencies
+                        .own()
+                        .filter(|name| workspace.hidden.contains(*name));
+                    for owner in std::iter::once(target).chain(hidden.map(String::as_str)) {
+                        let declared = &workspace.targets[owner];
+                        for (items, group) in [
+                            (
+                                declared
+                                    .sources
+                                    .iter()
+                                    .chain(&declared.staged_sources)
+                                    .chain(&declared.system_headers)
+                                    .chain(&declared.qt.meta_objects)
+                                    .collect::<Vec<_>>(),
+                                &mut sources,
+                            ),
+                            (
+                                declared
+                                    .qt
+                                    .user_interfaces
+                                    .iter()
+                                    .chain(&declared.qt.resources)
+                                    .chain(declared.qt.resource_inputs.values().flatten())
+                                    .collect::<Vec<_>>(),
+                                &mut resources,
+                            ),
+                        ] {
+                            for path in items {
+                                group.insert(path.clone());
+                                links
+                                    .entry(path.clone())
+                                    .or_insert_with(|| authored_link(workspace, owner, path));
+                            }
+                        }
+                        if variant.configuration != primary.configuration
+                            || variant.architecture != primary.architecture
+                        {
+                            continue;
+                        }
+                        // Include generated translation units and configure-time inline headers as well as selected products.
+                        let generated_code = plan.artifacts[owner].iter().filter(|path| {
+                            matches!(
+                                path.extension().and_then(|extension| extension.to_str()),
+                                Some("c" | "cc" | "cpp" | "cxx" | "inl")
+                            )
+                        });
+                        for relative in plan.targets[owner]
+                            .iter()
+                            .chain(generated_code)
+                            .filter(|path| path.starts_with("generated"))
+                        {
+                            let path = directory.join(relative);
+                            sources.insert(path.clone());
+                            let relative = relative.strip_prefix("generated")?;
+                            let mut components = relative.components();
+                            components.next();
+                            let tail = components.as_path();
+                            links.entry(path).or_insert_with(|| {
+                                Path::new("Generated").join(if tail.as_os_str().is_empty() {
+                                    relative
+                                } else {
+                                    tail
+                                })
+                            });
+                        }
+                    }
+                }
+                writeln!(project, "  </PropertyGroup>")?;
+            }
+        }
+        let mut filters = format!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Project xmlns=\"{MSBUILD}\">\n  <ItemGroup>"
+        );
+        let directories: BTreeSet<_> = links
+            .values()
+            .flat_map(|path| path.ancestors().skip(1))
+            .filter(|path| !path.as_os_str().is_empty())
+            .collect();
+        for directory in directories {
+            writeln!(
+                filters,
+                "\n    <Filter Include=\"{}\" />",
+                escape(msbuild_literal(&filter_path(directory)?))
+            )?;
+        }
+        writeln!(filters, "\n  </ItemGroup>")?;
+        if !sources.is_empty() || !resources.is_empty() {
+            writeln!(project, "  <ItemGroup>")?;
+            writeln!(filters, "  <ItemGroup>")?;
+            for source in sources.union(&resources) {
+                let kind = match source.extension().and_then(|value| value.to_str()) {
+                    Some("c" | "cpp" | "cxx" | "cc" | "C") if sources.contains(source) => {
+                        "ClCompile"
+                    }
+                    Some("h" | "hh" | "hpp" | "hxx" | "inl") if sources.contains(source) => {
+                        "ClInclude"
+                    }
+                    _ if resources.contains(source) => "None",
+                    _ => "ClInclude",
+                };
+                let path = escape(msbuild_literal(&display_path(source)?));
+                let link = &links[source];
+                let linked = escape(msbuild_literal(&filter_path(link)?));
+                writeln!(
+                    project,
+                    "    <{kind} Include=\"{path}\"><Link>{linked}</Link></{kind}>"
+                )?;
+                if let Some(folder) = link.parent().filter(|path| !path.as_os_str().is_empty()) {
+                    let filter = escape(msbuild_literal(&filter_path(folder)?));
+                    writeln!(
+                        filters,
+                        "    <{kind} Include=\"{path}\"><Filter>{filter}</Filter></{kind}>"
+                    )?;
+                } else {
+                    writeln!(filters, "    <{kind} Include=\"{path}\" />")?;
+                }
+            }
+            writeln!(project, "  </ItemGroup>")?;
+            writeln!(filters, "  </ItemGroup>")?;
+        }
+        if cfg!(windows) {
+            writeln!(
+                project,
+                "  <Import Project=\"$(VCTargetsPath)\\Microsoft.Cpp.targets\" />"
+            )?;
+        } else {
+            for (operation, property) in OPERATIONS {
+                writeln!(
+                    project,
+                    "  <Target Name=\"{operation}\"><Exec Command=\"$(NMake{property}CommandLine)\" /></Target>"
+                )?;
+            }
+        }
+        writeln!(project, "</Project>")?;
+        writeln!(filters, "</Project>")?;
+        files.insert(project_file.with_extension("vcxproj.filters"), filters);
+        files.insert(project_file, project);
+    }
+    for (namespace, projects) in folders {
+        if namespace.is_empty() {
+            solution.push_str(&projects);
+        } else {
+            writeln!(solution, "  <Folder Name=\"/{}/\">", escape(namespace))?;
+            solution.push_str(&projects);
+            writeln!(solution, "  </Folder>")?;
+        }
+    }
+    writeln!(solution, "</Solution>")?;
+    files.insert("Workspace.slnx".into(), solution);
+    Ok(files)
+}
+
+fn authored_link(workspace: &Workspace, name: &str, source: &Path) -> PathBuf {
+    let source = native_path(source.into());
+    if let Some(origin) = workspace.origins.get(name).and_then(|path| path.parent())
+        && let Ok(relative) = source.strip_prefix(native_path(origin.into()))
+    {
+        return relative.to_owned();
+    }
+    let relative: PathBuf = source
+        .components()
+        .filter_map(|part| match part {
+            std::path::Component::Normal(name) => Some(name),
+            _ => None,
+        })
+        .collect();
+    Path::new("External").join(relative)
+}
+
+fn filter_path(path: &Path) -> Result<String> {
+    Ok(path
+        .to_str()
+        .ok_or("invalid IDE filter path")?
+        .replace('/', "\\"))
+}
+
+// MSBuild expands references, wildcards and item separators before passing literals to consumers.
+fn msbuild_literal(value: &str) -> String {
+    value
+        .replace('%', "%25")
+        .replace('$', "%24")
+        .replace('@', "%40")
+        .replace(';', "%3B")
+        .replace('*', "%2A")
+        .replace('?', "%3F")
+}
+
+fn write_debugger(project: &mut String, command: &Command) -> Result<()> {
+    let directory = command
+        .get_current_dir()
+        .ok_or("missing launch directory")?;
+    writeln!(
+        project,
+        "    <LocalDebuggerCommand>{}</LocalDebuggerCommand>\n    <LocalDebuggerWorkingDirectory>{}</LocalDebuggerWorkingDirectory>",
+        escape(msbuild_literal(&display_path(Path::new(
+            command.get_program()
+        ))?)),
+        escape(msbuild_literal(&display_path(directory)?))
+    )?;
+    let mut arguments = Vec::new();
+    for argument in command.get_args() {
+        let text = argument.to_str().ok_or("IDE requires UTF-8 arguments")?;
+        arguments.push(command_argument(text));
+    }
+    if !arguments.is_empty() {
+        writeln!(
+            project,
+            "    <LocalDebuggerCommandArguments>{}</LocalDebuggerCommandArguments>",
+            escape(msbuild_literal(&arguments.join(" ")))
+        )?;
+    }
+    Ok(())
+}
+
+fn guid(value: &str) -> String {
+    let hash = digest(value.as_bytes());
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hash[..8],
+        &hash[8..12],
+        &hash[12..16],
+        &hash[16..20],
+        &hash[20..32]
+    )
+}
+
+fn display_path(path: &Path) -> Result<String> {
+    let path = crate::ninja::native_path(path.into());
+    let path = path.to_str().ok_or("IDE requires a UTF-8 path")?;
+    if path.contains(['\r', '\n', '\0']) || (cfg!(windows) && path.contains(['%', '!'])) {
+        return Err(format!("unsupported IDE path {path:?}").into());
+    }
+    Ok(path.into())
+}

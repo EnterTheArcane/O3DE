@@ -1,0 +1,415 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local windows = build.target_platform == "Windows"
+local linux = build.target_platform == "Linux"
+local desktop = (windows || linux) && build.architecture == Architecture.X64
+local sdk = if (windows) "qt-6.12.0-rev3-windows" else "qt-6.12.0-rev4-linux"
+local suffix = if (windows && build.configuration == Configuration.DEBUG) "d" else ""
+local lib_prefix = if (windows) "" else "lib"
+local link_suffix = if (windows) "\(suffix).lib" else ".so"
+local runtime_suffix = if (windows) "\(suffix).dll" else ".so.6"
+local runtime_dir = if (windows) "bin" else "lib"
+local plugin_suffix = if (windows) "\(suffix).dll" else ".so"
+local license_info = new Attribution {
+    name = "Qt"
+    version = "6.12.0"
+    license = "LGPL-3.0-only"
+    source_url = "https://www.qt.io/"
+    license_files {
+        "qt/LGPL-3.0-only.txt"
+    }
+}
+
+core = new ImportedLibrary {
+    name = "Core"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt Core"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6Core\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtCore"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_CORE_LIB"
+            when (windows) {
+                "WIN32"
+                "WIN64"
+                "_WIN64"
+                "UNICODE"
+                "_UNICODE"
+                "_ENABLE_EXTENDED_ALIGNED_STORAGE"
+            }
+            when (build.configuration != Configuration.DEBUG) {
+                "QT_NO_DEBUG"
+            }
+        }
+    }
+    qt_tools_directory = if (windows) "qt/bin" else "qt/libexec"
+    system_libraries {
+        interface {
+            when (windows) {
+                "mpr"
+                "userenv"
+            }
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6Core\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6Core\(runtime_suffix)"
+        }
+        for (locale in List(
+            "ar",
+            "bg",
+            "ca",
+            "cs",
+            "da",
+            "de",
+            "en",
+            "es",
+            "fa",
+            "fi",
+            "fr",
+            "gd",
+            "gl",
+            "he",
+            "help_ar",
+            "help_bg",
+            "help_ca",
+            "help_cs",
+            "help_da",
+            "help_de",
+            "help_en",
+            "help_es",
+            "help_fr",
+            "help_gl",
+            "help_hr",
+            "help_hu",
+            "help_it",
+            "help_ja",
+            "help_ka",
+            "help_kk",
+            "help_ko",
+            "help_nl",
+            "help_nn",
+            "help_pl",
+            "help_pt_BR",
+            "help_ru",
+            "help_sk",
+            "help_sl",
+            "help_sv",
+            "help_tr",
+            "help_uk",
+            "help_zh_CN",
+            "help_zh_TW",
+            "hr",
+            "hu",
+            "it",
+            "ja",
+            "ka",
+            "kk",
+            "ko",
+            "lg",
+            "lt",
+            "lv",
+            "nl",
+            "nn",
+            "pl",
+            "pt_BR",
+            "pt_PT",
+            "ru",
+            "sk",
+            "sl",
+            "sv",
+            "tr",
+            "uk",
+            "zh_CN",
+            "zh_TW"
+        )) {
+            new {
+                input = "qt/translations/qt_\(locale).qm"
+                destination = "translations/qt_\(locale).qm"
+            }
+        }
+    }
+}
+
+gui = new ImportedLibrary {
+    name = "Gui"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt Gui"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6Gui\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtGui"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_GUI_LIB"
+        }
+    }
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+        }
+    }
+    system_libraries {
+        interface {
+            when (windows) {
+                "d3d11"
+                "dxgi"
+                "dxguid"
+                "d3d12"
+            }
+            when (linux) {
+                "GL"
+            }
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6Gui\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6Gui\(runtime_suffix)"
+        }
+        for (dir, names in Map(
+            "iconengines", List("qsvgicon"),
+            "platforms", if (windows) List("qminimal", "qwindows") else List("qminimal", "qxcb", "qwayland"),
+            "imageformats", List(
+                "qgif",
+                "qicns",
+                "qico",
+                "qjpeg",
+                "qsvg",
+                "qtga",
+                "qtiff",
+                "qwbmp",
+                "qwebp"
+            )
+        )) {
+            for (plugin in names) {
+                new {
+                    input = "qt/plugins/\(dir)/\(lib_prefix)\(plugin)\(plugin_suffix)"
+                    destination = "\(dir)/\(lib_prefix)\(plugin)\(plugin_suffix)"
+                    elf_runpath = if (linux) "$ORIGIN/.." else null
+                }
+            }
+        }
+        when (linux) {
+            for (lib in List("DBus", "XcbQpa", "WaylandClient", "WlShellIntegration")) {
+                new {
+                    input = "qt/lib/libQt6\(lib).so.6"
+                    destination = "libQt6\(lib).so.6"
+                }
+            }
+            for (plugin in List(
+                "xcbglintegrations/libqxcb-glx-integration",
+                "wayland-shell-integration/libfullscreen-shell-v1",
+                "wayland-shell-integration/libivi-shell",
+                "wayland-shell-integration/libqt-shell",
+                "wayland-shell-integration/libwl-shell-plugin",
+                "wayland-shell-integration/libxdg-shell",
+                "wayland-decoration-client/libadwaita",
+                "wayland-decoration-client/libbradient",
+                "wayland-graphics-integration-client/libdrm-egl-server",
+                "wayland-graphics-integration-client/libqt-plugin-wayland-egl",
+                "wayland-graphics-integration-client/libshm-emulation-server"
+            )) {
+                new {
+                    input = "qt/plugins/\(plugin).so"
+                    destination = "\(plugin).so"
+                    elf_runpath = "$ORIGIN/.."
+                }
+            }
+        }
+    }
+}
+
+widgets = new ImportedLibrary {
+    name = "Widgets"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt Widgets"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6Widgets\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtWidgets"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_WIDGETS_LIB"
+        }
+    }
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6Widgets\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6Widgets\(runtime_suffix)"
+        }
+        when (windows) {
+            new {
+                input = "qt/plugins/styles/qmodernwindowsstyle\(suffix).dll"
+                destination = "styles/qmodernwindowsstyle\(suffix).dll"
+            }
+        }
+    }
+}
+
+svg = new ImportedLibrary {
+    name = "Svg"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt Svg"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6Svg\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtSvg"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_SVG_LIB"
+        }
+    }
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6Svg\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6Svg\(runtime_suffix)"
+        }
+    }
+}
+
+svg_widgets = new ImportedLibrary {
+    name = "SvgWidgets"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt SvgWidgets"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6SvgWidgets\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtSvgWidgets"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_SVGWIDGETS_LIB"
+        }
+    }
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+            "3rdParty/Qt/Gui"
+            "3rdParty/Qt/Widgets"
+            "3rdParty/Qt/Svg"
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6SvgWidgets\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6SvgWidgets\(runtime_suffix)"
+        }
+    }
+}
+
+xml = new ImportedLibrary {
+    name = "Xml"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt Xml"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6Xml\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtXml"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_XML_LIB"
+        }
+    }
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6Xml\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6Xml\(runtime_suffix)"
+        }
+    }
+}
+
+test = new ImportedLibrary {
+    name = "Test"
+    namespace = "3rdParty/Qt"
+    available = desktop
+    installed_package = sdk
+    attribution = (license_info) {
+        name = "Qt Test"
+    }
+    library_file = "qt/lib/\(lib_prefix)Qt6Test\(link_suffix)"
+    system_include_directories {
+        interface {
+            "qt/include/QtTest"
+            "qt/include"
+        }
+    }
+    compile_definitions {
+        interface {
+            "QT_TESTLIB_LIB"
+        }
+    }
+    dependencies {
+        public {
+            "3rdParty/Qt/Core"
+        }
+    }
+    runtime_data {
+        new {
+            input = "qt/\(runtime_dir)/\(lib_prefix)Qt6Test\(runtime_suffix)"
+            destination = "\(lib_prefix)Qt6Test\(runtime_suffix)"
+        }
+    }
+}

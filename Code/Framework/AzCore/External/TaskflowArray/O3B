@@ -1,0 +1,21 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "TaskflowArray"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    sources {
+        "Array.h"
+    }
+
+    attribution {
+        name = "Taskflow work-stealing queue array"
+        license = "MIT"
+        license_files {
+            "LICENSE"
+        }
+        source_url = "https://github.com/taskflow/taskflow/blob/master/taskflow/core/wsq.hpp"
+    }
+}

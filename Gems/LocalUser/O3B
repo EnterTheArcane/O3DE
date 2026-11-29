@@ -1,0 +1,83 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+runtime = new Gem {
+    name = "LocalUser"
+    namespace = "Gem"
+    available = desktop
+
+    roles {
+        GemRole.CLIENT
+    }
+
+    sources {
+        "Code/Source/LocalUserModule.cpp"
+    }
+
+    implementation {
+        sources {
+            "Code/Include/LocalUser/LocalPlayerSlot.h"
+            "Code/Include/LocalUser/LocalUserProfile.h"
+            "Code/Include/LocalUser/LocalUserNotificationBus.h"
+            "Code/Include/LocalUser/LocalUserRequestBus.h"
+            "Code/Source/LocalUserSystemComponent.cpp"
+            "Code/Source/LocalUserSystemComponent.h"
+            "Code/Source/Platform/Common/Unimplemented/LocalUser_SystemComponent_Unimplemented.cpp"
+        }
+
+        include_directories {
+            public {
+                "Code/Include"
+            }
+        }
+
+        dependencies {
+            public {
+                "AZ/AzCore"
+                "AZ/AzFramework"
+            }
+        }
+    }
+}
+
+tests = new Library {
+    name = "LocalUser.Tests"
+    namespace = "Gem"
+    available = desktop && !build.monolithic
+
+    sources {
+        "Code/Tests/LocalUserTest.cpp"
+    }
+
+    include_directories {
+        private {
+            "Code/Tests"
+            "Code/Source"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+        }
+    }
+
+    gem_implementations {
+        "Gem/LocalUser"
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+
+            arguments {
+                "AzRunUnitTests"
+                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+                "--gtest_output=xml:LocalUser.Tests.main.xml"
+            }
+        }
+    }
+}

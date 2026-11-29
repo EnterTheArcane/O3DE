@@ -1,0 +1,62 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+local game_sources: Listing<String> = new {
+    "AzGameFramework/AzGameFrameworkModule.h"
+    "AzGameFramework/AzGameFrameworkModule.cpp"
+    "AzGameFramework/API/GameApplicationAPI.h"
+    "AzGameFramework/Application/GameApplication.cpp"
+    "AzGameFramework/Application/GameApplication.h"
+}
+
+game_framework = new Library {
+    name = "AzGameFramework"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+    available = desktop
+    sources = game_sources
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "AZ/AzFramework.NativeUI"
+        }
+    }
+}
+
+headless = new Library {
+    name = "AzGameFramework.Headless"
+    namespace = "AZ"
+    linkage = Linkage.STATIC
+    available = desktop
+    sources = game_sources
+
+    include_directories {
+        public {
+            "."
+        }
+    }
+
+    compile_definitions {
+        public {
+            O3DE_HEADLESS_SERVER = 1
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}

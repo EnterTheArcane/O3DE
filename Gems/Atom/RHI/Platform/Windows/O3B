@@ -1,0 +1,18 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+rhi_public = new TargetExtension {
+    name = "Atom_RHI.Public"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Source/Platform/Windows/Atom_RHI_Traits_Platform.h"
+        "../../Code/Source/Platform/Windows/Atom_RHI_Traits_Windows.h"
+    }
+
+    include_directories {
+        private {
+            "../../Code/Source/Platform/Windows"
+        }
+    }
+}

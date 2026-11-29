@@ -1,0 +1,54 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local desktop = (List("Windows", "Linux").contains(build.target_platform) && build.architecture == Architecture.X64) ||
+    (build.target_platform == "Mac" && build.architecture == Architecture.A64)
+
+headers = new Library {
+    name = "Presence.Headers"
+    namespace = "Gem"
+    linkage = Linkage.INTERFACE
+    available = desktop
+
+    sources {
+        "Code/Include/Presence/PresenceRequestBus.h"
+        "Code/Include/Presence/PresenceNotificationBus.h"
+    }
+
+    include_directories {
+        interface {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+        }
+    }
+}
+
+runtime = new Gem {
+    name = "Presence"
+    namespace = "Gem"
+    available = desktop
+
+    roles {
+        GemRole.CLIENT
+    }
+
+    sources {
+        ...headers.sources
+        "Code/Source/PresenceSystemComponent.cpp"
+        "Code/Source/PresenceSystemComponent.h"
+        "Code/Source/Platform/Common/Unimplemented/PresenceSystemComponent_Unimplemented.cpp"
+        "Code/Source/PresenceModule.cpp"
+    }
+
+    dependencies {
+        private {
+            "Gem/Presence.Headers"
+        }
+    }
+}

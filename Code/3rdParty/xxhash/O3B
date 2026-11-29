@@ -1,0 +1,37 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "xxhash"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "xxHash"
+        version = "0.8.4"
+        license = "BSD-2-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.4.tar.gz"
+            sha256 = "5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32"
+        }
+    }
+
+    sources {
+        "xxhash.c"
+    }
+
+    system_headers {
+        "xxhash.h"
+    }
+
+    unity {
+        enabled = false
+    }
+
+    warnings_disabled = true
+}
