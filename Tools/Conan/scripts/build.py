@@ -17,7 +17,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-DESKTOP_PROFILES = ("windows-x64", "windows-a64", "linux-x64", "linux-a64", "macos-a64")
+MACOS_PROFILES = ("macos-a64", "macos-x64")
+DESKTOP_PROFILES = (
+    "windows-x64",
+    "windows-a64",
+    "linux-x64",
+    "linux-a64",
+    *MACOS_PROFILES,
+)
 ANDROID_PROFILES = ("android-a64", "android-x64")
 IOS_PROFILES = ("ios-a64", "ios-simulator-a64")
 WASM_PROFILES = ("emscripten-w32", "emscripten-w64")
@@ -189,7 +196,7 @@ def main():
     android = args.profile in ANDROID_PROFILES
     if args.command == "android-ndk" and not android:
         parser.error("android-ndk requires an Android profile")
-    apple = args.profile in IOS_PROFILES or args.profile == "macos-a64"
+    apple = args.profile in (*IOS_PROFILES, *MACOS_PROFILES)
     wasm = args.profile in WASM_PROFILES
     if args.command == "build" and apple and sys.platform != "darwin":
         parser.error("The Apple profiles require Xcode on macOS")
@@ -223,7 +230,7 @@ def main():
     if (
         (android or wasm)
         and args.command == "build"
-        and build_profile.name == "macos-a64"
+        and build_profile.name in MACOS_PROFILES
         and sys.platform == "darwin"
     ):
         compiler_version = (

@@ -343,11 +343,14 @@ class Recipe(ConanFile):
         env.define("ac_cv_func_strtod", "yes")
         env.define("LIBZSTD_CFLAGS", f"-I{shlex.quote(str(zstd / 'include'))}")
         env.define("LIBZSTD_LIBS", shlex.quote(str(zstd / "lib/libzstd.a")))
+        installer_arch = {"armv8": "arm64", "x86_64": "intel-64"}[
+            str(self.settings.arch)
+        ]
         command = shlex.join(
             (
                 str(python),
                 "build-installer.py",
-                "--universal-archs=arm64",
+                f"--universal-archs={installer_arch}",
                 f"--build-dir={staging}",
                 f"--third-party={build / 'downloads'}",
                 f"--dep-target={self.settings.os.version}",

@@ -22,6 +22,7 @@ CONFIGURE_TARGETS = {
     ("Linux", "x86_64"): "linux-x86_64",
     ("Linux", "armv8"): "linux-aarch64",
     ("Macos", "armv8"): "darwin64-arm64-cc",
+    ("Macos", "x86_64"): "darwin64-x86_64-cc",
     ("Android", "armv8"): "android-arm64",
     ("Android", "x86_64"): "android-x86_64",
     ("iOS", "armv8", "iphoneos"): "ios64-xcrun",

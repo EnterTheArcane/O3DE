@@ -39,6 +39,10 @@ on:
         description: macOS (A64)
         type: boolean
         default: true
+      build-macos-x64:
+        description: macOS (X64)
+        type: boolean
+        default: true
       build-windows-a64:
         description: Windows (A64)
         type: boolean
@@ -126,6 +130,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.15'
+      - name: Enable Rosetta for x64 build tools
+        if: matrix.profile == 'macos-x64'
+        shell: bash
+        run: |
+          if ! /usr/bin/arch -x86_64 /usr/bin/true; then
+            sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+          fi
       - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654
         if: startsWith(matrix.profile, 'android-')
         with:

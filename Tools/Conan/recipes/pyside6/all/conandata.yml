@@ -19,9 +19,10 @@ libclang:
         url: "https://download.qt.io/development_releases/prebuilt/libclang/libclang-release_20.1.3-based-linux-Debian-11.6-gcc10.2-arm64.7z"
         sha256: "a1a4f1384750a0e14c5b863126a68ccf478a70b0f570ccb599161c670bcb05a3"
     Macos:
-      armv8:
+      armv8: &macos_libclang
         url: "https://download.qt.io/development_releases/prebuilt/libclang/libclang-release_20.1.3-based-macos-universal.7z"
         sha256: "0299ccee919991e3deecbb25ddde1b6bf4b4cc248fa695f126263ac4acfd4cc5"
+      x86_64: *macos_libclang
 
 patches:
   "6.12.0":

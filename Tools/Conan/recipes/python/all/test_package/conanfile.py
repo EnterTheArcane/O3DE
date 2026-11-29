@@ -44,6 +44,13 @@ class TestPython(ConanFile):
         original = Path(python.package_folder)
         windows = self.settings.os == "Windows"
         apple = self.settings.os == "Macos"
+        if apple and self.settings.arch == "x86_64":
+            framework = original / "Python.framework"
+            for binary in (framework / "Python", framework / "bin/python3"):
+                self.run(
+                    f"xcrun lipo -verify_arch x86_64 {shlex.quote(str(binary))}",
+                    env=None,
+                )
         if self.settings.os == "iOS":
             framework = original / "Python.framework"
             assert (framework / "Headers/Python.h").is_file()

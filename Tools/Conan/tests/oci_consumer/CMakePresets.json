@@ -68,6 +68,13 @@
       }
     },
     {
+      "name": "macos-x64",
+      "inherits": "macos-a64",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64"
+      }
+    },
+    {
       "name": "android",
       "hidden": true,
       "inherits": "oci-consumer",
@@ -152,6 +159,11 @@
     {
       "name": "macos-a64",
       "configurePreset": "macos-a64",
+      "configuration": "Release"
+    },
+    {
+      "name": "macos-x64",
+      "configurePreset": "macos-x64",
       "configuration": "Release"
     },
     {

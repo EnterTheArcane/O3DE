@@ -59,14 +59,18 @@ class Recipe(ConanFile):
         self.requires("qt/6.12.1")
         self.requires("python/3.15.2")
 
+    def _uses_host_tools(self):
+        # Rosetta lets setup.py run the target Python, Qt tools, and Shiboken on macOS.
+        return self.settings.os != "Macos" and cross_building(self)
+
     def build_requirements(self):
-        if cross_building(self):
+        if self._uses_host_tools():
             self.tool_requires(f"{self.name}/{self.version}")
             self.tool_requires("qt/6.12.1")
             self.tool_requires("python/3.15.2")
 
     def generate(self):
-        if cross_building(self):
+        if self._uses_host_tools():
             tc = CMakeToolchain(self)
             # setup.py owns the staging prefix for its separate CMake projects.
             tc.blocks.remove("output_dirs")
@@ -108,7 +112,7 @@ class Recipe(ConanFile):
         source = Path(self.source_folder)
         windows = self.settings.os == "Windows"
         command_line = list2cmdline if windows else shlex.join
-        cross = cross_building(self)
+        cross = self._uses_host_tools()
         python_sdk = self.dependencies.host["python"]
         build_python = self.dependencies.build["python"] if cross else python_sdk
         python = (
@@ -199,6 +203,8 @@ class Recipe(ConanFile):
             f"--module-subset={MODULES}",
             "--parallel=8",
         ]
+        if self.settings.os == "Macos" and self.settings.arch == "x86_64":
+            args.append("--macos-arch=x86_64")
         if cross:
             python_target = (
                 Path(python_sdk.package_folder) / python_sdk.cpp_info.bindirs[0]

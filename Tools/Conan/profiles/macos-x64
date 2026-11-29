@@ -1,0 +1,7 @@
+include(macos-a64)
+
+[settings]
+arch=x86_64
+
+[conf]
+tools.build.cross_building:can_run=True
