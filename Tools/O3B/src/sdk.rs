@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::Result;
-use crate::install::copy_into;
+use crate::install::{copy_into, imported_shared_filename, runtime_files};
 use crate::model::{Kind, Target, Workspace, definition_arguments};
 use crate::ninja::{BuildDirectory, BuildPlan, Configuration, Operation, reparse_point};
 use crate::toolchain::Architecture;
@@ -17,35 +17,28 @@ pub(crate) fn stage(
     build: &BuildDirectory,
     config: Configuration,
     architecture: Architecture,
+    monolithic: bool,
     target: &str,
     stage: &Path,
 ) -> Result<()> {
-    if workspace.targets[target].kind != Kind::Shared {
-        return Err(format!("{target}: a developer SDK requires a shared library").into());
-    }
     let mut names = BTreeSet::new();
     let mut pending = vec![target];
     while let Some(name) = pending.pop() {
         if names.insert(name) {
             let decl = &workspace.targets[name];
-            if name != target
-                && (!matches!(decl.kind, Kind::Interface | Kind::Static)
-                    || decl.runtime_targets().next().is_some()
-                    || !decl.runtime_files.is_empty()
-                    || !decl.runtime_data.is_empty())
-            {
-                return Err(format!("{name}: SDK public dependencies currently require interface or static libraries without runtime dependencies").into());
+            if !matches!(
+                decl.kind,
+                Kind::Interface | Kind::Static | Kind::Shared | Kind::Imported
+            ) {
+                return Err(format!("{name}: SDK dependencies require libraries").into());
             }
-            if decl.kind == Kind::Static && !decl.dependencies.private.is_empty() {
-                return Err(format!(
-                    "{name}: SDK export of private static link dependencies is unsupported"
-                )
-                .into());
-            }
-            if decl.qt_tools_directory.is_some() {
-                return Err(format!("{name}: SDK export of Qt host tools is unsupported").into());
+            if decl.kind == Kind::Interface && decl.qt_tools_directory.is_some() {
+                return Err(format!("{name}: Qt SDK host tools require a link library").into());
             }
             pending.extend(decl.dependencies.exported().map(String::as_str));
+            if decl.is_static_library() {
+                pending.extend(decl.dependencies.private.iter().map(String::as_str));
+            }
         }
     }
 
@@ -56,10 +49,12 @@ pub(crate) fn stage(
         other => return Err(format!("unsupported SDK platform {other}").into()),
     };
     let mut catalog = format!(
-        "local compatible = !build.monolithic && build.target_platform == \"{platform}\" && build.architecture == \"{}\" && build.configuration == \"{}\"\n",
+        "local sdk_compatibility: Compatibility = new {{\n    platforms {{\n        \"{platform}\"\n    }}\n\n    architectures {{\n        \"{}\"\n    }}\n\n    configurations {{\n        \"{}\"\n    }}\n\n    monolithic = {monolithic}\n}}\n",
         architecture.name(),
         config.name()
     );
+    let bin = Path::new("bin").join(config.name());
+    let mut include_bases = BTreeMap::new();
     for (index, name) in names.into_iter().enumerate() {
         let decl = &workspace.targets[name];
         let class = if decl.kind == Kind::Interface {
@@ -69,14 +64,14 @@ pub(crate) fn stage(
         };
         writeln!(catalog, "\nsdk{index} = new {class} {{")?;
         let (namespace, short) = name.rsplit_once('/').unwrap_or(("", name));
-        writeln!(
-            catalog,
-            "    name = {}\n    available = compatible",
-            string(short)?
-        )?;
+        writeln!(catalog, "    name = {}", string(short)?)?;
         if !namespace.is_empty() {
             writeln!(catalog, "    namespace = {}", string(namespace)?)?;
         }
+        if decl.kind == Kind::Interface {
+            writeln!(catalog, "    linkage = \"interface\"")?;
+        }
+        writeln!(catalog, "\n    compatibility = sdk_compatibility\n")?;
         let provenance = PathBuf::from(format!("sdk/attribution/{index}.json"));
         if crate::spdx::export_manifest(workspace, name, &stage.join(&provenance))? {
             writeln!(
@@ -85,15 +80,34 @@ pub(crate) fn stage(
                 path_string(&provenance)?
             )?;
         }
-        if decl.kind == Kind::Interface {
-            writeln!(catalog, "    linkage = \"interface\"")?;
-        } else {
+        let library_dir = PathBuf::from(format!("sdk/lib/{index}"));
+        if decl.kind == Kind::Imported {
+            if let Some(library) = &decl.library_file {
+                let staged = if let Some(filename) = imported_shared_filename(library) {
+                    bin.join(filename)
+                } else {
+                    stage_library(library, stage, &library_dir)?
+                };
+                writeln!(catalog, "    library_file = {}", path_string(&staged)?)?;
+            } else {
+                writeln!(catalog, "    static_archives {{")?;
+                for (archive_index, library) in decl.static_archives.iter().enumerate() {
+                    let directory = library_dir.join(archive_index.to_string());
+                    let staged = stage_library(library, stage, &directory)?;
+                    writeln!(catalog, "        {}", path_string(&staged)?)?;
+                }
+                writeln!(catalog, "    }}")?;
+            }
+        } else if decl.kind != Kind::Interface {
             let artifact = plan
                 .actions
                 .iter()
                 .find(|action| {
                     action.owner == name
-                        && matches!(action.operation, Operation::Link | Operation::Archive)
+                        && matches!(
+                            action.operation,
+                            Operation::Link | Operation::Archive | Operation::PrebuiltArchive
+                        )
                 })
                 .ok_or_else(|| format!("no SDK link artifact for {name}"))?;
             let library = if decl.kind == Kind::Shared && cfg!(windows) {
@@ -108,14 +122,24 @@ pub(crate) fn stage(
             let staged = if decl.kind == Kind::Shared && !cfg!(windows) {
                 library.clone()
             } else {
-                let relative = PathBuf::from(format!("sdk/lib/{index}"))
-                    .join(library.file_name().ok_or("missing SDK library filename")?);
-                copy_into(&build.checked(library)?, stage, &relative)?;
-                relative
+                stage_library(&build.checked(library)?, stage, &library_dir)?
             };
-            writeln!(catalog, "    library_file = {}", path_string(&staged)?)?;
+            let staged = path_string(&staged)?;
+            if decl.kind == Kind::Static {
+                writeln!(catalog, "    static_archives {{\n        {staged}\n    }}")?;
+            } else {
+                writeln!(catalog, "    library_file = {staged}")?;
+            }
         }
-        let (mut includes, mut system) = stage_headers(decl, stage, index)?;
+        if let Some(tools) = &decl.qt_tools_directory {
+            let staged = stage_qt_tools(tools, stage, index)?;
+            writeln!(
+                catalog,
+                "    qt_tools_directory = {}",
+                path_string(&staged)?
+            )?;
+        }
+        let (mut includes, mut system) = stage_headers(decl, stage, index, &mut include_bases)?;
 
         // A consumer sees generated include roots only for producers in its exported dependency graph.
         let explicit_headers: BTreeSet<_> = decl
@@ -168,11 +192,22 @@ pub(crate) fn stage(
             "system_include_directories",
             system.iter().map(|p| path_string(p)),
         )?;
-        list(
-            &mut catalog,
-            "dependencies",
+        let mut dependencies = String::new();
+        list_scope(
+            &mut dependencies,
+            "interface",
             decl.dependencies.exported().map(|v| string(v)),
         )?;
+        if decl.is_static_library() {
+            list_scope(
+                &mut dependencies,
+                "private",
+                decl.dependencies.private.iter().map(|v| string(v)),
+            )?;
+        }
+        if !dependencies.is_empty() {
+            writeln!(catalog, "    dependencies {{\n{dependencies}    }}")?;
+        }
         list(
             &mut catalog,
             "compile_options",
@@ -183,7 +218,7 @@ pub(crate) fn stage(
             "link_options",
             decl.link_options.exported().map(|v| string(v)),
         )?;
-        let libraries: Vec<_> = if decl.kind == Kind::Static {
+        let libraries: Vec<_> = if decl.is_static_library() {
             decl.system_libraries.all().collect()
         } else {
             decl.system_libraries.exported().collect()
@@ -209,15 +244,16 @@ pub(crate) fn stage(
             }
             writeln!(catalog, "        }}\n    }}")?;
         }
-        if name == target {
-            let bin = Path::new("bin").join(config.name());
+        let closure = workspace.deployment_closure(name, true);
+        let runtime = runtime_files(workspace, plan, name, &closure, &bin)?;
+        if !runtime.is_empty() {
             writeln!(catalog, "    runtime_data {{")?;
-            for relative in files(&stage.join(&bin))? {
+            for path in runtime.into_keys() {
                 writeln!(
                     catalog,
                     "        new {{\n            input = {}\n            destination = {}\n        }}",
-                    path_string(&bin.join(&relative))?,
-                    path_string(&relative)?
+                    path_string(&path)?,
+                    path_string(path.strip_prefix(&bin)?)?
                 )?;
             }
             writeln!(catalog, "    }}")?;
@@ -228,10 +264,50 @@ pub(crate) fn stage(
     Ok(())
 }
 
+fn stage_library(library: &Path, stage: &Path, directory: &Path) -> Result<PathBuf> {
+    let relative = directory.join(library.file_name().ok_or("missing SDK library filename")?);
+    copy_into(library, stage, &relative)?;
+    Ok(relative)
+}
+
+fn stage_qt_tools(directory: &Path, stage: &Path, index: usize) -> Result<PathBuf> {
+    let (tool_directory, runtime) = match std::env::consts::OS {
+        "windows" => ("bin", "bin/Qt6Core.dll"),
+        "linux" => ("libexec", "lib/libQt6Core.so.6"),
+        other => return Err(format!("Qt SDK host tools are unavailable on {other}").into()),
+    };
+    let toolkit = fs::canonicalize(directory.parent().ok_or("missing Qt toolkit directory")?)?;
+    let prefix = PathBuf::from(format!("sdk/qt/{index}"));
+    let mut files = Vec::new();
+    for name in ["moc", "uic", "rcc"] {
+        let filename = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+        files.push((
+            directory.join(&filename),
+            Path::new(tool_directory).join(filename),
+        ));
+    }
+    let runtime_input = if cfg!(windows) {
+        directory.join("Qt6Core.dll")
+    } else {
+        toolkit.join(runtime)
+    };
+    files.push((runtime_input, PathBuf::from(runtime)));
+    for (input, relative) in files {
+        let source = fs::canonicalize(&input)
+            .map_err(|error| format!("inspect Qt SDK input {}: {error}", input.display()))?;
+        if !source.starts_with(&toolkit) {
+            return Err(format!("Qt SDK input escapes its toolkit: {}", input.display()).into());
+        }
+        copy_into(&source, stage, &prefix.join(relative))?;
+    }
+    Ok(prefix.join(tool_directory))
+}
+
 fn stage_headers(
     decl: &Target,
     stage: &Path,
     index: usize,
+    include_bases: &mut BTreeMap<PathBuf, PathBuf>,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let roots: BTreeSet<_> = decl
         .include_directories
@@ -247,11 +323,14 @@ fn stage_headers(
         .ancestors()
         .find(|base| roots.iter().all(|root| root.starts_with(base)))
         .ok_or("SDK include roots do not share a filesystem")?;
-    let prefix = PathBuf::from(format!("sdk/include/{index}"));
+    let existing = include_bases.get(base);
+    let prefix = existing
+        .cloned()
+        .unwrap_or_else(|| PathBuf::from(format!("sdk/include/{index}")));
     let installed =
         |root: &PathBuf| -> Result<PathBuf> { Ok(prefix.join(root.strip_prefix(base)?)) };
     for root in &roots {
-        if stage.starts_with(fs::canonicalize(root)?) {
+        if existing.is_none() && stage.starts_with(fs::canonicalize(root)?) {
             return Err(format!(
                 "SDK destination is inside public include directory {}",
                 root.display()
@@ -260,18 +339,23 @@ fn stage_headers(
         }
         let relative = prefix.join(root.strip_prefix(base)?);
         fs::create_dir_all(stage.join(&relative))?;
-        if root
-            .ancestors()
-            .skip(1)
-            .any(|parent| roots.contains(parent))
+        if existing.is_some()
+            || root
+                .ancestors()
+                .skip(1)
+                .any(|parent| roots.contains(parent))
         {
             continue;
         }
         for file in files(root)? {
-            if header(&file) {
-                copy_into(&root.join(&file), stage, &relative.join(file))?;
+            let source = root.join(&file);
+            if header(&source) {
+                copy_into(&source, stage, &relative.join(file))?;
             }
         }
+    }
+    if existing.is_none() && roots.contains(base) {
+        include_bases.insert(base.to_owned(), prefix.clone());
     }
     Ok((
         decl.include_directories
@@ -286,10 +370,22 @@ fn stage_headers(
 }
 
 fn header(path: &Path) -> bool {
-    matches!(
+    if matches!(
         path.extension().and_then(|ext| ext.to_str()),
-        Some("h" | "hpp" | "hxx" | "inl" | "jinja")
-    )
+        Some("h" | "hh" | "hpp" | "hxx" | "inc" | "inl" | "jinja")
+    ) {
+        return true;
+    }
+    path.extension().is_none()
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with('Q'))
+        && path
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("Qt"))
 }
 
 fn files(root: &Path) -> Result<Vec<PathBuf>> {
@@ -322,13 +418,26 @@ fn list(
     field: &str,
     values: impl Iterator<Item = Result<String>>,
 ) -> Result<()> {
+    let mut body = String::new();
+    list_scope(&mut body, "interface", values)?;
+    if !body.is_empty() {
+        writeln!(catalog, "    {field} {{\n{body}    }}")?;
+    }
+    Ok(())
+}
+
+fn list_scope(
+    catalog: &mut String,
+    scope: &str,
+    values: impl Iterator<Item = Result<String>>,
+) -> Result<()> {
     let values: Vec<_> = values.collect::<Result<_>>()?;
     if !values.is_empty() {
-        writeln!(catalog, "    {field} {{\n        interface {{")?;
+        writeln!(catalog, "        {scope} {{")?;
         for value in values {
             writeln!(catalog, "            {value}")?;
         }
-        writeln!(catalog, "        }}\n    }}")?;
+        writeln!(catalog, "        }}")?;
     }
     Ok(())
 }
@@ -347,4 +456,35 @@ fn string(value: &str) -> Result<String> {
         return Err("SDK catalog values must not contain control characters".into());
     }
     Ok(serde_json::to_string(value)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exports_extensionless_qt_headers_with_one_shared_include_tree() -> Result<()> {
+        let workspace = tempfile::tempdir()?;
+        let stage = tempfile::tempdir()?;
+        let includes = workspace.path().join("include");
+        let core = includes.join("QtCore");
+        let widgets = includes.join("QtWidgets");
+        fs::create_dir_all(&core)?;
+        fs::create_dir_all(&widgets)?;
+        fs::write(core.join("QString"), b"#include \"qstring.h\"")?;
+        fs::write(core.join("O3B"), b"build definition")?;
+
+        let mut bases = BTreeMap::new();
+        let mut target = Target::default();
+        target.system_include_directories.interface = vec![includes.clone(), core];
+        let (_, first) = stage_headers(&target, stage.path(), 0, &mut bases)?;
+        target.system_include_directories.interface = vec![widgets, includes];
+        let (_, second) = stage_headers(&target, stage.path(), 1, &mut bases)?;
+
+        assert_eq!(first[0], second[1]);
+        assert!(stage.path().join(&first[1]).join("QString").is_file());
+        assert!(!stage.path().join(&first[1]).join("O3B").exists());
+        assert!(stage.path().join(&second[0]).is_dir());
+        Ok(())
+    }
 }

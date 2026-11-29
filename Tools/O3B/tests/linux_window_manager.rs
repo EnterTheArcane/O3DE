@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use o3b::Result;
-use o3b::frontend::{BuildContext, LinuxWindowManager, evaluate};
-use o3b::toolchain::Architecture;
+use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo, evaluate};
+use o3b::toolchain::{Architecture, Compiler, ToolchainInfo};
 
 #[test]
 fn linux_native_ui_selects_backends_independently() -> Result<()> {
@@ -17,15 +17,20 @@ fn linux_native_ui_selects_backends_independently() -> Result<()> {
         (LinuxWindowManager::Both, true, true),
     ] {
         let build = BuildContext {
-            host_platform: "Linux",
-            target_platform: "Linux",
-            architecture: Architecture::X64,
+            host: PlatformInfo::new("Linux", Architecture::X64),
+            target: PlatformInfo {
+                linux_window_manager: backend,
+                ..PlatformInfo::new("Linux", Architecture::X64)
+            },
+            toolchain: ToolchainInfo {
+                compiler: Compiler::Clang,
+                compiler_version: None,
+            },
             configuration: "Profile",
             monolithic: false,
-            direct3d12_available: false,
-            linux_window_manager: backend,
+            engine_build_version: 0,
         };
-        let targets = evaluate(&definition, &source, &build)?;
+        let targets = evaluate(&definition, &source, &build)?.targets;
         let ui = &targets["AZ/AzFramework.NativeUI"].target;
         for (source, library, flag, enabled) in [
             (

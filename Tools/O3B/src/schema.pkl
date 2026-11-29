@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-typealias ArchitectureValue = "x64" | "a64" | "w32" | "w64"
+typealias ArchitectureValue = "a64" | "w32" | "w64" | "x64"
 
 local const Architecture = new {
-    X64 = "x64"
     A64 = "a64"
     W32 = "w32"
     W64 = "w64"
+    X64 = "x64"
 }
 
 typealias ConfigurationValue = "Debug" | "Profile" | "Release"
@@ -15,6 +15,77 @@ local const Configuration = new {
     DEBUG = "Debug"
     PROFILE = "Profile"
     RELEASE = "Release"
+}
+
+typealias PlatformValue = String(matches(Regex("[A-Za-z0-9_-]+")))
+
+local const Platform = new {
+    WINDOWS = "Windows"
+    LINUX = "Linux"
+    MAC = "Mac"
+    EMSCRIPTEN = "Emscripten"
+    ANDROID = "Android"
+    IOS = "iOS"
+}
+
+typealias CompilerValue = "msvc" | "clang" | "gcc" | "unknown"
+
+local const Compiler = new {
+    MSVC = "msvc"
+    CLANG = "clang"
+    GCC = "gcc"
+    UNKNOWN = "unknown"
+}
+
+class PlatformTraits {
+    hidden native_desktop: Boolean = false
+    hidden native_mobile: Boolean = false
+    hidden native_console: Boolean = false
+    hidden native_unix: Boolean = false
+    hidden native_posix: Boolean = false
+    hidden native_apple: Boolean = false
+    hidden native_direct3d12: Boolean = false
+    hidden native_xcb: Boolean = false
+    hidden native_wayland: Boolean = false
+
+    fixed desktop: Boolean = this.native_desktop
+    fixed mobile: Boolean = this.native_mobile
+    fixed console: Boolean = this.native_console
+    fixed unix: Boolean = this.native_unix
+    fixed posix: Boolean = this.native_posix
+    fixed apple: Boolean = this.native_apple
+    fixed direct3d12: Boolean = this.native_direct3d12
+    fixed xcb: Boolean = this.native_xcb
+    fixed wayland: Boolean = this.native_wayland
+}
+
+class PlatformInfo {
+    platform: PlatformValue
+    architecture: ArchitectureValue
+    traits: PlatformTraits
+}
+
+class ToolchainInfo {
+    compiler: CompilerValue
+    compiler_version: String?
+}
+
+class BuildContext {
+    host: PlatformInfo
+    target: PlatformInfo
+    toolchain: ToolchainInfo
+    configuration: ConfigurationValue
+    monolithic: Boolean
+    cross_compiling: Boolean
+    engine_build_version: Int
+}
+
+class Compatibility {
+    platforms: Listing<PlatformValue> = new {}
+    architectures: Listing<ArchitectureValue> = new {}
+    configurations: Listing<ConfigurationValue> = new {}
+    monolithic: Boolean? = null
+    requires: Listing<Boolean> = new {}
 }
 
 class StringsByVisibility {
@@ -111,9 +182,14 @@ class GeneratedHeader {
     name: String
 }
 
-class AutoPacketsSettings {
+open class AutoGenSettings {
     inputs: Listing<FileSelection> = new {}
     template_directory: String = ""
+    source_root: String? = null
+}
+
+class AutoPacketsSettings extends AutoGenSettings {
+    dispatcher: Boolean = false
 }
 
 class IspcSettings {
@@ -122,6 +198,7 @@ class IspcSettings {
 }
 
 class QtSettings {
+    standalone_moc: Boolean = false
     ui_include_root: String?
     meta_objects: Listing<FileSelection> = new {}
     user_interfaces: Listing<FileSelection> = new {}
@@ -133,6 +210,7 @@ class Attribution {
     version: String? = null
     license: String
     license_files: Listing<FileSelection> = new {}
+    source_license_files: Listing<FileSelection> = new {}
     source_url: String? = null
 }
 
@@ -156,6 +234,7 @@ class TestInvocation {
 }
 
 open class TargetSettings {
+    compatibility: Compatibility = new {}
     output_name: String? = null
     attribution: Attribution?
     attribution_manifest: String?
@@ -173,6 +252,7 @@ open class TargetSettings {
     compile_c_as_cpp: Boolean = false
     system_libraries: StringsByVisibility = new {}
     link_options: StringsByVisibility = new {}
+    export_file: String? = null
     unity: UnitySettings = new {}
     precompiled_header: PrecompiledHeaderSettings = new {}
     optimization: OptimizationValue? = null
@@ -189,30 +269,34 @@ open class TargetSettings {
     runtime_dependencies: Listing<String> = new {}
     tests: Mapping<String, TestInvocation> = new {}
     warnings_disabled: Boolean = false
+    spirv_tools_revision: String?
     auto_packets: AutoPacketsSettings = new {}
+    auto_components: AutoGenSettings = new {}
+    script_canvas: AutoGenSettings = new {}
     ispc: IspcSettings = new {}
     qt: QtSettings = new {}
     wayland_protocols: Listing<String> = new {}
 }
 
-typealias LinkageValue = "automatic" | "static" | "shared" | "module" | "object" | "interface"
+typealias LinkageValue = "automatic" | "interface" | "module" | "object" | "shared" | "static"
 
 local const Linkage = new {
     AUTOMATIC = "automatic"
-    STATIC = "static"
-    SHARED = "shared"
+    INTERFACE = "interface"
     MODULE = "module"
     OBJECT = "object"
-    INTERFACE = "interface"
+    SHARED = "shared"
+    STATIC = "static"
 }
 
 class Library extends TargetSettings {
     name: String
     namespace: String? = null
+    prebuilt_file: String?
     linkage: LinkageValue = Linkage.AUTOMATIC
-    available: Boolean = true
     source: Source?
-    gem_implementations: Listing<String> = new {}
+    asset_scan_gems: Listing<String> = new {}
+    asset_scan_gems_by_role: Mapping<String, Listing<String>> = new {}
 }
 
 typealias Source = Listing<SourceStep>
@@ -226,6 +310,16 @@ class Archive extends SourceStep {
     url: String
     sha256: String
     subdirectories: Listing<String> = new {}
+    strip_top_directory: Boolean = true
+}
+
+class OciArchive extends SourceStep {
+    fixed kind = "oci_archive"
+    reference: String
+    platform: String? = null
+    layer: Int? = null
+    subdirectories: Listing<String> = new {}
+    strip_top_directory: Boolean = false
 }
 
 class Git extends SourceStep {
@@ -252,11 +346,6 @@ class Move extends SourceStep {
     to: String
 }
 
-class ConfigureOpenSsl extends SourceStep {
-    fixed kind = "configure_open_ssl"
-    configuration: String
-}
-
 local function github(repo: String, commit: String): GitHub = new GitHub {
     repository = repo
     revision = commit
@@ -274,47 +363,69 @@ local function move(origin: FileSelection, destination: String): Move = new Move
 class Application extends TargetSettings {
     name: String
     namespace: String? = null
-    available: Boolean = true
+    source: Source?
+    output_subdirectory: String?
 }
 
 class ImportedLibrary extends TargetSettings {
     name: String
     namespace: String? = null
-    available: Boolean = true
     installed_package: String?
+    source: Source?
     qt_tools_directory: String?
-    library_file: String
+    library_file: String?
+    /// An ordered set of static libraries supplied together. ELF linkers rescan the set.
+    static_archives: Listing<String> = new {}
 }
 
 class TargetExtension extends TargetSettings {
     name: String
     namespace: String? = null
-    available: Boolean? = null
 }
 
-typealias GemRoleValue = "client" | "server" | "headless_server" | "unified" | "tool" | "builder"
-
-local const GemRole = new {
-    CLIENT = "client"
-    SERVER = "server"
-    HEADLESS_SERVER = "headless_server"
-    UNIFIED = "unified"
-    TOOL = "tool"
-    BUILDER = "builder"
+abstract class GemRoleNames {
+    hidden const CLIENT = "client"
+    hidden const SERVER = "server"
+    hidden const HEADLESS_SERVER = "headless_server"
+    hidden const UNIFIED = "unified"
+    hidden const TOOL = "tool"
+    hidden const BUILDER = "builder"
+    hidden const LUA_TOOL = "lua_tool"
 }
 
-open class ModuleSettings extends TargetSettings {
-    roles: Listing<GemRoleValue> = new {}
-    implementation: TargetSettings = new {}
+class GemLoading extends GemRoleNames {
+    application: Application
+    role: String?
+    modules: Listing<String> = new {}
 }
 
-class EditorSettings extends ModuleSettings {
-    uses_runtime_implementation: Boolean = false
-}
-
-class Gem extends ModuleSettings {
+class Gem extends GemRoleNames {
     name: String
-    namespace: String? = null
-    available: Boolean = true
-    editor: EditorSettings? = null
+    hidden modules: Dynamic = new {}
+
+    fixed module_references = new Listing {
+        for (library in modules.toList()) {
+            module_reference(library, List())
+        }
+        // Map entries preserve the type of object keys in the pinned evaluator.
+        for (entry in modules.toMap().entries) {
+            module_reference(entry.first, gem_module_roles(entry.second))
+        }
+    }
+}
+
+local const function gem_module_roles(settings: Dynamic): List<String> =
+    let (members = settings.toMap())
+    if (!settings.toList().isEmpty || members.keys.any((key) -> key != "roles"))
+        throw("Gem module settings only support a roles block")
+    else if (members.isEmpty) List()
+    else let (roles = members["roles"])
+        if (!(roles is Dynamic) || !roles.toMap().isEmpty)
+            throw("Gem module roles must be a list of strings")
+        else roles.toList().map((role) -> role as String)
+
+local const function module_reference(library: Library, selected_roles: List<String>): Dynamic = new {
+    name = library.name
+    namespace = library.namespace
+    roles = selected_roles
 }

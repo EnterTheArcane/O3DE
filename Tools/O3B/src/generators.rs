@@ -15,6 +15,7 @@ use crate::toolchain::find_program;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Qt {
+    pub standalone_moc: bool,
     pub ui_include_root: Option<PathBuf>,
     pub meta_objects: Vec<PathBuf>,
     pub user_interfaces: Vec<PathBuf>,
@@ -85,11 +86,13 @@ impl Qt {
                 let mut arguments = Vec::new();
                 if operation == Operation::Moc {
                     arguments.push("--output-dep-file".into());
-                    for path in includes.iter().chain(system_includes) {
-                        arguments.push(format!("-I{}", path_text(path)?));
-                    }
-                    for definition in definitions {
-                        arguments.push(format!("-D{definition}"));
+                    if !self.standalone_moc {
+                        for path in includes.iter().chain(system_includes) {
+                            arguments.push(format!("-I{}", path_text(path)?));
+                        }
+                        for definition in definitions {
+                            arguments.push(format!("-D{definition}"));
+                        }
                     }
                 }
                 if operation == Operation::Rcc {
@@ -118,6 +121,40 @@ impl Qt {
             }
         }
         Ok(actions)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standalone_moc_keeps_its_depfile_without_target_compile_settings() -> Result<()> {
+        for standalone_moc in [false, true] {
+            let qt = Qt {
+                standalone_moc,
+                meta_objects: vec!["Widget.h".into()],
+                ..Qt::default()
+            };
+            let actions = qt.actions(
+                "Example",
+                Path::new("generated"),
+                &["source".into()],
+                &["headers".into()],
+                &["EXAMPLE".into()],
+                Some(Path::new("qt")),
+            )?;
+            let arguments = &actions[0].arguments;
+            assert!(arguments.iter().any(|arg| arg == "--output-dep-file"));
+            for flag in ["-Isource", "-Iheaders", "-DEXAMPLE"] {
+                assert_eq!(
+                    arguments.iter().any(|arg| arg == flag),
+                    !standalone_moc,
+                    "{flag}"
+                );
+            }
+        }
+        Ok(())
     }
 }
 

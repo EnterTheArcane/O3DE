@@ -40,6 +40,7 @@ impl Registration {
 struct Descriptor {
     project_name: String,
     engine_name: String,
+    build: serde_json::Value,
     gem_name: String,
     gem_alt_name: String,
     #[serde(rename = "type")]
@@ -125,13 +126,14 @@ fn version(text: &str) -> Result<Version> {
     Ok(text.parse()?)
 }
 
+pub(crate) fn manifest_path() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(|home| PathBuf::from(home).join(".o3de/o3de_manifest.json"))
+}
+
 fn manifest() -> Result<Manifest> {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
-    match home {
-        Some(home) => Ok(
-            optional_json(&PathBuf::from(home).join(".o3de/o3de_manifest.json"))?
-                .unwrap_or_default(),
-        ),
+    match manifest_path() {
+        Some(path) => Ok(optional_json(&path)?.unwrap_or_default()),
         None => Ok(Manifest::default()),
     }
 }
@@ -556,11 +558,26 @@ fn legacy_enabled(project: &Path, entries: &mut Vec<Entry>) -> Result<()> {
 pub struct Resolution {
     pub project: Option<PathBuf>,
     pub engine: Option<PathBuf>,
+    pub(crate) engine_build_version: i64,
     pub roots: BTreeSet<PathBuf>,
     pub enabled_gems: BTreeMap<String, PathBuf>,
     pub ordered_gems: Vec<PathBuf>,
     pub(crate) launcher_code_gems: BTreeMap<String, PathBuf>,
     pub(crate) excluded: BTreeSet<PathBuf>,
+}
+
+fn build_version(engine: Option<&Descriptor>) -> Result<i64> {
+    let value = match std::env::var("O3DE_INSTALL_BUILD_VERSION") {
+        Ok(value) if !value.is_empty() => value,
+        _ => match engine.map(|engine| &engine.build) {
+            Some(serde_json::Value::String(value)) => value.clone(),
+            Some(value) if !value.is_null() => value.to_string(),
+            _ => return Ok(0),
+        },
+    };
+    Ok(value
+        .parse()
+        .map_err(|_| format!("invalid engine build number {value:?}"))?)
 }
 
 pub fn resolve(root: &Path, requested: Option<&Path>) -> Result<Resolution> {
@@ -664,6 +681,7 @@ pub fn resolve(root: &Path, requested: Option<&Path>) -> Result<Resolution> {
     Ok(Resolution {
         project,
         engine,
+        engine_build_version: build_version(engine_data.as_ref())?,
         roots,
         enabled_gems,
         ordered_gems,

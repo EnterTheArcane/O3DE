@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -16,7 +16,7 @@ use crate::ninja::{digest, write_changed};
 
 const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Package {
     name: String,
@@ -75,7 +75,7 @@ fn collect<'a>(
                 || manifest.packages.is_empty()
                 || (name.starts_with("3rdParty/")
                     && !manifest.packages.contains_key(name)
-                    && !forwards_package(workspace, target))
+                    && !is_link_interface(workspace, target))
             {
                 return Err(format!(
                     "{name}: invalid exported attribution manifest {}",
@@ -87,6 +87,11 @@ fn collect<'a>(
                 insert(&mut packages, owner, package)?;
             }
         } else if let Some(attribution) = &target.attribution {
+            if !attribution.source_license_files.is_empty() {
+                return Err(
+                    format!("{name}: prepare source_license_files before writing notices").into(),
+                );
+            }
             let license_texts = attribution
                 .license_files
                 .iter()
@@ -129,7 +134,7 @@ fn collect<'a>(
                 },
             )?;
         } else if target.source.is_some()
-            || (name.starts_with("3rdParty/") && !forwards_package(workspace, target))
+            || (name.starts_with("3rdParty/") && !is_link_interface(workspace, target))
         {
             return Err(format!("{name}: missing attribution for the SPDX manifest").into());
         }
@@ -193,7 +198,14 @@ pub(crate) fn write_for<'a>(
     let mut document_describes = Vec::new();
     let mut extracted = BTreeMap::<String, String>::new();
     let mut notices = String::new();
-    for (name, attribution) in collect(workspace, names)? {
+    let packages_by_target = collect(workspace, names)?;
+    let mut documented = BTreeSet::new();
+    for (name, attribution) in &packages_by_target {
+        if (attribution.sha256.is_some() || !attribution.source_info.is_empty())
+            && !documented.insert(attribution)
+        {
+            continue;
+        }
         let id = format!("SPDXRef-Package-{}", digest(name.as_bytes()));
         let mut package = json!({
             "SPDXID": id,
@@ -277,11 +289,22 @@ pub(crate) fn write_for<'a>(
     Ok(())
 }
 
-fn forwards_package(workspace: &Workspace, target: &Target) -> bool {
-    let [provider] = target.dependencies.interface.as_slice() else {
-        return false;
+fn is_link_interface(workspace: &Workspace, target: &Target) -> bool {
+    let valid_provider = match target.dependencies.interface.as_slice() {
+        [provider] => {
+            target.system_libraries.all().next().is_none()
+                && (workspace.targets[provider].attribution.is_some()
+                    || workspace.targets[provider].attribution_manifest.is_some())
+        }
+        [] => {
+            !target.system_libraries.interface.is_empty()
+                && target.system_libraries.own().next().is_none()
+                && target.compile_definitions.all().next().is_none()
+        }
+        _ => false,
     };
-    target.kind == Kind::Interface
+    valid_provider
+        && target.kind == Kind::Interface
         && target.dependencies.private.is_empty()
         && target.dependencies.public.is_empty()
         && target.source.is_none()
@@ -293,14 +316,14 @@ fn forwards_package(workspace: &Workspace, target: &Target) -> bool {
         && target.include_directories.all().next().is_none()
         && target.system_include_directories.all().next().is_none()
         && target.compile_options.all().next().is_none()
-        && target.system_libraries.all().next().is_none()
+        && target.library_file.is_none()
+        && target.static_archives.is_empty()
+        && target.installed_package.is_none()
         && target.link_options.all().next().is_none()
         && target.runtime_files.is_empty()
         && target.runtime_data.is_empty()
         && target.runtime_dependencies.is_empty()
-        && target.auto_packets.inputs.is_empty()
+        && target.autogen().next().is_none()
         && target.qt.is_empty()
         && target.wayland_protocols.is_empty()
-        && (workspace.targets[provider].attribution.is_some()
-            || workspace.targets[provider].attribution_manifest.is_some())
 }

@@ -82,10 +82,8 @@ pub fn generate(
         .flat_map(|variant| {
             variant
                 .workspace
-                .targets
-                .keys()
-                .filter(|name| !variant.workspace.hidden.contains(*name))
-                .map(String::as_str)
+                .compatible_targets()
+                .map(|(name, _)| name.as_str())
         })
         .collect();
     for selection in std::iter::once(None).chain(targets.into_iter().map(Some)) {
@@ -157,6 +155,7 @@ pub fn generate(
         let mut sources = BTreeSet::new();
         let mut resources = BTreeSet::new();
         let mut links = BTreeMap::new();
+        let mut generated_variants = BTreeMap::new();
         for configuration in configurations {
             for &architecture in &architectures {
                 let platform = project_platform(architecture);
@@ -192,6 +191,7 @@ pub fn generate(
                 if let Some(target) = selection
                     && let Some(variant) = variants_by_combination(configuration, architecture)
                     && let Some(declaration) = variant.workspace.targets.get(target)
+                    && declaration.incompatibility.is_none()
                 {
                     let Variant {
                         workspace,
@@ -199,7 +199,7 @@ pub fn generate(
                         directory,
                         ..
                     } = variant;
-                    let usage = workspace.compile_usage(target)?;
+                    let usage = workspace.compile_usage_for(target, configuration)?;
                     let include_dirs = plan.include_directories[target]
                         .iter()
                         .map(|path| {
@@ -238,7 +238,7 @@ pub fn generate(
                             let mut launch =
                                 crate::testing::launch_command(plan, directory, target, test)?;
                             if let Some(path) = workspace
-                                .launchers
+                                .module_loads
                                 .get(target)
                                 .and_then(|launcher| launcher.project.as_deref())
                             {
@@ -247,72 +247,61 @@ pub fn generate(
                             write_debugger(&mut project, &launch)?;
                         }
                     }
-                    let hidden = declaration
-                        .dependencies
-                        .own()
-                        .filter(|name| workspace.hidden.contains(*name));
-                    for owner in std::iter::once(target).chain(hidden.map(String::as_str)) {
-                        let declared = &workspace.targets[owner];
-                        for (items, group) in [
-                            (
-                                declared
-                                    .sources
-                                    .iter()
-                                    .chain(&declared.staged_sources)
-                                    .chain(&declared.system_headers)
-                                    .chain(&declared.qt.meta_objects)
-                                    .collect::<Vec<_>>(),
-                                &mut sources,
-                            ),
-                            (
-                                declared
-                                    .qt
-                                    .user_interfaces
-                                    .iter()
-                                    .chain(&declared.qt.resources)
-                                    .chain(declared.qt.resource_inputs.values().flatten())
-                                    .collect::<Vec<_>>(),
-                                &mut resources,
-                            ),
-                        ] {
-                            for path in items {
-                                group.insert(path.clone());
-                                links
-                                    .entry(path.clone())
-                                    .or_insert_with(|| authored_link(workspace, owner, path));
-                            }
+                    for (items, group) in [
+                        (
+                            declaration
+                                .sources
+                                .iter()
+                                .chain(&declaration.staged_sources)
+                                .chain(&declaration.system_headers)
+                                .chain(&declaration.qt.meta_objects)
+                                .collect::<Vec<_>>(),
+                            &mut sources,
+                        ),
+                        (
+                            declaration
+                                .qt
+                                .user_interfaces
+                                .iter()
+                                .chain(&declaration.qt.resources)
+                                .chain(declaration.qt.resource_inputs.values().flatten())
+                                .collect::<Vec<_>>(),
+                            &mut resources,
+                        ),
+                    ] {
+                        for path in items {
+                            group.insert(path.clone());
+                            links
+                                .entry(path.clone())
+                                .or_insert_with(|| authored_link(workspace, target, path));
                         }
-                        if variant.configuration != primary.configuration
-                            || variant.architecture != primary.architecture
-                        {
-                            continue;
-                        }
-                        // Include generated translation units and configure-time inline headers as well as selected products.
-                        let generated_code = plan.artifacts[owner].iter().filter(|path| {
-                            matches!(
-                                path.extension().and_then(|extension| extension.to_str()),
-                                Some("c" | "cc" | "cpp" | "cxx" | "inl")
-                            )
+                    }
+                    // Include generated translation units and configure-time inline headers as well as selected products.
+                    let generated_code = plan.artifacts[target].iter().filter(|path| {
+                        matches!(
+                            path.extension().and_then(|extension| extension.to_str()),
+                            Some("c" | "cc" | "cpp" | "cxx" | "inl")
+                        )
+                    });
+                    for relative in plan.targets[target]
+                        .iter()
+                        .chain(generated_code)
+                        .filter(|path| path.starts_with("generated"))
+                    {
+                        let path = directory.join(relative);
+                        generated_variants.insert(path.clone(), (configuration.name(), platform));
+                        sources.insert(path.clone());
+                        let relative = relative.strip_prefix("generated")?;
+                        let mut components = relative.components();
+                        components.next();
+                        let tail = components.as_path();
+                        links.entry(path).or_insert_with(|| {
+                            Path::new("Generated").join(if tail.as_os_str().is_empty() {
+                                relative
+                            } else {
+                                tail
+                            })
                         });
-                        for relative in plan.targets[owner]
-                            .iter()
-                            .chain(generated_code)
-                            .filter(|path| path.starts_with("generated"))
-                        {
-                            let path = directory.join(relative);
-                            sources.insert(path.clone());
-                            let relative = relative.strip_prefix("generated")?;
-                            let mut components = relative.components();
-                            components.next();
-                            let tail = components.as_path();
-                            links.entry(path).or_insert_with(|| {
-                                Path::new("Generated").join(if tail.as_os_str().is_empty() {
-                                    relative
-                                } else {
-                                    tail
-                                })
-                            });
-                        }
                     }
                 }
                 writeln!(project, "  </PropertyGroup>")?;
@@ -334,10 +323,22 @@ pub fn generate(
             )?;
         }
         writeln!(filters, "\n  </ItemGroup>")?;
-        if !sources.is_empty() || !resources.is_empty() {
-            writeln!(project, "  <ItemGroup>")?;
-            writeln!(filters, "  <ItemGroup>")?;
-            for source in sources.union(&resources) {
+        let mut groups = BTreeMap::<_, Vec<_>>::new();
+        for source in sources.union(&resources) {
+            groups
+                .entry(generated_variants.get(source).copied())
+                .or_default()
+                .push(source);
+        }
+        for (variant, items) in groups {
+            let condition = variant.map_or_else(String::new, |(configuration, platform)| {
+                format!(
+                    " Condition=\"'$(Configuration)|$(Platform)' == '{configuration}|{platform}'\""
+                )
+            });
+            writeln!(project, "  <ItemGroup{condition}>")?;
+            writeln!(filters, "  <ItemGroup{condition}>")?;
+            for source in items {
                 let kind = match source.extension().and_then(|value| value.to_str()) {
                     Some("c" | "cpp" | "cxx" | "cc" | "C") if sources.contains(source) => {
                         "ClCompile"
@@ -345,6 +346,7 @@ pub fn generate(
                     Some("h" | "hh" | "hpp" | "hxx" | "inl") if sources.contains(source) => {
                         "ClInclude"
                     }
+                    Some(ext) if crate::files::is_asset_extension(ext) => "None",
                     _ if resources.contains(source) => "None",
                     _ => "ClInclude",
                 };

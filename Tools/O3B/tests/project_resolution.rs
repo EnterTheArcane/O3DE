@@ -32,6 +32,118 @@ fn targets(root: &Path, home: &Path, args: &[&str]) -> Result<Output> {
 }
 
 #[test]
+fn discovers_instantiated_targets_without_loading_template_sources() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let project = fixture.path().join("Project");
+    let template = project.join("Templates/AddTests");
+    descriptor(&project, "project.json", json!({"project_name": "Demo"}))?;
+    descriptor(
+        &template,
+        "template.json",
+        json!({"template_name": "AddTests"}),
+    )?;
+    let source = template.join("Template/Gem/Tests");
+    fs::create_dir_all(&source)?;
+    library(&source, "${Name}.Tests")?;
+    let instantiated = project.join("Gem/Tests");
+    fs::create_dir_all(&instantiated)?;
+    library(&instantiated, "Demo.Tests")?;
+
+    let output = targets(&project, fixture.path(), &["--offline"])?;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8(output.stdout)?.trim(), "AZ/Demo.Tests");
+    Ok(())
+}
+
+#[test]
+fn targetless_code_gem_requires_an_explicit_gem_root_definition() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let engine = fixture.path().join("Engine");
+    let project = fixture.path().join("Project");
+    let home = fixture.path().join("home");
+    descriptor(&engine, "engine.json", json!({"engine_name": "Engine"}))?;
+    descriptor(
+        &project,
+        "project.json",
+        json!({"project_name": "Demo", "gem_names": ["Targetless"], "external_subdirectories": ["Targetless"]}),
+    )?;
+    let gem = project.join("Targetless");
+    descriptor(
+        &gem,
+        "gem.json",
+        json!({"gem_name": "Targetless", "type": "Code"}),
+    )?;
+    fs::create_dir_all(gem.join("Code"))?;
+    fs::write(gem.join("Code/O3B"), "// No targets in this directory.\n")?;
+    fs::write(
+        engine.join("O3B"),
+        r#"
+launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.INTERFACE }
+"#,
+    )?;
+    let launcher = engine.join("Code/LauncherUnified/LauncherProject.cpp");
+    fs::create_dir_all(launcher.parent().unwrap())?;
+    fs::write(launcher, "")?;
+    let check = || {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(&engine)
+            .env("USERPROFILE", &home)
+            .env("HOME", &home)
+            .arg("--project")
+            .arg(&project)
+            .args(["--offline", "--target", "AZ/Demo.GameLauncher", "check"])
+            .output()
+    };
+    let missing = check()?;
+    assert!(!missing.status.success());
+    assert!(String::from_utf8(missing.stderr)?.contains("enabled code Gems Targetless"));
+    fs::write(
+        gem.join("O3B"),
+        "// This Gem has no targets on this platform.\n",
+    )?;
+    let available = check()?;
+    assert!(available.status.success(), "{available:?}");
+    Ok(())
+}
+
+#[test]
+fn engine_build_number_follows_the_descriptor_and_install_override() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("O3B"),
+        r#"lib = new Library { name = "Version\(build.engine_build_version)"; linkage = Linkage.INTERFACE }"#,
+    )?;
+    for (number, override_value, expected) in [
+        (None, None, "Version0"),
+        (Some(27), None, "Version27"),
+        (Some(28), None, "Version28"),
+        (Some(28), Some("42"), "Version42"),
+    ] {
+        let mut engine = json!({"engine_name":"TestEngine"});
+        if let Some(number) = number {
+            engine["build"] = json!(number);
+        }
+        descriptor(root, "engine.json", engine)?;
+        let mut command = Command::new(env!("CARGO_BIN_EXE_O3B"));
+        command
+            .current_dir(root)
+            .env("USERPROFILE", root)
+            .env("HOME", root)
+            .env_remove("O3DE_INSTALL_BUILD_VERSION");
+        if let Some(value) = override_value {
+            command.env("O3DE_INSTALL_BUILD_VERSION", value);
+        }
+        let output = command.arg("targets").output()?;
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(String::from_utf8(output.stdout)?.trim(), expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn registered_project_selects_compatible_transitive_gems_and_engine() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
@@ -128,6 +240,313 @@ fn registered_project_selects_compatible_transitive_gems_and_engine() -> Result<
     assert!(
         diagnostic.contains("Feature requires Backend>=3"),
         "{diagnostic}"
+    );
+    Ok(())
+}
+
+#[test]
+fn launcher_registers_and_installs_transitive_gem_modules_in_dependency_order() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let engine = fixture.path().join("Engine");
+    let project = fixture.path().join("Project");
+    let home = fixture.path().join("home");
+    descriptor(
+        &engine,
+        "engine.json",
+        json!({"engine_name":"Engine", "external_subdirectories":["Leaf","Bridge","Game","Builder","Art","BuilderArt"]}),
+    )?;
+    descriptor(
+        &project,
+        "project.json",
+        json!({"project_name":"Demo","gem_names":["Game", "Builder"]}),
+    )?;
+    fs::write(
+        engine.join("O3B"),
+        r#"
+launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = "interface" }
+game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = "interface" }
+cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = "interface" }
+payload = new Library { name = "Payload"; linkage = "module"; sources { "payload.cpp" } }
+tool = new Application {
+    name = "FixtureBuilder"
+    compatibility {
+        monolithic = false
+    }
+    output_subdirectory = "Tools"
+
+    sources {
+        "tool.cpp"
+    }
+}
+
+tool_gem_loading = new GemLoading {
+    application = tool
+    role = "custom_builder"
+}
+
+standalone = new Application {
+    name = "FixtureStandalone"
+    compatibility {
+        monolithic = false
+    }
+
+    sources {
+        "tool.cpp"
+    }
+}
+
+standalone_gem_loading = new GemLoading {
+    application = standalone
+
+    modules {
+        "Gem/Bridge.Runtime"
+    }
+}
+"#,
+    )?;
+    fs::write(engine.join("tool.cpp"), "int main() {}\n")?;
+    let module_source = r#"
+#ifdef _WIN32
+__declspec(dllexport)
+#endif
+void fixture_module() {}
+"#;
+    fs::write(engine.join("payload.cpp"), module_source)?;
+    for name in ["Art", "BuilderArt"] {
+        let art = engine.join(name);
+        descriptor(
+            &art,
+            "gem.json",
+            json!({"gem_name":name,"version":"1.0.0","type":"Asset"}),
+        )?;
+        fs::create_dir_all(art.join("Assets"))?;
+        fs::write(art.join("Assets/fixture.txt"), "asset scan fixture")?;
+    }
+    let launchers = engine.join("Code/LauncherUnified");
+    fs::create_dir_all(&launchers)?;
+    fs::write(
+        launchers.join("LauncherProject.cpp"),
+        r#"
+#ifdef _WIN32
+extern "C" int __stdcall WinMain(void*, void*, char*, int)
+#else
+int main()
+#endif
+{ return 0; }
+"#,
+    )?;
+    for (name, dependencies, settings, registration) in [
+        (
+            "Leaf",
+            json!([]),
+            r#"output_name = "RenamedLeaf""#,
+            "modules { runtime }",
+        ),
+        (
+            "Bridge",
+            json!(["Leaf"]),
+            r#"runtime_dependencies { "Gem/Leaf.Runtime" }"#,
+            "modules { runtime }",
+        ),
+        (
+            "Game",
+            json!(["Bridge", "BuilderArt"]),
+            r#"
+    runtime_dependencies { "Gem/Bridge.Runtime"; "Payload"; "Gem/Leaf.Runtime" }
+    asset_scan_gems_by_role {
+        ["custom_builder"] {
+            "BuilderArt"
+        }
+    }
+"#,
+            "modules { [runtime] { roles { CLIENT } } }",
+        ),
+        (
+            "Builder",
+            json!(["Bridge", "Art"]),
+            r#"runtime_dependencies { "Gem/Bridge.Runtime" }; asset_scan_gems { "Art" }"#,
+            r#"modules { [runtime] { roles { BUILDER; "custom_builder" } } }"#,
+        ),
+    ] {
+        let directory = engine.join(name);
+        descriptor(
+            &directory,
+            "gem.json",
+            json!({"gem_name":name,"version":"1.0.0","dependencies":dependencies}),
+        )?;
+        fs::create_dir_all(directory.join("Registry"))?;
+        fs::write(directory.join("Registry/module.setreg"), "{}")?;
+        fs::write(
+            directory.join("O3B"),
+            format!(
+                r#"
+runtime = new Library {{
+    name = "{name}.Runtime"
+    namespace = "Gem"
+    sources {{ "module.cpp" }}
+    {settings}
+}}
+
+gem = new Gem {{
+    name = "{name}"
+    {registration}
+}}
+"#
+            ),
+        )?;
+        fs::write(directory.join("module.cpp"), module_source)?;
+    }
+    let select = |target: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_O3B"));
+        cmd.current_dir(&engine)
+            .env("USERPROFILE", &home)
+            .env("HOME", &home)
+            .arg("--project")
+            .arg(&project)
+            .args(["--offline", "--target", target]);
+        cmd
+    };
+    let stage = fixture.path().join("Installed");
+    let result = select("AZ/Demo.GameLauncher")
+        .args(["install", "--output"])
+        .arg(&stage)
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    let registry = fs::read_to_string(
+        stage.join("Project/bin/Profile/Registry/o3b_dependencies.demo_gamelauncher.setreg"),
+    )?;
+    let gems = &serde_json::from_str::<Value>(&registry)?["O3DE"]["Gems"];
+    let mut previous = None;
+    for (gem, binary) in [
+        ("Leaf", "RenamedLeaf"),
+        ("Bridge", "Bridge.Runtime"),
+        ("Game", "Game.Runtime"),
+    ] {
+        let module = &gems[gem]["Targets"][format!("{gem}.Runtime")]["Modules"][0];
+        let filename = format!(
+            "{}{binary}{}",
+            std::env::consts::DLL_PREFIX,
+            std::env::consts::DLL_SUFFIX
+        );
+        assert_eq!(module.as_str(), Some(filename.as_str()), "{registry}");
+        assert!(stage.join("Project/bin/Profile").join(filename).is_file());
+        assert!(stage.join("Gems").join(gem).join("gem.json").is_file());
+        assert!(
+            stage
+                .join("Gems")
+                .join(gem)
+                .join("Registry/module.setreg")
+                .is_file()
+        );
+        let position = registry.find(&format!("\"{gem}\"")).unwrap();
+        assert!(previous.is_none_or(|before| before < position));
+        previous = Some(position);
+    }
+    assert_eq!(gems.as_object().unwrap().len(), 3);
+    assert!(
+        stage
+            .join("Project/bin/Profile")
+            .join(format!(
+                "{}Payload{}",
+                std::env::consts::DLL_PREFIX,
+                std::env::consts::DLL_SUFFIX
+            ))
+            .is_file()
+    );
+    let tool_stage = fixture.path().join("Tool");
+    let result = select("FixtureBuilder")
+        .args(["install", "--output"])
+        .arg(&tool_stage)
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    let registry = fs::read_to_string(
+        tool_stage.join("bin/Profile/Tools/Registry/o3b_dependencies.fixturebuilder.setreg"),
+    )?;
+    let gems = &serde_json::from_str::<Value>(&registry)?["O3DE"]["Gems"];
+    assert_eq!(gems.as_object().unwrap().len(), 5);
+    assert!(registry.find("\"Art\"").unwrap() < registry.find("\"Builder\"").unwrap());
+    let installed_engine: Value =
+        serde_json::from_slice(&fs::read(tool_stage.join("engine.json"))?)?;
+    for name in ["Art", "BuilderArt"] {
+        assert_eq!(gems[name]["Targets"][format!("{name}.Builders")], json!({}));
+        let asset_root = format!("Gems/{name}");
+        assert!(tool_stage.join(&asset_root).join("gem.json").is_file());
+        assert!(
+            installed_engine["external_subdirectories"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(asset_root))
+        );
+        assert_eq!(
+            fs::read_to_string(tool_stage.join(&asset_root).join("Assets/fixture.txt"))?,
+            "asset scan fixture"
+        );
+        assert!(!stage.join(asset_root).exists());
+    }
+    assert!(gems.get("Game").is_none(), "{registry}");
+    let mut previous = None;
+    for (gem, binary) in [
+        ("Leaf", "RenamedLeaf"),
+        ("Bridge", "Bridge.Runtime"),
+        ("Builder", "Builder.Runtime"),
+    ] {
+        let filename = format!(
+            "{}{binary}{}",
+            std::env::consts::DLL_PREFIX,
+            std::env::consts::DLL_SUFFIX
+        );
+        assert_eq!(
+            gems[gem]["Targets"][format!("{gem}.Runtime")]["Modules"][0],
+            filename
+        );
+        assert!(tool_stage.join("bin/Profile").join(filename).is_file());
+        let position = registry.find(&format!("\"{gem}\"")).unwrap();
+        assert!(previous.is_none_or(|before| before < position));
+        previous = Some(position);
+    }
+    let standalone_stage = fixture.path().join("Standalone");
+    let result = select("FixtureStandalone")
+        .args(["install", "--output"])
+        .arg(&standalone_stage)
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    let registry = fs::read_to_string(
+        standalone_stage.join("bin/Profile/Registry/o3b_dependencies.fixturestandalone.setreg"),
+    )?;
+    let gems = &serde_json::from_str::<Value>(&registry)?["O3DE"]["Gems"];
+    assert_eq!(gems.as_object().unwrap().len(), 2, "{registry}");
+    assert!(registry.find("\"Leaf\"").unwrap() < registry.find("\"Bridge\"").unwrap());
+    let leaf = format!(
+        "{}RenamedLeaf{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    );
+    assert_eq!(gems["Leaf"]["Targets"]["Leaf.Runtime"]["Modules"][0], leaf);
+    assert!(standalone_stage.join("bin/Profile").join(leaf).is_file());
+
+    let result = select("AZ/Demo.GameLauncher")
+        .args(["--monolithic", "configure"])
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    let build = glob::Pattern::escape(engine.to_str().unwrap());
+    let header = glob::glob(&format!(
+        "{build}/build/o3b/*/*Monolithic/generated/*/StaticModules.inl"
+    ))?
+    .next()
+    .ok_or("missing monolithic module list")??;
+    let header = fs::read_to_string(header)?;
+    let calls: Vec<_> = header
+        .lines()
+        .filter(|line| line.contains("modulesOut.push_back("))
+        .map(str::trim)
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            "modulesOut.push_back(CreateModuleClass_Gem_Leaf_Runtime());",
+            "modulesOut.push_back(CreateModuleClass_Gem_Bridge_Runtime());",
+            "modulesOut.push_back(CreateModuleClass_Gem_Game_Runtime());",
+        ]
     );
     Ok(())
 }

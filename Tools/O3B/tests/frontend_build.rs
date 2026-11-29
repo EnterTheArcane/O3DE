@@ -6,19 +6,207 @@ use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
 use o3b::Result;
-use o3b::frontend::{BuildContext, evaluate};
-use o3b::model::{Kind, Role};
-use o3b::toolchain::Architecture;
+use o3b::frontend::{BuildContext, PlatformInfo, evaluate};
+use o3b::model::Kind;
+use o3b::ninja::Configuration;
+use o3b::toolchain::{Architecture, Compiler, ToolchainInfo};
 
 const CONTEXT: BuildContext<'static> = BuildContext {
-    host_platform: "Windows",
-    target_platform: "Windows",
-    architecture: Architecture::X64,
+    host: PlatformInfo::new("Windows", Architecture::X64),
+    target: PlatformInfo {
+        platform: "Windows",
+        architecture: Architecture::X64,
+        environment: None,
+        linux_window_manager: o3b::frontend::LinuxWindowManager::Xcb,
+        direct3d12_available: true,
+    },
+    toolchain: ToolchainInfo {
+        compiler: Compiler::Msvc,
+        compiler_version: None,
+    },
     configuration: "Profile",
     monolithic: false,
-    direct3d12_available: true,
-    linux_window_manager: o3b::frontend::LinuxWindowManager::Xcb,
+    engine_build_version: 0,
 };
+
+#[test]
+fn exposes_typed_platform_traits_and_toolchain_metadata() -> Result<()> {
+    let source = r#"
+library = new Library {
+    name = "PlatformProbe"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        requires {
+            build.toolchain.compiler == Compiler.MSVC
+            build.toolchain.compiler_version == "19.50.1"
+            build.host.platform == Platform.WINDOWS
+            build.host.architecture == Architecture.X64
+            build.target.architecture == Architecture.A64
+            build.cross_compiling
+            build.target.traits.desktop
+            build.target.traits.mobile
+            build.target.traits.console
+            build.target.traits.unix
+            build.target.traits.posix
+            build.target.traits.apple
+            build.target.traits.direct3d12
+            build.target.traits.xcb
+            build.target.traits.wayland
+        }
+    }
+}
+"#;
+    for (platform, expected) in [
+        (
+            "Windows",
+            [true, false, false, false, false, false, true, false, false],
+        ),
+        (
+            "Linux",
+            [true, false, false, true, true, false, false, true, false],
+        ),
+        (
+            "Mac",
+            [true, false, false, true, true, true, false, false, false],
+        ),
+        (
+            "Android",
+            [false, true, false, true, true, false, false, false, false],
+        ),
+        (
+            "iOS",
+            [false, true, false, true, true, true, false, false, false],
+        ),
+        (
+            "Emscripten",
+            [
+                false, false, false, false, false, false, false, false, false,
+            ],
+        ),
+        (
+            "Provo",
+            [false, false, true, false, false, false, false, false, false],
+        ),
+    ] {
+        let build = BuildContext {
+            target: PlatformInfo {
+                direct3d12_available: true,
+                ..PlatformInfo::new(platform, Architecture::A64)
+            },
+            toolchain: ToolchainInfo {
+                compiler: Compiler::Msvc,
+                compiler_version: Some("19.50.1".into()),
+            },
+            ..CONTEXT
+        };
+        let result = evaluate(Path::new("O3B"), source, &build)?;
+        let values = &result.targets["PlatformProbe"].compatibility.requires;
+        assert_eq!(&values[..6], &[true; 6], "{platform}");
+        assert_eq!(&values[6..], &expected, "{platform}");
+    }
+    let amended = source.replace(
+        "build.target.traits.desktop\n",
+        "((build.target.traits) { desktop = false }).desktop\n",
+    );
+    let error = evaluate(Path::new("O3B"), &amended, &CONTEXT)
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("fixed property"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn evaluation_cache_distinguishes_target_abi_and_compiler_version() -> Result<()> {
+    let source = r#"
+library = new Library {
+    name = if (!build.cross_compiling) "Native" else
+        if (build.toolchain.compiler_version == "20.1") "CrossCurrent" else "CrossPrevious"
+    linkage = Linkage.INTERFACE
+}
+"#;
+    let mut linux = PlatformInfo::new("Linux", Architecture::X64);
+    linux.environment = Some("gnu".into());
+    let mut build = BuildContext {
+        host: linux.clone(),
+        target: linux,
+        toolchain: ToolchainInfo {
+            compiler: Compiler::Clang,
+            compiler_version: Some("19.1".into()),
+        },
+        ..CONTEXT
+    };
+    let targets = |context: &BuildContext<'_>| -> Result<_> {
+        Ok(evaluate(Path::new("O3B"), source, context)?.targets)
+    };
+    assert!(targets(&build)?.contains_key("Native"));
+    let native = serde_json::to_vec(&build)?;
+    build.target.environment = Some("musl".into());
+    assert!(targets(&build)?.contains_key("CrossPrevious"));
+    let cross = serde_json::to_vec(&build)?;
+    assert_ne!(native, cross);
+    build.toolchain.compiler_version = Some("20.1".into());
+    assert!(targets(&build)?.contains_key("CrossCurrent"));
+    assert_ne!(cross, serde_json::to_vec(&build)?);
+    Ok(())
+}
+
+#[test]
+fn host_tool_build_uses_the_host_configuration_in_a_cross_platform_workspace() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"HostTools"}"#)?;
+    fs::write(root.join("tool.cpp"), "int main() { return 0; }\n")?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+product = new Library {
+    name = "Product"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        requires {
+            build.cross_compiling
+            build.target.platform == Platform.EMSCRIPTEN
+            build.target.architecture == Architecture.W32
+        }
+    }
+}
+
+tool = new Application {
+    name = "HostTool"
+
+    compatibility {
+        requires {
+            !build.cross_compiling
+            build.target.platform == build.host.platform
+            build.target.architecture == build.host.architecture
+            build.target.traits.desktop
+            build.toolchain.compiler_version != null
+        }
+    }
+
+    sources {
+        "tool.cpp"
+    }
+}
+"#,
+    )?;
+    run(
+        root,
+        &[
+            "--platform",
+            "Emscripten",
+            "--arch",
+            "W32",
+            "--target",
+            "Product",
+            "check",
+        ],
+    );
+    run(root, &["--offline", "--target", "HostTool", "build"]);
+    Ok(())
+}
 
 fn run(workspace: &Path, args: &[&str]) -> Output {
     let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
@@ -36,6 +224,28 @@ fn run(workspace: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn local_function_does_not_hide_the_next_target() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    fs::write(
+        root.path().join("project.json"),
+        r#"{"project_name":"LocalFunction"}"#,
+    )?;
+    fs::write(
+        root.path().join("O3B"),
+        r#"
+local function archive(config: String): String = "Sdk\(config)"
+sdk = new Library {
+    name = archive(build.configuration)
+    linkage = Linkage.INTERFACE
+}
+"#,
+    )?;
+    let result = run(root.path(), &["targets"]);
+    assert_eq!(String::from_utf8(result.stdout)?.trim(), "SdkProfile");
+    Ok(())
+}
+
+#[test]
 fn architecture_aliases_expose_only_canonical_names_to_pkl() -> Result<()> {
     let root = tempfile::tempdir()?;
     fs::write(
@@ -46,7 +256,7 @@ fn architecture_aliases_expose_only_canonical_names_to_pkl() -> Result<()> {
         root.path().join("O3B"),
         r#"
 library = new Library {
-    name = build.architecture
+    name = build.target.architecture
     linkage = "interface"
 }
 "#,
@@ -95,12 +305,13 @@ example = new Library {
   }
   sources {
     base
-    when (build.target_platform == "Windows") { "windows.cpp" }
+    when (build.target.platform == "Windows") { "windows.cpp" }
   }
 }
 // Final comment has no newline"#,
         &CONTEXT,
-    )?;
+    )?
+    .targets;
     let target = &targets["AZ/Framework/Example"].target;
     assert!(!targets.contains_key("example"));
     assert!(targets["AZ/Framework/Example"].automatic_linkage);
@@ -124,7 +335,7 @@ library = new Library {
     optimization = Optimization.SPEED
 
     source_options {
-        when (build.architecture == Architecture.X64 && build.configuration == Configuration.PROFILE) {
+        when (build.target.architecture == Architecture.X64 && build.configuration == Configuration.PROFILE) {
             new {
                 files {
                     "support.cpp"
@@ -135,24 +346,45 @@ library = new Library {
     }
 }
 
-gem = new Gem {
+runtime = new Library {
     name = "Example"
     sources {
         "Example.cpp"
     }
-    roles {
-        GemRole.HEADLESS_SERVER
+}
+
+gem = new Gem {
+    name = "Example"
+    modules {
+        [runtime] {
+            roles {
+                HEADLESS_SERVER
+                when (build.configuration == Configuration.PROFILE) {
+                    "custom"
+                }
+            }
+        }
     }
 }
 "#;
     let declarations = evaluate(Path::new("O3B"), source, &CONTEXT)?;
-    assert!(!declarations["Support"].automatic_linkage);
-    assert_eq!(declarations["Support"].target.kind, Kind::Static);
-    assert_eq!(declarations["Support"].target.source_options.len(), 1);
+    assert!(!declarations.targets["Support"].automatic_linkage);
+    assert_eq!(declarations.targets["Support"].target.kind, Kind::Static);
     assert_eq!(
-        declarations["Example"].module.as_ref().unwrap().roles,
-        [Role::HeadlessServer]
+        declarations.targets["Support"].target.source_options.len(),
+        1
     );
+    assert_eq!(declarations.targets.len(), 2);
+    let descriptor = &serde_json::to_value(&declarations)?["gem"];
+    assert_eq!(
+        descriptor["roles"]["headless_server"],
+        serde_json::json!(["Example"])
+    );
+    assert_eq!(
+        descriptor["roles"]["custom"],
+        serde_json::json!(["Example"])
+    );
+    assert_eq!(descriptor["modules"], serde_json::json!(["Example"]));
 
     let literal_source = source
         .replace("Linkage.STATIC", "\"static\"")
@@ -160,7 +392,7 @@ gem = new Gem {
         .replace("Optimization.SIZE", "\"size\"")
         .replace("Architecture.X64", "\"x64\"")
         .replace("Configuration.PROFILE", "\"Profile\"")
-        .replace("GemRole.HEADLESS_SERVER", "\"headless_server\"");
+        .replace("HEADLESS_SERVER", "\"headless_server\"");
     assert_eq!(
         serde_json::to_value(&declarations)?,
         serde_json::to_value(evaluate(Path::new("O3B"), &literal_source, &CONTEXT)?)?
@@ -175,6 +407,312 @@ gem = new Gem {
             .is_err(),
             "unexpectedly accepted linkage = {invalid}"
         );
+    }
+    for (reference, expected) in [
+        ("\"Example\"", "Expected value of type"),
+        (
+            "new Library { name = \"Missing\" }",
+            "must be a Library declared in the same O3B file",
+        ),
+    ] {
+        let invalid = source.replace("[runtime]", &format!("[{reference}]"));
+        let error = evaluate(Path::new("O3B"), &invalid, &CONTEXT)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains(expected), "{error}");
+    }
+    let invalid = source.replace("\"custom\"", "\" \"");
+    let error = evaluate(Path::new("O3B"), &invalid, &CONTEXT)
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("invalid Gem role"), "{error}");
+    let duplicate = source.replace("        [runtime]", "        runtime\n        [runtime]");
+    let error = evaluate(Path::new("O3B"), &duplicate, &CONTEXT)
+        .err()
+        .unwrap();
+    assert!(
+        error.to_string().contains("duplicate Gem module Example"),
+        "{error}"
+    );
+    Ok(())
+}
+
+#[test]
+fn structured_compatibility_resolves_in_the_build_graph() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    fs::write(
+        root.path().join("engine.json"),
+        r#"{"engine_name":"Compatibility"}"#,
+    )?;
+    let source = r#"
+app = new Application {
+    name = "Probe"
+
+    sources {
+        "main.cpp"
+    }
+}
+
+limited = new Library {
+    name = "Limited"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.A64
+            Architecture.X64
+        }
+
+        configurations {
+            Configuration.DEBUG
+            Configuration.PROFILE
+        }
+
+        monolithic = false
+
+        requires {
+            build.toolchain.compiler != Compiler.GCC
+            build.target.architecture != Architecture.W32
+        }
+    }
+}
+
+excluded = new Library {
+    name = "Excluded"
+
+    compatibility {
+        requires {
+            true
+            false
+        }
+    }
+
+    sources {
+        "missing.cpp"
+    }
+
+    attribution {
+        name = "Excluded"
+        license = "MIT"
+
+        source_license_files {
+            "missing-license.txt"
+        }
+    }
+}
+"#;
+    fs::write(root.path().join("main.cpp"), "int main() { return 0; }\n")?;
+    fs::write(root.path().join("O3B"), source)?;
+    let parsed = evaluate(Path::new("O3B"), source, &CONTEXT)?;
+    assert_eq!(
+        parsed.targets["Limited"].compatibility.requires,
+        [true, true]
+    );
+    let gcc = BuildContext {
+        toolchain: ToolchainInfo {
+            compiler: Compiler::Gcc,
+            compiler_version: None,
+        },
+        ..CONTEXT
+    };
+    let parsed = evaluate(Path::new("O3B"), source, &gcc)?;
+    assert_eq!(
+        parsed.targets["Limited"].compatibility.requires,
+        [false, true]
+    );
+    let malformed = source.replace("Platform.WINDOWS", "42");
+    assert!(evaluate(Path::new("O3B"), &malformed, &CONTEXT).is_err());
+
+    let output = run(root.path(), &["build", "--offline"]);
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("Excluded"));
+    let command = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root.path())
+            .args(args)
+            .output()
+    };
+    let expect_error = |args: &[&str], message: &str| -> Result<()> {
+        let output = command(args)?;
+        assert!(!output.status.success(), "{output:?}");
+        let diagnostic = String::from_utf8_lossy(&output.stderr);
+        assert!(diagnostic.contains(message), "{diagnostic}");
+        Ok(())
+    };
+    expect_error(
+        &["check", "--target", "Excluded"],
+        "target Excluded is incompatible: compatibility.requires condition 2",
+    )?;
+    expect_error(
+        &["check", "--target", "Limited", "--platform", "Mac"],
+        "platform Mac is outside [Windows, Linux]",
+    )?;
+    expect_error(
+        &[
+            "check",
+            "--target",
+            "Limited",
+            "--arch",
+            "w32",
+            "--platform",
+            "Windows",
+        ],
+        "architecture w32 is outside [x64, a64]",
+    )?;
+    expect_error(
+        &[
+            "check",
+            "--target",
+            "Limited",
+            "--config",
+            "Release",
+            "--platform",
+            "Windows",
+            "--arch",
+            "x64",
+        ],
+        "configuration Release is outside [Debug, Profile]",
+    )?;
+    expect_error(
+        &[
+            "check",
+            "--target",
+            "Limited",
+            "--monolithic",
+            "--platform",
+            "Windows",
+            "--arch",
+            "x64",
+        ],
+        "requires monolithic = false",
+    )?;
+
+    let dependent = source.replace(
+        "    name = \"Probe\"",
+        "    name = \"Probe\"\n\n    dependencies {\n        private {\n            \"Excluded\"\n        }\n    }",
+    );
+    fs::write(root.path().join("O3B"), dependent)?;
+    expect_error(
+        &["check"],
+        "target Excluded required by Probe is incompatible",
+    )?;
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn cached_compatibility_uses_the_selected_compiler_version_and_environment() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = tempfile::tempdir()?;
+    fs::write(
+        root.path().join("engine.json"),
+        r#"{"engine_name":"CompilerContext"}"#,
+    )?;
+    fs::write(
+        root.path().join("O3B"),
+        r#"
+library = new Library {
+    name = "Probe"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        requires {
+            build.toolchain.compiler == Compiler.CLANG
+            build.toolchain.compiler_version == "20"
+            !build.cross_compiling
+        }
+    }
+}
+"#,
+    )?;
+    let compiler = root.path().join("compiler");
+    let (native, foreign) = if cfg!(target_env = "musl") {
+        ("musl", "gnu")
+    } else {
+        ("gnu", "musl")
+    };
+    let cross_environment = if cfg!(target_os = "linux") { 3 } else { 0 };
+    for (banner, environment, failure) in [
+        ("clang version 20", native, 0),
+        ("g++ (GCC) 15", native, 1),
+        ("clang version 19", native, 2),
+        ("clang version 20", foreign, cross_environment),
+        ("clang version 20", native, 0),
+    ] {
+        let architecture = std::env::consts::ARCH;
+        fs::write(
+            &compiler,
+            format!(
+                "#!/bin/sh\nif [ \"$1\" = -dumpmachine ]; then\n    echo '{architecture}-linux-{environment}'\nelse\n    echo '{banner}'\nfi\n"
+            ),
+        )?;
+        fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755))?;
+        let result = Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root.path())
+            .env("CC", &compiler)
+            .env("CXX", &compiler)
+            .args(["check", "--target", "Probe"])
+            .output()?;
+        assert_eq!(result.status.success(), failure == 0, "{result:?}");
+        if failure != 0 {
+            let diagnostic = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                diagnostic.contains(&format!("requires condition {failure}")),
+                "{diagnostic}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn gem_loading_binds_scoped_roles_to_declared_applications() -> Result<()> {
+    let source = r#"
+tool = new Application {
+    name = "Tool"
+    namespace = "AZ"
+}
+
+gem_loading = new GemLoading {
+    application = tool
+    role = BUILDER
+
+    modules {
+        "Gem/Extra"
+    }
+}
+"#;
+    let declarations = evaluate(Path::new("O3B"), source, &CONTEXT)?;
+    assert_eq!(declarations.targets.len(), 1);
+    let declarations = serde_json::to_value(declarations)?;
+    assert_eq!(
+        declarations["gem_loading"]["AZ/Tool"],
+        serde_json::json!({"role": "builder", "modules": ["Gem/Extra"]})
+    );
+    for (source, expected) in [
+        (
+            source.replace("application = tool", "application = \"AZ/Tool\""),
+            "Expected value of type",
+        ),
+        (
+            source.replace(
+                "application = tool",
+                "application = new Application { name = \"Missing\" }",
+            ),
+            "must be an Application declared in the same O3B file",
+        ),
+        (
+            format!("{source}\nduplicate = new GemLoading {{ application = tool; role = TOOL }}"),
+            "duplicate GemLoading for AZ/Tool",
+        ),
+    ] {
+        let error = evaluate(Path::new("O3B"), &source, &CONTEXT).err().unwrap();
+        assert!(error.to_string().contains(expected), "{error}");
     }
     Ok(())
 }
@@ -248,14 +786,14 @@ tests = new Library {
         &CONTEXT,
     )?;
     let encoded = serde_json::to_value(&declarations)?;
-    assert_eq!(encoded["Runtime"]["source"].as_array().unwrap().len(), 1);
-    assert_eq!(encoded["Support"]["source"][0]["kind"], "github");
-    assert_eq!(encoded["Support"]["source"][1]["kind"], "patch");
-    assert_eq!(encoded["Support"]["source"][2]["kind"], "move");
-    assert_eq!(encoded["Tests"]["source"][1]["to"], "include/mikktspace.h");
-    assert_eq!(encoded["Tests"]["target"]["attribution"]["license"], "Zlib");
-    let decoded: std::collections::BTreeMap<String, o3b::frontend::Declaration> =
-        serde_json::from_value(encoded.clone())?;
+    let targets = &encoded["targets"];
+    assert_eq!(targets["Runtime"]["source"].as_array().unwrap().len(), 1);
+    assert_eq!(targets["Support"]["source"][0]["kind"], "github");
+    assert_eq!(targets["Support"]["source"][1]["kind"], "patch");
+    assert_eq!(targets["Support"]["source"][2]["kind"], "move");
+    assert_eq!(targets["Tests"]["source"][1]["to"], "include/mikktspace.h");
+    assert_eq!(targets["Tests"]["target"]["attribution"]["license"], "Zlib");
+    let decoded: o3b::frontend::Declarations = serde_json::from_value(encoded.clone())?;
     assert_eq!(serde_json::to_value(decoded)?, encoded);
     assert!(serde_json::from_str::<o3b::packages::Source>(r#"[{"kind":"unregistered"}]"#).is_err());
     assert!(
@@ -348,6 +886,12 @@ library = new Library {
     private {
       "PRIVATE_FLAG"
       "LEGACY=7"
+      when (build.configuration == Configuration.DEBUG) {
+        _DEBUG = 7
+      }
+      when (build.configuration == Configuration.RELEASE) {
+        NDEBUG = 7
+      }
     }
     public {
       "PUBLIC_FLAG"
@@ -372,7 +916,8 @@ application = new Application {
   dependencies { private { "Definitions" } }
 }
 "#;
-    for configuration in ["Profile", "Release"] {
+    for config in Configuration::ALL {
+        let configuration = config.name();
         let context = BuildContext {
             configuration,
             ..CONTEXT
@@ -380,11 +925,35 @@ application = new Application {
         let mut workspace = o3b::model::Workspace::default();
         let declarations = evaluate(Path::new("O3B"), source, &context)?;
         workspace.targets = declarations
+            .targets
             .into_iter()
             .map(|(name, declaration)| (name, declaration.target))
             .collect();
-        let own = workspace.compile_usage("Definitions")?.definitions;
-        let consumer = workspace.compile_usage("Probe")?.definitions;
+        let own = workspace
+            .compile_usage_for("Definitions", config)?
+            .definitions;
+        let consumer = workspace.compile_usage_for("Probe", config)?.definitions;
+        assert_eq!(
+            own.contains(&"_DEBUG=7".into()),
+            config == Configuration::Debug
+        );
+        assert_eq!(
+            consumer.contains(&"_DEBUG".into()),
+            config == Configuration::Debug
+        );
+        assert!(!own.contains(&"_DEBUG".into()));
+        assert_eq!(
+            own.contains(&"NDEBUG".into()),
+            config == Configuration::Profile
+        );
+        assert_eq!(
+            own.contains(&"NDEBUG=7".into()),
+            config == Configuration::Release
+        );
+        assert_eq!(
+            consumer.contains(&"NDEBUG".into()),
+            config != Configuration::Debug
+        );
         assert!(own.contains(&"PRIVATE_FLAG".into()));
         assert!(own.contains(&"LEGACY=7".into()));
         assert!(!own.contains(&"INTERFACE_FLAG".into()));
@@ -403,11 +972,11 @@ application = new Application {
             }
             assert_eq!(
                 definitions.contains(&"TRACING".into()),
-                configuration == "Profile"
+                config != Configuration::Release
             );
             assert_eq!(
                 definitions.contains(&"TRACE_LEVEL=3".into()),
-                configuration == "Profile"
+                config != Configuration::Release
             );
         }
     }
@@ -617,7 +1186,7 @@ application = new Application {
                 "extra"
             }
             compile_options {
-                if (build.target_platform == "Windows") "/DOPTION_FLAG=7" else "-DOPTION_FLAG=7"
+                if (build.target.platform == "Windows") "/DOPTION_FLAG=7" else "-DOPTION_FLAG=7"
             }
             when (build.configuration == "Debug") {
                 optimization = "none"
@@ -711,13 +1280,14 @@ application = new Application {
             if debug { 3 } else { 2 },
             "{output}"
         );
+        let architecture = Architecture::host()?.name().to_ascii_uppercase();
         let directory = fs::read_dir(root.path().join("build/o3b"))?
             .filter_map(std::result::Result::ok)
             .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())
             .map(|entry| entry.path())
             .find(|path| {
                 path.to_string_lossy()
-                    .ends_with(&format!("-{configuration}-unity"))
+                    .ends_with(&format!("-{architecture}-{configuration}-Unity"))
             })
             .expect("configuration build directory");
         let commands: Vec<serde_json::Value> =
@@ -925,6 +1495,7 @@ packets = new Application {
     name = "Packets"
     sources { "main.cpp" }
     auto_packets {
+        dispatcher = true
         inputs { glob("data/*.AutoPackets.xml") }
         template_directory = "templates"
     }
@@ -949,11 +1520,19 @@ packets = new Application {
         templates.join("AutoPackets_Source.jinja"),
         "int packets() { return {% include 'value.jinja' %}; }\n",
     )?;
+    fs::write(
+        templates.join("AutoPacketDispatcher_Header.jinja"),
+        "#pragma once\n#include \"{{ (outputFile|basename).replace('.h', '.inl') }}\"\n",
+    )?;
+    fs::write(
+        templates.join("AutoPacketDispatcher_Inline.jinja"),
+        "{% if 'true'|booleanTrue %}inline int dispatch() { return {% include 'value.jinja' %}; }{% endif %}\n",
+    )?;
     let value_template = templates.join("value.jinja");
     fs::write(&value_template, "{{ dataFiles[0].attrib['Value'] }}")?;
     fs::write(
         root.join("main.cpp"),
-        "#include \"data/Test.AutoPackets.h\"\n#include <cstdlib>\nint main(int argc, char** argv) { return argc != 2 || packets() != std::atoi(argv[1]); }\n",
+        "#include \"data/Test.AutoPackets.h\"\n#include \"data/Test.AutoPacketDispatcher.h\"\n#include <cstdlib>\nint main(int argc, char** argv) { return argc != 2 || packets() != std::atoi(argv[1]) || dispatch() != packets(); }\n",
     )?;
     let check = |value| run(root, &["test", "--target", "Packets", "--", value]);
 
@@ -976,11 +1555,140 @@ packets = new Application {
     let changed_template = check("14");
     assert!(String::from_utf8_lossy(&changed_template.stdout).contains("AUTOGEN"));
 
-    let inline = outputs.join("Test.AutoPackets.inl");
+    let inline = outputs.join("Test.AutoPacketDispatcher.inl");
     fs::remove_file(&inline)?;
     let restored = check("14");
     assert!(String::from_utf8_lossy(&restored.stdout).contains("AUTOGEN"));
-    assert!(fs::read_to_string(inline)?.contains("Packet inline methods"));
+    assert!(fs::read_to_string(inline)?.contains("inline int dispatch()"));
+
+    let definition = root.join("O3B");
+    let defaults = fs::read_to_string(&definition)?.replace("        dispatcher = true\n", "");
+    fs::write(definition, defaults)?;
+    run(root, &["configure", "--target", "Packets"]);
+    assert!(!outputs.join("Test.AutoPacketDispatcher.h").exists());
+    assert!(!outputs.join("Test.AutoPacketDispatcher.inl").exists());
+    assert!(header.is_file());
+    Ok(())
+}
+
+#[test]
+fn target_generated_headers_take_precedence_over_dependencies() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"Headers"}"#)?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+dependency = new Library {
+    name = "Dependency"
+    linkage = Linkage.INTERFACE
+
+    generated_headers {
+        new {
+            input = "dependency.in"
+            name = "SharedName.h"
+        }
+    }
+}
+
+application = new Application {
+    name = "Consumer"
+
+    sources {
+        "main.cpp"
+    }
+
+    dependencies {
+        private {
+            "Dependency"
+        }
+    }
+
+    generated_headers {
+        new {
+            input = "consumer.in"
+            name = "SharedName.h"
+        }
+    }
+}
+"#,
+    )?;
+    fs::write(
+        root.join("dependency.in"),
+        "constexpr int Dependency = 1;\n",
+    )?;
+    fs::write(root.join("consumer.in"), "constexpr int Consumer = 0;\n")?;
+    fs::write(
+        root.join("main.cpp"),
+        "#include <SharedName.h>\nint main() { return Consumer; }\n",
+    )?;
+    run(root, &["build", "--target", "Consumer"]);
+    Ok(())
+}
+
+#[test]
+fn script_canvas_generation_is_available_to_consumers_and_rebuilds_on_template_edits() -> Result<()>
+{
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"Canvas"}"#)?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+support = new Library {
+    name = "Canvas"
+    linkage = Linkage.STATIC
+    script_canvas {
+        inputs { glob("Code/Include/*.xml") }
+        source_root = "Code"
+        template_directory = "templates"
+    }
+}
+
+application = new Application {
+    name = "Consumer"
+    sources { "main.cpp" }
+    dependencies { private { "Canvas" } }
+    tests { ["main"] {} }
+}
+"#,
+    )?;
+    let include = root.join("Code/Include");
+    let templates = root.join("templates");
+    fs::create_dir_all(&include)?;
+    fs::create_dir(&templates)?;
+    for family in ["Grammar", "Nodeable", "Function"] {
+        fs::write(
+            include.join(format!("{family}.ScriptCanvas{family}.xml")),
+            format!(r#"<Node Name="{family}"/>"#),
+        )?;
+        fs::write(
+            templates.join(format!("ScriptCanvas{family}_Header.jinja")),
+            "#pragma once\nint {{ dataFiles[0].attrib.Name }}();\n",
+        )?;
+        fs::write(
+            templates.join(format!("ScriptCanvas{family}_Source.jinja")),
+            "int {{ dataFiles[0].attrib.Name }}() { return {% include 'value.jinja' %}; }\n",
+        )?;
+    }
+    let value = templates.join("value.jinja");
+    fs::write(&value, "7")?;
+    fs::write(
+        root.join("main.cpp"),
+        r#"#include "Include/Grammar.generated.h"
+#include "Include/Nodeable.generated.h"
+#include "Include/Function.generated.h"
+#include <cstdlib>
+int main(int argc, char** argv) {
+    return argc != 2 || Grammar() + Nodeable() + Function() != std::atoi(argv[1]);
+}
+"#,
+    )?;
+    let check = |sum| run(root, &["test", "--target", "Consumer", "--", sum]);
+    assert!(String::from_utf8_lossy(&check("21").stdout).contains("AUTOGEN"));
+    assert!(String::from_utf8_lossy(&check("21").stdout).contains("no work to do"));
+    fs::write(&value, "11")?;
+    assert!(String::from_utf8_lossy(&check("33").stdout).contains("AUTOGEN"));
     Ok(())
 }
 
@@ -1063,45 +1771,80 @@ fn gem_owns_runtime_and_editor_products() -> Result<()> {
     fs::write(
         root.path().join("O3B"),
         r#"
-unavailable = new Gem {
+unavailable = new Library {
     name = "Unavailable"
     namespace = "Gem"
-    available = false
+    compatibility {
+        requires {
+            false
+        }
+    }
     sources {
         "missing.cpp"
     }
-    implementation {
-        sources {
-            "missing_implementation.cpp"
-        }
+}
+
+implementation = new Library {
+    name = "Fixture.Implementation"
+    namespace = "Gem"
+    linkage = Linkage.STATIC
+    sources {
+        "implementation.cpp"
     }
 }
 
-fixture = new Gem {
+fixture = new Library {
     name = "Fixture"
     namespace = "Gem"
-    roles {
-        GemRole.CLIENT
-        GemRole.SERVER
-    }
     sources {
         "runtime.cpp"
         "metadata.cpp"
     }
-    implementation {
-        sources {
-            "implementation.cpp"
+    dependencies {
+        private {
+            "Gem/Fixture.Implementation"
         }
     }
-    editor = new {
-        roles {
-            GemRole.TOOL
-            GemRole.BUILDER
+}
+
+editor = new Library {
+    name = "Fixture.Editor"
+    namespace = "Gem"
+    compatibility {
+        monolithic = false
+
+        requires {
+            build.host.platform == build.target.platform
         }
-        sources {
-            "editor.cpp"
+    }
+    sources {
+        "editor.cpp"
+    }
+    dependencies {
+        private {
+            "Gem/Fixture.Implementation"
         }
-        uses_runtime_implementation = true
+    }
+}
+
+gem = new Gem {
+    name = "Fixture"
+    modules {
+        [fixture] {
+            roles {
+                CLIENT
+                SERVER
+            }
+        }
+
+        unavailable
+
+        [editor] {
+            roles {
+                TOOL
+                BUILDER
+            }
+        }
     }
 }
 
@@ -1112,15 +1855,9 @@ support = new Library {
     sources {
         "support.cpp"
     }
-    when (build.monolithic) {
-        dependencies {
-            private {
-                "Gem/Fixture"
-            }
-        }
-    } else {
-        gem_implementations {
-            "Gem/Fixture"
+    dependencies {
+        private {
+            if (build.monolithic) "Gem/Fixture" else "Gem/Fixture.Implementation"
         }
     }
 }
@@ -1164,7 +1901,16 @@ extern \"C\" EXPORT int fixture_entry() { return implementation(); }
     let targets = run(root.path(), &["targets"]);
     assert_eq!(
         String::from_utf8_lossy(&targets.stdout).trim(),
-        "AZ/FixtureTestSupport\nGem/Fixture"
+        "AZ/FixtureTestSupport\nGem/Fixture\nGem/Fixture.Editor\nGem/Fixture.Implementation"
+    );
+    let editor = run(
+        root.path(),
+        &["build", "--no-unity", "--target", "Gem/Fixture.Editor"],
+    );
+    assert!(
+        String::from_utf8_lossy(&editor.stdout)
+            .lines()
+            .any(|line| line.contains("LINK") && line.contains("Gem/Fixture.Editor "))
     );
     let build = run(root.path(), &["build", "--no-unity"]);
     let output = String::from_utf8_lossy(&build.stdout);
@@ -1172,11 +1918,6 @@ extern \"C\" EXPORT int fixture_entry() { return implementation(); }
         output
             .lines()
             .any(|line| line.contains("LINK") && line.contains("Gem/Fixture "))
-    );
-    assert!(
-        output
-            .lines()
-            .any(|line| line.contains("LINK") && line.contains("Gem/Fixture.Editor "))
     );
     assert!(
         output
@@ -1200,8 +1941,8 @@ fn restricted_contribution_extends_the_same_target() -> Result<()> {
     fs::write(
         root.path().join("Code/O3B"),
         r#"
-optional = new Library { name = "Optional"; namespace = "AZ"; linkage = "interface"; available = false }
-unavailable = new Library { name = "Unavailable"; namespace = "AZ"; available = false; sources { "missing.cpp" } }
+optional = new Library { name = "Optional"; namespace = "AZ"; linkage = "interface" }
+unavailable = new Library { name = "Unavailable"; namespace = "AZ"; compatibility { requires { false } }; sources { "missing.cpp" } }
 always = new Library { name = "Always"; namespace = "AZ"; linkage = "interface" }
 "#,
     )?;
@@ -1210,7 +1951,7 @@ always = new Library { name = "Always"; namespace = "AZ"; linkage = "interface" 
     fs::write(
         private.join("O3B"),
         r#"
-extension = new TargetExtension { name = "Optional"; namespace = "AZ"; available = false }
+extension = new TargetExtension { name = "Optional"; namespace = "AZ"; compatibility { requires { false } } }
 "#,
     )?;
     let result = run(root.path(), &["targets", "--platform", "ExampleConsole"]);
@@ -1220,7 +1961,7 @@ extension = new TargetExtension { name = "Optional"; namespace = "AZ"; available
     fs::create_dir_all(&public)?;
     fs::write(
         public.join("O3B"),
-        "extension = new TargetExtension { name = \"Optional\"; namespace = \"AZ\"; available = true }\n",
+        "extension = new TargetExtension { name = \"Optional\"; namespace = \"AZ\"; compatibility { platforms { \"ExampleConsole\" } } }\n",
     )?;
     let result = run(root.path(), &["targets", "--platform", "ExampleConsole"]);
     assert_eq!(
@@ -1228,6 +1969,86 @@ extension = new TargetExtension { name = "Optional"; namespace = "AZ"; available
         "AZ/Always\nAZ/Optional"
     );
     assert!(String::from_utf8(result.stderr)?.contains("takes precedence"));
+    Ok(())
+}
+
+#[test]
+fn check_does_not_wait_for_build_or_definition_cache_locks() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    fs::write(
+        root.path().join("project.json"),
+        r#"{"project_name":"LockScope"}"#,
+    )?;
+    fs::write(
+        root.path().join("O3B"),
+        r#"
+library = new Library {
+    name = "Headers"
+    linkage = Linkage.INTERFACE
+}
+"#,
+    )?;
+    run(root.path(), &["configure", "--offline"]);
+    let project_dir = fs::read_dir(root.path().join("build/o3b"))?
+        .collect::<std::io::Result<Vec<_>>>()?
+        .into_iter()
+        .find(|entry| entry.file_name() != "definitions")
+        .ok_or("missing project build directory")?;
+    let build_dir = fs::read_dir(project_dir.path())?
+        .next()
+        .ok_or("missing native build directory")??;
+    let lock = o3b::ninja::BuildDirectory::open(&build_dir.path())?;
+    let cache_lock = o3b::ninja::BuildDirectory::open(&root.path().join("build/o3b/definitions"))?;
+
+    let (done, result) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| -> Result<()> {
+        scope.spawn(|| {
+            let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+                .current_dir(root.path())
+                .arg("check")
+                .output();
+            let _ = done.send(output);
+        });
+        let output = result.recv_timeout(Duration::from_secs(5));
+        drop(lock);
+        drop(cache_lock);
+        let output = output.map_err(|_| "check waited for a build or definition-cache lock")??;
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        Ok(())
+    })
+}
+
+#[cfg(windows)]
+#[test]
+fn configure_reuses_evaluated_definitions_when_a_cache_file_is_locked() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let root = tempfile::tempdir()?;
+    fs::write(
+        root.path().join("project.json"),
+        r#"{"project_name":"LockedDefinitions"}"#,
+    )?;
+    fs::write(
+        root.path().join("O3B"),
+        r#"library = new Library { name = "Headers"; linkage = Linkage.INTERFACE }"#,
+    )?;
+    run(root.path(), &["configure", "--offline"]);
+    let entry = fs::read_dir(root.path().join("build/o3b/definitions"))?
+        .next()
+        .ok_or("missing cached definition")??;
+    let _locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(entry.path())?;
+
+    run(
+        root.path(),
+        &["configure", "--offline", "--target", "Headers"],
+    );
     Ok(())
 }
 
@@ -1298,4 +2119,80 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
     watcher.kill()?;
     watcher.wait()?;
     result
+}
+
+#[test]
+fn multiplayer_components_generate_rpc_code_and_one_shared_registry() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"MultiplayerFixture"}"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+components = new Library {
+    name = "MultiplayerFixture"
+    linkage = Linkage.STATIC
+    auto_components {
+        source_root = "Code"
+        inputs { glob("Code/**/*.AutoComponent.xml") }
+        template_directory = "templates"
+    }
+}
+"#,
+    )?;
+    let multiplayer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Gems/Multiplayer/Code");
+    let templates = root.join("templates");
+    fs::create_dir(&templates)?;
+    for template in fs::read_dir(multiplayer.join("Include/Multiplayer/AutoGen"))? {
+        let template = template?;
+        fs::copy(template.path(), templates.join(template.file_name()))?;
+    }
+    for (subdirectory, component) in [
+        ("First", "RpcUnitTesterComponent"),
+        ("Second", "TestMultiplayerComponent"),
+    ] {
+        let directory = root.join("Code").join(subdirectory);
+        fs::create_dir_all(&directory)?;
+        let file = format!("{component}.AutoComponent.xml");
+        fs::copy(
+            multiplayer.join("Tests/AutoGen").join(&file),
+            directory.join(file),
+        )?;
+    }
+    run(root, &["configure", "--offline"]);
+    let path = glob::Pattern::escape(&root.to_string_lossy().replace('\\', "/"));
+    let manifest = glob::glob(&format!(
+        "{path}/build/o3b/*/*/generated/*/component_inputs.json"
+    ))?
+    .next()
+    .expect("generated AutoComponents manifest")?;
+    let target = manifest.parent().unwrap();
+    let build = target.parent().unwrap().parent().unwrap();
+    let components = target.join("components");
+    let registry = components.join("AutoComponentTypes.cpp");
+    let generate = || {
+        Command::new(o3b::toolchain::find_program("ninja").unwrap())
+            .current_dir(build)
+            .arg(registry.strip_prefix(build).unwrap())
+            .output()
+    };
+    let initial = generate()?;
+    assert!(initial.status.success(), "{initial:?}");
+    let source =
+        fs::read_to_string(components.join("First/RpcUnitTesterComponent.AutoComponent.cpp"))?;
+    assert!(source.contains("AZ::HashValue64{ 0xdc6b5eae854db873 }"));
+    assert!(source.contains("m_controller->HandleRPC_ServerToAuthority(invokingConnection);"));
+    let registration = fs::read_to_string(&registry)?;
+    let rpc = registration
+        .find("RpcUnitTesterComponent::CreateDescriptor()")
+        .unwrap();
+    let test = registration
+        .find("TestMultiplayerComponent::CreateDescriptor()")
+        .unwrap();
+    assert!(rpc < test);
+    assert!(String::from_utf8_lossy(&generate()?.stdout).contains("no work to do"));
+    Ok(())
 }

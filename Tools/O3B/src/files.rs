@@ -12,6 +12,47 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 use crate::model::Target;
 
+pub(crate) fn publish_directory(source: &Path, destination: &Path) -> std::io::Result<()> {
+    // Windows can briefly deny the rename after files inside the staging tree are closed.
+    for delay in [15, 30, 60, 120, 240, 480, 960, 1920, 3840] {
+        match fs::rename(source, destination) {
+            Err(error) if cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+            }
+            result => return result,
+        }
+    }
+    fs::rename(source, destination)
+}
+
+pub(crate) fn is_asset_extension(extension: &str) -> bool {
+    matches!(
+        extension,
+        "azsl"
+            | "azsli"
+            | "azasset"
+            | "shader"
+            | "lua"
+            | "materialtype"
+            | "pass"
+            | "py"
+            | "md"
+            | "qss"
+            | "svg"
+            | "ts"
+            | "bmp"
+            | "cur"
+            | "ico"
+            | "rc2"
+            | "png"
+            | "ini"
+            | "setreg"
+            | "g4"
+            | "tpl"
+            | "ps1"
+    )
+}
+
 /// File lists stay as selectors until their source root is available.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -26,6 +67,8 @@ pub enum FileList {
     QtUserInterfaces,
     QtResources,
     AutoPackets,
+    AutoComponents,
+    ScriptCanvas,
     LicenseFiles,
 }
 
@@ -41,6 +84,8 @@ impl FileList {
         (Self::QtUserInterfaces, &["qt", "user_interfaces"]),
         (Self::QtResources, &["qt", "resources"]),
         (Self::AutoPackets, &["auto_packets", "inputs"]),
+        (Self::AutoComponents, &["auto_components", "inputs"]),
+        (Self::ScriptCanvas, &["script_canvas", "inputs"]),
         (Self::LicenseFiles, &["attribution", "license_files"]),
     ];
 
@@ -56,6 +101,8 @@ impl FileList {
             Self::QtUserInterfaces => &mut target.qt.user_interfaces,
             Self::QtResources => &mut target.qt.resources,
             Self::AutoPackets => &mut target.auto_packets.inputs,
+            Self::AutoComponents => &mut target.auto_components.inputs,
+            Self::ScriptCanvas => &mut target.script_canvas.inputs,
             Self::LicenseFiles => {
                 &mut target
                     .attribution
@@ -85,8 +132,15 @@ impl FileSelection {
             Self::Literal(path) => Ok(vec![path.clone()]),
             Self::Glob(glob) => {
                 let matcher = glob.matcher()?;
+                let include_assets = project
+                    && glob.include.iter().any(|pattern| {
+                        pattern
+                            .split('/')
+                            .take_while(|part| !part.contains(['*', '?', '[', '{']))
+                            .any(|directory| directory.eq_ignore_ascii_case("assets"))
+                    });
                 let matches: Vec<_> = index
-                    .files(root, project)?
+                    .files(root, project, include_assets)?
                     .iter()
                     .filter(|path| matcher.matches(path))
                     .cloned()
@@ -179,7 +233,7 @@ pub(crate) struct Entry {
 #[derive(Default)]
 pub(crate) struct FileIndex {
     directories: BTreeMap<PathBuf, Arc<[Entry]>>,
-    trees: BTreeMap<(PathBuf, bool), Vec<PathBuf>>,
+    trees: BTreeMap<(PathBuf, bool, bool), Vec<PathBuf>>,
     excluded: BTreeSet<PathBuf>,
 }
 
@@ -215,11 +269,16 @@ impl FileIndex {
         Ok(entries)
     }
 
-    pub(crate) fn files(&mut self, root: &Path, project: bool) -> Result<&[PathBuf]> {
-        let key = (root.to_owned(), project);
+    pub(crate) fn files(
+        &mut self,
+        root: &Path,
+        project: bool,
+        include_assets: bool,
+    ) -> Result<&[PathBuf]> {
+        let key = (root.to_owned(), project, include_assets);
         if !self.trees.contains_key(&key) {
             let mut files = Vec::new();
-            self.collect(root, Path::new(""), project, &mut files)?;
+            self.collect(root, Path::new(""), project, include_assets, &mut files)?;
             files.sort();
             self.trees.insert(key.clone(), files);
         }
@@ -231,6 +290,7 @@ impl FileIndex {
         root: &Path,
         relative: &Path,
         project: bool,
+        include_assets: bool,
         files: &mut Vec<PathBuf>,
     ) -> Result<()> {
         let directory = root.join(relative);
@@ -252,8 +312,13 @@ impl FileIndex {
         for entry in entries.iter() {
             let path = relative.join(&entry.name);
             if entry.directory {
-                if !project || !crate::discovery::ignored_directory_name(Path::new(&entry.name)) {
-                    self.collect(root, &path, project, files)?;
+                if !project
+                    || !crate::discovery::ignored_directory_name(
+                        Path::new(&entry.name),
+                        include_assets,
+                    )
+                {
+                    self.collect(root, &path, project, include_assets, files)?;
                 }
             } else {
                 files.push(path);

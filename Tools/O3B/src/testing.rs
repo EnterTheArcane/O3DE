@@ -14,11 +14,8 @@ pub fn select<'a>(
     suite: &str,
 ) -> Result<Vec<(&'a str, &'a TestInvocation)>> {
     let tests: Vec<_> = workspace
-        .targets
-        .iter()
-        .filter(|(name, _)| {
-            target.is_none_or(|target| *name == target) && !workspace.hidden.contains(*name)
-        })
+        .compatible_targets()
+        .filter(|(name, _)| target.is_none_or(|target| *name == target))
         .filter_map(|(name, target)| target.tests.get(suite).map(|test| (name.as_str(), test)))
         .collect();
     if tests.is_empty() {

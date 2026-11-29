@@ -38,6 +38,7 @@ impl Configuration {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Operation {
+    Actool,
     Archive,
     Assembly,
     AutoGen,
@@ -50,6 +51,8 @@ pub enum Operation {
     Link,
     Moc,
     ObjectiveCxx,
+    PrebuiltArchive,
+    PrebuiltModule,
     Rcc,
     Sign,
     Uic,
@@ -60,6 +63,7 @@ pub enum Operation {
 impl Operation {
     fn label(self) -> &'static str {
         match self {
+            Self::Actool => "ACTOOL",
             Self::Archive => "ARCHIVE",
             Self::Assembly => "ASM",
             Self::AutoGen => "AUTOGEN",
@@ -71,6 +75,7 @@ impl Operation {
             Self::Link => "LINK",
             Self::Moc => "MOC",
             Self::ObjectiveCxx => "OBJCXX",
+            Self::PrebuiltArchive | Self::PrebuiltModule => "PREBUILT",
             Self::Rcc => "RCC",
             Self::Sign | Self::Bundle => "SIGN",
             Self::Uic => "UIC",
@@ -121,6 +126,21 @@ struct Product {
     outputs: Vec<PathBuf>,
     objects: Vec<PathBuf>,
     link_input: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy)]
+enum LinkInput<'a> {
+    File(&'a PathBuf),
+    ArchiveGroup(&'a [PathBuf]),
+}
+
+impl<'a> LinkInput<'a> {
+    fn files(self) -> &'a [PathBuf] {
+        match self {
+            Self::File(path) => std::slice::from_ref(path),
+            Self::ArchiveGroup(paths) => paths,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -176,11 +196,41 @@ impl BuildPlan {
             let identity = digest(name.as_bytes());
             let intermediate = PathBuf::from("obj").join(format!("{stem}-{}", &identity[..12]));
             let mut product = Product::default();
-            let usage = workspace.compile_usage(name)?;
+            let usage = workspace.compile_usage_for(name, configuration)?;
             let mut includes = usage.includes;
             let mut system_includes = usage.system_includes;
             let mut generated = Vec::new();
-            let modules = workspace.launchers.get(name);
+            if let Some(revision) = &target.spirv_tools_revision {
+                let tools_source = target
+                    .source
+                    .as_ref()
+                    .ok_or("SPIRV-Tools tables require an acquired tools source")?;
+                let header_source = target
+                    .dependencies
+                    .own()
+                    .find(|name| name.as_str() == "3rdParty/spirv-headers")
+                    .and_then(|name| workspace.targets[name].source.as_ref())
+                    .ok_or(
+                        "SPIRV-Tools tables require an acquired 3rdParty/spirv-headers dependency",
+                    )?;
+                let directory = PathBuf::from("generated")
+                    .join(&identity[..16])
+                    .join("spirv");
+                let action = crate::spirv_tools::action(
+                    name,
+                    executable,
+                    &tools_source.source_path(&workspace.source_workspace),
+                    &header_source
+                        .source_path(&workspace.source_workspace)
+                        .join("include"),
+                    &directory,
+                    revision,
+                )?;
+                includes.push(directory);
+                generated.extend(action.outputs.iter().cloned());
+                plan.actions.push(action);
+            }
+            let modules = workspace.module_loads.get(name);
             if let Some(modules) = modules.filter(|modules| modules.monolithic) {
                 let directory = PathBuf::from("generated").join(&identity[..16]);
                 let header = directory.join("StaticModules.inl");
@@ -219,10 +269,10 @@ impl BuildPlan {
                 staged_inputs.insert(source, original);
             }
 
-            if !target.auto_packets.inputs.is_empty() {
+            for (family, generation) in target.autogen() {
                 let root = PathBuf::from("generated").join(&identity[..16]);
                 let (action, inputs, contents) =
-                    target.auto_packets.action(name, &root, executable)?;
+                    generation.action_for(family, name, &root, executable)?;
                 plan.files.insert(inputs.clone(), contents);
                 plan.artifacts
                     .entry(name.into())
@@ -240,7 +290,10 @@ impl BuildPlan {
                         path_text(source)?.to_owned(),
                     ));
                 }
-                generated_outputs.insert(name.into(), action.outputs.clone());
+                generated_outputs
+                    .entry(name.into())
+                    .or_default()
+                    .extend(action.outputs.iter().cloned());
                 plan.actions.push(action);
             }
             if !target.wayland_protocols.is_empty() {
@@ -347,11 +400,29 @@ impl BuildPlan {
                 includes.push(include.clone());
                 if let Some(outputs) = generated_outputs.get(&generator_owner) {
                     let target = &workspace.targets[&generator_owner];
-                    if !target.auto_packets.inputs.is_empty() {
-                        includes.push(include.join("packets"));
+                    for (family, _) in target.autogen() {
+                        includes.push(include.join(family.output_directory()));
                     }
                     if !target.qt.is_empty() {
-                        includes.push(include.join("qt"));
+                        let qt = include.join("qt");
+                        includes.push(qt.clone());
+                        if let Some(base) = &target.qt.ui_include_root {
+                            // Mirror visible source include roots that contain generated UI headers.
+                            let ui_includes: Vec<_> = includes
+                                .iter()
+                                .filter(|directory| {
+                                    target
+                                        .qt
+                                        .user_interfaces
+                                        .iter()
+                                        .any(|ui| ui.starts_with(directory))
+                                })
+                                .filter_map(|directory| directory.strip_prefix(base).ok())
+                                .filter(|relative| !relative.as_os_str().is_empty())
+                                .map(|relative| qt.join(relative))
+                                .collect();
+                            includes.extend(ui_includes);
+                        }
                     }
                     if !target.wayland_protocols.is_empty() {
                         includes.push(include.join("wayland"));
@@ -570,7 +641,7 @@ impl BuildPlan {
                 for include in includes
                     .iter()
                     .chain(&options.include_directories)
-                    .chain(&tools.includes)
+                    .chain(tools.includes.iter().filter(|_| !msvc))
                 {
                     arguments.push(format!(
                         "{}{}",
@@ -578,20 +649,20 @@ impl BuildPlan {
                         path_text(include)?
                     ));
                 }
-                if !system_includes.is_empty() || !options.system_include_directories.is_empty() {
+                // Package system headers must precede overlapping Windows SDK headers.
+                let external_includes = system_includes
+                    .iter()
+                    .chain(&options.system_include_directories)
+                    .chain(tools.includes.iter().filter(|_| msvc));
+                if msvc && external_includes.clone().next().is_some() {
+                    arguments.push("/external:W0".into());
+                }
+                for include in external_includes {
+                    let path = path_text(include)?;
                     if msvc {
-                        arguments.push("/external:W0".into());
-                    }
-                    for include in system_includes
-                        .iter()
-                        .chain(&options.system_include_directories)
-                    {
-                        let path = path_text(include)?;
-                        if msvc {
-                            arguments.push(format!("/external:I{path}"));
-                        } else {
-                            arguments.extend(["-isystem".into(), path.into()]);
-                        }
+                        arguments.push(format!("/external:I{path}"));
+                    } else {
+                        arguments.extend(["-isystem".into(), path.into()]);
                     }
                 }
                 for definition in definitions {
@@ -643,33 +714,35 @@ impl BuildPlan {
                         product.objects.push(object);
                     }
                 }
-                let mut arguments = compile_arguments(
+                action.arguments = compile_arguments(
                     tools.family,
                     configuration,
                     operation,
                     &action.inputs[0],
                     &output,
                     optimization.is_none(),
+                    action.arguments,
                 )?;
-                arguments.append(&mut action.arguments);
-                action.arguments = arguments;
                 action.implicit.extend(members);
                 plan.actions.push(action);
                 product.objects.push(output);
             }
 
             let dependencies = workspace.link_dependencies(name);
-            let mut link_inputs = product.objects.clone();
+            let mut link_inputs: Vec<_> = product.objects.iter().map(LinkInput::File).collect();
             let mut included_objects = BTreeSet::new();
             let mut order_only = Vec::new();
             for (dependency, include_objects) in &dependencies {
+                let archives = &workspace.targets[*dependency].static_archives;
                 let dependency = &products[dependency];
-                if let Some(input) = &dependency.link_input {
-                    link_inputs.push(input.clone());
+                if !archives.is_empty() {
+                    link_inputs.push(LinkInput::ArchiveGroup(archives));
+                } else if let Some(input) = &dependency.link_input {
+                    link_inputs.push(LinkInput::File(input));
                 } else if dependency.outputs.is_empty() && *include_objects {
                     for object in &dependency.objects {
                         if included_objects.insert(object.clone()) {
-                            link_inputs.push(object.clone());
+                            link_inputs.push(LinkInput::File(object));
                         }
                     }
                 } else {
@@ -677,12 +750,35 @@ impl BuildPlan {
                 }
             }
 
-            if target.kind == Kind::Imported {
-                product.link_input =
-                    Some(target.library_file.clone().ok_or_else(|| {
-                        format!("{name}: imported library requires library_file")
-                    })?);
+            if let Some(source) = &target.prebuilt_file {
+                if !product.objects.is_empty() {
+                    return Err(
+                        format!("{name}: a prebuilt artifact cannot compile sources").into(),
+                    );
+                }
+                let filename = staged_filename(source)?;
+                let (operation, output) = match target.kind {
+                    Kind::Static => (Operation::PrebuiltArchive, intermediate.join(filename)),
+                    Kind::Module => (Operation::PrebuiltModule, bin.join(filename)),
+                    _ => return Err(format!("{name}: unsupported prebuilt target kind").into()),
+                };
+                let mut action = copy_action(name, executable, source, output.clone())?;
+                action.operation = operation;
+                if target.kind == Kind::Static {
+                    product.link_input = Some(output.clone());
+                }
+                product.outputs.push(output);
+                plan.actions.push(action);
+            } else if target.kind == Kind::Imported {
+                if target.library_file.is_none() && target.static_archives.is_empty() {
+                    return Err(format!(
+                        "{name}: imported library requires library_file or static_archives"
+                    )
+                    .into());
+                }
+                product.link_input = target.library_file.clone();
             } else if !matches!(target.kind, Kind::Interface | Kind::Object) {
+                let mut implicit = vec!["toolchain.stamp".into()];
                 let (operation, program, arguments, outputs, link_input, inputs) = match target.kind
                 {
                     Kind::Static => {
@@ -711,13 +807,24 @@ impl BuildPlan {
                     }
                     _ => {
                         let bundled = cfg!(target_os = "macos") && target.macos_bundle.is_some();
-                        let output_dir = if bundled { &intermediate } else { &bin };
+                        let mut output_dir = if bundled {
+                            intermediate.clone()
+                        } else {
+                            bin.clone()
+                        };
+                        if let Some(directory) = &target.output_subdirectory {
+                            validate_owned(directory)?;
+                            if !bundled {
+                                output_dir.push(directory);
+                            }
+                        }
                         let (outputs, mut args, link_input) =
-                            link_outputs(tools, configuration, target.kind, output_dir, stem)?;
+                            link_outputs(tools, configuration, target.kind, &output_dir, stem)?;
                         if bundled {
                             args.push("-Wl,-rpath,@executable_path/../Frameworks".into());
                         }
                         let apple_linker = cfg!(target_os = "macos") && !msvc;
+                        let linker_rescans_archives = msvc || apple_linker;
                         if !msvc {
                             // Resolve explicitly linked archives before dylibs that export the same symbols.
                             let direct_archives = target
@@ -729,17 +836,49 @@ impl BuildPlan {
                                 .filter(|path| {
                                     path.extension().is_some_and(|extension| extension == "a")
                                 })
-                                .cloned();
+                                .map(LinkInput::File);
                             let first_library = product.objects.len();
                             link_inputs.splice(first_library..first_library, direct_archives);
                         }
-                        if apple_linker {
-                            // The Apple linker revisits archives during symbol resolution.
-                            let mut seen = BTreeSet::new();
-                            link_inputs.retain(|input| seen.insert(input.clone()));
-                        }
                         args.extend(target.link_options.own().cloned());
-                        args.extend(text_paths(&link_inputs)?);
+                        if let Some(file) = &target.export_file {
+                            let path = path_text(file)?;
+                            if msvc {
+                                args.push(format!("/DEF:{path}"));
+                            } else {
+                                let option = if apple_linker {
+                                    "-exported_symbols_list"
+                                } else {
+                                    "--version-script"
+                                };
+                                args.extend([
+                                    "-Xlinker".into(),
+                                    option.into(),
+                                    "-Xlinker".into(),
+                                    path.into(),
+                                ]);
+                            }
+                            implicit.push(file.clone());
+                        }
+                        let mut inputs = Vec::new();
+                        let mut seen = BTreeSet::new();
+                        for input in link_inputs {
+                            let rescan = matches!(input, LinkInput::ArchiveGroup(_))
+                                && !linker_rescans_archives;
+                            if rescan {
+                                args.push("-Wl,--start-group".into());
+                            }
+                            for path in input.files() {
+                                if linker_rescans_archives && !seen.insert(path) {
+                                    continue;
+                                }
+                                args.push(path_text(path)?.into());
+                                inputs.push(path.clone());
+                            }
+                            if rescan {
+                                args.push("-Wl,--end-group".into());
+                            }
+                        }
                         let mut system_libraries = BTreeSet::new();
                         for library in
                             target
@@ -747,14 +886,14 @@ impl BuildPlan {
                                 .own()
                                 .chain(dependencies.iter().flat_map(|(name, _)| {
                                     let dep = &workspace.targets[*name];
-                                    if matches!(dep.kind, Kind::Static | Kind::Object) {
+                                    if dep.is_static_library() || dep.kind == Kind::Object {
                                         dep.system_libraries.all().collect::<Vec<_>>()
                                     } else {
                                         dep.system_libraries.exported().collect()
                                     }
                                 }))
                         {
-                            if apple_linker && !system_libraries.insert(library) {
+                            if linker_rescans_archives && !system_libraries.insert(library) {
                                 continue;
                             }
                             args.push(if msvc {
@@ -777,7 +916,7 @@ impl BuildPlan {
                             args,
                             outputs,
                             link_input,
-                            link_inputs,
+                            inputs,
                         )
                     }
                 };
@@ -793,7 +932,7 @@ impl BuildPlan {
                     arguments,
                     outputs: outputs.clone(),
                     inputs,
-                    implicit: vec!["toolchain.stamp".into()],
+                    implicit,
                     order_only,
                 });
                 product.outputs = outputs;
@@ -806,11 +945,25 @@ impl BuildPlan {
                     "o3b_dependencies.{}.setreg",
                     modules.specialization.to_ascii_lowercase()
                 );
-                let output = bin.join("Registry").join(file);
+                let mut directory = bin.join(
+                    target
+                        .output_subdirectory
+                        .as_deref()
+                        .unwrap_or(Path::new("")),
+                );
+                if cfg!(target_os = "macos") && target.macos_bundle.is_some() {
+                    directory.push(format!("{stem}.app"));
+                    directory.push("Contents/Resources");
+                }
+                let output = directory.join("Registry").join(file);
                 let contents = modules.registry(|module| {
                     products.get(module)?.outputs.first().map(PathBuf::as_path)
                 })?;
-                plan.files.insert(output.clone(), contents);
+                if plan.files.insert(output.clone(), contents).is_some() {
+                    return Err(
+                        format!("{name}: duplicate Gem registry {}", output.display()).into(),
+                    );
+                }
                 plan.artifacts
                     .entry(name.into())
                     .or_default()
@@ -832,14 +985,22 @@ impl BuildPlan {
             }
             if target.kind == Kind::Imported {
                 selected.extend(product.link_input.iter().cloned());
+                selected.extend(target.static_archives.iter().cloned());
             }
-            selected.extend(
-                target
-                    .dependencies
-                    .own()
-                    .chain(target.runtime_targets())
-                    .map(|dependency| alias(dependency)),
-            );
+            // Each dependency alias builds its own prerequisites. Its interface
+            // prerequisites belong to the consumer, including their runtime files.
+            let mut pending: Vec<_> = target
+                .dependencies
+                .own()
+                .chain(target.runtime_targets())
+                .collect();
+            let mut dependencies = BTreeSet::new();
+            while let Some(dependency) = pending.pop() {
+                if dependencies.insert(dependency) {
+                    pending.extend(&workspace.targets[dependency].dependencies.interface);
+                }
+            }
+            selected.extend(dependencies.into_iter().map(|dependency| alias(dependency)));
             if target.kind == Kind::Object {
                 selected.extend(product.objects.clone());
             }
@@ -906,8 +1067,13 @@ impl BuildPlan {
                 }
                 selected.push(output);
             }
-            includes.extend(tools.includes.iter().cloned());
-            includes.extend(system_includes);
+            if msvc {
+                includes.extend(system_includes);
+                includes.extend(tools.includes.iter().cloned());
+            } else {
+                includes.extend(tools.includes.iter().cloned());
+                includes.extend(system_includes);
+            }
             plan.include_directories.insert(name.into(), includes);
             plan.targets.insert(name.into(), selected);
             plan.artifacts.entry(name.into()).or_default();
@@ -915,13 +1081,18 @@ impl BuildPlan {
         }
 
         if cfg!(target_os = "macos") {
-            for (name, target) in &workspace.targets {
+            for (name, target) in workspace.compatible_targets() {
                 if let Some(bundle) = &target.macos_bundle {
                     bundle.lower(
                         &mut plan,
                         workspace,
                         name,
-                        &bin,
+                        &bin.join(
+                            target
+                                .output_subdirectory
+                                .as_deref()
+                                .unwrap_or(Path::new("")),
+                        ),
                         executable,
                         mac_sign_identity.unwrap_or("-"),
                     )?;
@@ -972,7 +1143,10 @@ impl BuildPlan {
             .rev()
             .find(|action| {
                 action.owner == name
-                    && matches!(action.operation, Operation::Link | Operation::Bundle)
+                    && matches!(
+                        action.operation,
+                        Operation::Link | Operation::Bundle | Operation::PrebuiltModule
+                    )
             })
             .map(|action| action.outputs[0].as_path())
     }
@@ -1028,6 +1202,29 @@ impl BuildPlan {
                 outputs.insert(0, object.clone());
                 companion = Some(object);
             }
+            let mut options = compilation.arguments.clone();
+            if !msvc {
+                // The PCH must use the same language as the translation unit that includes it.
+                let default = match compilation.operation {
+                    Operation::C => "c",
+                    Operation::Cxx => "c++",
+                    Operation::ObjectiveCxx => "objective-c++",
+                    _ => unreachable!(),
+                };
+                let mut language = default;
+                let mut flags = compilation.arguments.iter().map(String::as_str);
+                while let Some(flag) = flags.next() {
+                    if let Some(value) = flag.strip_prefix("-x") {
+                        let value = if value.is_empty() {
+                            flags.next().ok_or("missing compiler language after -x")?
+                        } else {
+                            value
+                        };
+                        language = if value == "none" { default } else { value };
+                    }
+                }
+                options.extend(["-x".into(), format!("{language}-header")]);
+            }
             let mut arguments = compile_arguments(
                 if msvc { Family::Msvc } else { Family::Unix },
                 configuration,
@@ -1035,18 +1232,10 @@ impl BuildPlan {
                 &wrapper,
                 &outputs[0],
                 optimization.is_none(),
+                options,
             )?;
-            arguments.extend(compilation.arguments.iter().cloned());
             if msvc {
                 arguments.extend([format!("/Yc{header_name}"), format!("/Fp{pch_name}")]);
-            } else {
-                let language = match compilation.operation {
-                    Operation::C => "c-header",
-                    Operation::Cxx => "c++-header",
-                    Operation::ObjectiveCxx => "objective-c++-header",
-                    _ => unreachable!(),
-                };
-                arguments.splice(..0, ["-x".into(), language.into()]);
             }
             self.actions.push(Action {
                 owner: compilation.owner.clone(),
@@ -1142,13 +1331,15 @@ impl BuildPlan {
                 Operation::Moc => &moc,
                 Operation::Ispc => &ispc,
                 Operation::Copy
+                | Operation::PrebuiltArchive
+                | Operation::PrebuiltModule
                 | Operation::ElfRunpath
                 | Operation::WindowsResource
                 | Operation::AutoGen
                 | Operation::Rcc
                 | Operation::Uic
                 | Operation::WaylandScanner => &copy,
-                Operation::Sign | Operation::Bundle => &copy,
+                Operation::Actool | Operation::Sign | Operation::Bundle => &copy,
                 Operation::Archive if family == Family::Unix => {
                     let rule = ninja
                         .rule(
@@ -1266,7 +1457,8 @@ fn translation_unit(
         ext if ext.eq_ignore_ascii_case("rc") => Ok(Some(Operation::WindowsResource)),
         ext if ext.eq_ignore_ascii_case("ispc") || ext.eq_ignore_ascii_case("isph") => Ok(None),
         "h" | "hpp" | "hxx" | "hh" | "inl" | "inc" | "ipp" | "natvis" | "natstepfilter"
-        | "natjmc" | "jinja" | "xml" | "ui" | "qrc" | "azsli" => Ok(None),
+        | "natjmc" | "jinja" | "json" | "xml" | "xsd" | "ui" | "qrc" | "txt" => Ok(None),
+        ext if crate::files::is_asset_extension(ext) => Ok(None),
         _ => Err(format!(
             "{owner}: unsupported source extension {extension:?} in {}",
             source.display()
@@ -1350,6 +1542,7 @@ fn compile_arguments(
     source: &Path,
     output: &Path,
     use_default_optimization: bool,
+    options: Vec<String>,
 ) -> Result<Vec<String>> {
     if family == Family::Msvc && operation == Operation::Assembly {
         return Err(format!(
@@ -1372,7 +1565,7 @@ fn compile_arguments(
         Configuration::Debug => Optimization::None,
         _ => Optimization::Speed,
     };
-    let args = if family == Family::Msvc {
+    let mut args = if family == Family::Msvc {
         let language = if operation == Operation::C {
             "/TC"
         } else {
@@ -1387,7 +1580,10 @@ fn compile_arguments(
             source.into(),
             format!("/Fo{output}"),
             "/Z7".into(),
-            "/MD".into(),
+            match configuration {
+                Configuration::Debug => "/MDd".into(),
+                Configuration::Profile | Configuration::Release => "/MD".into(),
+            },
         ];
         if operation.is_cpp() {
             args.extend([
@@ -1406,7 +1602,6 @@ fn compile_arguments(
             args.extend(["-x".into(), "c++".into()]);
         }
         args.extend([
-            source.into(),
             "-o".into(),
             output.into(),
             "-MD".into(),
@@ -1426,6 +1621,11 @@ fn compile_arguments(
         }
         args
     };
+    args.extend(options);
+    // Unix drivers apply -x to the input files that follow it.
+    if family == Family::Unix {
+        args.push(source.into());
+    }
     Ok(args)
 }
 
@@ -1438,6 +1638,50 @@ fn optimization_argument(family: Family, optimization: Optimization) -> &'static
         (Family::Unix, Optimization::Size) => "-Os",
         (Family::Unix, Optimization::Speed) => "-O2",
     }
+}
+
+#[test]
+fn msvc_runtime_and_linker_optimizations_match_the_configuration() -> Result<()> {
+    #[cfg(windows)]
+    let tools = Toolchain::discover()?;
+    for (configuration, expected) in [
+        (Configuration::Debug, "/MDd"),
+        (Configuration::Profile, "/MD"),
+        (Configuration::Release, "/MD"),
+    ] {
+        let flags = compile_arguments(
+            Family::Msvc,
+            configuration,
+            Operation::Cxx,
+            Path::new("probe.cpp"),
+            Path::new("probe.obj"),
+            true,
+            Vec::new(),
+        )?;
+        let crt: Vec<_> = flags
+            .iter()
+            .map(String::as_str)
+            .filter(|flag| flag.starts_with("/MD"))
+            .collect();
+        assert_eq!(crt, [expected]);
+        #[cfg(windows)]
+        {
+            let (_, flags, _) = link_outputs(
+                &tools,
+                configuration,
+                Kind::Module,
+                Path::new("bin"),
+                "probe",
+            )?;
+            for option in ["/OPT:REF", "/OPT:ICF"] {
+                assert_eq!(
+                    flags.iter().any(|flag| flag == option),
+                    configuration != Configuration::Debug,
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 fn link_outputs(
@@ -1522,8 +1766,8 @@ fn link_outputs(
         }
         args
     };
-    if matches!(configuration, Configuration::Release) && msvc {
-        args.push("/OPT:REF".into());
+    if msvc && configuration != Configuration::Debug {
+        args.extend(["/OPT:REF".into(), "/OPT:ICF".into()]);
     }
     Ok((outputs, args, link_input))
 }
@@ -1546,6 +1790,11 @@ fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {
         "SDKROOT",
         "DEVELOPER_DIR",
     ] {
+        // Unix compiler drivers can find their linker or assembler via PATH.
+        // MSVC tool paths and their file metadata are already in this stamp.
+        if variable == "PATH" && tools.family == Family::Msvc {
+            continue;
+        }
         stamp.push_str(&format!("{variable}={:?}\n", std::env::var_os(variable)));
     }
     Ok(stamp.into_bytes())
@@ -1746,6 +1995,10 @@ impl BuildDirectory {
     }
 
     pub fn open_workspace(workspace: &Path, relative: &Path) -> Result<Self> {
+        Self::open(&Self::prepare_workspace_directory(workspace, relative)?)
+    }
+
+    pub fn prepare_workspace_directory(workspace: &Path, relative: &Path) -> Result<PathBuf> {
         validate_owned(relative)?;
         let mut path = fs::canonicalize(workspace)?;
         for component in relative.components() {
@@ -1759,7 +2012,7 @@ impl BuildDirectory {
                 Err(error) => return Err(error.into()),
             }
         }
-        Self::open(&path)
+        Ok(path)
     }
 
     pub(crate) fn checked(&self, relative: &Path) -> Result<PathBuf> {
@@ -1802,7 +2055,16 @@ impl BuildDirectory {
 
     fn remove(&self, input: &Path) -> Result<()> {
         let path = self.checked(input)?;
-        if let Err(error) = fs::remove_file(&path)
+        let result = if path.is_dir() {
+            // Old manifests can claim a directory whose children have independent ownership.
+            match fs::remove_dir(&path) {
+                Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => return Ok(()),
+                result => result,
+            }
+        } else {
+            fs::remove_file(&path)
+        };
+        if let Err(error) = result
             && error.kind() != io::ErrorKind::NotFound
         {
             return Err(format!("cannot remove {}: {error}", input.display()).into());

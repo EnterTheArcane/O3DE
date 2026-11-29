@@ -9,9 +9,15 @@ cargo build --release --locked
 cargo test --locked
 ```
 
-O3B generates AutoPackets C++ from XML and Jinja templates in Rust. The `auto_packets` block declares its XML inputs and template directory. Ninja tracks the inputs, templates, and O3B executable so it can regenerate the packet header, inline definitions, and source when they change.
+The release executable is `target/release/O3B.exe` on Windows and `target/release/O3B` on Linux and macOS.
 
-Windows and Linux x86-64 Qt targets use the installed O3DE package `qt-6.12.0-rev3-windows` or `qt-6.12.0-rev4-linux` in the registered third-party folder. Headers, libraries, runtime plugins, translations, and the host tools `moc`, `uic`, and `rcc` come from that package. Linux Qt builds also require `patchelf` on PATH to adjust the deployed plugins’ ELF RUNPATH. Build or test with `O3B build --target AZ/AzQtComponents` and `O3B test --target AZ/AzQtComponents.Tests`. Standalone declarations can use Qt tools from PATH when their dependencies supply no tool directory. Set `qt.ui_include_root` to preserve source-relative paths in generated `ui_*.h` includes.
+O3B generates AutoPackets C++ from XML and Jinja templates in Rust. The `auto_packets` block declares its XML inputs and template directory. Set `dispatcher = true` to also generate the packet dispatch header and inline definitions. Ninja tracks the inputs, templates, and O3B executable for regeneration.
+
+The `script_canvas` block uses the same settings to generate C++ headers and sources from ScriptCanvas Grammar, Nodeable, and Function XML. Set `source_root` when generated paths should be relative to a directory inside the O3B package. Targets that depend on the generator can include its generated headers.
+
+Windows and Linux x86-64 Qt targets use Qt 6.12.1 from the pinned `ghcr.io/enterthearcane/3rdparty/qt` OCI index. O3B verifies and prepares the selected platform package, including its libraries, runtime plugins, translations, and host tools. Windows uses the package's debug libraries in Debug and its release host tools in every configuration. Linux Qt builds also require `patchelf` on PATH to adjust the deployed plugins’ ELF RUNPATH. Build or test with `O3B build --target AZ/AzQtComponents` and `O3B test --target AZ/AzQtComponents.Tests`. Standalone declarations can use Qt tools from PATH when their dependencies supply no tool directory. Set `qt.ui_include_root` to preserve source-relative paths in generated `ui_*.h` includes.
+
+O3B uses the accompanying GHCR builds of CPython 3.15.2 and PySide 6.12.0. This PySide build targets Qt 6.12.1's private ABI.
 
 ## An O3B workspace
 
@@ -46,7 +52,15 @@ O3B watch
 
 O3B uses `Debug`, `Profile`, and `Release` in build definitions and output paths. `--config` accepts any capitalization and defaults to `Profile`.
 
-`build.architecture` is one of `x64`, `a64`, `w32`, and `w64`. `--arch` accepts those values and normalizes `x86_64` and `amd64` to `x64`, `aarch64` and `arm64` to `a64`, and `wasm32` and `wasm64` to `w32` and `w64`. Architecture names are case insensitive at the CLI.
+On Linux, O3B searches `PATH` for the highest versioned `clang` with a companion `clang++` in the same directory. It prefers a matching version suffix and also accepts unversioned `clang++`. The remaining choices are unversioned Clang, GCC and the system `cc`/`c++`. Set `CC` and `CXX` to override discovery. With one override, O3B uses its sibling frontend when available.
+
+`build.target.architecture` is one of `x64`, `a64`, `w32`, and `w64`. `--arch` accepts those values and normalizes `x86_64` and `amd64` to `x64`, `aarch64` and `arm64` to `a64`, and `wasm32` and `wasm64` to `w32` and `w64`. Architecture names are case insensitive at the CLI.
+
+`build.host` and `build.target` each expose `platform`, `architecture`, and read-only `traits`. The target is the platform configured for that graph. A separate host-tool build in a cross-platform workspace uses the host tuple as its target. `build.cross_compiling` compares the platform, architecture, and known ABI or environment of the two.
+
+Platform traits include `desktop`, `mobile`, `console`, `unix`, `posix`, and `apple`. The `posix` trait describes native POSIX platforms and leaves WebAssembly's emulated support outside that group. `direct3d12`, `xcb`, and `wayland` describe the corresponding availability or backend selection for the configured platform.
+
+`build.toolchain.compiler` reports the selected C++ compiler as `Compiler.MSVC`, `Compiler.CLANG`, `Compiler.GCC`, or `Compiler.UNKNOWN`. `build.toolchain.compiler_version` is the version reported by that compiler, or `null` when unavailable.
 
 `generate` prints the path to a solution with `Debug`, `Profile`, and `Release`. Windows solutions expose `X64` and `A64` and pass the selected architecture and configuration to O3B. Cross-compilation requires the Visual Studio C++ tools and Windows SDK libraries for the selected target. O3B organizes project items by their paths relative to the declaring O3B file and puts generated files under `Generated`. The solution and per-configuration compilation databases are generated under `build/o3b`. `watch` updates the definition cache after edits. `watch build` also runs Ninja when changes settle. Ordinary builds validate the workspace independently of the watcher.
 
@@ -54,11 +68,53 @@ Use `--project <path-or-registered-name>` from an engine workspace, or run from 
 
 An MSBuild smoke test verified a generated Windows solution's aggregate build and no-op, plus direct project Clean and Rebuild.
 
-Source lists live in `O3B`. Use a `TargetExtension` in `Platform/<platform>/O3B` to add sources and requirements to an existing logical target. Sources are package-relative and unity batches are enabled by default. Set `unity { enabled = false }` to opt a target out. Use `--no-unity` to select a separate build directory for individual translation units.
+Source lists live in `O3B`. Use a `TargetExtension` in `Platform/<platform>/O3B` to add sources and requirements to an existing logical target. Sources are package-relative and unity batches are enabled by default. Set `enabled = false` in the `unity` block to opt a target out. Build directories use names such as `Windows-X64-Profile-Unity`. Use `--no-unity` to select the `Individual` directory for separate translation units.
+
+Indent O3B files with four spaces. Keep the opening brace on the declaration line and put each member of a nonempty block on its own line, including members of `when` blocks. Keep related properties together and separate target settings blocks with one blank line.
 
 Libraries default to automatic linkage. Native libraries are shared in modular builds and static in monolithic builds. Third-party and source-backed libraries default to static, as do libraries built for Emscripten. A library with a test runner defaults to a loadable module. Set `linkage` explicitly for exceptions, such as a support archive or a header-only library. O3B defines `AZ_MONOLITHIC_BUILD` automatically in monolithic builds.
 
-Use scoped constants such as `Linkage.STATIC`, `Optimization.SPEED`, and `GemRole.HEADLESS_SERVER` for enum values. Compare `build.configuration` and `build.architecture` with constants such as `Configuration.DEBUG` and `Architecture.X64`. Existing string values remain valid.
+Use scoped constants such as `Linkage.STATIC` and `Optimization.SPEED` for enum values. Compare `build.configuration` and `build.target.architecture` with constants such as `Configuration.DEBUG` and `Architecture.X64`. Existing string values remain valid.
+
+## Target compatibility
+
+Use `compatibility` to declare where a target can build.
+
+```pkl
+library = new Library {
+    name = "Example"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+
+        architectures {
+            Architecture.A64
+            Architecture.X64
+        }
+
+        configurations {
+            Configuration.DEBUG
+            Configuration.PROFILE
+        }
+
+        monolithic = false
+
+        requires {
+            !build.cross_compiling
+            build.toolchain.compiler != Compiler.GCC
+        }
+    }
+}
+```
+
+Each nonempty allowlist accepts any of its values. The build must satisfy every allowlist, the `monolithic` setting when present, and every boolean in `requires`. Empty allowlists and omitted settings impose no restriction. Use `requires` for platform traits and conditions involving the build context, such as `build.target.traits.desktop`.
+
+A platform contribution can add compatibility constraints to its target. The `targets` command lists compatible targets, and aggregate builds skip incompatible ones. O3B reports the failed constraint when a target is requested explicitly or required by a compatible target.
+
+## Compilation settings
 
 Unix builds hide symbols by default, including C++ inline functions. Mark public APIs with the library's export macro. If an upstream library requires default visibility, give that target a private `-fvisibility=default` compiler option.
 
@@ -84,13 +140,15 @@ sources {
         }
     }
 
-    when (build.target_platform == "Windows") {
+    when (build.target.platform == "Windows") {
         glob("Source/Platform/Windows/**/*.cpp")
     }
 }
 ```
 
 Each `Glob` selects the union of its include patterns minus its exclusions. O3B sorts matches within each glob and keeps the first occurrence of a file in the list. Project globs are relative to the declaring O3B file and follow workspace discovery boundaries, including nested packages and ignored directories. Source-backed compilation globs are relative to the prepared tree. A missing literal or a glob that selects no files is an error in these lists.
+
+Start a project pattern with `Assets/` to include that package's asset directory. Broad patterns such as `**/*` still skip it unless the same glob explicitly includes `Assets/`.
 
 Pkl constructs the selectors. O3B matches the current files when checking or building the graph, so adding or removing a file can update the build without reevaluating the definition.
 
@@ -145,7 +203,7 @@ ispc {
 
 ## macOS application bundles
 
-An application or its Mac target extension can declare a bundle. Supply an Info.plist with `CFBundlePackageType` set to `APPL` and `CFBundleExecutable` matching the target output name.
+An application or its Mac target extension can declare a bundle. Supply an Info.plist with `CFBundlePackageType` set to `APPL` and `CFBundleExecutable` matching the target output name. Generated Mac project GameLaunchers use `Resources/Platform/Mac/Info.plist` when present and also recognize the legacy Gem resource locations. When the resource directory contains `Images.xcassets` with a matching `<ProjectName>AppIcon` set, O3B compiles the catalog and adds its icon metadata before signing the bundle.
 
 ```pkl
 macos_bundle = new MacOSBundle {
@@ -156,7 +214,7 @@ macos_bundle = new MacOSBundle {
 }
 ```
 
-O3B places resources in `Contents/Resources`, embeds linked and runtime dylibs in `Contents/Frameworks`, and signs nested code before sealing the app. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
+O3B places resources in `Contents/Resources`, puts the generated Gem registry in `Contents/Resources/Registry`, embeds linked and runtime dylibs in `Contents/Frameworks`, and signs nested code before sealing the app. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
 
 ## Tests
 
@@ -170,13 +228,53 @@ O3B test --target AZ/AzCore.Tests --suite benchmark -- --benchmark_filter=UuidBe
 
 A target registers suites with keyed blocks such as `["main"] { … }` inside `tests`. Each suite runs the target's executable or passes its test module to a runner such as `AZ/AzTestRunner`. Test processes start in the binary directory. `runtime_dependencies` build additional targets for runtime loading, and `runtime_data` stages files at explicit paths relative to that directory. The AzCore suites write GoogleTest XML and benchmark JSON there.
 
-Use `gem_implementations` to link a library or test suite against a Gem's implementation by canonical Gem name. The runtime module and the test suite share the same compiled implementation.
+To collect Python coverage in an O3B-built AutomatedTesting editor, set `/O3DE/TestImpactFramework/ConfigFile` in its Settings Registry to the path of an existing `tiaf.json` file.
 
-List the file that defines a Gem's module factory in `sources`. Use `editor = new { ... }` with its own `sources` when the Gem has an editor module. O3B defines `O3DE_GEM_NAME` and `O3DE_GEM_VERSION` privately for both module targets using `gem.json`.
+A Gem descriptor registers libraries declared in the same O3B file. Its `name` matches the enclosing `gem.json`. List each module's factory source in its library. Use ordinary library dependencies to share an implementation between runtime modules, editor modules, and tests.
+
+```pkl
+runtime = new Library {
+    name = "Example"
+    namespace = "Gem"
+
+    sources {
+        "Code/Source/ExampleModule.cpp"
+    }
+}
+
+gem = new Gem {
+    name = "Example"
+
+    modules {
+        [runtime] {
+            roles {
+                CLIENT
+                UNIFIED
+                "custom"
+            }
+        }
+    }
+}
+```
+
+The built-in role names are `CLIENT`, `SERVER`, `HEADLESS_SERVER`, `UNIFIED`, `TOOL`, `BUILDER`, and `LUA_TOOL`. A bare library reference inside `modules` registers a module that loads through a dependency or an explicit application selection. O3B skips unavailable libraries and defines `O3DE_GEM_NAME` and `O3DE_GEM_VERSION` privately for registered modules using `gem.json`. Automatic linkage produces a loadable module in modular builds and a static library in monolithic builds.
+
+Use `GemLoading` to bind Gem selection to a modular application declared in the same O3B file.
+
+```pkl
+gui_gem_loading = new GemLoading {
+    application = gui
+    role = BUILDER
+}
+```
+
+Use a built-in role name such as `BUILDER` or `TOOL` directly in a `Gem` or `GemLoading` declaration. Custom roles use strings such as `"custom"`. A binding can also list canonical target names in `modules` to load specific modules. O3B stages the selected modules and their Gem dependencies and writes a Settings Registry file using the application's target name as its specialization.
+
+A Gem module can list enabled Gems in `asset_scan_gems` when Asset Processor needs their source assets. Selecting that module registers those Gem roots for scanning. Use `asset_scan_gems_by_role` with a key such as `["builder"]` to register scan roots for that role independently of module selection. Installing the tool includes their descriptors, registry files, and `Assets` directories.
 
 ## Source packages
 
-A source pipeline starts with an acquisition such as `GitHub`, `Git`, or `Archive`. Rust then applies each transformation in declaration order. Declare the steps inline in a `source` block. Pkl infers the listing type from the target schema, and each step names the operation it performs. If several targets share a pipeline, declare it with `local upstream: Source = new { ... }` and assign it to each target's `source`.
+A source pipeline starts with a `GitHub`, `Git`, `Archive`, or `OciArchive` acquisition. Rust then applies each transformation in declaration order. Declare the steps inline in a `source` block. Pkl infers the listing type from the target schema, and each step names the operation it performs. If several targets share a pipeline, declare it with `local upstream: Source = new { ... }` and assign it to each target's `source`.
 
 ```pkl
 library = new Library {
@@ -220,11 +318,33 @@ library = new Library {
 }
 ```
 
-`GitHub` takes an `owner/repository` and a full commit ID. It checks the downloaded tarball's commit ID and falls back to fetching that commit through Git on HTTP or transport failures. An optional `tree_sha256` pin verifies the exported paths and file bytes on both routes. A commit or checksum mismatch stops the build. `Git` takes a URL and full commit ID. `Archive` takes an HTTP(S) URL and SHA-256 digest for a single-root tar.gz or ZIP archive. Use a `.zip` URL path for ZIP inputs. Its optional `subdirectories` selects which directories to extract while preserving their relative paths.
+`GitHub` takes an `owner/repository` and a full commit ID. It checks the downloaded tarball's commit ID and falls back to fetching that commit through Git on HTTP or transport failures. An optional `tree_sha256` pin verifies the exported paths and file bytes on both routes. A commit or checksum mismatch stops the build. `Git` takes a URL and full commit ID. `Archive` takes an HTTP(S) URL and SHA-256 digest for a `.tar.gz`, `.tar.xz`, `.tar.bz2`, or `.zip` archive. It strips the archive's single enclosing directory by default. Set `strip_top_directory = false` for archives whose paths already start at the intended root. The optional `subdirectories` block selects paths while preserving their layout.
+
+Use `OciArchive` to acquire a package from an OCI registry. This example selects the headers from the Qt image for the current build target.
+
+```pkl
+local qt_headers: Source = new {
+    new OciArchive {
+        reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
+
+        subdirectories {
+            "include"
+        }
+    }
+}
+```
+
+Use an explicit registry and an `@sha256:` digest. Pin the image index to use the same reference on every target. O3B selects the child manifest using the target platform and architecture and, when present, the `build.type` descriptor annotation. Profile can use a Release image when no Profile variant is available. On platforms other than Windows, Debug can also use a Release image. A descriptor without `build.type` can serve any configuration. Set `platform` to an OCI tuple such as `"linux/arm/v7"` to override the platform selection. A single image manifest can also be pinned directly.
+
+O3B selects the only layer by default. If the manifest has multiple layers, set the zero-based `layer` to the standalone archive you want. O3B supports uncompressed, gzip-compressed, and Zstandard-compressed tar layers. Archive paths stay relative to the layer root unless `strip_top_directory = true`. For libraries that ship with symlinks, use `subdirectories` to select the regular binary and `Move` to give it the required filename.
+
+O3B fetches and checks the manifest and layer in Rust. It can reuse a prepared source pipeline with `--offline`. Public registries can authenticate with an anonymous Bearer challenge. For private registries, set `O3B_OCI_AUTH_FILE` to a JSON file keyed by registry authority, including the port when applicable. Each entry provides `username` and `password`. Set `token_origin` to an HTTPS origin if the registry uses a separate trusted token server.
+
+An `ImportedLibrary` can use the same verified `source` pipeline for an existing binary distribution. Its `library_file`, headers, and runtime inputs are relative to the prepared tree. For a package that ships several mutually dependent static libraries, list their paths in link order in `static_archives`. ELF linkers rescan that group, and changing any member relinks its consumers. A package that supplies runtime files only can omit both library fields.
+
+An `Application` can compile a verified source pipeline too. Set `output_subdirectory` to place the executable beneath `bin/<configuration>`, for example in `Builders/SPIRVCross`.
 
 `Patch.file` is relative to the O3B file. A patch glob applies its matches in sorted order. `Move.from` and `Move.to` are relative to the acquired source tree. When `Move.from` is a glob, `Move.to` names the destination directory and matched files keep their basenames. The `github()`, `patch()`, and `move()` functions are shorthand for the typed step objects.
-
-The OpenSSL pipeline uses `ConfigureOpenSsl` to render upstream C sources and headers. It needs Perl on `PATH` when preparing a new cache entry. Ninja compiles and archives the declared sources. The source build covers Windows and Linux x64 and macOS ARM64.
 
 To add a step, declare a Pkl `SourceStep` subclass and register its Rust implementation with `typetag`.
 
@@ -234,7 +354,7 @@ Run `O3B fetch --target 3rdParty/mikktspace` to prepare sources without compilin
 
 Give each third-party library an `attribution` block with an SPDX license expression and repository-relative `license_files`. The files should contain the license terms and copyright notices that must accompany redistribution. Vendored libraries can declare a `source_url` for provenance. Source-backed libraries derive their upstream provenance from the acquisition step. A compatibility interface that only forwards an attributed library uses the provider's package record.
 
-Run `O3B licenses --target <product> --output <installation-staging-directory>` to generate `licenses.spdx.json` and `THIRD-PARTY-NOTICES.txt` for the selected product's dependencies. Run it without `--target` for all targets in the selected configuration. The command reads the O3B definitions and local license files. Set `SOURCE_DATE_EPOCH` for reproducible creation timestamps.
+Run `O3B licenses --target <product> --output <installation-staging-directory>` to generate `licenses.spdx.json` and `THIRD-PARTY-NOTICES.txt` for the selected product's dependencies. Run it without `--target` for all targets in the selected configuration. To include notices from a prepared source tree, list paths or globs in `attribution.source_license_files`. The command acquires those packages if needed and accepts `--offline` to use cached sources. Set `SOURCE_DATE_EPOCH` for reproducible creation timestamps.
 
 ## Runtime installation
 
@@ -242,9 +362,15 @@ Run `O3B licenses --target <product> --output <installation-staging-directory>` 
 O3B --project Example --target AZ/Example.GameLauncher install --output build/example-runtime
 ```
 
-`install` builds one executable or loadable library and stages its runtime dependencies and declared data under `bin/<configuration>`. A project launcher's binaries, Settings Registry, and prepared host asset cache live under `Project/`, with the engine and active Gem metadata at the install root. The install root also contains the selected dependency closure's SPDX manifest and third-party notices. Use a new output path for each install.
+`install` builds one executable or loadable library and stages its runtime dependencies and declared data under `bin/<configuration>`. A `runtime_data` input can be a directory, which is staged under its destination with relative file paths preserved. A project launcher's binaries, Settings Registry, and prepared host asset cache live under `Project/`, with the engine and active Gem metadata at the install root. The install root also contains the selected dependency closure's SPDX manifest and third-party notices. Use a new output path for each install.
 
-`install --sdk` also exports public headers, link files, and an O3B catalog for a supported shared library such as `AZ/AzCore`. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Build the consumer with the SDK's platform, architecture, configuration, and compatible C++ toolchain. The catalog preserves upstream provenance and license text so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.
+On Linux, `elf_runpath` on a runtime directory applies to its `.so` files. The path is interpreted relative to each shared object when it uses `$ORIGIN`.
+
+Add `--archive` and give `--output` a `.zip` or `.tar.gz` suffix to package the installation, including its SPDX manifest and notices. Extract the archive into a directory to use the runtime or SDK. Set `SOURCE_DATE_EPOCH` to fix the attribution timestamp when reproducing an archive from the same build outputs.
+
+`install --sdk` also exports public headers, link files, and an O3B catalog for a supported shared, static, or imported library. The catalog exposes public dependencies, preserves ordered archive groups and their private link dependencies, and records the runtime files each target needs. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Match the SDK's platform, architecture, configuration, modular or monolithic build mode, and C++ toolchain. The catalog preserves upstream provenance and license text so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.
+
+SDKs using the supported Windows and Linux Qt packages include the Qt public headers and the `moc`, `uic`, and `rcc` host tools with their QtCore runtime. Consumers run the tools from the relocated SDK.
 
 ## Migration baseline
 
@@ -258,6 +384,8 @@ The first migrated targets are `3rdParty/cityhash` and the Windows DX12 helper `
 
 `O3B build --target AZ/AzCore` builds the shared library. The Windows profile build matched the CMake translation-unit set. A component application probe exercised the settings registry, UUID generation, and valid and invalid RapidXML input on Windows, Linux x86-64, and macOS arm64. The Windows `--monolithic` variant built `AzCore` as a static archive in a separate configuration directory and passed the same probe. On Unix, `CC` and `CXX` can select the native compiler executables.
 
+On Windows, `O3B build --arch a64 --target AZ/AzCore` cross-compiles the ARM64 DLL with MSVC and the scalar math backend. An unchanged second build reports no work.
+
 `O3B test --target AZ/AzCore.Tests` passed 11,568 enabled profile tests on Windows, 11,517 on Linux x86-64, and 11,515 on macOS arm64. The Windows report matched all 11,589 case identities and results from CMake, including 21 disabled cases. The Windows sandbox suite, AzTestRunner's own tests, and a filtered UUID benchmark also passed.
 
 `O3B build --target AZ/AzFramework.NativeUI` builds AzFramework and NativeUI on Windows and Linux x64 and macOS arm64. The `AZ/AzFramework.Tests` and `AZ/AzFramework.NativeUI.Tests` suites build their `ProcessLaunchTest` fixture automatically. Run `O3B test --target AZ/AzNetworking.Tests` for the main networking suite or add `--suite sandbox` for the TCP tests.
@@ -270,4 +398,4 @@ In a separate Windows release-build probe, `O3B check` discovered and evaluated 
 
 The Windows x64 project launcher targets use the selected project's name, such as `AZ/Example.GameLauncher`. Modular launchers generate a Settings Registry file for the selected role. Monolithic launchers generate the corresponding static factory list. Each project gets a separate build directory. A project still needs O3B declarations for its engine and Gem dependencies.
 
-Engine migration still needs additional target and platform ports, wider SDK export coverage, package formats, and qualification in real IDE sessions. The generated Ninja inputs are internal to O3B. Use the CLI or its generated IDE commands so input validation runs before Ninja.
+Engine migration still needs additional target and platform ports, wider SDK export coverage, system installer formats, and qualification in real IDE sessions. The generated Ninja inputs are internal to O3B. Use the CLI or its generated IDE commands so input validation runs before Ninja.

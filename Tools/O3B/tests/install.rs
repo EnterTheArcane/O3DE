@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 use o3b::Result;
@@ -130,7 +131,10 @@ other = new Application {
 
     let command = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_O3B"));
-        command.current_dir(&root).arg("--offline");
+        command
+            .current_dir(&root)
+            .arg("--offline")
+            .env("SOURCE_DATE_EPOCH", "0");
         command
     };
     let result = command().args(["build", "--target", "Other"]).output()?;
@@ -150,32 +154,88 @@ other = new Application {
 
     let relocated = temporary.path().join("relocated runtime");
     fs::rename(destination, &relocated)?;
-    let bin = relocated.join("bin/Profile");
-    let run = Command::new(bin.join(format!("InstallProof{}", std::env::consts::EXE_SUFFIX)))
-        .current_dir(&bin)
-        .status()?;
-    assert!(run.success());
-    assert!(
-        !bin.join(format!("Other{}", std::env::consts::EXE_SUFFIX))
-            .exists()
-    );
-    assert_eq!(fs::read_to_string(bin.join("Data/runtime.txt"))?, "payload");
-    let attribution: serde_json::Value =
-        serde_json::from_slice(&fs::read(relocated.join("licenses.spdx.json"))?)?;
-    assert_eq!(attribution["packages"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        attribution["packages"][0]["name"],
-        "Install Fixture Provider"
-    );
+    let verify = |directory: &Path| -> Result<()> {
+        let bin = directory.join("bin/Profile");
+        let run = Command::new(bin.join(format!("InstallProof{}", std::env::consts::EXE_SUFFIX)))
+            .current_dir(&bin)
+            .status()?;
+        assert!(run.success());
+        assert!(
+            !bin.join(format!("Other{}", std::env::consts::EXE_SUFFIX))
+                .exists()
+        );
+        assert_eq!(fs::read_to_string(bin.join("Data/runtime.txt"))?, "payload");
+        let attribution: serde_json::Value =
+            serde_json::from_slice(&fs::read(directory.join("licenses.spdx.json"))?)?;
+        assert_eq!(attribution["packages"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            attribution["packages"][0]["name"],
+            "Install Fixture Provider"
+        );
+        assert!(
+            fs::read_to_string(directory.join("THIRD-PARTY-NOTICES.txt"))?
+                .contains("Fixture MIT attribution")
+        );
+        Ok(())
+    };
+    verify(&relocated)?;
+
+    let package = |path: &Path| {
+        command()
+            .args([
+                "install",
+                "--target",
+                "InstallProof",
+                "--archive",
+                "--output",
+            ])
+            .arg(path)
+            .output()
+    };
+    for extension in ["zip", "tar.gz"] {
+        let published = temporary.path().join(format!("runtime.{extension}"));
+        let saved = temporary.path().join(format!("moved runtime.{extension}"));
+        let extracted = temporary.path().join(format!("extracted {extension}"));
+        let result = package(&published)?;
+        assert!(result.status.success(), "{result:?}");
+        fs::rename(&published, &saved)?;
+        let result = package(&published)?;
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(fs::read(&published)?, fs::read(&saved)?);
+        let result = package(&saved)?;
+        assert!(!result.status.success(), "{result:?}");
+        assert_eq!(fs::read(&published)?, fs::read(&saved)?);
+        if extension == "zip" {
+            zip::ZipArchive::new(fs::File::open(saved)?)?.extract(&extracted)?;
+        } else {
+            let decoder = flate2::read::GzDecoder::new(fs::File::open(saved)?);
+            tar::Archive::new(decoder).unpack(&extracted)?;
+        }
+        verify(&extracted)?;
+    }
+    let unsupported = temporary.path().join("runtime.7z");
+    let result = package(&unsupported)?;
+    assert!(!result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("requires an output ending in"));
+    assert!(!unsupported.exists());
 
     fs::write(root.join("LICENSE.txt"), "")?;
-    let failed = temporary.path().join("failed install");
-    let result = command()
-        .args(["install", "--target", "InstallProof", "--output"])
-        .arg(&failed)
-        .output()?;
-    assert!(!result.status.success(), "{result:?}");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("license file is empty"));
-    assert!(!failed.exists());
+    let failed_dir = temporary.path().join("failed install");
+    let failed_package = temporary.path().join("failed install.tar.gz");
+    let failed_results = [
+        (
+            &failed_dir,
+            command()
+                .args(["install", "--target", "InstallProof", "--output"])
+                .arg(&failed_dir)
+                .output()?,
+        ),
+        (&failed_package, package(&failed_package)?),
+    ];
+    for (path, result) in failed_results {
+        assert!(!result.status.success(), "{result:?}");
+        assert!(String::from_utf8_lossy(&result.stderr).contains("license file is empty"));
+        assert!(!path.exists());
+    }
     Ok(())
 }

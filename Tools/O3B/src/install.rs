@@ -8,34 +8,63 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::Result;
+use crate::files::publish_directory;
 use crate::model::{Kind, Workspace};
 use crate::ninja::{
     BuildDirectory, BuildPlan, Configuration, Operation, reparse_point, validate_owned,
 };
 use crate::toolchain::Architecture;
 
+#[derive(Clone, Copy)]
+pub enum Destination<'a> {
+    Directory(&'a Path),
+    Zip(&'a Path),
+    TarGz(&'a Path),
+}
+
+impl<'a> Destination<'a> {
+    pub fn archive(path: &'a Path) -> Result<Self> {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("");
+        if name.ends_with(".zip") {
+            Ok(Self::Zip(path))
+        } else if name.ends_with(".tar.gz") {
+            Ok(Self::TarGz(path))
+        } else {
+            Err("install --archive requires an output ending in .zip or .tar.gz".into())
+        }
+    }
+
+    fn path(self) -> &'a Path {
+        match self {
+            Self::Directory(path) | Self::Zip(path) | Self::TarGz(path) => path,
+        }
+    }
+}
+
 pub fn runtime(
     workspace: &Workspace,
     plan: &BuildPlan,
     build: &BuildDirectory,
     config: Configuration,
-    architecture: Architecture,
     target: &str,
-    destination: &Path,
-    export_sdk: bool,
+    output: Destination<'_>,
+    sdk: Option<(Architecture, bool)>,
 ) -> Result<()> {
-    let output = plan
-        .linked_output(target)
-        .ok_or_else(|| format!("{target}: no runtime product"))?;
+    if sdk.is_none() && plan.linked_output(target).is_none() {
+        return Err(format!("{target}: no runtime product").into());
+    }
     let bin = PathBuf::from("bin").join(config.name());
-    let closure = workspace.deployment_closure(target, export_sdk);
-    let files = runtime_files(workspace, plan, target, &closure, &bin, output)?;
+    let closure = workspace.deployment_closure(target, sdk.is_some());
+    let files = runtime_files(workspace, plan, target, &closure, &bin)?;
     let project = workspace
-        .launchers
+        .module_loads
         .get(target)
         .and_then(|launcher| launcher.project.as_deref());
 
-    let destination = std::path::absolute(destination)?;
+    let destination = std::path::absolute(output.path())?;
     match fs::symlink_metadata(&destination) {
         Ok(_) => {
             return Err(format!(
@@ -68,35 +97,127 @@ pub fn runtime(
         };
         copy_into(&source, &stage_root, &prefix.join(path))?;
     }
-    stage_descriptors(workspace, &closure, project, &stage_root)?;
-    if export_sdk {
+    stage_descriptors(workspace, &closure, project, &stage_root)
+        .map_err(|error| format!("stage descriptors for {target}: {error}"))?;
+    if let Some((architecture, monolithic)) = sdk {
         crate::sdk::stage(
             workspace,
             plan,
             build,
             config,
             architecture,
+            monolithic,
             target,
             &stage_root,
-        )?;
+        )
+        .map_err(|error| format!("stage SDK for {target}: {error}"))?;
     }
-    crate::spdx::write_for(workspace, Some(target), closure, &stage_root)?;
-    fs::rename(stage.path(), &destination)?;
+    crate::spdx::write_for(workspace, Some(target), closure, &stage_root)
+        .map_err(|error| format!("write install attribution for {target}: {error}"))?;
+    match output {
+        Destination::Directory(_) => {
+            publish_directory(stage.path(), &destination).map_err(Into::into)
+        }
+        Destination::Zip(_) => publish_archive(&stage_root, &destination, zip_install),
+        Destination::TarGz(_) => publish_archive(&stage_root, &destination, tar_install),
+    }
+    .map_err(|error| format!("publish install to {}: {error}", destination.display()))?;
     Ok(())
 }
 
-fn runtime_files(
+fn publish_archive(
+    stage: &Path,
+    destination: &Path,
+    write: fn(&Path, &mut fs::File) -> Result<()>,
+) -> Result<()> {
+    let mut archive = tempfile::NamedTempFile::new_in(destination.parent().unwrap())?;
+    write(stage, archive.as_file_mut())?;
+    archive.persist_noclobber(destination)?;
+    Ok(())
+}
+
+fn visit_archive(
+    stage: &Path,
+    relative: &Path,
+    append: &mut impl FnMut(&Path, &Path, &fs::Metadata) -> Result<()>,
+) -> Result<()> {
+    let mut entries = fs::read_dir(stage.join(relative))?.collect::<io::Result<Vec<_>>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let name = entry.file_name();
+        let source = entry.path();
+        if !name
+            .to_str()
+            .is_some_and(|name| !name.contains(['\\', ':']))
+        {
+            return Err(format!("unsupported archive path {}", source.display()).into());
+        }
+        let path = relative.join(name);
+        let metadata = fs::symlink_metadata(&source)?;
+        if reparse_point(&metadata) || !(metadata.is_file() || metadata.is_dir()) {
+            return Err(format!("expected a regular archive input: {}", source.display()).into());
+        }
+        append(&source, &path, &metadata)?;
+        if metadata.is_dir() {
+            visit_archive(stage, &path, append)?;
+        }
+    }
+    Ok(())
+}
+
+fn tar_install(stage: &Path, output: &mut fs::File) -> Result<()> {
+    let encoder = flate2::write::GzEncoder::new(output, flate2::Compression::default());
+    let mut archive = tar::Builder::new(encoder);
+    archive.mode(tar::HeaderMode::Deterministic);
+    archive.follow_symlinks(false);
+    visit_archive(stage, Path::new(""), &mut |source, name, _| {
+        archive.append_path_with_name(source, name)?;
+        Ok(())
+    })?;
+    archive.into_inner()?.finish()?;
+    Ok(())
+}
+
+fn zip_install(stage: &Path, output: &mut fs::File) -> Result<()> {
+    let mut archive = zip::ZipWriter::new(output);
+    visit_archive(stage, Path::new(""), &mut |source, path, metadata| {
+        let name = path.to_str().unwrap().replace('\\', "/");
+        #[cfg(unix)]
+        let permissions = std::os::unix::fs::PermissionsExt::mode(&metadata.permissions());
+        #[cfg(not(unix))]
+        let permissions = if metadata.is_dir() { 0o755 } else { 0o644 };
+        let options = zip::write::SimpleFileOptions::default()
+            .last_modified_time(zip::DateTime::default())
+            .unix_permissions(permissions);
+        if metadata.is_dir() {
+            archive.add_directory(name, options)?;
+        } else {
+            archive.start_file(
+                name,
+                options
+                    .compression_method(zip::CompressionMethod::Deflated)
+                    .large_file(metadata.len() >= i32::MAX as u64),
+            )?;
+            io::copy(&mut fs::File::open(source)?, &mut archive)?;
+        }
+        Ok(())
+    })?;
+    archive.finish()?;
+    Ok(())
+}
+
+pub(crate) fn runtime_files(
     workspace: &Workspace,
     plan: &BuildPlan,
     target: &str,
     closure: &BTreeSet<&str>,
     bin: &Path,
-    output: &Path,
 ) -> Result<BTreeMap<PathBuf, PathBuf>> {
-    if let Some(bundle) = output
-        .ancestors()
-        .find(|path| path.extension().is_some_and(|ext| ext == "app"))
-    {
+    if let Some(bundle) = plan.linked_output(target).and_then(|output| {
+        output
+            .ancestors()
+            .find(|path| path.extension().is_some_and(|ext| ext == "app"))
+    }) {
         return Ok(plan.artifacts[target]
             .iter()
             .filter(|path| path.starts_with(bundle))
@@ -119,10 +240,7 @@ fn runtime_files(
         let decl = &workspace.targets[*name];
         if decl.kind == Kind::Imported
             && let Some(input) = &decl.library_file
-            && let Some(filename) = input.file_name().and_then(|filename| filename.to_str())
-            && (filename.ends_with(".dylib")
-                || filename.ends_with(".so")
-                || filename.contains(".so."))
+            && let Some(filename) = imported_shared_filename(input)
         {
             let path = bin.join(filename);
             if let Some(previous) = files.get(&path) {
@@ -143,6 +261,12 @@ fn runtime_files(
     Ok(files)
 }
 
+pub(crate) fn imported_shared_filename(library: &Path) -> Option<&str> {
+    library.file_name()?.to_str().filter(|filename| {
+        filename.ends_with(".dylib") || filename.ends_with(".so") || filename.contains(".so.")
+    })
+}
+
 fn stage_descriptors(
     workspace: &Workspace,
     closure: &BTreeSet<&str>,
@@ -153,31 +277,44 @@ fn stage_descriptors(
         return Ok(());
     };
     let mut installed_gems = Vec::new();
+    let mut selected_gems = BTreeMap::new();
     for (directory, gem) in &workspace.gem_products {
         if gem
-            .roles
-            .values()
-            .flatten()
+            .modules
+            .iter()
             .any(|target| closure.contains(target.as_str()))
         {
-            let name = Path::new(&gem.name);
-            validate_owned(name)?;
-            if name.components().count() != 1 {
-                return Err(format!("invalid install Gem name {:?}", gem.name).into());
-            }
-            let relative = Path::new("Gems").join(name);
-            copy_into(
-                &directory.join("gem.json"),
-                stage,
-                &relative.join("gem.json"),
-            )?;
-            copy_tree(
-                &directory.join("Registry"),
-                stage,
-                &relative.join("Registry"),
-            )?;
-            installed_gems.push(format!("Gems/{}", gem.name));
+            selected_gems.insert(directory, (gem.name.as_str(), false));
         }
+    }
+    for target in closure {
+        if let Some(modules) = workspace.module_loads.get(*target) {
+            for (gem, directory) in modules.asset_scan_roots.values().flatten() {
+                selected_gems.insert(directory, (gem.as_str(), true));
+            }
+        }
+    }
+    for (directory, (gem, scan_assets)) in selected_gems {
+        let name = Path::new(gem);
+        validate_owned(name)?;
+        if name.components().count() != 1 {
+            return Err(format!("invalid install Gem name {gem:?}").into());
+        }
+        let relative = Path::new("Gems").join(name);
+        copy_into(
+            &directory.join("gem.json"),
+            stage,
+            &relative.join("gem.json"),
+        )?;
+        copy_tree(
+            &directory.join("Registry"),
+            stage,
+            &relative.join("Registry"),
+        )?;
+        if scan_assets {
+            copy_tree(&directory.join("Assets"), stage, &relative.join("Assets"))?;
+        }
+        installed_gems.push(format!("Gems/{gem}"));
     }
     let mut marker: Value = serde_json::from_slice(&fs::read(engine.join("engine.json"))?)?;
     let engine_fields = marker
@@ -263,7 +400,8 @@ fn copy_tree(source: &Path, stage: &Path, relative: &Path) -> Result<()> {
 
 pub(crate) fn copy_into(source: &Path, stage: &Path, relative: &Path) -> Result<()> {
     validate_owned(relative)?;
-    let metadata = fs::symlink_metadata(source)?;
+    let metadata = fs::symlink_metadata(source)
+        .map_err(|error| format!("inspect install source {}: {error}", source.display()))?;
     if !metadata.is_file() || reparse_point(&metadata) {
         return Err(format!("expected a regular install file: {}", source.display()).into());
     }
@@ -271,8 +409,19 @@ pub(crate) fn copy_into(source: &Path, stage: &Path, relative: &Path) -> Result<
     if destination.exists() {
         return Err(format!("conflicting install files for {}", relative.display()).into());
     }
-    fs::create_dir_all(destination.parent().unwrap())?;
-    fs::copy(source, destination)?;
+    fs::create_dir_all(destination.parent().unwrap()).map_err(|error| {
+        format!(
+            "create install directory for {}: {error}",
+            destination.display()
+        )
+    })?;
+    fs::copy(source, &destination).map_err(|error| {
+        format!(
+            "copy {} to {}: {error}",
+            source.display(),
+            destination.display()
+        )
+    })?;
     Ok(())
 }
 

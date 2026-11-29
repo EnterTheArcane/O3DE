@@ -6,6 +6,18 @@ use std::process::Command;
 
 use o3b::Result;
 
+fn generated_item_group<'a>(xml: &'a str, configuration: &str, platform: &str) -> &'a str {
+    let opening = format!(
+        "<ItemGroup Condition=\"'$(Configuration)|$(Platform)' == '{configuration}|{platform}'\">"
+    );
+    xml.split_once(&opening)
+        .unwrap_or_else(|| panic!("missing item group for {configuration}|{platform}"))
+        .1
+        .split_once("</ItemGroup>")
+        .unwrap()
+        .0
+}
+
 #[test]
 fn debugger_launches_main_suite_with_its_runner_arguments_and_working_directory() -> Result<()> {
     let directory = tempfile::Builder::new()
@@ -198,7 +210,12 @@ provider = new Library {
     namespace = "3rdParty/Formats"
     linkage = "static"
     staged_sources { "src/provider.cpp" }
-    generated_headers { new { input = "api.in"; name = "answer.hpp" } }
+    generated_headers {
+        new { input = "api.in"; name = "answer.hpp" }
+        when (build.configuration == Configuration.RELEASE) {
+            new { input = "api.in"; name = "release_only.hpp" }
+        }
+    }
     system_headers { "vendor.hpp" }
     system_header_directory = "vendor"
     dependencies {
@@ -288,6 +305,13 @@ app = new Application {
         o3b::toolchain::Architecture::A64 => "ARM64",
         _ => unreachable!(),
     };
+    for xml in [&provider, &filters] {
+        let release = generated_item_group(xml, "Release", platform);
+        assert!(release.contains("release_only.hpp"));
+        assert!(release.contains("-Release-"));
+        assert!(!release.contains("-Profile-"));
+        assert!(!generated_item_group(xml, "Profile", platform).contains("release_only.hpp"));
+    }
     let paths = consumer
         .split_once(&format!(
             "'$(Configuration)|$(Platform)' == 'Profile|{platform}'"
@@ -341,6 +365,11 @@ fn qt_project_lists_authored_files_and_generated_companions() -> Result<()> {
     fs::write(
         workspace.join("O3B"),
         r#"
+qtCore = new ImportedLibrary {
+    name = "QtCore"
+    library_file = "QtCore.lib"
+    qt_tools_directory = "."
+}
 widgets = new Library {
     name = "Widgets"
     linkage = "static"
@@ -348,7 +377,7 @@ widgets = new Library {
         "widget.cpp"
         "widget.hpp"
     }
-    qt_tools_directory = "."
+    dependencies { private { "QtCore" } }
     qt {
         meta_objects { "widget.hpp" }
         user_interfaces { "window.ui" }
@@ -357,18 +386,20 @@ widgets = new Library {
 }
 "#,
     )?;
+    fs::create_dir(workspace.join("assets"))?;
     for file in [
+        "QtCore.lib",
         "widget.cpp",
         "widget.hpp",
         "window.ui",
-        "theme.qss",
+        "assets/theme.qss",
         "example.cpp",
     ] {
         fs::write(workspace.join(file), "")?;
     }
     fs::write(
         workspace.join("icons.qrc"),
-        "<RCC><qresource><file>theme.qss</file><file>widget.cpp</file><file>example.cpp</file></qresource></RCC>",
+        "<RCC><qresource><file>assets/theme.qss</file><file>widget.cpp</file><file>example.cpp</file></qresource></RCC>",
     )?;
     let generate = || {
         Command::new(env!("CARGO_BIN_EXE_O3B"))
@@ -379,41 +410,55 @@ widgets = new Library {
     let result = generate()?;
     assert!(result.status.success(), "{result:?}");
     let stdout = String::from_utf8(result.stdout)?;
-    let solution = Path::new(stdout.trim());
+    let solution = Path::new(stdout.lines().last().unwrap());
     let project = solution
         .with_file_name(o3b::ninja::alias("Widgets"))
         .with_extension("vcxproj");
     let project_xml = fs::read_to_string(&project)?;
     let filters = fs::read_to_string(project.with_extension("vcxproj.filters"))?;
-    for (file, kind, filter) in [
-        ("widget.hpp", "ClInclude", "Headers"),
-        ("widget.cpp", "ClCompile", "Sources"),
-        ("window.ui", "None", "Resources"),
-        ("icons.qrc", "None", "Resources"),
-        ("theme.qss", "None", "Resources"),
-        ("example.cpp", "None", "Resources"),
-        ("moc_widget.cpp", "ClCompile", "Sources"),
-        ("ui_window.h", "ClInclude", "Headers"),
-        ("qrc_icons.cpp", "ClCompile", "Sources"),
+    let platform = match o3b::toolchain::Architecture::host()? {
+        o3b::toolchain::Architecture::X64 => "x64",
+        o3b::toolchain::Architecture::A64 => "ARM64",
+        _ => unreachable!(),
+    };
+    for (file, kind, folder) in [
+        ("widget.hpp", "ClInclude", ""),
+        ("widget.cpp", "ClCompile", ""),
+        ("window.ui", "None", ""),
+        ("icons.qrc", "None", ""),
+        ("theme.qss", "None", "assets"),
+        ("example.cpp", "None", ""),
+        ("moc_widget.cpp", "ClCompile", r"Generated\qt"),
+        ("ui_window.h", "ClInclude", r"Generated\qt"),
+        ("qrc_icons.cpp", "ClCompile", r"Generated\qt"),
     ] {
         let leaf = format!("{}{file}\"", std::path::MAIN_SEPARATOR);
-        let entries: Vec<_> = project_xml
-            .lines()
-            .filter(|line| line.contains(&leaf))
-            .collect();
+        let (items, filters) = if folder.starts_with("Generated") {
+            (
+                generated_item_group(&project_xml, "Profile", platform),
+                generated_item_group(&filters, "Profile", platform),
+            )
+        } else {
+            (project_xml.as_str(), filters.as_str())
+        };
+        let entries: Vec<_> = items.lines().filter(|line| line.contains(&leaf)).collect();
         assert_eq!(entries.len(), 1, "{file}: {entries:?}");
         assert!(
             entries[0].contains(&format!("<{kind} Include=")),
             "{}",
             entries[0]
         );
-        assert!(
-            filters
-                .lines()
-                .any(|line| line.contains(&leaf)
-                    && line.contains(&format!("<Filter>{filter}</Filter>"))),
-            "{file}"
-        );
+        let item = entries[0].trim().split_once('>').unwrap().0;
+        if folder.is_empty() {
+            assert!(entries[0].contains(&format!("<Link>{file}</Link>")));
+            assert!(filters.contains(&format!("{item} />")), "{file}");
+        } else {
+            assert!(entries[0].contains(&format!("<Link>{folder}\\{file}</Link>")));
+            assert!(
+                filters.contains(&format!("{item}><Filter>{folder}</Filter></{kind}>")),
+                "{file}"
+            );
+        }
     }
     let settings = project.with_extension("vcxproj.user");
     let overrides = r#"<Project><PropertyGroup><LocalDebuggerCommandArguments>local arguments</LocalDebuggerCommandArguments></PropertyGroup></Project>"#;

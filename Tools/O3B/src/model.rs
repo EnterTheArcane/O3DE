@@ -7,11 +7,13 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::Result;
-use crate::autogen::AutoPackets;
+use crate::autogen::{AutoGen, AutogenFamily};
 use crate::files::{FileList, FileSelection, Glob};
 use crate::generators::Qt;
 use crate::ispc::{self, Ispc};
+use crate::ninja::Configuration;
 use crate::packages::PreparedSource;
+use crate::toolchain::Architecture;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -116,11 +118,25 @@ pub(crate) fn definition_arguments<'a>(
     Ok(arguments)
 }
 
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Compatibility {
+    pub platforms: Vec<String>,
+    pub architectures: Vec<Architecture>,
+    pub configurations: Vec<Configuration>,
+    pub monolithic: Option<bool>,
+    pub requires: Vec<bool>,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Target {
     pub kind: Kind,
+    #[serde(skip)]
+    pub incompatibility: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prebuilt_file: Option<PathBuf>,
     pub output_name: Option<String>,
+    pub output_subdirectory: Option<PathBuf>,
     pub attribution: Option<Attribution>,
     pub attribution_manifest: Option<PathBuf>,
     pub sources: Vec<PathBuf>,
@@ -134,6 +150,7 @@ pub struct Target {
     pub compile_c_as_cpp: bool,
     pub system_libraries: Visibility<String>,
     pub link_options: Visibility<String>,
+    pub export_file: Option<PathBuf>,
     pub unity: Unity,
     pub generated_headers: Vec<GeneratedHeader>,
     pub system_headers: Vec<PathBuf>,
@@ -147,11 +164,20 @@ pub struct Target {
     pub runtime_data: Vec<RuntimeFile>,
     pub macos_bundle: Option<MacOSBundle>,
     pub runtime_dependencies: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub asset_scan_gems: Vec<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub asset_scan_gems_by_role: BTreeMap<String, Vec<String>>,
     pub tests: BTreeMap<String, TestInvocation>,
     pub warnings_disabled: bool,
-    pub auto_packets: AutoPackets,
+    pub spirv_tools_revision: Option<String>,
+    pub auto_packets: AutoGen,
+    pub auto_components: AutoGen,
+    pub script_canvas: AutoGen,
     pub ispc: Ispc,
     pub library_file: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub static_archives: Vec<PathBuf>,
     pub installed_package: Option<String>,
     pub qt_tools_directory: Option<PathBuf>,
     pub qt: Qt,
@@ -161,6 +187,20 @@ pub struct Target {
 }
 
 impl Target {
+    pub(crate) fn is_static_library(&self) -> bool {
+        self.kind == Kind::Static || !self.static_archives.is_empty()
+    }
+
+    pub(crate) fn autogen(&self) -> impl Iterator<Item = (AutogenFamily, &AutoGen)> {
+        [
+            (AutogenFamily::AutoPackets, &self.auto_packets),
+            (AutogenFamily::AutoComponents, &self.auto_components),
+            (AutogenFamily::ScriptCanvas, &self.script_canvas),
+        ]
+        .into_iter()
+        .filter(|(_, generation)| !generation.inputs.is_empty())
+    }
+
     pub(crate) fn has_ispc_sources(&self) -> bool {
         self.sources
             .iter()
@@ -366,11 +406,19 @@ pub struct RuntimeFile {
 #[serde(deny_unknown_fields)]
 pub struct MacOSBundle {
     pub info_plist: PathBuf,
+    #[serde(skip)]
+    pub asset_catalog: Option<MacOSAssetCatalog>,
     #[serde(default)]
     pub resources: Vec<RuntimeFile>,
     pub entitlements: Option<PathBuf>,
     #[serde(default)]
     pub hardened_runtime: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct MacOSAssetCatalog {
+    pub directory: PathBuf,
+    pub icon: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -388,6 +436,8 @@ pub struct Attribution {
     pub version: Option<String>,
     pub license: String,
     pub license_files: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_license_files: Vec<FileSelection>,
     pub source_url: Option<String>,
 }
 
@@ -417,41 +467,38 @@ pub struct GeneratedHeader {
 #[derive(Default)]
 pub struct Workspace {
     pub targets: BTreeMap<String, Target>,
-    pub hidden: BTreeSet<String>,
+    pub(crate) source_workspace: PathBuf,
     pub(crate) engine_root: Option<PathBuf>,
     pub(crate) origins: BTreeMap<String, PathBuf>,
     pub(crate) gem_products: BTreeMap<PathBuf, GemProducts>,
-    pub(crate) launchers: BTreeMap<String, crate::launcher::Modules>,
+    pub(crate) module_loads: BTreeMap<String, crate::launcher::Modules>,
     pub(crate) unported_launcher_gems: Vec<String>,
 }
 
+#[derive(Deserialize, Serialize)]
 pub(crate) struct GemProducts {
     pub name: String,
-    pub roles: BTreeMap<Role, Vec<String>>,
-}
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Client,
-    Server,
-    HeadlessServer,
-    Unified,
-    Tool,
-    Builder,
+    pub modules: Vec<String>,
+    pub roles: BTreeMap<String, Vec<String>>,
 }
 
 impl Workspace {
-    pub(crate) fn products_for(&self, gem: &Path, role: Role) -> &[String] {
+    pub fn compatible_targets(&self) -> impl Iterator<Item = (&String, &Target)> {
+        self.targets
+            .iter()
+            .filter(|(_, target)| target.incompatibility.is_none())
+    }
+
+    pub(crate) fn products_for(&self, gem: &Path, role: &str) -> &[String] {
         let Some(products) = self.gem_products.get(gem) else {
             return &[];
         };
         products
             .roles
-            .get(&role)
+            .get(role)
             .or_else(|| {
-                if role == Role::HeadlessServer {
-                    products.roles.get(&Role::Server)
+                if role == "headless_server" {
+                    products.roles.get("server")
                 } else {
                     None
                 }
@@ -516,7 +563,7 @@ impl Workspace {
                 .ok_or_else(|| format!("missing target {target}"))?;
             self.visit(name, &mut path, &mut visited, &mut ordered)?;
         } else {
-            for name in self.targets.keys() {
+            for (name, _) in self.compatible_targets() {
                 self.visit(name, &mut path, &mut visited, &mut ordered)?;
             }
         }
@@ -545,9 +592,28 @@ impl Workspace {
                     .map_or(String::new(), |parent| { format!(" required by {parent}") })
             )
         })?;
+        if let Some(reason) = &target.incompatibility {
+            let consumer = path
+                .last()
+                .map_or(String::new(), |parent| format!(" required by {parent}"));
+            return Err(format!("target {name}{consumer} is incompatible: {reason}").into());
+        }
         path.push(name);
+        if target.prebuilt_file.is_some() && !matches!(target.kind, Kind::Static | Kind::Module) {
+            return Err(format!(
+                "{name}: prebuilt_file requires a static library or loadable module"
+            )
+            .into());
+        }
         if target.macos_bundle.is_some() && target.kind != Kind::Executable {
             return Err(format!("{name}: macos_bundle requires an application").into());
+        }
+        if target.export_file.is_some()
+            && !matches!(target.kind, Kind::Shared | Kind::Module | Kind::Executable)
+        {
+            return Err(
+                format!("{name}: export_file requires an executable or loadable library").into(),
+            );
         }
         for dependency in target.dependencies.all().chain(target.runtime_targets()) {
             self.visit(dependency, path, visited, ordered)?;
@@ -602,6 +668,27 @@ impl Workspace {
         Ok(usage)
     }
 
+    pub fn compile_usage_for(
+        &self,
+        name: &str,
+        configuration: Configuration,
+    ) -> Result<CompileUsage> {
+        let mut usage = self.compile_usage(name)?;
+        let assertion_macro = if configuration == Configuration::Debug {
+            "_DEBUG"
+        } else {
+            "NDEBUG"
+        };
+        if !usage
+            .definitions
+            .iter()
+            .any(|definition| definition.split('=').next() == Some(assertion_macro))
+        {
+            usage.definitions.push(assertion_macro.into());
+        }
+        Ok(usage)
+    }
+
     fn collect_usage<'a>(
         &'a self,
         name: &'a str,
@@ -614,6 +701,16 @@ impl Workspace {
             return;
         }
         let target = &self.targets[name];
+        // Targets can generate headers with the same include path as their dependencies.
+        if !target.generated_headers.is_empty()
+            || !target.system_headers.is_empty()
+            || target.autogen().next().is_some()
+            || target.has_ispc_sources()
+            || !target.qt.is_empty()
+            || !target.wayland_protocols.is_empty()
+        {
+            usage.generated_by.push(name.to_string());
+        }
         if exported {
             usage
                 .qt_tools
@@ -644,15 +741,6 @@ impl Workspace {
                 self.collect_usage(dependency, true, seen, usage, definitions);
             }
         }
-        if !target.generated_headers.is_empty()
-            || !target.system_headers.is_empty()
-            || !target.auto_packets.inputs.is_empty()
-            || target.has_ispc_sources()
-            || !target.qt.is_empty()
-            || !target.wayland_protocols.is_empty()
-        {
-            usage.generated_by.push(name.to_string());
-        }
     }
 
     // Keep repeated archives and declaration order for linkers that scan left to right.
@@ -672,8 +760,9 @@ impl Workspace {
     ) {
         ordered.push((name, include_objects));
         let target = &self.targets[name];
-        let include_objects = include_objects && target.kind != Kind::Static;
-        if matches!(target.kind, Kind::Static | Kind::Object) {
+        let static_library = target.is_static_library();
+        let include_objects = include_objects && !static_library;
+        if static_library || target.kind == Kind::Object {
             for dependency in &target.dependencies.private {
                 self.collect_link(dependency, include_objects, ordered);
             }

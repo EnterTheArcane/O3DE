@@ -21,14 +21,14 @@ fn wait_for(limit: Duration, mut ready: impl FnMut() -> bool) -> bool {
 #[test]
 fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
     let fixture = tempfile::tempdir()?;
-    let root = fixture.path().join("engine");
+    let root = fixture.path().join("workspace");
     let home = fixture.path().join("home");
     let manifest = home.join(".o3de/o3de_manifest.json");
     let first = fixture.path().join("first");
     let second = fixture.path().join("second");
     fs::create_dir_all(manifest.parent().unwrap())?;
     fs::create_dir(&root)?;
-    fs::write(root.join("engine.json"), r#"{"engine_name":"Fixture"}"#)?;
+    fs::write(root.join("project.json"), r#"{"project_name":"Fixture"}"#)?;
     let define = |project: &Path, target| {
         fs::write(
             project.join("O3B"),
@@ -52,12 +52,20 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         )
     };
     register(&first)?;
+    #[cfg(unix)]
+    let watch_home = {
+        let link = fixture.path().join("watch-home");
+        std::os::unix::fs::symlink(&home, &link)?;
+        link
+    };
+    #[cfg(not(unix))]
+    let watch_home = home;
     let log = fixture.path().join("watch.log");
     let output = File::create(&log)?;
     let mut watcher = Command::new(env!("CARGO_BIN_EXE_O3B"))
         .current_dir(&root)
-        .env("USERPROFILE", &home)
-        .env("HOME", &home)
+        .env("USERPROFILE", &watch_home)
+        .env("HOME", &watch_home)
         .args(["watch", "--project", "Selected"])
         .stderr(output.try_clone()?)
         .stdout(output)
@@ -118,7 +126,7 @@ fn watches_registered_sources_under_an_excluded_directory() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("project");
     let external = root.join("cache/registered");
-    fs::create_dir_all(&external)?;
+    fs::create_dir_all(external.join("Assets/Runtime"))?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"WatchProbe","external_subdirectories":["cache/registered"]}"#,
@@ -142,11 +150,11 @@ application = new Application {
 library = new Library {
     name = "External"
     linkage = "shared"
-    sources { "version.cpp" }
-    link_options { private { when (build.target_platform == "Linux") { "-Wl,--no-undefined" } } }
+    sources { glob("Assets/Runtime/*.cpp") }
+    link_options { private { when (build.target.platform == "Linux") { "-Wl,--no-undefined" } } }
 }"#,
     )?;
-    let source = external.join("version.cpp");
+    let source = external.join("Assets/Runtime/version.cpp");
     let revision = |value| {
         format!(
             r#"
@@ -221,9 +229,15 @@ extern "C" EXPORT int version() {{ return {value}; }}
                 return Err("failed relink removed the working shared library".into());
             }
         }
-        fs::write(&source, revision(21))?;
+        let links =
+            || fs::read_to_string(&log).map(|text| text.matches("LINK      External ").count());
+        let prior_links = links()?;
         o3b::ninja::write_changed(&source, revision(22).as_bytes())?;
-        if !wait_for(Duration::from_secs(15), || runs(22)) {
+        // Running the old probe during relink can lock its DLL on Windows.
+        if !wait_for(Duration::from_secs(15), || {
+            links().is_ok_and(|count| count > prior_links)
+        }) || !wait_for(Duration::from_secs(5), || runs(22))
+        {
             return Err(format!(
                 "shared library did not refresh after correction:\n{}",
                 fs::read_to_string(&log)?

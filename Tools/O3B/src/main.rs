@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use o3b::Result;
 use o3b::discovery;
-use o3b::frontend::{BuildContext, LinuxWindowManager};
+use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
 use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, native_path};
 use o3b::toolchain::{Architecture, Toolchain, find_program};
 
@@ -96,6 +96,9 @@ enum Commands {
         /// Include the public compile and link files for SDK consumers.
         #[arg(long)]
         sdk: bool,
+        /// Package the installation as a .zip or .tar.gz file.
+        #[arg(long)]
+        archive: bool,
     },
     /// Build and run the selected test suite.
     Test {
@@ -123,6 +126,21 @@ enum Commands {
     #[command(hide = true)]
     InternalAutogen { manifest: PathBuf },
     #[command(hide = true)]
+    InternalSpirvTables {
+        tools: PathBuf,
+        headers: PathBuf,
+        output: PathBuf,
+        revision: String,
+    },
+    #[command(hide = true)]
+    InternalMacAssetCatalog {
+        catalog: PathBuf,
+        info_plist: PathBuf,
+        contents: PathBuf,
+        #[arg(long)]
+        app_icon: String,
+    },
+    #[command(hide = true)]
     InternalMacSign {
         source: PathBuf,
         destination: PathBuf,
@@ -143,6 +161,26 @@ enum WatchAction {
 
 fn run() -> Result<ExitCode> {
     let cli = Cli::parse();
+    if let Commands::InternalSpirvTables {
+        tools,
+        headers,
+        output,
+        revision,
+    } = &cli.command
+    {
+        o3b::spirv_tools::generate(tools, headers, output, revision)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacAssetCatalog {
+        catalog,
+        info_plist,
+        contents,
+        app_icon,
+    } = &cli.command
+    {
+        o3b::macos_bundle::compile_asset_catalog(catalog, info_plist, contents, app_icon)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     if let Commands::InternalMacSign {
         source,
         destination,
@@ -174,8 +212,19 @@ fn run() -> Result<ExitCode> {
         destination,
     } = cli.command
     {
-        let contents = std::fs::read(source)?;
+        let contents = std::fs::read(&source)?;
         o3b::ninja::write_changed(&destination, &contents)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let executable = std::fs::metadata(&source)?.permissions().mode() & 0o111;
+            let mut permissions = std::fs::metadata(&destination)?.permissions();
+            let mode = (permissions.mode() & !0o111) | executable;
+            if permissions.mode() != mode {
+                permissions.set_mode(mode);
+                std::fs::set_permissions(&destination, permissions)?;
+            }
+        }
         return Ok(ExitCode::SUCCESS);
     }
 
@@ -199,25 +248,47 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Err("--mac-sign-identity requires a Mac target".into());
     }
     let host_architecture = Architecture::host()?;
+    let architecture = cli.arch.unwrap_or(host_architecture);
+    let tools = if target_platform == platform {
+        Toolchain::for_architecture(architecture)
+    } else {
+        Err(format!("no configured toolchain for {target_platform}").into())
+    };
+    let direct3d12_available = cfg!(windows)
+        && std::env::var_os("SystemRoot")
+            .is_some_and(|root| PathBuf::from(root).join("System32/d3d12.dll").is_file());
+    let mut host = PlatformInfo::new(platform, host_architecture);
+    host.direct3d12_available = direct3d12_available;
+    if platform == "Linux" {
+        host.environment = if cfg!(target_env = "musl") {
+            Some("musl".into())
+        } else if cfg!(target_env = "gnu") {
+            Some("gnu".into())
+        } else {
+            None
+        };
+    }
+    let mut target = PlatformInfo::new(target_platform, architecture);
+    target.direct3d12_available = target_platform == "Windows" && direct3d12_available;
+    target.linux_window_manager = cli.linux_window_manager.unwrap_or_default();
+    if target_platform == "Linux" {
+        target.environment = tools.as_ref().ok().and_then(Toolchain::linux_environment);
+    }
     let context = BuildContext {
-        host_platform: platform,
-        target_platform,
-        linux_window_manager: cli.linux_window_manager.unwrap_or_default(),
-        architecture: cli.arch.unwrap_or(host_architecture),
+        host,
+        target,
+        toolchain: tools.as_ref().map(Toolchain::metadata).unwrap_or_default(),
         configuration: configuration.name(),
         monolithic: cli.monolithic,
-        direct3d12_available: cfg!(windows)
-            && std::env::var_os("SystemRoot")
-                .is_some_and(|root| PathBuf::from(root).join("System32/d3d12.dll").is_file()),
+        engine_build_version: 0,
     };
     let path = root.join("build/o3b");
-    let project = o3b::project::path(&root, cli.project.as_deref())?;
     if let Commands::Watch { action } = command {
         let followup = match action {
             Some(WatchAction::Build) => Commands::Build,
             None => Commands::Check,
         };
-        let roots = || discovery::source_roots(&root, project.as_deref());
+        let roots = || discovery::source_roots(&root, cli.project.as_deref());
         o3b::watch::run(roots, || {
             let status = execute(cli, &followup)?;
             if status == ExitCode::SUCCESS {
@@ -228,80 +299,107 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         })?;
         return Ok(ExitCode::SUCCESS);
     }
+    let project = o3b::project::path(&root, cli.project.as_deref())?;
     let checking = matches!(command, Commands::Check | Commands::Targets);
     if !checking
         && !matches!(command, Commands::Fetch | Commands::Licenses { .. })
-        && (context.target_platform != context.host_platform
-            || (context.architecture != host_architecture
+        && (context.target.platform != context.host.platform
+            || (context.target.architecture != host_architecture
                 && !(cfg!(windows)
-                    && matches!(context.architecture, Architecture::X64 | Architecture::A64))))
+                    && matches!(
+                        context.target.architecture,
+                        Architecture::X64 | Architecture::A64
+                    ))))
     {
         return Err("native builds require the host platform and architecture".into());
     }
-    if matches!(command, Commands::Test { .. }) && context.architecture != host_architecture {
-        return Err("running tests requires the host architecture".into());
+    if matches!(command, Commands::Test { .. }) && context.cross_compiling() {
+        return Err("running tests requires a build for the host".into());
     }
     let project_key = project.as_ref().map(std::fs::canonicalize).transpose()?;
     let label = project_key.as_deref().unwrap_or(&root);
     let tuple = tuple_directory(&path, label, &context, cli.no_unity);
-    let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
+    let output = (!checking)
+        .then(|| BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?))
+        .transpose()?;
     if matches!(command, Commands::Clean) {
-        output.clean(cli.target.as_deref())?;
+        output.unwrap().clean(cli.target.as_deref())?;
         return Ok(ExitCode::SUCCESS);
     }
 
-    let cache_path = path.join("definitions");
-    let _cache = BuildDirectory::open_workspace(&root, cache_path.strip_prefix(&root)?)?;
+    // Definition entries are content-addressed and published atomically.
+    let cache_path =
+        BuildDirectory::prepare_workspace_directory(&root, Path::new("build/o3b/definitions"))?;
     let mut workspace = discovery::load(&root, project.as_deref(), &context, Some(&cache_path))?;
-    drop(_cache);
     if workspace.targets.is_empty() {
         return Err(format!("no O3B targets found in {}", root.display()).into());
     }
     if cli.target.is_some() || matches!(command, Commands::Build | Commands::Rebuild) {
         workspace.validate_launcher_selection(cli.target.as_deref())?;
     }
-    if let Some(target) = &cli.target
-        && (!workspace.targets.contains_key(target) || workspace.hidden.contains(target))
-    {
-        return Err(format!("unknown target {target}").into());
-    }
-    let install = if let Commands::Install { output, sdk } = command {
-        let target = cli.target.as_deref().ok_or("install requires --target")?;
-        if *sdk && cli.monolithic {
-            return Err("SDK export requires a modular build".into());
+    if let Some(target) = &cli.target {
+        let declaration = workspace
+            .targets
+            .get(target)
+            .ok_or_else(|| format!("unknown target {target}"))?;
+        if let Some(reason) = &declaration.incompatibility {
+            return Err(format!("target {target} is incompatible: {reason}").into());
         }
-        if !matches!(
-            workspace.targets[target].kind,
+    }
+    let install = if let Commands::Install {
+        output,
+        sdk,
+        archive,
+    } = command
+    {
+        let target = cli.target.as_deref().ok_or("install requires --target")?;
+        let destination = if *archive {
+            o3b::install::Destination::archive(output)?
+        } else {
+            o3b::install::Destination::Directory(output)
+        };
+        let kind = workspace.targets[target].kind;
+        if *sdk {
+            if !matches!(
+                kind,
+                o3b::model::Kind::Shared | o3b::model::Kind::Static | o3b::model::Kind::Imported
+            ) {
+                return Err(format!(
+                    "{target}: SDK export requires a library with a link artifact"
+                )
+                .into());
+            }
+        } else if !matches!(
+            kind,
             o3b::model::Kind::Executable | o3b::model::Kind::Shared | o3b::model::Kind::Module
         ) {
             return Err(
                 format!("{target}: install requires an executable or a loadable library").into(),
             );
         }
-        Some((target, output, *sdk))
+        Some((target, destination, *sdk))
     } else {
         None
     };
     if matches!(command, Commands::Targets) {
-        for target in workspace
-            .targets
-            .keys()
-            .filter(|target| !workspace.hidden.contains(*target))
-        {
+        for (target, _) in workspace.compatible_targets() {
             println!("{target}");
         }
     }
     if checking {
         if matches!(command, Commands::Check) {
             for name in workspace.order_for(cli.target.as_deref())? {
-                workspace.compile_usage(name)?;
+                workspace.compile_usage_for(name, configuration)?;
                 workspace.targets[name].resolve_source_options(name)?;
             }
         }
         return Ok(ExitCode::SUCCESS);
     }
+    let output = output.unwrap();
     if let Commands::Licenses { output } = command {
         discovery::validate_installed(&workspace, cli.target.as_deref())?;
+        o3b::packages::prepare_licenses(&root, &workspace, cli.target.as_deref(), cli.offline)?;
+        discovery::resolve_acquired_files(&mut workspace, &root)?;
         o3b::spdx::write(&workspace, cli.target.as_deref(), output)?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -322,7 +420,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         prepare(cli.target.as_deref())?;
     }
     discovery::resolve_acquired_files(&mut workspace, &root)?;
-    let tools = Toolchain::for_architecture(context.architecture)?;
+    let tools = tools?;
     let plan = BuildPlan::lower(
         &workspace,
         &tools,
@@ -387,7 +485,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         let executable = std::env::current_exe()?;
         let mut variants = vec![o3b::ide::Variant {
-            architecture: context.architecture,
+            architecture: context.target.architecture,
             configuration,
             workspace,
             plan,
@@ -396,16 +494,20 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         drop(output);
         for architecture in o3b::ide::architectures()? {
             for config in Configuration::ALL {
-                if architecture == context.architecture && config == configuration {
+                if architecture == context.target.architecture && config == configuration {
                     continue;
                 }
-                let variant_context = BuildContext {
-                    architecture,
-                    configuration: config.name(),
-                    ..context.clone()
-                };
                 let load_variant = || -> Result<o3b::ide::Variant> {
                     let tools = Toolchain::for_architecture(architecture)?;
+                    let variant_context = BuildContext {
+                        target: PlatformInfo {
+                            architecture,
+                            ..context.target.clone()
+                        },
+                        toolchain: tools.metadata(),
+                        configuration: config.name(),
+                        ..context.clone()
+                    };
                     let mut workspace = {
                         let _cache =
                             BuildDirectory::open_workspace(&root, cache_path.strip_prefix(&root)?)?;
@@ -416,10 +518,12 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             Some(&cache_path),
                         )?
                     };
-                    let target = cli
-                        .target
-                        .as_deref()
-                        .filter(|name| workspace.targets.contains_key(*name));
+                    let target = cli.target.as_deref().filter(|name| {
+                        workspace
+                            .targets
+                            .get(*name)
+                            .is_some_and(|target| target.incompatibility.is_none())
+                    });
                     discovery::validate_installed(&workspace, target)?;
                     // A build can fetch missing packages when the user selects this variant.
                     o3b::packages::prepare(&root, &workspace, target, true)?;
@@ -486,10 +590,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 &plan,
                 &output,
                 configuration,
-                context.architecture,
                 target,
                 destination,
-                sdk,
+                sdk.then_some((context.target.architecture, context.monolithic)),
             )?;
         }
         return Ok(ExitCode::from(
@@ -511,18 +614,18 @@ fn tuple_directory(
     use sha2::{Digest, Sha256};
     let key = Sha256::digest(project.as_os_str().as_encoded_bytes());
     let key: String = key[..8].iter().map(|byte| format!("{byte:02x}")).collect();
-    let unity = if no_unity { "individual" } else { "unity" };
+    let unity = if no_unity { "Individual" } else { "Unity" };
     let linkage = if context.monolithic {
-        "-monolithic"
+        "-Monolithic"
     } else {
         ""
     };
     path.join(key).join(format!(
         "{}-{}-{}-{unity}{linkage}{}",
-        context.host_platform,
-        context.architecture.name(),
+        context.target.platform,
+        context.target.architecture.name().to_ascii_uppercase(),
         context.configuration,
-        match context.linux_window_manager {
+        match context.target.linux_window_manager {
             LinuxWindowManager::Xcb => "",
             LinuxWindowManager::Wayland => "-wayland",
             LinuxWindowManager::Both => "-xcb-wayland",

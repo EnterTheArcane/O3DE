@@ -11,6 +11,428 @@ use o3b::model::{
 use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, Operation};
 use o3b::toolchain::{Toolchain, find_program};
 
+#[cfg(windows)]
+#[test]
+fn adding_an_unrelated_path_entry_preserves_msvc_outputs() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"PathProbe"}"#)?;
+    fs::write(
+        root.join("O3B"),
+        r#"probe = new Application { name = "Probe"; sources { "main.cpp" } }"#,
+    )?;
+    fs::write(root.join("main.cpp"), "int main() { return 0; }\n")?;
+    let extra = root.join("extra-tools");
+    fs::create_dir(&extra)?;
+    let path = std::env::var_os("PATH").unwrap();
+    let augmented =
+        std::env::join_paths(std::iter::once(extra).chain(std::env::split_paths(&path)))?;
+    for (environment, initial) in [(path, true), (augmented, false)] {
+        let result = Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root)
+            .env("PATH", environment)
+            .args(["--offline", "--target", "Probe", "build"])
+            .output()?;
+        assert!(result.status.success(), "{result:?}");
+        let stdout = String::from_utf8(result.stdout)?;
+        assert_eq!(stdout.contains("CXX"), initial, "{stdout}");
+        assert_eq!(stdout.contains("LINK"), initial, "{stdout}");
+    }
+    Ok(())
+}
+
+#[test]
+fn replacing_the_selected_compiler_invalidates_the_toolchain_stamp() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let mut tools = Toolchain::discover()?;
+    tools.cpp = fixture.path().join("compiler");
+    let stamp = || -> Result<Vec<u8>> {
+        let plan = BuildPlan::lower(
+            &Workspace::default(),
+            &tools,
+            Configuration::Profile,
+            false,
+            Path::new(env!("CARGO_BIN_EXE_O3B")),
+            None,
+        )?;
+        Ok(plan.files[Path::new("toolchain.stamp")].clone())
+    };
+    fs::write(&tools.cpp, "first")?;
+    let initial = stamp()?;
+    fs::write(&tools.cpp, "second")?;
+    assert_ne!(stamp()?, initial);
+    Ok(())
+}
+
+#[test]
+fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let native = root.join("native");
+    let form = native.join("ui/window.ui");
+    fs::create_dir_all(form.parent().unwrap())?;
+    fs::write(&form, "")?;
+    let mut workspace = Workspace::default();
+    let library = root.join("qt.lib");
+    fs::write(&library, "")?;
+    workspace.targets.insert(
+        "Qt".into(),
+        Target {
+            kind: Kind::Imported,
+            library_file: Some(library),
+            qt_tools_directory: Some(root.into()),
+            ..Target::default()
+        },
+    );
+    workspace.targets.insert(
+        "Widgets".into(),
+        Target {
+            kind: Kind::Static,
+            include_directories: Visibility {
+                public: vec![root.into()],
+                private: vec![native],
+                ..Default::default()
+            },
+            dependencies: Visibility {
+                private: vec!["Qt".into()],
+                ..Default::default()
+            },
+            qt: o3b::generators::Qt {
+                ui_include_root: Some(root.into()),
+                user_interfaces: vec![form],
+                ..Default::default()
+            },
+            ..Target::default()
+        },
+    );
+    workspace.targets.insert(
+        "Consumer".into(),
+        Target {
+            kind: Kind::Executable,
+            dependencies: Visibility {
+                private: vec!["Widgets".into()],
+                ..Default::default()
+            },
+            ..Target::default()
+        },
+    );
+    let plan = BuildPlan::lower(
+        &workspace,
+        &Toolchain::discover()?,
+        Configuration::Profile,
+        false,
+        Path::new(env!("CARGO_BIN_EXE_O3B")),
+        None,
+    )?;
+    let generated = &plan
+        .actions
+        .iter()
+        .find(|a| a.operation == Operation::Uic)
+        .unwrap()
+        .outputs[0];
+    let resolves = |target: &str, header: &str| {
+        plan.include_directories[target]
+            .iter()
+            .any(|directory| directory.join(header) == *generated)
+    };
+    assert!(resolves("Widgets", "native/ui/ui_window.h"));
+    assert!(resolves("Widgets", "ui/ui_window.h"));
+    assert!(resolves("Consumer", "native/ui/ui_window.h"));
+    assert!(!resolves("Consumer", "ui/ui_window.h"));
+    Ok(())
+}
+
+#[test]
+fn editing_a_library_export_file_relinks_its_consumer() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"ExportProbe"}"#,
+    )?;
+    fs::write(
+        root.join("symbols.c"),
+        "int first_export(void) { return 0; }\nint second_export(void) { return 1; }\n",
+    )?;
+    fs::write(
+        root.join("main.c"),
+        "int first_export(void);\nint main(void) { return first_export(); }\n",
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+library = new Library {
+    name = "Symbols"
+    linkage = Linkage.SHARED
+    sources { "symbols.c" }
+    export_file = "exports, list"
+    compile_options {
+        private { when (build.target.platform != "Windows") { "-fvisibility=default" } }
+    }
+}
+probe = new Application {
+    name = "ExportProbe"
+    sources { "main.c" }
+    dependencies { private { "Symbols" } }
+}
+"#,
+    )?;
+    let export = |symbol: &str| {
+        if cfg!(windows) {
+            format!("EXPORTS\n    {symbol}\n")
+        } else if cfg!(target_os = "macos") {
+            format!("_{symbol}\n")
+        } else {
+            format!("{{ global: {symbol}; local: *; }};\n")
+        }
+    };
+    let build = || {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root)
+            .args(["build", "--offline", "--target", "ExportProbe"])
+            .output()
+    };
+    let file = root.join("exports, list");
+    fs::write(&file, export("first_export"))?;
+    let initial = build()?;
+    assert!(initial.status.success(), "{initial:?}");
+    fs::write(&file, export("second_export"))?;
+    let changed = build()?;
+    assert!(!changed.status.success(), "{changed:?}");
+    assert!(
+        String::from_utf8_lossy(&changed.stdout).contains("first_export")
+            || String::from_utf8_lossy(&changed.stderr).contains("first_export"),
+        "{changed:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn imported_static_archives_resolve_cycles_and_track_each_archive() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let producer = fixture.path().join("producer");
+    let consumer = fixture.path().join("consumer");
+    for directory in [&producer, &consumer] {
+        fs::create_dir(directory)?;
+        fs::write(
+            directory.join("project.json"),
+            r#"{"project_name":"ArchiveProbe"}"#,
+        )?;
+    }
+    fs::write(
+        producer.join("entry.c"),
+        "int bridge(void); int entry(void) { return bridge(); }",
+    )?;
+    fs::write(producer.join("late.c"), "int late(void) { return 17; }")?;
+    fs::write(
+        producer.join("bridge.c"),
+        "int late(void); int bridge(void) { return late(); }",
+    )?;
+    fs::write(
+        producer.join("O3B"),
+        r#"
+first = new Library { name = "First"; linkage = Linkage.STATIC; sources { "entry.c"; "late.c" }; unity { enabled = false } }
+second = new Library { name = "Second"; linkage = Linkage.STATIC; sources { "bridge.c" } }
+"#,
+    )?;
+    let run = |directory: &Path, args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(directory)
+            .arg("--offline")
+            .args(args)
+            .output()
+    };
+    let built = run(&producer, &["build"])?;
+    assert!(built.status.success(), "{built:?}");
+    let root = glob::Pattern::escape(&producer.to_string_lossy().replace('\\', "/"));
+    let mut archives = Vec::new();
+    for name in ["First", "Second"] {
+        let filename = if cfg!(windows) {
+            format!("{name}.lib")
+        } else {
+            format!("lib{name}.a")
+        };
+        let file = glob::glob(&format!("{root}/build/o3b/*/*/obj/{name}-*/{filename}"))?
+            .next()
+            .ok_or("missing fixture archive")??;
+        fs::copy(file, consumer.join(&filename))?;
+        archives.push(filename);
+    }
+    fs::write(
+        consumer.join("main.c"),
+        "int entry(void); int main(void) { return entry() != 17; }",
+    )?;
+    fs::write(
+        consumer.join("O3B"),
+        format!(
+            r#"
+sdk = new ImportedLibrary {{
+    name = "Pair"
+    static_archives {{ "{}"; "{}" }}
+    system_libraries {{
+        private {{
+            when (build.target.platform == "Windows") {{ "version" }} else {{ "m" }}
+        }}
+    }}
+}}
+wrapper = new Library {{
+    name = "Wrapper"
+    linkage = Linkage.INTERFACE
+    dependencies {{ interface {{ "Pair" }} }}
+}}
+probe = new Application {{
+    name = "Probe"
+    sources {{ "main.c" }}
+    dependencies {{ private {{ "Pair"; "Wrapper" }} }}
+    tests {{ ["main"] {{}} }}
+}}
+"#,
+            archives[0], archives[1]
+        ),
+    )?;
+    let passed = run(&consumer, &["test", "--target", "Probe"])?;
+    assert!(passed.status.success(), "{passed:?}");
+    let root = glob::Pattern::escape(&consumer.to_string_lossy().replace('\\', "/"));
+    let manifest = glob::glob(&format!("{root}/build/o3b/*/*/build.ninja"))?
+        .next()
+        .ok_or("missing consumer manifest")??;
+    let manifest = fs::read_to_string(manifest)?;
+    let arguments = manifest
+        .lines()
+        .find(|line| line.trim_start().starts_with("arguments = ") && line.contains(&archives[1]))
+        .ok_or("missing Probe link arguments")?;
+    let expected = if cfg!(any(windows, target_os = "macos")) {
+        1
+    } else {
+        2
+    };
+    let system_library = if cfg!(windows) { "version.lib" } else { "-lm" };
+    for operand in [archives[0].as_str(), archives[1].as_str(), system_library] {
+        assert_eq!(arguments.matches(operand).count(), expected, "{arguments}");
+    }
+    let exported = fixture.path().join("archive SDK");
+    let installed = run(
+        &consumer,
+        &[
+            "install",
+            "--sdk",
+            "--target",
+            "Pair",
+            "--output",
+            exported.to_str().unwrap(),
+        ],
+    )?;
+    assert!(installed.status.success(), "{installed:?}");
+    fs::write(
+        consumer.join(&archives[1]),
+        fs::read(consumer.join(&archives[0]))?,
+    )?;
+    let relink = run(&consumer, &["build", "--target", "Probe"])?;
+    assert!(!relink.status.success(), "{relink:?}");
+    assert!(
+        String::from_utf8_lossy(&relink.stdout).contains("bridge")
+            || String::from_utf8_lossy(&relink.stderr).contains("bridge"),
+        "{relink:?}"
+    );
+    fs::rename(&exported, fixture.path().join("relocated archive SDK"))?;
+    fs::rename(&consumer, fixture.path().join("original consumer"))?;
+    fs::create_dir(&consumer)?;
+    fs::write(
+        consumer.join("project.json"),
+        r#"{"project_name":"Detached","external_subdirectories":["../relocated archive SDK"]}"#,
+    )?;
+    fs::write(
+        consumer.join("main.c"),
+        "int entry(void); int main(void) { return entry() != 17; }",
+    )?;
+    fs::write(
+        consumer.join("O3B"),
+        r#"
+probe = new Application {
+    name = "Probe"
+
+    sources {
+        "main.c"
+    }
+    dependencies {
+        private {
+            "Pair"
+        }
+    }
+    tests {
+        ["main"] {}
+    }
+}
+"#,
+    )?;
+    let passed = run(&consumer, &["test", "--target", "Probe"])?;
+    assert!(passed.status.success(), "{passed:?}");
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn package_system_header_precedes_windows_sdk_headers() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let package = root.join("package");
+    let sdk = root.join("sdk");
+    fs::create_dir(&package)?;
+    fs::create_dir(&sdk)?;
+    fs::write(package.join("precedence.h"), "#define PRECEDENCE 43\n")?;
+    fs::write(
+        sdk.join("precedence.h"),
+        "#error SDK header shadowed the package\n",
+    )?;
+    let source = root.join("main.cpp");
+    fs::write(
+        &source,
+        "#include <precedence.h>\nstatic_assert(PRECEDENCE == 43);\nint main() { return 0; }\n",
+    )?;
+
+    let mut workspace = Workspace::default();
+    workspace.targets.insert(
+        "HeaderOrder".into(),
+        Target {
+            kind: Kind::Executable,
+            sources: vec![source],
+            system_include_directories: Visibility {
+                private: vec![package],
+                ..Visibility::default()
+            },
+            ..Target::default()
+        },
+    );
+    let mut tools = Toolchain::discover()?;
+    tools.includes.insert(0, sdk);
+    let plan = BuildPlan::lower(
+        &workspace,
+        &tools,
+        Configuration::Profile,
+        false,
+        Path::new(env!("CARGO_BIN_EXE_O3B")),
+        None,
+    )?;
+    let output = BuildDirectory::open(&root.join("output"))?;
+    output.publish(&plan, tools.family)?;
+    let ninja = find_program("ninja")?;
+    assert!(
+        output
+            .build(&ninja, &tools, ["HeaderOrder"], Some(2), false)?
+            .success()
+    );
+    assert!(
+        Command::new(
+            output
+                .path()
+                .join(plan.linked_output("HeaderOrder").unwrap())
+        )
+        .status()?
+        .success()
+    );
+    Ok(())
+}
+
 #[test]
 fn graph_rejects_missing_targets_and_cycles() {
     let mut workspace = Workspace::default();
@@ -142,6 +564,42 @@ reader = new Application {
 
 #[cfg(not(windows))]
 #[test]
+fn unix_compiler_applies_target_language_before_the_source_operand() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"LanguageProbe"}"#,
+    )?;
+    fs::write(
+        root.join("probe.hpp"),
+        "template<class T> T zero() { return T{}; }\n",
+    )?;
+    fs::write(root.join("probe.c"), "int main() { return zero<int>(); }\n")?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+probe = new Application {
+    name = "LanguageProbe"
+    sources { "probe.c" }
+    precompiled_header { file = "probe.hpp" }
+    compile_options {
+        private { "-xc++" }
+    }
+    tests { ["main"] {} }
+}
+"#,
+    )?;
+    let result = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(root)
+        .args(["test", "--target", "LanguageProbe", "--offline"])
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    Ok(())
+}
+
+#[cfg(not(windows))]
+#[test]
 fn loads_a_sibling_shared_library_from_another_working_directory() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let workspace = directory.path();
@@ -240,7 +698,7 @@ application = new Application {
     }
     system_libraries {
         private {
-            when (build.target_platform == "Linux") {
+            when (build.target.platform == "Linux") {
                 "dl"
             }
         }

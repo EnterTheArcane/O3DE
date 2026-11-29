@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -42,6 +43,72 @@ fn built_executable(workspace: &Path, name: &str) -> Result<Option<PathBuf>> {
         .find(|path| path.is_file()))
 }
 
+#[test]
+fn building_a_consumer_stages_transitive_interface_runtime_files() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"RuntimeProbe"}"#,
+    )?;
+    let package = archive(false)?;
+    fs::write(root.join("runtime.tar.gz"), &package)?;
+    fs::write(
+        root.join("main.c"),
+        "#include <stdio.h>\nint main(void) { return fopen(\"COPYING\", \"r\") == NULL; }\n",
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+local archive: Source = new {
+    new Archive {
+        url = "https://example.invalid/runtime.tar.gz"
+        sha256 = "CHECKSUM"
+    }
+}
+runtime = new ImportedLibrary {
+    name = "Runtime"
+    source = archive
+    runtime_files { "lib/COPYING" }
+}
+facade = new ImportedLibrary {
+    name = "Facade"
+    source = archive
+    dependencies { interface { "Runtime" } }
+}
+sdk = new ImportedLibrary {
+    name = "Sdk"
+    source = archive
+    dependencies { interface { "Facade" } }
+}
+unused = new ImportedLibrary {
+    name = "Unused"
+    source = archive
+    runtime_files { "value.h" }
+}
+probe = new Application {
+    name = "RuntimeProbe"
+    sources { "main.c" }
+    dependencies {
+        private { "Sdk" }
+        interface { "Unused" }
+    }
+}
+"#
+        .replace("CHECKSUM", &checksum(&package)),
+    )?;
+    successful(&command(
+        root,
+        root,
+        &["build", "--target", "RuntimeProbe"],
+    )?);
+    let program = built_executable(root, "RuntimeProbe")?.unwrap();
+    let bin = program.parent().unwrap();
+    assert!(Command::new(&program).current_dir(bin).status()?.success());
+    assert!(!bin.join("value.h").exists());
+    Ok(())
+}
+
 fn archive(with_link: bool) -> Result<Vec<u8>> {
     let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
     let mut metadata = tar::Header::new_ustar();
@@ -52,6 +119,7 @@ fn archive(with_link: bool) -> Result<Vec<u8>> {
     for (name, data) in [
         ("wrapped/value.h", "int value(void);\n"),
         ("wrapped/lib/value.h", "int value(void);\n"),
+        ("wrapped/lib/COPYING", "Nested upstream notice\n"),
         (
             "wrapped/value.c",
             "#include \"value.h\"\nint value(void) { return FIXTURE_VALUE; }\n",
@@ -77,6 +145,262 @@ fn checksum(bytes: &[u8]) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+#[test]
+fn fetches_a_flat_python_wheel_from_the_verified_archive_cache() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let legacy = tempfile::tempdir()?;
+    let mut wheel = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let files = [
+        ("example/__init__.py", "answer = 42\n"),
+        (
+            "example-1.0.dist-info/METADATA",
+            "Name: example\nVersion: 1.0\n",
+        ),
+    ];
+    for (name, contents) in files {
+        wheel.start_file(name, zip::write::SimpleFileOptions::default())?;
+        wheel.write_all(contents.as_bytes())?;
+    }
+    let bytes = wheel.finish()?.into_inner();
+    let digest = checksum(&bytes);
+    fs::write(legacy.path().join("example-1.0-py3-none-any.whl"), bytes)?;
+    fs::write(
+        workspace.path().join("project.json"),
+        r#"{"project_name":"Wheels"}"#,
+    )?;
+    fs::write(
+        workspace.path().join("O3B"),
+        format!(
+            r#"
+example = new ImportedLibrary {{
+    name = "Example"
+    source {{
+        new Archive {{
+            url = "https://example.invalid/example-1.0-py3-none-any.whl"
+            sha256 = "{digest}"
+            strip_top_directory = false
+        }}
+    }}
+}}
+"#
+        ),
+    )?;
+
+    successful(&command(
+        workspace.path(),
+        legacy.path(),
+        &["fetch", "--target", "Example"],
+    )?);
+    let source = workspace
+        .path()
+        .join(format!("build/o3b/packages/zip-v1-{digest}-flat/source"));
+    for (name, contents) in files {
+        assert_eq!(fs::read_to_string(source.join(name))?, contents);
+    }
+    Ok(())
+}
+
+#[test]
+fn imports_two_targets_of_a_pinned_bzip2_package_with_one_notice() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let legacy = tempfile::tempdir()?;
+    let encoder = bzip2::write::BzEncoder::new(Vec::new(), bzip2::Compression::fast());
+    let mut archive = tar::Builder::new(encoder);
+    let contents = b"pinned archive notice\n";
+    let mut header = tar::Header::new_ustar();
+    header.set_mode(0o644);
+    header.set_size(contents.len() as u64);
+    archive.append_data(&mut header, "fixture/LICENSE.txt", &contents[..])?;
+    let bytes = archive.into_inner()?.finish()?;
+    let digest = checksum(&bytes);
+    fs::write(legacy.path().join("fixture.tar.bz2"), bytes)?;
+    fs::write(
+        workspace.path().join("project.json"),
+        r#"{"project_name":"Bzip2"}"#,
+    )?;
+    fs::write(
+        workspace.path().join("O3B"),
+        format!(
+            r#"
+local upstream: Source = new {{
+    new Archive {{
+        url = "https://example.invalid/fixture.tar.bz2"
+        sha256 = "{digest}"
+    }}
+}}
+
+local notice = new Attribution {{
+    name = "Pinned archives"
+    license = "MIT"
+    source_license_files {{
+        "LICENSE.txt"
+    }}
+}}
+
+core = new ImportedLibrary {{
+    name = "Archive"
+    source = upstream
+    attribution = notice
+}}
+
+tools = new ImportedLibrary {{
+    name = "ArchiveTools"
+    source = upstream
+    attribution = notice
+}}
+"#,
+        ),
+    )?;
+
+    successful(&command(
+        workspace.path(),
+        legacy.path(),
+        &["fetch", "--target", "Archive"],
+    )?);
+    let extracted = workspace.path().join(format!(
+        "build/o3b/packages/tar-bz2-v1-{digest}/source/LICENSE.txt"
+    ));
+    assert_eq!(fs::read(extracted)?, contents);
+
+    successful(&command(
+        workspace.path(),
+        legacy.path(),
+        &["licenses", "--output", "notices"],
+    )?);
+    let output = workspace.path().join("notices");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(output.join("licenses.spdx.json"))?)?;
+    assert_eq!(manifest["packages"].as_array().unwrap().len(), 1);
+    assert_eq!(manifest["documentDescribes"].as_array().unwrap().len(), 1);
+    let notices = fs::read_to_string(output.join("THIRD-PARTY-NOTICES.txt"))?;
+    assert_eq!(notices.matches("pinned archive notice").count(), 1);
+    Ok(())
+}
+
+#[test]
+fn imports_runtime_files_from_a_flat_xz_archive() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let legacy = tempfile::tempdir()?;
+    let mut archive = tar::Builder::new(xz2::write::XzEncoder::new(Vec::new(), 1));
+    for (path, contents, mode) in [
+        ("bin/helpers/tool", "#!/bin/sh\nexit 0\n", 0o755),
+        ("bin/data/config.txt", "payload\n", 0o644),
+        ("config/settings.txt", "skip\n", 0o644),
+    ] {
+        let mut header = tar::Header::new_ustar();
+        header.set_mode(mode);
+        header.set_size(contents.len() as u64);
+        archive.append_data(&mut header, path, contents.as_bytes())?;
+    }
+    let bytes = archive.into_inner()?.finish()?;
+    fs::write(legacy.path().join("tools.tar.xz"), &bytes)?;
+    fs::write(
+        workspace.path().join("project.json"),
+        r#"{"project_name":"RuntimeImport"}"#,
+    )?;
+    fs::write(
+        workspace.path().join("main.c"),
+        "int main(void) { return 0; }\n",
+    )?;
+    fs::write(
+        workspace.path().join("LICENSE.txt"),
+        "Test fixture notice\n",
+    )?;
+    fs::write(
+        workspace.path().join("O3B"),
+        format!(
+            r#"
+tools = new ImportedLibrary {{
+    name = "ToolFiles"
+    source {{
+        new Archive {{
+            url = "https://example.invalid/tools.tar.xz"
+            sha256 = "{}"
+            strip_top_directory = false
+            subdirectories {{
+                "bin"
+            }}
+        }}
+    }}
+    runtime_data {{
+        new {{
+            input = "bin"
+            destination = "Builders"
+        }}
+    }}
+    attribution {{
+        name = "Tool fixture"
+        license = "MIT"
+        license_files {{
+            "LICENSE.txt"
+        }}
+    }}
+}}
+
+consumer = new Application {{
+    name = "RuntimeConsumer"
+    sources {{
+        "main.c"
+    }}
+    runtime_dependencies {{
+        "ToolFiles"
+    }}
+}}
+"#,
+            checksum(&bytes)
+        ),
+    )?;
+
+    let destination = workspace.path().join("installed");
+    successful(&command(
+        workspace.path(),
+        legacy.path(),
+        &[
+            "install",
+            "--target",
+            "RuntimeConsumer",
+            "--output",
+            destination.to_str().ok_or("non-UTF8 install directory")?,
+        ],
+    )?);
+    let builders = destination.join("bin/Profile/Builders");
+    let tool = builders.join("helpers/tool");
+    assert_eq!(fs::read_to_string(&tool)?, "#!/bin/sh\nexit 0\n");
+    assert_eq!(
+        fs::read_to_string(builders.join("data/config.txt"))?,
+        "payload\n"
+    );
+    assert!(!builders.join("config/settings.txt").exists());
+    #[cfg(unix)]
+    assert!(Command::new(tool).status()?.success());
+
+    let executable = built_executable(workspace.path(), "RuntimeConsumer")?.unwrap();
+    let output_bin = executable.parent().unwrap();
+    let manifest = output_bin.join("../../o3b-outputs.json");
+    let mut ownership: BTreeMap<String, BTreeSet<PathBuf>> =
+        serde_json::from_slice(&fs::read(&manifest)?)?;
+    ownership.entry(String::new()).or_default().extend([
+        PathBuf::from("bin/Profile/Builders"),
+        PathBuf::from("bin/Profile/Empty"),
+    ]);
+    fs::write(&manifest, serde_json::to_vec(&ownership)?)?;
+    fs::write(output_bin.join("Builders/local.txt"), "unowned")?;
+    fs::create_dir(output_bin.join("Empty"))?;
+
+    successful(&command(
+        workspace.path(),
+        legacy.path(),
+        &["configure", "--target", "RuntimeConsumer"],
+    )?);
+    assert!(!output_bin.join("Empty").exists());
+    assert!(output_bin.join("Builders/helpers/tool").is_file());
+    assert_eq!(
+        fs::read_to_string(output_bin.join("Builders/local.txt"))?,
+        "unowned"
+    );
+    Ok(())
 }
 
 fn fixture(workspace: &Path, legacy: &Path, bytes: &[u8]) -> Result<(PathBuf, PathBuf)> {
@@ -166,7 +490,16 @@ fn verifies_a_cached_archive_and_builds_only_the_required_packages() -> Result<(
     assert!(!source.exists());
     assert_eq!(fs::read(&old_download)?, b"invalid");
 
-    fs::write(&old_download, &bytes)?;
+    let shared_cache = legacy.join("UpstreamPackage");
+    fs::create_dir(&shared_cache)?;
+    let shared_download = shared_cache.join(old_download.file_name().unwrap());
+    fs::rename(&old_download, &shared_download)?;
+    let failed = command(temporary.path(), &legacy, &build)?;
+    assert!(!failed.status.success());
+    assert!(String::from_utf8_lossy(&failed.stderr).contains("mismatched SHA-256"));
+    assert!(!source.exists());
+
+    fs::write(&shared_download, &bytes)?;
     successful(&command(
         temporary.path(),
         &legacy,
@@ -178,7 +511,7 @@ fn verifies_a_cached_archive_and_builds_only_the_required_packages() -> Result<(
     assert!(source.join("value.c").is_file());
     let consumer = built_executable(temporary.path(), "Consumer")?.expect("consumer executable");
     assert!(Command::new(consumer).status()?.success());
-    fs::remove_file(&old_download)?;
+    fs::remove_file(&shared_download)?;
     let again = command(temporary.path(), &legacy, &build)?;
     successful(&again);
     assert!(String::from_utf8_lossy(&again.stdout).contains("no work to do"));
@@ -266,6 +599,313 @@ library = new Library {{
     ));
     assert!(source.is_file());
     successful(&command(root, root, &["fetch", "--target", "Archive"])?);
+    Ok(())
+}
+
+fn oci_fetch(root: &Path, offline: bool) -> Result<Output> {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_O3B"));
+    command
+        .current_dir(root)
+        .env("NO_PROXY", "127.0.0.1")
+        .env_remove("O3B_OCI_AUTH_FILE")
+        .args([
+            "--platform",
+            "Mac",
+            "--arch",
+            "X64",
+            "fetch",
+            "--target",
+            "Package",
+        ]);
+    if offline {
+        command.arg("--offline");
+    }
+    Ok(command.output()?)
+}
+
+fn oci_response(
+    listener: &TcpListener,
+    path: &str,
+    authorization: Option<&str>,
+    status: &str,
+    headers: &str,
+    body: &[u8],
+) -> Result<String> {
+    listener.set_nonblocking(true)?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut client = loop {
+        match listener.accept() {
+            Ok((client, _)) => break client,
+            Err(error)
+                if error.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => return Err(error.into()),
+        }
+    };
+    client.set_nonblocking(false)?;
+    client.set_read_timeout(Some(Duration::from_secs(3)))?;
+    client.set_write_timeout(Some(Duration::from_secs(3)))?;
+    let mut request = Vec::new();
+    while !request.ends_with(b"\r\n\r\n") && request.len() < 16 * 1024 {
+        let mut byte = [0];
+        client.read_exact(&mut byte)?;
+        request.push(byte[0]);
+    }
+    let request = String::from_utf8(request)?;
+    assert!(
+        request.starts_with(&format!("GET {path} HTTP/1.1\r\n")),
+        "{request}"
+    );
+    let actual = request.lines().find_map(|header| {
+        let (name, value) = header.split_once(':')?;
+        name.eq_ignore_ascii_case("authorization")
+            .then(|| value.trim())
+    });
+    assert_eq!(actual, authorization);
+    write!(
+        client,
+        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{headers}\r\n",
+        body.len()
+    )?;
+    client.write_all(body)?;
+    Ok(request)
+}
+
+#[test]
+fn oci_index_selects_and_verifies_a_layer_and_reuses_the_offline_cache() -> Result<()> {
+    use serde_json::json;
+
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let registry = TcpListener::bind("127.0.0.1:0")?;
+    let registry_address = registry.local_addr()?;
+    let storage = TcpListener::bind("127.0.0.1:0")?;
+    let storage_address = storage.local_addr()?;
+    let layer = archive(false)?;
+    let layer_digest = format!("sha256:{}", checksum(&layer));
+    let manifest_type = "application/vnd.oci.image.manifest.v1+json";
+    let manifest = serde_json::to_vec(&json!({
+        "schemaVersion": 2,
+        "mediaType": manifest_type,
+        "layers": [
+            {"mediaType": "application/octet-stream", "digest": format!("sha256:{}", "0".repeat(64)), "size": 0},
+            {"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip", "digest": layer_digest, "size": layer.len()}
+        ]
+    }))?;
+    let manifest_digest = format!("sha256:{}", checksum(&manifest));
+    let descriptor = json!({
+        "mediaType": manifest_type, "digest": manifest_digest, "size": manifest.len(),
+        "platform": {"os": "macos", "architecture": "amd64"},
+        "annotations": {"build.type": "Release"}
+    });
+    let mut debug = descriptor.clone();
+    debug["digest"] = json!(format!("sha256:{}", "1".repeat(64)));
+    debug["annotations"]["build.type"] = json!("Debug");
+    let mut arm64 = descriptor.clone();
+    arm64["digest"] = json!(format!("sha256:{}", "2".repeat(64)));
+    arm64["platform"]["architecture"] = json!("arm64");
+    let index = serde_json::to_vec(&json!({
+        "schemaVersion": 2,
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "manifests": [debug, arm64, descriptor.clone(), descriptor]
+    }))?;
+    let index_digest = format!("sha256:{}", checksum(&index));
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"OciFixture"}"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        format!(
+            r#"
+package = new ImportedLibrary {{
+    name = "Package"
+
+    source {{
+        new OciArchive {{
+            reference = "http://{registry_address}/fixture/package@{index_digest}"
+            layer = 1
+            strip_top_directory = true
+            subdirectories {{
+                "lib"
+            }}
+        }}
+
+        new Move {{
+            from = "lib/COPYING"
+            to = "COPYING"
+        }}
+    }}
+
+    attribution {{
+        name = "OCI Fixture"
+        license = "MIT"
+        source_license_files {{
+            "COPYING"
+        }}
+    }}
+}}
+"#
+        ),
+    )?;
+    let cached = oci_fetch(root, true)?;
+    assert!(!cached.status.success());
+    assert!(String::from_utf8_lossy(&cached.stderr).contains("no verified OCI archive cached"));
+
+    let server = std::thread::spawn(move || -> Result<()> {
+        let index_path = format!("/v2/fixture/package/manifests/{index_digest}");
+        oci_response(&registry, &index_path, None, "503 Unavailable", "", &[])?;
+        let request = oci_response(
+            &registry,
+            &index_path,
+            None,
+            "401 Unauthorized",
+            &format!(
+                "WWW-Authenticate: Basic realm=\"registry\", Bearer realm=\"http://{registry_address}/token?existing=kept\",service=\"registry-test\",scope=\"repository:wrong:pull,push\"\r\n"
+            ),
+            &[],
+        )?;
+        assert!(request.contains("application/vnd.oci.image.index.v1+json"));
+        oci_response(
+            &registry,
+            "/token?existing=kept&scope=repository%3Afixture%2Fpackage%3Apull&service=registry-test",
+            None,
+            "200 OK",
+            "",
+            br#"{"access_token":"test-token"}"#,
+        )?;
+        let authorization = Some("Bearer test-token");
+        oci_response(&registry, &index_path, authorization, "200 OK", "", &index)?;
+        oci_response(
+            &registry,
+            &format!("/v2/fixture/package/manifests/{manifest_digest}"),
+            authorization,
+            "200 OK",
+            "",
+            &manifest,
+        )?;
+        oci_response(
+            &registry,
+            &format!("/v2/fixture/package/blobs/{layer_digest}"),
+            authorization,
+            "307 Temporary Redirect",
+            &format!("Location: http://{storage_address}/layer\r\n"),
+            &[],
+        )?;
+        oci_response(&storage, "/layer", None, "200 OK", "", &layer)?;
+        Ok(())
+    });
+    successful(&oci_fetch(root, false)?);
+    server.join().expect("OCI fixture server panicked")?;
+    successful(&oci_fetch(root, true)?);
+    successful(&command(
+        root,
+        root,
+        &[
+            "--platform",
+            "Mac",
+            "--arch",
+            "X64",
+            "licenses",
+            "--target",
+            "Package",
+            "--output",
+            "notices",
+        ],
+    )?);
+    let notices = fs::read_to_string(root.join("notices/THIRD-PARTY-NOTICES.txt"))?;
+    assert!(notices.contains("Nested upstream notice"));
+    let source_roots: Vec<_> = fs::read_dir(root.join("build/o3b/packages"))?
+        .map(|entry| entry.unwrap().path().join("source"))
+        .filter(|path| path.is_dir())
+        .collect();
+    assert_eq!(source_roots.len(), 1);
+    assert!(source_roots[0].join("COPYING").is_file());
+    assert!(!source_roots[0].join("value.c").exists());
+    Ok(())
+}
+
+#[test]
+fn oci_rejects_corrupt_registry_content_without_publishing_a_cache_entry() -> Result<()> {
+    use serde_json::json;
+
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let registry = TcpListener::bind("127.0.0.1:0")?;
+    let address = registry.local_addr()?;
+    let layer = archive(false)?;
+    let layer_digest = format!("sha256:{}", checksum(&layer));
+    let manifest = serde_json::to_vec(&json!({
+        "schemaVersion": 2,
+        "layers": [{
+            "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+            "digest": layer_digest, "size": layer.len()
+        }]
+    }))?;
+    let digest = format!("sha256:{}", checksum(&manifest));
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"CorruptOciFixture"}"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        format!(
+            r#"
+package = new Library {{
+    name = "Package"
+
+    source {{
+        new OciArchive {{
+            reference = "http://{address}/fixture/package@{digest}"
+        }}
+    }}
+}}
+"#
+        ),
+    )?;
+    let server = std::thread::spawn(move || -> Result<()> {
+        let manifest_path = format!("/v2/fixture/package/manifests/{digest}");
+        let mut corrupt_manifest = manifest.clone();
+        corrupt_manifest[0] ^= 1;
+        oci_response(
+            &registry,
+            &manifest_path,
+            None,
+            "200 OK",
+            "",
+            &corrupt_manifest,
+        )?;
+        oci_response(&registry, &manifest_path, None, "200 OK", "", &manifest)?;
+        let mut corrupt = layer;
+        corrupt[0] ^= 1;
+        oci_response(
+            &registry,
+            &format!("/v2/fixture/package/blobs/{layer_digest}"),
+            None,
+            "200 OK",
+            "",
+            &corrupt,
+        )?;
+        Ok(())
+    });
+    let result = oci_fetch(root, false)?;
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("OCI manifest size or SHA-256 mismatch"),
+        "{stderr}"
+    );
+    let result = oci_fetch(root, false)?;
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("OCI layer size or SHA-256 mismatch"),
+        "{stderr}"
+    );
+    server.join().expect("OCI fixture server panicked")?;
+    assert!(!oci_fetch(root, true)?.status.success());
     Ok(())
 }
 
@@ -504,16 +1144,28 @@ facade = new Library {
     let through_facade: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
     assert_eq!(through_facade["packages"], document["packages"]);
 
-    let owning_interface = facade.replace(
-        "    dependencies {",
-        "    include_directories {\n        interface {\n            \".\"\n        }\n    }\n\n    dependencies {",
-    );
-    fs::write(&definition, format!("{base}\n{owning_interface}"))?;
-    let failed = generate("3rdParty/Facade")?;
-    assert!(!failed.status.success());
-    assert!(
-        String::from_utf8_lossy(&failed.stderr).contains("3rdParty/Facade: missing attribution")
-    );
+    let system_interface = facade
+        .replace("dependencies {", "system_libraries {")
+        .replace("3rdParty/fixture", "GL");
+    fs::write(&definition, format!("{base}\n{system_interface}"))?;
+    successful(&generate("3rdParty/Facade")?);
+    let system_document: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
+    assert_eq!(system_document["packages"], serde_json::json!([]));
+    assert!(fs::read(&notices)?.is_empty());
+
+    for interface in [facade, &system_interface] {
+        let owning_interface = interface.replace(
+            "    namespace = \"3rdParty\"",
+            "    namespace = \"3rdParty\"\n    include_directories { interface { \".\" } }",
+        );
+        fs::write(&definition, format!("{base}\n{owning_interface}"))?;
+        let failed = generate("3rdParty/Facade")?;
+        assert!(!failed.status.success());
+        assert!(
+            String::from_utf8_lossy(&failed.stderr)
+                .contains("3rdParty/Facade: missing attribution")
+        );
+    }
     Ok(())
 }
 
@@ -589,8 +1241,26 @@ fn detached_sdk_preserves_private_and_public_package_provenance() -> Result<()> 
     let definition = fs::read_to_string(&fixture_path)?;
     fs::write(
         fixture_path,
-        definition.replace("    source {", "    linkage = \"static\"\n    source {"),
+        definition
+            .replace("    source {", "    linkage = \"static\"\n    source {")
+            .replace(
+                "    attribution {",
+                "    attribution {\n        source_license_files { glob(\"**/COPYING\"); \"lib/COPYING\" }",
+            ),
     )?;
+    successful(&command(
+        &producer,
+        &downloads,
+        &[
+            "licenses",
+            "--target",
+            "3rdParty/fixture",
+            "--output",
+            "../cold-notices",
+        ],
+    )?);
+    let cold = fs::read_to_string(root.join("cold-notices/THIRD-PARTY-NOTICES.txt"))?;
+    assert_eq!(cold.matches("Nested upstream notice").count(), 1);
     fs::write(producer.join("PUBLIC.txt"), "Public license text\n")?;
     fs::write(
         producer.join("O3B"),
@@ -699,6 +1369,7 @@ local_provider = new Library {
     let notices = fs::read_to_string(deployed.join("THIRD-PARTY-NOTICES.txt"))?;
     for text in [
         "Fixture notice",
+        "Nested upstream notice",
         "Public license text",
         "Detached consumer notice",
     ] {

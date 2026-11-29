@@ -6,17 +6,20 @@ use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
+use bzip2::read::MultiBzDecoder;
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use xz2::read::XzDecoder;
 
 use crate::Result;
-use crate::files::{FileIndex, FileSelection};
+use crate::files::{FileIndex, FileSelection, publish_directory};
+use crate::frontend::BuildContext;
 use crate::model::Workspace;
 use crate::ninja::{BuildDirectory, digest, native_path};
 use crate::toolchain::find_program;
 
-mod openssl;
+mod oci;
 
 pub type Source = Vec<Box<dyn SourceStep>>;
 pub type ResolveFiles<'a> = dyn FnMut(&FileSelection) -> Result<Vec<(PathBuf, PathBuf)>> + 'a;
@@ -28,7 +31,11 @@ pub trait SourceStep: std::fmt::Debug + Send + Sync {
         None
     }
 
-    fn resolve(&mut self, _resolve_files: &mut ResolveFiles<'_>) -> Result<String> {
+    fn resolve(
+        &mut self,
+        _build: &BuildContext<'_>,
+        _resolve_files: &mut ResolveFiles<'_>,
+    ) -> Result<String> {
         Ok(String::new())
     }
 
@@ -56,6 +63,7 @@ pub struct PreparedSource {
 impl PreparedSource {
     pub(crate) fn resolve(
         mut steps: Source,
+        build: &BuildContext<'_>,
         package: Option<&str>,
         mut resolve_files: impl FnMut(&FileSelection) -> Result<Vec<(PathBuf, PathBuf)>>,
     ) -> Result<Self> {
@@ -67,7 +75,7 @@ impl PreparedSource {
 
         let mut inputs = Vec::new();
         for step in &mut steps {
-            inputs.push(step.resolve(&mut resolve_files)?);
+            inputs.push(step.resolve(build, &mut resolve_files)?);
         }
         let directory = if steps.len() == 1 {
             steps[0].cache_directory()
@@ -112,6 +120,19 @@ struct Archive {
     sha256: String,
     #[serde(default)]
     subdirectories: Vec<PathBuf>,
+    #[serde(
+        default = "strip_top_directory_by_default",
+        skip_serializing_if = "is_true"
+    )]
+    strip_top_directory: bool,
+}
+
+fn strip_top_directory_by_default() -> bool {
+    true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 #[typetag::serde(name = "archive")]
@@ -120,7 +141,7 @@ impl SourceStep for Archive {
         Some((self.url.clone(), Some(&self.sha256), String::new()))
     }
 
-    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+    fn resolve(&mut self, _: &BuildContext<'_>, _: &mut ResolveFiles<'_>) -> Result<String> {
         if self
             .url
             .strip_prefix("https://")
@@ -130,19 +151,25 @@ impl SourceStep for Archive {
             return Err("source archive URL must use HTTP or HTTPS".into());
         }
         validate_sha256(&self.sha256)?;
-        for path in &self.subdirectories {
-            let name = path.to_str().ok_or("archive subdirectory must use UTF-8")?;
-            if !name.split('/').all(valid_component) {
-                return Err(format!("unsupported archive subdirectory {name:?}").into());
-            }
-        }
+        validate_archive_subdirectories(&self.subdirectories)?;
         Ok(String::new())
     }
 
     fn cache_directory(&self) -> Option<String> {
         // Preserve verified archive caches from before source pipelines.
-        let format = if self.is_zip() { "zip" } else { "tar-gz" };
+        let format = if self.is_zip() {
+            "zip"
+        } else if self.is_xz() {
+            "tar-xz"
+        } else if self.is_bzip2() {
+            "tar-bz2"
+        } else {
+            "tar-gz"
+        };
         let mut name = format!("{format}-v1-{}", self.sha256);
+        if !self.strip_top_directory {
+            name.push_str("-flat");
+        }
         if !self.subdirectories.is_empty() {
             for path in &self.subdirectories {
                 let directory = path.to_str().unwrap();
@@ -179,12 +206,18 @@ impl SourceStep for Archive {
                 return Err(format!("archive SHA-256 mismatch, expected {}", self.sha256).into());
             }
         }
+        let mut output = ArchiveOutput::new(context.source, &self.subdirectories);
+        output.strip_top_directory = self.strip_top_directory;
         if self.is_zip() {
-            extract_zip(&archive, context.source, &self.subdirectories)
-                .map_err(|error| format!("extract source archive: {error}").into())
+            extract_zip(&archive, output)
+        } else if self.is_xz() {
+            extract_tar(XzDecoder::new(File::open(&archive)?), output, None)
+        } else if self.is_bzip2() {
+            extract_tar(MultiBzDecoder::new(File::open(&archive)?), output, None)
         } else {
-            extract_gzip(&archive, context.source, &self.subdirectories, None)
+            extract_tar(GzDecoder::new(File::open(&archive)?), output, None)
         }
+        .map_err(|error| format!("extract source archive: {error}").into())
     }
 }
 
@@ -199,12 +232,24 @@ impl Archive {
     fn is_zip(&self) -> bool {
         self.filename()
             .and_then(|name| name.rsplit_once('.'))
-            .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("zip"))
+            .is_some_and(|(_, extension)| {
+                extension.eq_ignore_ascii_case("zip") || extension.eq_ignore_ascii_case("whl")
+            })
+    }
+
+    fn is_xz(&self) -> bool {
+        self.filename()
+            .is_some_and(|filename| filename.ends_with(".tar.xz"))
+    }
+
+    fn is_bzip2(&self) -> bool {
+        self.filename()
+            .is_some_and(|filename| filename.ends_with(".tar.bz2"))
     }
 
     fn legacy_download(&self, package: Option<&str>) -> Option<PathBuf> {
         let filename = self.filename()?;
-        if !(filename.ends_with(".tar.gz") || self.is_zip())
+        if !(filename.ends_with(".tar.gz") || self.is_zip() || self.is_xz() || self.is_bzip2())
             || !filename
                 .bytes()
                 .all(|ch| ch.is_ascii_alphanumeric() || b"._-".contains(&ch))
@@ -232,7 +277,7 @@ impl SourceStep for Git {
         ))
     }
 
-    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+    fn resolve(&mut self, _: &BuildContext<'_>, _: &mut ResolveFiles<'_>) -> Result<String> {
         validate_revision(&self.revision)?;
         if !["https://", "ssh://", "file://"].iter().any(|scheme| {
             self.url
@@ -281,7 +326,7 @@ impl SourceStep for GitHub {
         ))
     }
 
-    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+    fn resolve(&mut self, _: &BuildContext<'_>, _: &mut ResolveFiles<'_>) -> Result<String> {
         let Some((owner, repository)) = self.repository.split_once('/') else {
             return Err("GitHub repository must use owner/repository form".into());
         };
@@ -365,7 +410,11 @@ struct Patch {
 
 #[typetag::serde(name = "patch")]
 impl SourceStep for Patch {
-    fn resolve(&mut self, resolve_files: &mut ResolveFiles<'_>) -> Result<String> {
+    fn resolve(
+        &mut self,
+        _: &BuildContext<'_>,
+        resolve_files: &mut ResolveFiles<'_>,
+    ) -> Result<String> {
         let mut paths = resolve_files(&self.file)?;
         paths.sort_by(|(left, _), (right, _)| left.cmp(right));
         self.patches.clear();
@@ -404,7 +453,7 @@ struct Move {
 
 #[typetag::serde(name = "move")]
 impl SourceStep for Move {
-    fn resolve(&mut self, _: &mut ResolveFiles<'_>) -> Result<String> {
+    fn resolve(&mut self, _: &BuildContext<'_>, _: &mut ResolveFiles<'_>) -> Result<String> {
         validate_move_path(&self.to)?;
         match &self.from {
             FileSelection::Literal(from) => {
@@ -536,8 +585,10 @@ pub fn prepare(
         for file in target
             .sources
             .iter()
+            .chain(&target.library_file)
+            .chain(&target.static_archives)
+            .chain(&target.export_file)
             .chain(&target.runtime_files)
-            .chain(target.runtime_data.iter().map(|entry| &entry.input))
             .chain(&target.system_headers)
             .chain(&target.staged_sources)
             .chain(&target.windows_resource_inputs)
@@ -554,6 +605,15 @@ pub fn prepare(
                 return Err(
                     format!("{name}: archive sources are missing {}", file.display()).into(),
                 );
+            }
+        }
+        for entry in &target.runtime_data {
+            if !(entry.input.is_file() || entry.input.is_dir()) {
+                return Err(format!(
+                    "{name}: archive runtime data is missing {}",
+                    entry.input.display()
+                )
+                .into());
             }
         }
         for directory in target
@@ -574,6 +634,27 @@ pub fn prepare(
                 )
                 .into());
             }
+        }
+    }
+    Ok(())
+}
+
+pub fn prepare_licenses(
+    workspace: &Path,
+    graph: &Workspace,
+    target: Option<&str>,
+    offline: bool,
+) -> Result<()> {
+    for name in graph.order_for(target)? {
+        let target = &graph.targets[name];
+        if let Some(attribution) = &target.attribution
+            && !attribution.source_license_files.is_empty()
+        {
+            let source = target
+                .source
+                .as_ref()
+                .ok_or("source_license_files requires a source")?;
+            acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
         }
     }
     Ok(())
@@ -702,14 +783,17 @@ fn extract_gzip(
     subdirectories: &[PathBuf],
     revision: Option<&str>,
 ) -> Result<()> {
-    let mut gzip = extract(
+    extract_tar(
         GzDecoder::new(File::open(archive)?),
-        source,
-        subdirectories,
+        ArchiveOutput::new(source, subdirectories),
         revision,
     )
-    .map_err(|error| format!("extract source archive: {error}"))?;
-    io::copy(&mut gzip, &mut io::sink())?;
+    .map_err(|error| format!("extract source archive: {error}").into())
+}
+
+fn extract_tar(input: impl Read, output: ArchiveOutput<'_>, revision: Option<&str>) -> Result<()> {
+    let mut input = extract(input, output, revision)?;
+    io::copy(&mut input, &mut io::sink())?;
     Ok(())
 }
 
@@ -790,24 +874,10 @@ fn acquire_git(repository: &str, revision: &str, stage: &Path, extracted: &Path)
     }
     extract(
         File::open(stage.join("source.tar"))?,
-        extracted,
-        &[],
+        ArchiveOutput::new(extracted, &[]),
         Some(revision),
     )?;
     Ok(())
-}
-
-fn publish_directory(source: &Path, destination: &Path) -> io::Result<()> {
-    // Windows can briefly deny the rename after files inside the staging tree are closed.
-    for delay in [15, 30, 60, 120, 240] {
-        match fs::rename(source, destination) {
-            Err(error) if cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
-                std::thread::sleep(std::time::Duration::from_millis(delay));
-            }
-            result => return result,
-        }
-    }
-    fs::rename(source, destination)
 }
 
 fn cached_download(package: &str, digest: &str, filename: &str) -> Option<PathBuf> {
@@ -829,11 +899,28 @@ fn cached_download(package: &str, digest: &str, filename: &str) -> Option<PathBu
             std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
                 .map(|root| PathBuf::from(root).join(".o3de/3rdParty/downloaded_packages"))
         })?;
-    Some(
-        legacy_cache
-            .join(package)
-            .join(format!("{digest}-{filename}")),
-    )
+    let pinned_filename = format!("{digest}-{filename}");
+    let name = legacy_cache.join(package).join(&pinned_filename);
+    let flat = legacy_cache.join(filename);
+    let python = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|root| {
+        PathBuf::from(root)
+            .join(".o3de/Python/downloaded_packages")
+            .join(filename)
+    });
+    [Some(name), Some(flat), python]
+        .into_iter()
+        .flatten()
+        .find(|path| path.is_file())
+        .or_else(|| {
+            // CMake package names can differ from the directory containing O3B.
+            fs::read_dir(legacy_cache)
+                .ok()?
+                .filter_map(std::result::Result::ok)
+                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                .map(|entry| entry.path().join(&pinned_filename))
+                .filter(|path| path.is_file())
+                .min()
+        })
 }
 
 fn file_hash(path: &Path) -> Result<String> {
@@ -893,12 +980,10 @@ fn tree_hash(root: &Path) -> Result<String> {
 
 fn extract<Input: Read>(
     input: Input,
-    destination: &Path,
-    subdirectories: &[PathBuf],
+    mut output: ArchiveOutput<'_>,
     revision: Option<&str>,
 ) -> Result<Input> {
     let mut archive = tar::Archive::new(input);
-    let mut output = ArchiveOutput::new(destination, subdirectories);
     let mut commit_verified = false;
     for entry in archive.entries()? {
         let mut entry = entry?;
@@ -927,7 +1012,7 @@ fn extract<Input: Read>(
         let kind = if kind.is_dir() {
             ArchiveMember::Directory
         } else if kind.is_file() {
-            ArchiveMember::File
+            ArchiveMember::File(entry.header().mode()? & 0o111 != 0)
         } else {
             ArchiveMember::Unsupported
         };
@@ -942,19 +1027,18 @@ fn extract<Input: Read>(
     Ok(archive.into_inner())
 }
 
-fn extract_zip(archive: &Path, destination: &Path, subdirectories: &[PathBuf]) -> Result<()> {
+fn extract_zip(archive: &Path, mut output: ArchiveOutput<'_>) -> Result<()> {
     let mut archive = zip::ZipArchive::new(File::open(archive)?)?;
     if archive.has_duplicate_names() {
         return Err("source archive has duplicate member paths".into());
     }
-    let mut output = ArchiveOutput::new(destination, subdirectories);
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
         let path = entry.name()?.into_owned();
-        let file_type = entry.unix_mode().unwrap_or_default() & 0o170000;
-        let kind = match (entry.is_dir(), file_type) {
+        let mode = entry.unix_mode().unwrap_or_default();
+        let kind = match (entry.is_dir(), mode & 0o170000) {
             (true, 0 | 0o040000) => ArchiveMember::Directory,
-            (false, 0 | 0o100000) => ArchiveMember::File,
+            (false, 0 | 0o100000) => ArchiveMember::File(mode & 0o111 != 0),
             _ => ArchiveMember::Unsupported,
         };
         output.write(&path, kind, &mut entry)?;
@@ -964,7 +1048,7 @@ fn extract_zip(archive: &Path, destination: &Path, subdirectories: &[PathBuf]) -
 
 enum ArchiveMember {
     Directory,
-    File,
+    File(bool),
     Unsupported,
 }
 
@@ -973,6 +1057,17 @@ struct ArchiveOutput<'a> {
     subdirectories: &'a [PathBuf],
     root: Option<String>,
     has_files: bool,
+    strip_top_directory: bool,
+}
+
+fn validate_archive_subdirectories(paths: &[PathBuf]) -> Result<()> {
+    for path in paths {
+        let name = path.to_str().ok_or("archive subdirectory must use UTF-8")?;
+        if !name.split('/').all(valid_component) {
+            return Err(format!("unsupported archive subdirectory {name:?}").into());
+        }
+    }
+    Ok(())
 }
 
 impl<'a> ArchiveOutput<'a> {
@@ -982,17 +1077,22 @@ impl<'a> ArchiveOutput<'a> {
             subdirectories,
             root: None,
             has_files: false,
+            strip_top_directory: true,
         }
     }
 
     fn write(&mut self, path: &str, kind: ArchiveMember, input: &mut impl Read) -> Result<()> {
         let path = path.trim_end_matches('/');
         let mut parts = path.split('/');
-        let prefix = parts.next().unwrap_or_default();
-        if !valid_component(prefix) || self.root.as_deref().is_some_and(|root| root != prefix) {
-            return Err(format!("archive must have one enclosing directory, got {path:?}").into());
+        if self.strip_top_directory {
+            let prefix = parts.next().unwrap_or_default();
+            if !valid_component(prefix) || self.root.as_deref().is_some_and(|root| root != prefix) {
+                return Err(
+                    format!("archive must have one enclosing directory, got {path:?}").into(),
+                );
+            }
+            self.root.get_or_insert_with(|| prefix.to_owned());
         }
-        self.root.get_or_insert_with(|| prefix.to_owned());
         let mut member = PathBuf::new();
         for component in parts {
             if !valid_component(component) {
@@ -1011,7 +1111,7 @@ impl<'a> ArchiveOutput<'a> {
         let output = self.destination.join(member);
         match kind {
             ArchiveMember::Directory => fs::create_dir_all(output)?,
-            ArchiveMember::File if output != self.destination => {
+            ArchiveMember::File(executable) if output != self.destination => {
                 fs::create_dir_all(output.parent().unwrap())?;
                 let mut file = File::options()
                     .write(true)
@@ -1020,6 +1120,13 @@ impl<'a> ArchiveOutput<'a> {
                     .map_err(|error| format!("{}: {error}", output.display()))?;
                 io::copy(input, &mut file)
                     .map_err(|error| format!("{}: {error}", output.display()))?;
+                if executable {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        file.set_permissions(fs::Permissions::from_mode(0o755))?;
+                    }
+                }
                 self.has_files = true;
             }
             _ => return Err(format!("unsupported archive member type at {path:?}").into()),
@@ -1076,14 +1183,14 @@ mod tests {
         }
         zip.finish()?;
         let destination = fixture.path().join("source");
-        extract_zip(&archive, &destination, &["src".into()])?;
+        extract_zip(&archive, ArchiveOutput::new(&destination, &["src".into()]))?;
         assert_eq!(fs::read(destination.join("src/value.h"))?, b"contents");
         assert!(!destination.join("docs").exists());
 
         let mut zip = zip::ZipWriter::new(File::create(&archive)?);
         zip.add_symlink("wrapped/link", "../outside", options)?;
         zip.finish()?;
-        let error = extract_zip(&archive, &destination, &[]).unwrap_err();
+        let error = extract_zip(&archive, ArchiveOutput::new(&destination, &[])).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -1117,7 +1224,7 @@ mod tests {
         fs::write(&archive, bytes)?;
 
         let destination = fixture.path().join("source");
-        let error = extract_zip(&archive, &destination, &[]).unwrap_err();
+        let error = extract_zip(&archive, ArchiveOutput::new(&destination, &[])).unwrap_err();
         assert!(error.to_string().contains("duplicate member paths"));
         assert!(!destination.exists());
         Ok(())

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,14 +9,23 @@ use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
 
 use crate::Result;
-use crate::model::{CompileDefinition, Kind, Role, SourceOptions, Target, Workspace};
+use crate::model::{
+    CompileDefinition, Kind, MacOSAssetCatalog, MacOSBundle, SourceOptions, Target, Workspace,
+};
 use crate::project::Resolution;
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct GemLoading {
+    pub role: Option<String>,
+    pub modules: Vec<String>,
+}
 
 pub(crate) struct Modules {
     pub specialization: String,
     pub monolithic: bool,
     pub project: Option<PathBuf>,
     products: Vec<(String, String)>,
+    pub(crate) asset_scan_roots: BTreeMap<String, Vec<(String, PathBuf)>>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +41,43 @@ impl<Key: Serialize, Entry: Serialize> Serialize for RegistryObject<Key, Entry> 
     }
 }
 
+pub(crate) fn add_tool_registries(
+    workspace: &mut Workspace,
+    resolution: &Resolution,
+    monolithic: bool,
+    bindings: BTreeMap<String, GemLoading>,
+) -> Result<()> {
+    for (name, binding) in bindings {
+        if binding.role.is_none() && binding.modules.is_empty() {
+            continue;
+        }
+        if monolithic {
+            return Err(format!("{name}: Gem selection requires a modular application").into());
+        }
+        let mut modules = Modules {
+            specialization: target_leaf(&name).into(),
+            monolithic: false,
+            project: None,
+            products: Vec::new(),
+            asset_scan_roots: BTreeMap::new(),
+        };
+        modules.select(
+            workspace,
+            resolution,
+            binding.role.as_deref(),
+            &binding.modules,
+        )?;
+        workspace
+            .targets
+            .get_mut(&name)
+            .unwrap()
+            .runtime_dependencies
+            .extend(modules.products.iter().map(|(_, product)| product.clone()));
+        workspace.module_loads.insert(name, modules);
+    }
+    Ok(())
+}
+
 pub(crate) fn add_launchers(
     workspace: &mut Workspace,
     resolution: &Resolution,
@@ -42,8 +88,14 @@ pub(crate) fn add_launchers(
     let Some(engine) = &resolution.engine else {
         return Ok(());
     };
-    if !workspace.targets.contains_key("AZ/Launcher.Static")
-        || !workspace.targets.contains_key("Legacy/CrySystem")
+    let compatible = |workspace: &Workspace, name: &str| {
+        workspace
+            .targets
+            .get(name)
+            .is_some_and(|target| target.incompatibility.is_none())
+    };
+    if !compatible(workspace, "AZ/Launcher.Static")
+        || !compatible(workspace, "Legacy/CrySystem")
         || (monolithic && resolution.project.is_none())
     {
         return Ok(());
@@ -77,32 +129,30 @@ pub(crate) fn add_launchers(
     for (variant, role, launcher, platform_support) in [
         (
             "GameLauncher",
-            Role::Client,
+            "client",
             "AZ/Launcher.Game.Static",
             "AZ/Launcher.Static",
         ),
         (
             "ServerLauncher",
-            Role::Server,
+            "server",
             "AZ/Launcher.Server.Static",
             "AZ/Launcher.Static",
         ),
         (
             "HeadlessServerLauncher",
-            Role::HeadlessServer,
+            "headless_server",
             "AZ/Launcher.Server.Static",
             "AZ/Launcher.Headless.Static",
         ),
         (
             "UnifiedLauncher",
-            Role::Unified,
+            "unified",
             "AZ/Launcher.Unified.Static",
             "AZ/Launcher.Static",
         ),
     ] {
-        if !workspace.targets.contains_key(launcher)
-            || !workspace.targets.contains_key(platform_support)
-        {
+        if !compatible(workspace, launcher) || !compatible(workspace, platform_support) {
             continue;
         }
         let name = format!("AZ/{project}.{variant}");
@@ -115,9 +165,10 @@ pub(crate) fn add_launchers(
             monolithic,
             project: resolution.project.clone(),
             products: Vec::new(),
+            asset_scan_roots: BTreeMap::new(),
         };
         if !workspace.unported_launcher_gems.is_empty() {
-            workspace.launchers.insert(name, modules);
+            workspace.module_loads.insert(name, modules);
             continue;
         }
         let mut target = Target {
@@ -136,25 +187,25 @@ pub(crate) fn add_launchers(
                 .push(CompileDefinition::new("O3DE_IS_GENERIC_LAUNCHER", None)?);
         }
         if platform == "Windows" {
-            let subsystem = if role == Role::HeadlessServer {
+            let subsystem = if role == "headless_server" {
                 "/SUBSYSTEM:CONSOLE"
             } else {
                 "/SUBSYSTEM:WINDOWS"
             };
             target.link_options.private.push(subsystem.into());
             windows_resources(&mut target, &engine, resolution.project.as_deref())?;
+        } else if platform == "Mac" && role == "client" {
+            target.macos_bundle = resolution
+                .project
+                .as_deref()
+                .and_then(|root| macos_resources(root, &project));
         }
         target
             .dependencies
             .private
             .extend([platform_support.into(), launcher.into()]);
         if resolution.project.is_some() {
-            for directory in &resolution.ordered_gems {
-                for product in workspace.products_for(directory, role) {
-                    let gem = workspace.gem_products[directory].name.clone();
-                    modules.products.push((gem, product.clone()));
-                }
-            }
+            modules.select(workspace, resolution, Some(role), &[])?;
         }
         let link_products = if monolithic {
             &mut target.dependencies.private
@@ -164,7 +215,7 @@ pub(crate) fn add_launchers(
         link_products.push("Legacy/CrySystem".into());
         link_products.extend(modules.products.iter().map(|(_, product)| product.clone()));
         workspace.targets.insert(name.clone(), target);
-        workspace.launchers.insert(name, modules);
+        workspace.module_loads.insert(name, modules);
     }
     Ok(())
 }
@@ -172,8 +223,8 @@ pub(crate) fn add_launchers(
 impl Workspace {
     pub fn validate_launcher_selection(&self, target: Option<&str>) -> Result<()> {
         if !self.unported_launcher_gems.is_empty()
-            && target.map_or(!self.launchers.is_empty(), |name| {
-                self.launchers.contains_key(name)
+            && target.map_or(!self.module_loads.is_empty(), |name| {
+                self.module_loads.contains_key(name)
             })
         {
             let name = target.unwrap_or("Project launchers");
@@ -185,6 +236,30 @@ impl Workspace {
         }
         Ok(())
     }
+}
+
+fn macos_resources(project: &Path, name: &str) -> Option<MacOSBundle> {
+    let info_plist = [
+        "Resources/Platform/Mac/Info.plist",
+        "Gem/Resources/Platform/Mac/Info.plist",
+        "Gem/Resources/MacLauncher/Info.plist",
+    ]
+    .into_iter()
+    .map(|path| crate::ninja::native_path(project.join(path)))
+    .find(|path| path.is_file())?;
+    let directory = info_plist.with_file_name("Images.xcassets");
+    let icon = format!("{name}AppIcon");
+    let asset_catalog = directory
+        .join(format!("{icon}.appiconset"))
+        .is_dir()
+        .then_some(MacOSAssetCatalog { directory, icon });
+    Some(MacOSBundle {
+        info_plist,
+        asset_catalog,
+        resources: Vec::new(),
+        entitlements: None,
+        hardened_runtime: false,
+    })
 }
 
 fn windows_resources(target: &mut Target, engine: &Path, project: Option<&Path>) -> Result<()> {
@@ -232,6 +307,95 @@ fn windows_resources(target: &mut Target, engine: &Path, project: Option<&Path>)
 }
 
 impl Modules {
+    fn select(
+        &mut self,
+        workspace: &Workspace,
+        resolution: &Resolution,
+        role: Option<&str>,
+        required: &[String],
+    ) -> Result<()> {
+        let owners: BTreeMap<_, _> = workspace
+            .gem_products
+            .values()
+            .flat_map(|gem| {
+                gem.modules
+                    .iter()
+                    .map(|module| (module.as_str(), gem.name.as_str()))
+            })
+            .collect();
+        let mut visited = BTreeSet::new();
+        if let Some(role) = role {
+            for directory in &resolution.ordered_gems {
+                for product in workspace.products_for(directory, role) {
+                    self.collect_product(workspace, &owners, product, &mut visited);
+                }
+                if let Some(gem) = workspace.gem_products.get(directory) {
+                    for product in &gem.modules {
+                        if let Some(assets) =
+                            workspace.targets[product].asset_scan_gems_by_role.get(role)
+                        {
+                            add_asset_scan_roots(
+                                &mut self.asset_scan_roots,
+                                resolution,
+                                product,
+                                assets,
+                            )?;
+                        }
+                    }
+                }
+            }
+        }
+        for product in required {
+            if let Some(reason) = workspace
+                .targets
+                .get(product)
+                .and_then(|target| target.incompatibility.as_deref())
+            {
+                return Err(format!(
+                    "{}: Gem module {product} is incompatible: {reason}",
+                    self.specialization
+                )
+                .into());
+            }
+            let Some((&product, _)) = owners.get_key_value(product.as_str()) else {
+                return Err(format!(
+                    "{}: {product} is not an available Gem module",
+                    self.specialization
+                )
+                .into());
+            };
+            self.collect_product(workspace, &owners, product, &mut visited);
+        }
+        for (_, product) in &self.products {
+            add_asset_scan_roots(
+                &mut self.asset_scan_roots,
+                resolution,
+                product,
+                &workspace.targets[product].asset_scan_gems,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn collect_product<'a>(
+        &mut self,
+        workspace: &'a Workspace,
+        owners: &BTreeMap<&str, &str>,
+        product: &'a str,
+        visited: &mut BTreeSet<&'a str>,
+    ) {
+        let Some(&gem) = owners.get(product) else {
+            return;
+        };
+        if !visited.insert(product) {
+            return;
+        }
+        for dependency in &workspace.targets[product].runtime_dependencies {
+            self.collect_product(workspace, owners, dependency, visited);
+        }
+        self.products.push((gem.to_owned(), product.to_owned()));
+    }
+
     pub fn static_header(&self) -> Result<Vec<u8>> {
         let mut header = String::from(
             "#pragma once\n#include <AzCore/std/containers/vector.h>\n\nnamespace AZ { class Module; }\n\n",
@@ -267,12 +431,44 @@ impl Modules {
 
     pub fn registry<'a>(&self, output: impl Fn(&str) -> Option<&'a Path>) -> Result<Vec<u8>> {
         // The engine loads modules in registry traversal order.
-        let mut gems = Vec::<(&str, Vec<(&str, Value)>)>::new();
-        for (gem, product) in &self.products {
-            let filename = output(product)
-                .and_then(Path::file_name)
-                .and_then(|path| path.to_str())
-                .ok_or_else(|| format!("{product}: expected a loadable Gem module"))?;
+        let mut entries = Vec::new();
+        let mut scan_gems = BTreeSet::new();
+        let loaded = self
+            .products
+            .iter()
+            .map(|(gem, product)| (Some(gem), product));
+        let scan_only = self
+            .asset_scan_roots
+            .keys()
+            .filter(|owner| !self.products.iter().any(|(_, product)| product == *owner))
+            .map(|owner| (None, owner));
+        for (gem, product) in loaded.chain(scan_only) {
+            for (asset, _) in self.asset_scan_roots.get(product).into_iter().flatten() {
+                if scan_gems.insert(asset) {
+                    let alias = format!("{asset}.Builders");
+                    if !self
+                        .products
+                        .iter()
+                        .any(|(owner, target)| owner == asset && target_leaf(target) == alias)
+                    {
+                        entries.push((asset.as_str(), alias, json!({})));
+                    }
+                }
+            }
+            if let Some(gem) = gem {
+                let filename = output(product)
+                    .and_then(Path::file_name)
+                    .and_then(|path| path.to_str())
+                    .ok_or_else(|| format!("{product}: expected a loadable Gem module"))?;
+                entries.push((
+                    gem.as_str(),
+                    target_leaf(product).to_owned(),
+                    json!({ "Modules": [filename] }),
+                ));
+            }
+        }
+        let mut gems = Vec::<(&str, Vec<(String, Value)>)>::new();
+        for (gem, leaf, data) in entries {
             let index = gems
                 .iter()
                 .position(|(name, _)| *name == gem)
@@ -282,11 +478,10 @@ impl Modules {
                     index
                 });
             let targets = &mut gems[index].1;
-            let leaf = target_leaf(product);
             if targets.iter().any(|(name, _)| *name == leaf) {
-                return Err(format!("{gem}: duplicate Gem registry target {product}").into());
+                return Err(format!("{gem}: duplicate Gem registry target {leaf}").into());
             }
-            targets.push((leaf, json!({ "Modules": [filename] })));
+            targets.push((leaf, data));
         }
         let gems = RegistryObject(
             gems.into_iter()
@@ -309,6 +504,25 @@ fn target_leaf(target: &str) -> &str {
     target.rsplit('/').next().unwrap()
 }
 
+fn add_asset_scan_roots(
+    scan_roots: &mut BTreeMap<String, Vec<(String, PathBuf)>>,
+    resolution: &Resolution,
+    product: &str,
+    assets: &[String],
+) -> Result<()> {
+    for asset in assets {
+        let directory = resolution
+            .enabled_gems
+            .get(asset)
+            .ok_or_else(|| format!("{product}: asset scan requires enabled Gem {asset}"))?;
+        scan_roots
+            .entry(product.to_owned())
+            .or_default()
+            .push((asset.clone(), directory.clone()));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,6 +533,7 @@ mod tests {
             specialization: "Project_GameLauncher".into(),
             monolithic: true,
             project: None,
+            asset_scan_roots: BTreeMap::new(),
             products: vec![
                 ("SharedGem".into(), "Gem/Common.Runtime".into()),
                 ("GameGem".into(), "Gem/Game".into()),

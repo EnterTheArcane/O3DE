@@ -31,11 +31,16 @@ app = new Application {
         resources { new { input = "message.txt"; destination = "copy/message.txt" } }
     }
 }
+
+gem_loading = new GemLoading {
+    application = app
+    role = BUILDER
+}
 "#,
     )?;
     fs::write(
         workspace.join("answer.c"),
-        "int answer(void) { return 42; }\n",
+        "__attribute__((visibility(\"default\"))) int answer(void) { return 42; }\n",
     )?;
     fs::write(
         workspace.join("main.c"),
@@ -113,6 +118,9 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     assert!(check()?.contains("SIGN"));
     let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
+    let registry = app.join("Contents/Resources/Registry/o3b_dependencies.probe.setreg");
+    let document: serde_json::Value = serde_json::from_slice(&fs::read(registry)?)?;
+    assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
     verify(&app)?;
     assert!(check()?.contains("no work to do"));
     fs::write(workspace.join("message.txt"), "second")?;
@@ -162,5 +170,77 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
     build.clean(Some("Probe"))?;
     assert!(!app.exists());
     assert!(app.parent().unwrap().is_dir());
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn builds_and_installs_the_generated_project_launcher_as_a_signed_app() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let engine = root.path().join("Engine");
+    let project = root.path().join("Project");
+    let launcher = engine.join("Code/LauncherUnified");
+    let resources = project.join("Gem/Resources/MacLauncher");
+    fs::create_dir_all(&launcher)?;
+    fs::create_dir_all(&resources)?;
+    fs::write(
+        engine.join("engine.json"),
+        r#"{"engine_name":"BundleEngine"}"#,
+    )?;
+    fs::write(
+        project.join("project.json"),
+        r#"{"project_name":"BundleProject"}"#,
+    )?;
+    fs::write(
+        engine.join("O3B"),
+        r#"
+launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.INTERFACE }
+"#,
+    )?;
+    fs::write(
+        launcher.join("LauncherProject.cpp"),
+        "int main() { return 0; }\n",
+    )?;
+    fs::write(
+        resources.join("Info.plist"),
+        r#"<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>org.o3de.bundleproject</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleExecutable</key><string>BundleProject.GameLauncher</string>
+</dict></plist>"#,
+    )?;
+    let stage = root.path().join("Installed");
+    let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(&engine)
+        .args(["--offline", "--project"])
+        .arg(&project)
+        .args([
+            "--target",
+            "AZ/BundleProject.GameLauncher",
+            "install",
+            "--output",
+        ])
+        .arg(&stage)
+        .output()?;
+    assert!(output.status.success(), "{output:?}");
+    let app = stage.join("Project/bin/Profile/BundleProject.GameLauncher.app");
+    assert!(
+        Command::new("/usr/bin/codesign")
+            .args(["--verify", "--deep", "--strict"])
+            .arg(&app)
+            .status()?
+            .success()
+    );
+    assert!(
+        Command::new(app.join("Contents/MacOS/BundleProject.GameLauncher"))
+            .status()?
+            .success()
+    );
+    assert!(
+        app.join("Contents/Resources/Registry/o3b_dependencies.bundleproject_gamelauncher.setreg")
+            .is_file()
+    );
     Ok(())
 }

@@ -16,6 +16,7 @@ pub mod packages;
 pub mod project;
 mod sdk;
 pub mod spdx;
+pub mod spirv_tools;
 pub mod testing;
 pub mod toolchain;
 pub mod watch;

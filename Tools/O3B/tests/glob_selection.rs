@@ -82,10 +82,13 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
             }
         }
         glob("Source/one.cpp")
-        when (build.target_platform == build.host_platform) {
+        glob("**/global.cpp")
+        glob("./Assets/Rendering/**/*.cpp")
+        glob("Extras/Editor/Assets/**/*.cpp")
+        when (build.target.platform == build.host.platform) {
             glob("Optional/*.cpp")
         }
-        when (build.target_platform != build.host_platform) {
+        when (build.target.platform != build.host.platform) {
             glob("Unavailable/*.cpp")
         }
     }
@@ -135,6 +138,10 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
     let unmarked = format!("#ifdef MARKED\n#error options leaked\n#endif\n{registration}");
     write(root, "Source/one.cpp", &selected)?;
     write(root, "Source/nested/two.cxx", &selected)?;
+    write(root, "Source/global.cpp", &selected)?;
+    write(root, "Assets/Rendering/Assets/selected.cpp", &unmarked)?;
+    write(root, "Assets/Rendering/Owned/O3B", "")?;
+    write(root, "Extras/Editor/Assets/selected.cpp", &unmarked)?;
     write(root, "Extras/entryx1.cpp", &unmarked)?;
     write(root, "Optional/feature.cpp", &unmarked)?;
     write(root, &format!("Platform/{host}/Native/host.cpp"), &unmarked)?;
@@ -144,24 +151,32 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
         "Source/Ignore/unused.cpp",
         "Source/nested/omit_me.cpp",
         "Source/Owned/unrelated.cpp",
+        "Assets/global.cpp",
+        "Assets/Rendering/Owned/unrelated.cpp",
     ] {
         write(root, excluded, "#error this file must never be compiled\n")?;
     }
 
     build(root)?;
     let probe = executable(root)?;
-    assert_eq!(Command::new(&probe).status()?.code(), Some(5));
+    assert_eq!(Command::new(&probe).status()?.code(), Some(8));
     let cache = definition_cache(root)?;
 
     write(root, "Source/nested/added.cpp", &selected)?;
     build(root)?;
-    assert_eq!(Command::new(&probe).status()?.code(), Some(6));
+    assert_eq!(Command::new(&probe).status()?.code(), Some(9));
     fs::rename(
         root.join("Source/nested/added.cpp"),
         root.join("Source/nested/added.txt"),
     )?;
     build(root)?;
-    assert_eq!(Command::new(&probe).status()?.code(), Some(5));
+    assert_eq!(Command::new(&probe).status()?.code(), Some(8));
+    write(root, "Assets/Rendering/added.cpp", &unmarked)?;
+    build(root)?;
+    assert_eq!(Command::new(&probe).status()?.code(), Some(9));
+    fs::remove_file(root.join("Assets/Rendering/added.cpp"))?;
+    build(root)?;
+    assert_eq!(Command::new(&probe).status()?.code(), Some(8));
     assert_eq!(definition_cache(root)?, cache);
     let noop = build(root)?;
     assert!(noop.contains("no work to do"), "{noop}");

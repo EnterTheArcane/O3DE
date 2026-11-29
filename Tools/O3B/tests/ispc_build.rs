@@ -44,11 +44,11 @@ fn native_ispc_library_tracks_transitive_headers_and_dispatch_objects() -> Resul
     }
     ispc {
         instruction_sets {
-            when (build.architecture == "x64") {
+            when (build.target.architecture == "x64") {
                 "sse2-i32x4"
                 "avx2-i32x8"
             }
-            when (build.architecture == "a64") {
+            when (build.target.architecture == "a64") {
                 "neon-i32x4"
             }
         }

@@ -16,10 +16,13 @@ use serde_json::Value;
 
 use crate::Result;
 use crate::files::{FileList, FileSelection};
-use crate::model::{CompileDefinition, Kind, Role, Target, Visibility, definition_arguments};
+use crate::launcher::GemLoading;
+use crate::model::{
+    Compatibility, CompileDefinition, GemProducts, Kind, Target, Visibility, definition_arguments,
+};
 use crate::ninja::{digest, write_changed};
 use crate::packages::Source;
-use crate::toolchain::Architecture;
+use crate::toolchain::{Architecture, ToolchainInfo};
 
 const SCHEMA: &str = include_str!("schema.pkl");
 const MAX_DEFINITION_BYTES: u64 = 1024 * 1024;
@@ -52,33 +55,101 @@ pub enum LinuxWindowManager {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct BuildContext<'a> {
-    pub host_platform: &'a str,
-    pub target_platform: &'a str,
+pub struct PlatformInfo<'a> {
+    pub platform: &'a str,
     pub architecture: Architecture,
+    #[serde(default)]
+    pub environment: Option<String>,
+    #[serde(default)]
+    pub linux_window_manager: LinuxWindowManager,
+    #[serde(default)]
+    pub direct3d12_available: bool,
+}
+
+impl<'a> PlatformInfo<'a> {
+    pub const fn new(platform: &'a str, architecture: Architecture) -> Self {
+        Self {
+            platform,
+            architecture,
+            environment: None,
+            linux_window_manager: LinuxWindowManager::Xcb,
+            direct3d12_available: false,
+        }
+    }
+
+    fn traits(&self) -> [(&'static str, bool); 9] {
+        let platform = self.platform;
+        let linux = platform == "Linux";
+        [
+            ("desktop", matches!(platform, "Windows" | "Linux" | "Mac")),
+            ("mobile", matches!(platform, "Android" | "iOS")),
+            ("console", matches!(platform, "Jasper" | "Provo" | "Salem")),
+            (
+                "unix",
+                matches!(platform, "Linux" | "Mac" | "Android" | "iOS"),
+            ),
+            (
+                "posix",
+                matches!(platform, "Linux" | "Mac" | "Android" | "iOS"),
+            ),
+            ("apple", matches!(platform, "Mac" | "iOS")),
+            (
+                "direct3d12",
+                platform == "Windows" && self.direct3d12_available,
+            ),
+            (
+                "xcb",
+                linux && !matches!(self.linux_window_manager, LinuxWindowManager::Wayland),
+            ),
+            (
+                "wayland",
+                linux && !matches!(self.linux_window_manager, LinuxWindowManager::Xcb),
+            ),
+        ]
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct BuildContext<'a> {
+    #[serde(borrow)]
+    pub host: PlatformInfo<'a>,
+    #[serde(borrow)]
+    pub target: PlatformInfo<'a>,
+    #[serde(default)]
+    pub toolchain: ToolchainInfo,
     pub configuration: &'a str,
     pub monolithic: bool,
-    pub direct3d12_available: bool,
-    pub linux_window_manager: LinuxWindowManager,
+    #[serde(default)]
+    pub engine_build_version: i64,
+}
+
+impl BuildContext<'_> {
+    pub fn cross_compiling(&self) -> bool {
+        self.host.platform != self.target.platform
+            || self.host.architecture != self.target.architecture
+            || self
+                .host
+                .environment
+                .as_ref()
+                .zip(self.target.environment.as_ref())
+                .is_some_and(|(host, target)| host != target)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Declarations {
+    pub targets: BTreeMap<String, Declaration>,
+    pub(crate) gem: Option<GemProducts>,
+    pub(crate) gem_loading: BTreeMap<String, GemLoading>,
 }
 
 #[derive(Deserialize, Serialize)]
 pub struct Declaration {
     pub target: Target,
     pub extension: bool,
-    pub available: Option<bool>,
+    pub compatibility: Compatibility,
     pub source: Option<Source>,
     pub automatic_linkage: bool,
-    pub gem_implementations: Vec<String>,
-    pub module: Option<Module>,
-    pub editor: Option<(Target, Module)>,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct Module {
-    pub roles: Vec<Role>,
-    pub implementation: Target,
-    pub uses_runtime_implementation: bool,
 }
 
 #[derive(Default)]
@@ -92,7 +163,7 @@ impl Session {
         path: &Path,
         context: &BuildContext<'_>,
         cache: Option<&Path>,
-    ) -> Result<BTreeMap<String, Declaration>> {
+    ) -> Result<Declarations> {
         if fs::metadata(path)?.len() > MAX_DEFINITION_BYTES {
             return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
         }
@@ -105,7 +176,7 @@ impl Session {
         }
         let context_bytes = serde_json::to_vec(context)?;
         let cache_file = cache.map(|root| {
-            let mut key = b"o3b-frontend-11\0pklr-6.1.0\0".to_vec();
+            let mut key = b"o3b-frontend-16\0pklr-6.1.0\0".to_vec();
             key.extend_from_slice(SCHEMA.as_bytes());
             key.extend_from_slice(&context_bytes);
             key.extend_from_slice(path.as_os_str().as_encoded_bytes());
@@ -133,10 +204,11 @@ impl Session {
             self.worker = None;
         }
         let declarations = evaluated?;
-        if let Some(cache_file) = cache_file {
-            fs::create_dir_all(cache_file.parent().unwrap())?;
-            write_changed(&cache_file, &serde_json::to_vec(&declarations)?)
-                .map_err(|error| format!("{}: {error}", cache_file.display()))?;
+        if let Some(cache_file) = cache_file
+            && fs::create_dir_all(cache_file.parent().unwrap()).is_ok()
+        {
+            // A shared cache entry can be temporarily locked by another configure.
+            let _ = write_changed(&cache_file, &serde_json::to_vec(&declarations)?);
         }
         Ok(declarations)
     }
@@ -150,7 +222,7 @@ struct Evaluation<'a> {
     source: std::borrow::Cow<'a, str>,
 }
 
-type EvaluationResult = std::result::Result<BTreeMap<String, Declaration>, String>;
+type EvaluationResult = std::result::Result<Declarations, String>;
 
 struct Worker {
     child: Child,
@@ -160,11 +232,22 @@ struct Worker {
 
 impl Worker {
     fn start() -> Result<Self> {
-        let mut child = Command::new(std::env::current_exe()?)
+        // Keep the evaluator on the running image if a rebuild replaces O3B on disk.
+        #[cfg(target_os = "linux")]
+        let executable = Path::new("/proc/self/exe");
+        #[cfg(not(target_os = "linux"))]
+        let executable = std::env::current_exe()?;
+        let mut child = Command::new(executable.as_os_str())
             .arg("internal-evaluate")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .spawn()?;
+            .spawn()
+            .map_err(|error| {
+                format!(
+                    "could not start evaluator {}: {error}",
+                    executable.display()
+                )
+            })?;
         let mut input = child.stdin.take().unwrap();
         let mut output = BufReader::new(child.stdout.take().unwrap());
         let (requests, pending) = mpsc::channel::<Vec<u8>>();
@@ -202,7 +285,7 @@ impl Worker {
         path: &Path,
         source: &str,
         context: &BuildContext<'_>,
-    ) -> Result<BTreeMap<String, Declaration>> {
+    ) -> Result<Declarations> {
         let request = serde_json::to_vec(&Evaluation {
             path: path.into(),
             context: context.clone(),
@@ -355,11 +438,7 @@ fn limit_worker() -> Result<()> {
     Ok(())
 }
 
-pub fn evaluate(
-    path: &Path,
-    source: &str,
-    context: &BuildContext<'_>,
-) -> Result<BTreeMap<String, Declaration>> {
+pub fn evaluate(path: &Path, source: &str, context: &BuildContext<'_>) -> Result<Declarations> {
     evaluate_with(&mut configured_evaluator(), path, source, context)
 }
 
@@ -373,39 +452,94 @@ fn configured_evaluator() -> Evaluator {
     evaluator
 }
 
+fn build_context(context: &BuildContext<'_>) -> Result<String> {
+    let platform = |info: &PlatformInfo<'_>| -> Result<String> {
+        let traits: String = info
+            .traits()
+            .into_iter()
+            .map(|(name, value)| format!("native_{name} = {value}; "))
+            .collect();
+        Ok(format!(
+            "new PlatformInfo {{ platform = {}; architecture = {}; traits = new PlatformTraits {{ {traits} }} }}",
+            pkl_string(info.platform)?,
+            pkl_string(info.architecture.name())?,
+        ))
+    };
+    let version = context
+        .toolchain
+        .compiler_version
+        .as_deref()
+        .map(pkl_string)
+        .transpose()?
+        .unwrap_or_else(|| "null".into());
+    Ok(format!(
+        r#"local const build = new BuildContext {{
+    host = {}
+    target = {}
+    toolchain {{
+        compiler = {}
+        compiler_version = {version}
+    }}
+    configuration = {}
+    monolithic = {}
+    cross_compiling = {}
+    engine_build_version = {}
+}}
+"#,
+        platform(&context.host)?,
+        platform(&context.target)?,
+        pkl_string(context.toolchain.compiler.name())?,
+        pkl_string(context.configuration)?,
+        context.monolithic,
+        context.cross_compiling(),
+        context.engine_build_version,
+    ))
+}
+
 fn evaluate_with(
     evaluator: &mut Evaluator,
     path: &Path,
     source: &str,
     context: &BuildContext<'_>,
-) -> Result<BTreeMap<String, Declaration>> {
+) -> Result<Declarations> {
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     let tokens = lex_named(source, &path.display().to_string())?;
     validate_tokens(path, &tokens)?;
     let names = constructors(path, &tokens)?;
-    let composed = format!(
-        "{source}\n{SCHEMA}\nlocal build = new Dynamic {{ host_platform = {}; target_platform = {}; architecture = {} as ArchitectureValue; configuration = {} as ConfigurationValue; monolithic = {}; direct3d12_available = {}; linux_xcb = {}; linux_wayland = {} }}\n",
-        pkl_string(context.host_platform)?,
-        pkl_string(context.target_platform)?,
-        pkl_string(context.architecture.name())?,
-        pkl_string(context.configuration)?,
-        context.monolithic,
-        context.direct3d12_available,
-        context.target_platform == "Linux"
-            && !matches!(context.linux_window_manager, LinuxWindowManager::Wayland),
-        context.target_platform == "Linux"
-            && !matches!(context.linux_window_manager, LinuxWindowManager::Xcb),
-    );
+    let composed = format!("{source}\n{SCHEMA}\n{}", build_context(context)?);
     let module = evaluator
         .eval_source(&composed, &crate::ninja::native_path(path.into()))
         .and_then(|value| value.try_to_json())
         .map_err(|error| format!("{}: {error}", path.display()))?;
-    let mut output = BTreeMap::new();
+    let mut targets = BTreeMap::new();
+    let mut libraries = BTreeSet::new();
+    let mut gem = None;
+    let mut bindings = BTreeMap::new();
     for (name, constructor) in names {
         let mut value = module
             .get(&name)
             .cloned()
-            .ok_or_else(|| format!("{}: target {name} did not evaluate", path.display()))?;
+            .ok_or_else(|| format!("{}: {name} did not evaluate", path.display()))?;
+        if constructor == "Gem" {
+            if gem.is_some() {
+                return Err(format!("{}: expected one Gem descriptor", path.display()).into());
+            }
+            gem = Some(
+                gem_products(value)
+                    .map_err(|error| format!("{}: {name}: {error}", path.display()))?,
+            );
+            continue;
+        }
+        if constructor == "GemLoading" {
+            let (application, binding) = gem_loading(value)
+                .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
+            if bindings.insert(application.clone(), binding).is_some() {
+                return Err(
+                    format!("{}: duplicate GemLoading for {application}", path.display()).into(),
+                );
+            }
+            continue;
+        }
         lower_target_settings(&mut value)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
         let fields = value
@@ -414,12 +548,12 @@ fn evaluate_with(
         let canonical = target_identity(fields)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
         let extension = constructor == "TargetExtension";
-        let available = fields.remove("available").and_then(|value| value.as_bool());
-        let gem_implementations = fields
-            .remove("gem_implementations")
-            .map(serde_json::from_value)
-            .transpose()?
-            .unwrap_or_default();
+        let compatibility = serde_json::from_value(
+            fields
+                .remove("compatibility")
+                .ok_or("missing compatibility settings")?,
+        )
+        .map_err(|error| format!("{}: {canonical}: {error}", path.display()))?;
         let source = fields
             .remove("source")
             .filter(|value| !value.is_null())
@@ -427,10 +561,9 @@ fn evaluate_with(
             .transpose()
             .map_err(|error| format!("{}: {canonical}: {error}", path.display()))?;
         let mut automatic_linkage = false;
-        let mut module = None;
-        let mut editor = None;
         let kind = match constructor.as_str() {
             "Library" => {
+                libraries.insert(canonical.clone());
                 let linkage = fields
                     .remove("linkage")
                     .ok_or("library is missing linkage")?;
@@ -442,40 +575,99 @@ fn evaluate_with(
                 }
             }
             "Application" => Kind::Executable,
-            "ImportedLibrary" => Kind::Imported,
-            "Gem" => {
-                if let Some(value) = fields.remove("editor").filter(|value| !value.is_null()) {
-                    editor = Some(module_settings(value)?);
-                }
-                let mut body = std::mem::take(fields);
-                module = Some(remove_module_fields(&mut body)?);
-                *fields = body;
-                Kind::Module
+            "ImportedLibrary"
+                if fields.get("library_file").is_some_and(Value::is_string)
+                    || fields
+                        .get("static_archives")
+                        .and_then(Value::as_array)
+                        .is_some_and(|files| !files.is_empty()) =>
+            {
+                Kind::Imported
             }
+            "ImportedLibrary" => Kind::Interface,
             "TargetExtension" => Kind::Static,
             _ => unreachable!(),
         };
         let mut target: Target = serde_json::from_value(value)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
+        for role in target.asset_scan_gems_by_role.keys() {
+            validate_role(role)
+                .map_err(|error| format!("{}: {canonical}: {error}", path.display()))?;
+        }
+        if constructor == "ImportedLibrary" {
+            if !target.static_archives.is_empty() {
+                if target.library_file.is_some() {
+                    return Err(
+                        format!("{canonical}: choose library_file or static_archives").into(),
+                    );
+                }
+                for path in &target.static_archives {
+                    if !path
+                        .extension()
+                        .and_then(|ext| ext.to_str())
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("lib") || ext == "a")
+                    {
+                        return Err(format!(
+                            "{canonical}: expected a static archive: {}",
+                            path.display()
+                        )
+                        .into());
+                    }
+                }
+            }
+            if source.is_some() && target.installed_package.is_some() {
+                return Err(format!("{canonical}: choose source or installed_package").into());
+            }
+            if source.is_none()
+                && target.installed_package.is_none()
+                && target.library_file.is_none()
+                && target.static_archives.is_empty()
+            {
+                return Err(format!("{canonical}: imported library requires a source, installed package or library file").into());
+            }
+        }
         target.kind = kind;
-        let previous = output.insert(
+        let previous = targets.insert(
             canonical.clone(),
             Declaration {
                 target,
                 extension,
-                available,
+                compatibility,
                 source,
                 automatic_linkage,
-                gem_implementations,
-                module,
-                editor,
             },
         );
         if previous.is_some() {
             return Err(format!("{}: duplicate target {canonical}", path.display()).into());
         }
     }
-    Ok(output)
+    if let Some(gem) = &gem {
+        for module in &gem.modules {
+            if !libraries.contains(module) {
+                return Err(format!(
+                    "{}: Gem {} references {module}, which must be a Library declared in the same O3B file",
+                    path.display(),
+                    gem.name
+                ).into());
+            }
+        }
+    }
+    for application in bindings.keys() {
+        if !targets
+            .get(application)
+            .is_some_and(|declaration| declaration.target.kind == Kind::Executable)
+        {
+            return Err(format!(
+                "{}: GemLoading references {application}, which must be an Application declared in the same O3B file",
+                path.display()
+            ).into());
+        }
+    }
+    Ok(Declarations {
+        targets,
+        gem,
+        gem_loading: bindings,
+    })
 }
 
 #[derive(Deserialize)]
@@ -520,11 +712,6 @@ fn lower_target_settings(target: &mut Value) -> Result<()> {
                 "compile_definitions".into(),
                 serde_json::to_value(definitions)?,
             );
-        }
-    }
-    for key in ["implementation", "editor"] {
-        if let Some(nested) = fields.get_mut(key).filter(|value| !value.is_null()) {
-            lower_target_settings(nested)?;
         }
     }
     let mut selections = BTreeMap::new();
@@ -628,33 +815,66 @@ fn target_identity(fields: &mut serde_json::Map<String, Value>) -> Result<String
     Ok(name)
 }
 
-fn module_settings(mut value: Value) -> Result<(Target, Module)> {
-    let fields = value.as_object_mut().ok_or("expected an editor object")?;
-    let module = remove_module_fields(fields)?;
-    let mut target: Target = serde_json::from_value(value)?;
-    target.kind = Kind::Module;
-    Ok((target, module))
+fn gem_loading(value: Value) -> Result<(String, GemLoading)> {
+    #[derive(Deserialize)]
+    struct Binding {
+        application: serde_json::Map<String, Value>,
+        #[serde(flatten)]
+        loading: GemLoading,
+    }
+
+    let mut binding: Binding = serde_json::from_value(value)?;
+    if let Some(role) = &binding.loading.role {
+        validate_role(role)?;
+    }
+    Ok((target_identity(&mut binding.application)?, binding.loading))
 }
 
-fn remove_module_fields(fields: &mut serde_json::Map<String, Value>) -> Result<Module> {
-    let roles = fields.remove("roles").unwrap_or(Value::Array(vec![]));
-    let implementation = fields
-        .remove("implementation")
-        .unwrap_or(Value::Object(Default::default()));
-    Ok(Module {
-        roles: serde_json::from_value(roles)?,
-        implementation: serde_json::from_value(implementation)?,
-        uses_runtime_implementation: fields
-            .remove("uses_runtime_implementation")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false),
+fn gem_products(value: Value) -> Result<GemProducts> {
+    #[derive(Deserialize)]
+    struct ModuleReference {
+        #[serde(flatten)]
+        target: serde_json::Map<String, Value>,
+        roles: BTreeSet<String>,
+    }
+
+    #[derive(Deserialize)]
+    struct Descriptor {
+        name: String,
+        module_references: Vec<ModuleReference>,
+    }
+
+    let descriptor: Descriptor = serde_json::from_value(value)?;
+    let mut modules = BTreeSet::new();
+    let mut roles = BTreeMap::<_, Vec<_>>::new();
+    for mut reference in descriptor.module_references {
+        let identity = target_identity(&mut reference.target)?;
+        if !modules.insert(identity.clone()) {
+            return Err(format!("duplicate Gem module {identity}").into());
+        }
+        for role in reference.roles {
+            validate_role(&role)?;
+            roles.entry(role).or_default().push(identity.clone());
+        }
+    }
+    Ok(GemProducts {
+        name: descriptor.name,
+        modules: modules.into_iter().collect(),
+        roles,
     })
+}
+
+fn validate_role(role: &str) -> Result<()> {
+    if role.is_empty() || role.trim() != role || role.chars().any(char::is_control) {
+        return Err(format!("invalid Gem role {role:?}").into());
+    }
+    Ok(())
 }
 
 fn pkl_string(value: &str) -> Result<String> {
     if !value
         .chars()
-        .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+        .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
     {
         return Err(format!("invalid build context value {value:?}").into());
     }
@@ -709,6 +929,7 @@ fn constructors(path: &Path, tokens: &[Token]) -> Result<BTreeMap<String, String
                 depth = depth.saturating_sub(1)
             }
             TokenKind::KwLocal if depth == 0 => local = true,
+            TokenKind::KwFunction if depth == 0 => local = false,
             TokenKind::Ident(name) if depth == 0 => {
                 if index > 0 && matches!(tokens[index - 1].kind, TokenKind::Colon) {
                     continue;
@@ -754,6 +975,7 @@ fn constructors(path: &Path, tokens: &[Token]) -> Result<BTreeMap<String, String
                                 | "Application"
                                 | "TargetExtension"
                                 | "Gem"
+                                | "GemLoading"
                                 | "ImportedLibrary"
                         )
                     {

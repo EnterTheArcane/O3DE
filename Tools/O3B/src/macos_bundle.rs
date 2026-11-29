@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::Result;
+use crate::files::FileIndex;
 use crate::model::{Kind, MacOSBundle, Workspace};
 use crate::ninja::{Action, BuildPlan, Operation, path_text, validate_owned};
 
 const CODESIGN: &str = "/usr/bin/codesign";
+const PLUTIL: &str = "/usr/bin/plutil";
+const XCRUN: &str = "/usr/bin/xcrun";
 
 impl MacOSBundle {
     pub(crate) fn lower(
@@ -43,7 +46,9 @@ impl MacOSBundle {
             }
             Ok(())
         };
-        add("", Path::new("Info.plist"), &self.info_plist)?;
+        if self.asset_catalog.is_none() {
+            add("", Path::new("Info.plist"), &self.info_plist)?;
+        }
         for resource in &self.resources {
             add("Resources", &resource.destination, &resource.input)?;
         }
@@ -83,6 +88,38 @@ impl MacOSBundle {
         }
 
         let mut seal_inputs = vec![raw.clone()];
+        seal_inputs.extend(
+            plan.files
+                .keys()
+                .filter(|path| path.starts_with(&contents))
+                .cloned(),
+        );
+        if let Some(catalog) = &self.asset_catalog {
+            let outputs = asset_catalog_outputs(&catalog.icon).map(|path| contents.join(path));
+            let mut inputs = BTreeSet::from([self.info_plist.clone(), catalog.directory.clone()]);
+            for file in FileIndex::default().files(&catalog.directory, false, true)? {
+                // Directory timestamps catch membership changes as well as edits to existing files.
+                inputs.extend(file.ancestors().map(|path| catalog.directory.join(path)));
+            }
+            seal_inputs.extend(outputs.iter().cloned());
+            plan.actions.push(Action {
+                owner: owner.into(),
+                operation: Operation::Actool,
+                program: o3b.into(),
+                arguments: vec![
+                    "internal-mac-asset-catalog".into(),
+                    path_text(&catalog.directory)?.into(),
+                    path_text(&self.info_plist)?.into(),
+                    path_text(&contents)?.into(),
+                    format!("--app-icon={}", catalog.icon),
+                ],
+                description: path_text(&catalog.directory)?.into(),
+                outputs: outputs.into(),
+                inputs: inputs.into_iter().collect(),
+                implicit: vec![o3b.into(), XCRUN.into(), PLUTIL.into()],
+                order_only: vec![],
+            });
+        }
         for (output, input) in files {
             let library = output.starts_with(contents.join("Frameworks"));
             seal_inputs.push(output.clone());
@@ -150,6 +187,93 @@ fn is_dylib(path: &Path) -> bool {
         .is_some_and(|extension| extension == "dylib")
 }
 
+fn asset_catalog_outputs(app_icon: &str) -> [PathBuf; 3] {
+    [
+        "Resources/Assets.car".into(),
+        Path::new("Resources").join(format!("{app_icon}.icns")),
+        "Info.plist".into(),
+    ]
+}
+
+pub fn compile_asset_catalog(
+    catalog: &Path,
+    info_plist: &Path,
+    contents: &Path,
+    app_icon: &str,
+) -> Result<()> {
+    if !cfg!(target_os = "macos") {
+        return Err("asset catalog compilation requires macOS".into());
+    }
+    validate_owned(contents)?;
+    validate_owned(Path::new(app_icon))?;
+    let app = contents.parent().ok_or("missing application bundle")?;
+    if !contents.ends_with("Contents")
+        || app.extension() != Some("app".as_ref())
+        || app_icon.contains(['/', '\\'])
+    {
+        return Err(format!(
+            "invalid asset catalog output: {} ({app_icon})",
+            contents.display()
+        )
+        .into());
+    }
+
+    let stage = tempfile::tempdir_in(app.parent().ok_or("missing bundle directory")?)?;
+    let resources = stage.path().join("Resources");
+    let partial = stage.path().join("IconInfo.plist");
+    let plist = stage.path().join("Info.plist");
+    fs::create_dir(&resources)?;
+    let compiled = Command::new(XCRUN)
+        .args(["--sdk", "macosx", "actool", "--compile"])
+        .arg(&resources)
+        .args([
+            "--platform",
+            "macosx",
+            "--minimum-deployment-target",
+            "15.0",
+            "--app-icon",
+            app_icon,
+        ])
+        .arg("--output-partial-info-plist")
+        .arg(&partial)
+        .arg(catalog)
+        .status()?;
+    if !compiled.success() {
+        return Err(format!("actool failed for {}", catalog.display()).into());
+    }
+
+    fs::copy(info_plist, &plist)?;
+    for key in ["CFBundleIconFile", "CFBundleIconName"] {
+        let value = Command::new(PLUTIL)
+            .args(["-extract", key, "raw", "-o", "-"])
+            .arg(&partial)
+            .output()?;
+        if !value.status.success() {
+            return Err(format!("{}: missing {key}", partial.display()).into());
+        }
+        let value = std::str::from_utf8(&value.stdout)?.trim_end_matches(['\r', '\n']);
+        if !Command::new(PLUTIL)
+            .args(["-replace", key, "-string", value])
+            .arg(&plist)
+            .status()?
+            .success()
+        {
+            return Err(format!("{}: could not set {key}", info_plist.display()).into());
+        }
+    }
+
+    let outputs = asset_catalog_outputs(app_icon);
+    for output in &outputs {
+        if !stage.path().join(output).is_file() {
+            return Err(format!("{}: missing {}", catalog.display(), output.display()).into());
+        }
+    }
+    for output in outputs {
+        fs::rename(stage.path().join(&output), contents.join(output))?;
+    }
+    Ok(())
+}
+
 pub fn sign(
     source: &Path,
     destination: &Path,
@@ -206,7 +330,7 @@ pub fn sign(
             ("CFBundlePackageType", "APPL"),
             ("CFBundleExecutable", path_text(Path::new(filename))?),
         ] {
-            let value = Command::new("/usr/bin/plutil")
+            let value = Command::new(PLUTIL)
                 .args(["-extract", key, "raw", "-o", "-"])
                 .arg(&plist)
                 .output()?;
@@ -233,7 +357,7 @@ pub fn sign(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{RuntimeFile, Target};
+    use crate::model::{MacOSAssetCatalog, RuntimeFile, Target};
 
     #[test]
     fn bundle_seals_runtime_and_link_dependencies_after_signing_nested_code() -> Result<()> {
@@ -277,8 +401,21 @@ mod tests {
             .runtime_dependencies
             .push("Plugin".into());
         plan.targets.insert("Probe".into(), vec![]);
+        let contents = Path::new("bin/Profile/Probe.app/Contents");
+        let registry = contents.join("Resources/Registry/o3b_dependencies.probe.setreg");
+        plan.files.insert(registry.clone(), b"{}\n".to_vec());
+        let project = tempfile::tempdir()?;
+        let catalog = project.path().join("Images.xcassets");
+        let icon_set = catalog.join("ProbeAppIcon.appiconset");
+        fs::create_dir_all(&icon_set)?;
+        let image = icon_set.join("probe.png");
+        fs::write(&image, [])?;
         let mut bundle = MacOSBundle {
             info_plist: "Info.plist".into(),
+            asset_catalog: Some(MacOSAssetCatalog {
+                directory: catalog.clone(),
+                icon: "ProbeAppIcon".into(),
+            }),
             entitlements: Some("app.entitlements".into()),
             hardened_runtime: true,
             resources: vec![RuntimeFile {
@@ -295,7 +432,6 @@ mod tests {
             Path::new("o3b"),
             "Example signing identity",
         )?;
-        let contents = Path::new("bin/Profile/Probe.app/Contents");
         let outer = plan.actions.last().unwrap();
         assert_eq!(outer.operation, Operation::Bundle);
         assert_eq!(
@@ -325,6 +461,29 @@ mod tests {
                 .contains(&contents.join("Resources/icons/logo"))
         );
         assert!(outer.inputs.contains(&PathBuf::from("app.entitlements")));
+        assert!(outer.inputs.contains(&registry));
+        let icon_action = plan
+            .actions
+            .iter()
+            .find(|action| action.operation == Operation::Actool)
+            .unwrap();
+        assert_eq!(
+            icon_action.outputs,
+            [
+                contents.join("Resources/Assets.car"),
+                contents.join("Resources/ProbeAppIcon.icns"),
+                contents.join("Info.plist"),
+            ]
+        );
+        for input in [catalog, icon_set, image, "Info.plist".into()] {
+            assert!(icon_action.inputs.contains(&input));
+        }
+        assert!(
+            icon_action
+                .outputs
+                .iter()
+                .all(|path| outer.inputs.contains(path))
+        );
         assert!(
             outer
                 .arguments

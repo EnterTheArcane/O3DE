@@ -10,9 +10,10 @@ use serde::Deserialize;
 
 use crate::Result;
 use crate::files::{FileIndex, FileList, FileSelection};
-use crate::frontend::{self, BuildContext, Module};
+use crate::frontend::{self, BuildContext, Declaration, Declarations};
 use crate::model::{
-    CompileDefinition, GemProducts, Kind, Target, Visibility, Workspace, source_glob,
+    Compatibility, CompileDefinition, GemProducts, Kind, RuntimeFile, Target, Visibility,
+    Workspace, source_glob,
 };
 use crate::packages::PreparedSource;
 
@@ -65,15 +66,21 @@ pub fn load(
     build: &BuildContext<'_>,
     cache: Option<&Path>,
 ) -> Result<Workspace> {
-    if build.target_platform.is_empty()
+    if build.target.platform.is_empty()
         || !build
-            .target_platform
+            .target
+            .platform
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
     {
-        return Err(format!("invalid target platform {:?}", build.target_platform).into());
+        return Err(format!("invalid target platform {:?}", build.target.platform).into());
     }
     let resolution = crate::project::resolve(root, project)?;
+    let resolved_build = BuildContext {
+        engine_build_version: resolution.engine_build_version,
+        ..build.clone()
+    };
+    let build = &resolved_build;
     let roots = &resolution.roots;
     let mut packages = BTreeSet::new();
     let mut overlays = BTreeSet::<PathBuf>::new();
@@ -103,22 +110,28 @@ pub fn load(
         }
     }
     let mut workspace = Workspace {
+        source_workspace: root.to_owned(),
         engine_root: resolution.engine.clone(),
         ..Workspace::default()
     };
     let mut origins = BTreeMap::<String, PathBuf>::new();
     let mut declared_gems = BTreeSet::new();
     let mut installed_packages = None;
-    let mut implementation_dependencies = BTreeMap::new();
+    let mut gem_loading = BTreeMap::new();
     let mut frontend = frontend::Session::default();
     for definition in packages {
         let base = definition.parent().unwrap();
-        let mut targets = frontend.load(&definition, build, cache)?;
+        let Declarations {
+            mut targets,
+            gem,
+            gem_loading: bindings,
+        } = frontend.load(&definition, build, cache)?;
         let gem_root = base.ancestors().find(|parent| {
             roots.iter().any(|root| parent.starts_with(root)) && parent.join("gem.json").is_file()
         });
+        // A Gem-root definition can explicitly declare no targets for this platform.
         if let Some(gem_root) = gem_root
-            && !targets.is_empty()
+            && (base == gem_root || gem.is_some() || !targets.is_empty())
         {
             declared_gems.insert(gem_root.to_owned());
         }
@@ -129,11 +142,14 @@ pub fn load(
             )
             .into());
         }
+        for target in targets.values_mut() {
+            target.target.incompatibility = incompatibility(&target.compatibility, build);
+        }
         let proposed = base
             .join("Platform")
-            .join(build.target_platform)
+            .join(build.target.platform)
             .join("O3B");
-        let outside = restricted_overlay(base, build.target_platform)?;
+        let outside = restricted_overlay(base, build.target.platform)?;
         let (overlay, allowed) = if overlays.contains(&proposed) {
             if let Some((shadowed, _)) = &outside {
                 eprintln!(
@@ -149,7 +165,18 @@ pub fn load(
             (None, None)
         };
         let extensions = if let Some(overlay) = &overlay {
-            let extensions = frontend.load(overlay, build, cache)?;
+            let Declarations {
+                targets: extensions,
+                gem,
+                gem_loading,
+            } = frontend.load(overlay, build, cache)?;
+            if gem.is_some() || !gem_loading.is_empty() {
+                return Err(format!(
+                    "{}: a platform contribution must use TargetExtension",
+                    overlay.display()
+                )
+                .into());
+            }
             for (name, extension) in &extensions {
                 if !extension.extension {
                     return Err(
@@ -163,19 +190,30 @@ pub fn load(
                         definition.display()
                     )
                 })?;
-                if let Some(available) = extension.available {
-                    receiver.available = Some(available);
+                if receiver.target.incompatibility.is_none()
+                    && let Some(reason) = incompatibility(&extension.compatibility, build)
+                {
+                    receiver.target.incompatibility =
+                        Some(format!("{}: {reason}", overlay.display()));
                 }
             }
             extensions
         } else {
             BTreeMap::new()
         };
-        targets.retain(|_, target| target.available != Some(false));
+        gem_loading.extend(
+            bindings
+                .into_iter()
+                .filter(|(app, _)| targets[app].target.incompatibility.is_none()),
+        );
         for (name, target) in &mut targets {
+            if target.target.incompatibility.is_some() {
+                continue;
+            }
             if let Some(source) = target.source.take() {
                 let source = PreparedSource::resolve(
                     source,
+                    build,
                     base.file_name().and_then(|name| name.to_str()),
                     |selection| {
                         selection
@@ -191,7 +229,7 @@ pub fn load(
                 .map_err(|error| format!("{}: {name}: {error}", definition.display()))?;
                 let source_path = source.source_path(root);
                 if !target.target.qt.is_empty()
-                    || !target.target.auto_packets.inputs.is_empty()
+                    || target.target.autogen().next().is_some()
                     || target.target.file_selections.keys().any(|list| {
                         matches!(
                             list,
@@ -199,6 +237,8 @@ pub fn load(
                                 | FileList::QtUserInterfaces
                                 | FileList::QtResources
                                 | FileList::AutoPackets
+                                | FileList::AutoComponents
+                                | FileList::ScriptCanvas
                         )
                     })
                 {
@@ -210,6 +250,14 @@ pub fn load(
                 resolve_path_fields(&mut target.target, &source_path, |path| {
                     crate::packages::relative_path(path, &source_path)
                 })?;
+                for library in target
+                    .target
+                    .library_file
+                    .iter_mut()
+                    .chain(&mut target.target.static_archives)
+                {
+                    *library = crate::packages::relative_path(library, &source_path)?;
+                }
                 resolve_attribution(&mut target.target, base, roots)?;
                 if let Some(selectors) = target
                     .target
@@ -247,7 +295,9 @@ pub fn load(
             let mut allowed_roots = roots.clone();
             allowed_roots.extend(allowed);
             for (name, mut extension) in extensions {
-                if let Some(receiver) = targets.get_mut(&name) {
+                if let Some(receiver) = targets.get_mut(&name)
+                    && receiver.target.incompatibility.is_none()
+                {
                     resolve_paths(
                         &mut extension.target,
                         overlay.parent().unwrap(),
@@ -258,83 +308,56 @@ pub fn load(
                 }
             }
         }
+        if let Some(gem) = gem {
+            let gem_root = gem_root.ok_or_else(|| {
+                format!(
+                    "{}: Gem {} requires gem.json",
+                    definition.display(),
+                    gem.name
+                )
+            })?;
+            configure_gem(
+                gem,
+                gem_root,
+                base,
+                roots,
+                build.monolithic,
+                &mut targets,
+                &mut workspace,
+            )?;
+        }
         for (name, mut target) in targets {
-            if !target.gem_implementations.is_empty() {
-                implementation_dependencies.insert(name.clone(), target.gem_implementations);
-            }
             if target.automatic_linkage {
                 target.target.kind = library_linkage(&name, &target.target, build);
             }
-            if let Some(module) = target.module {
-                let gem_root = gem_root
-                    .ok_or_else(|| format!("{}: {name} requires gem.json", definition.display()))?;
-                let gem_info: GemDescriptor =
-                    serde_json::from_slice(&fs::read(gem_root.join("gem.json"))?)?;
-                let mut artifacts = GemArtifacts {
-                    workspace: &mut workspace,
-                    origins: &mut origins,
-                    base,
-                    roots,
-                    definition: &definition,
-                    gem: &gem_info,
-                    gem_root,
-                    monolithic: build.monolithic,
-                };
-                let runtime =
-                    artifacts.add(&name, target.target, module, None, false, &mut files)?;
-                if let Some((mut editor, module)) = target.editor
-                    && build.host_platform == build.target_platform
-                    && !build.monolithic
-                {
-                    resolve_paths(&mut editor, base, roots, &mut files)?;
-                    artifacts.add(
-                        &format!("{name}.Editor"),
-                        editor,
-                        module,
-                        runtime,
-                        true,
-                        &mut files,
-                    )?;
-                }
-            } else {
-                insert_target(
-                    &mut workspace,
-                    &mut origins,
-                    name,
-                    target.target,
-                    &definition,
-                )?;
-            }
+            insert_target(
+                &mut workspace,
+                &mut origins,
+                name,
+                target.target,
+                &definition,
+            )?;
         }
-    }
-    for (name, gems) in implementation_dependencies {
-        let mut dependencies = Vec::new();
-        for gem in gems {
-            let implementation = gem_implementation_name(&gem);
-            if !workspace.hidden.contains(&implementation) {
-                return Err(format!("{name}: {gem} has no linkable implementation").into());
-            }
-            dependencies.push(implementation);
-        }
-        workspace
-            .targets
-            .get_mut(&name)
-            .unwrap()
-            .dependencies
-            .private
-            .extend(dependencies);
     }
     crate::launcher::add_launchers(
         &mut workspace,
         &resolution,
         &declared_gems,
-        build.target_platform,
+        build.target.platform,
         build.monolithic,
+    )?;
+    crate::launcher::add_tool_registries(
+        &mut workspace,
+        &resolution,
+        build.monolithic,
+        gem_loading,
     )?;
     if build.monolithic {
         let definition = CompileDefinition::new("AZ_MONOLITHIC_BUILD", None)?;
         for target in workspace.targets.values_mut() {
-            if !matches!(target.kind, Kind::Interface | Kind::Imported) {
+            if target.incompatibility.is_none()
+                && !matches!(target.kind, Kind::Interface | Kind::Imported)
+            {
                 target.compile_definitions.private.push(definition.clone());
             }
         }
@@ -345,22 +368,84 @@ pub fn load(
     Ok(workspace)
 }
 
+fn incompatibility(compatibility: &Compatibility, build: &BuildContext<'_>) -> Option<String> {
+    if !compatibility.platforms.is_empty()
+        && !compatibility
+            .platforms
+            .iter()
+            .any(|platform| platform == build.target.platform)
+    {
+        return Some(format!(
+            "platform {} is outside [{}]",
+            build.target.platform,
+            compatibility.platforms.join(", ")
+        ));
+    }
+    if !compatibility.architectures.is_empty()
+        && !compatibility
+            .architectures
+            .contains(&build.target.architecture)
+    {
+        let allowed: Vec<_> = compatibility
+            .architectures
+            .iter()
+            .map(|arch| arch.name())
+            .collect();
+        return Some(format!(
+            "architecture {} is outside [{}]",
+            build.target.architecture.name(),
+            allowed.join(", ")
+        ));
+    }
+    if !compatibility.configurations.is_empty()
+        && !compatibility
+            .configurations
+            .iter()
+            .any(|config| config.name() == build.configuration)
+    {
+        let allowed: Vec<_> = compatibility
+            .configurations
+            .iter()
+            .map(|config| config.name())
+            .collect();
+        return Some(format!(
+            "configuration {} is outside [{}]",
+            build.configuration,
+            allowed.join(", ")
+        ));
+    }
+    if let Some(monolithic) = compatibility.monolithic
+        && monolithic != build.monolithic
+    {
+        return Some(format!(
+            "requires monolithic = {monolithic}, current value is {}",
+            build.monolithic
+        ));
+    }
+    compatibility
+        .requires
+        .iter()
+        .position(|condition| !condition)
+        .map(|index| {
+            format!(
+                "compatibility.requires condition {} evaluated to false",
+                index + 1
+            )
+        })
+}
+
 fn library_linkage(name: &str, target: &Target, build: &BuildContext<'_>) -> Kind {
     if target.tests.values().any(|test| test.runner.is_some()) {
         return Kind::Module;
     }
     if build.monolithic
-        || build.target_platform == "Emscripten"
+        || build.target.platform == "Emscripten"
         || name.starts_with("3rdParty/")
         || target.source.is_some()
     {
         return Kind::Static;
     }
     Kind::Shared
-}
-
-fn gem_implementation_name(name: &str) -> String {
-    format!("{name}/implementation")
 }
 
 fn insert_target(
@@ -391,108 +476,77 @@ fn record_origin(
     Ok(())
 }
 
-struct GemArtifacts<'a> {
-    workspace: &'a mut Workspace,
-    origins: &'a mut BTreeMap<String, PathBuf>,
-    base: &'a Path,
-    roots: &'a BTreeSet<PathBuf>,
-    definition: &'a Path,
-    gem: &'a GemDescriptor,
-    gem_root: &'a Path,
+fn configure_gem(
+    mut products: GemProducts,
+    gem_root: &Path,
+    base: &Path,
+    roots: &BTreeSet<PathBuf>,
     monolithic: bool,
-}
-
-impl GemArtifacts<'_> {
-    fn add(
-        &mut self,
-        name: &str,
-        mut target: Target,
-        mut module: Module,
-        runtime: Option<String>,
-        editor: bool,
-        files: &mut FileIndex,
-    ) -> Result<Option<String>> {
-        target.compile_definitions.private.extend([
-            CompileDefinition::new("O3DE_GEM_NAME", Some(self.gem.gem_name.clone()))?,
-            CompileDefinition::new("O3DE_GEM_VERSION", Some(self.gem.version.clone()))?,
-        ]);
-        if self.monolithic {
-            target.kind = Kind::Static;
-        }
-        let mut default_includes = Vec::new();
-        for (path, publicly) in [("Code/Include", true), ("Code/Source", false)] {
-            if self.base.join(path).is_dir() {
-                let include = resolve_source(Path::new(path), self.base, self.roots)?;
-                if publicly {
-                    target.include_directories.public.push(include.clone());
-                } else {
-                    target.include_directories.private.push(include.clone());
-                }
-                default_includes.push(include);
-            }
-        }
-        let implementation = if !module.implementation.sources.is_empty()
-            || module
-                .implementation
-                .file_selections
-                .contains_key(&FileList::Sources)
-            || module.uses_runtime_implementation
-        {
-            resolve_paths(&mut module.implementation, self.base, self.roots, files)?;
-            if module.implementation.sources.is_empty() {
-                module.implementation.kind = Kind::Interface;
-            }
-            module
-                .implementation
-                .include_directories
-                .private
-                .extend(default_includes);
-            if module.uses_runtime_implementation {
-                module
-                    .implementation
-                    .dependencies
-                    .public
-                    .push(runtime.ok_or_else(|| {
-                        format!("{name}: editor requested a runtime implementation block")
-                    })?);
-            }
-            let implementation = gem_implementation_name(name);
-            insert_target(
-                self.workspace,
-                self.origins,
-                implementation.clone(),
-                module.implementation,
-                self.definition,
-            )?;
-            self.workspace.hidden.insert(implementation.clone());
-            target.dependencies.private.push(implementation.clone());
-            Some(implementation)
-        } else {
-            None
-        };
-        insert_target(
-            self.workspace,
-            self.origins,
-            name.into(),
-            target,
-            self.definition,
-        )?;
-        if editor {
-            self.workspace.hidden.insert(name.into());
-        }
-        let products = self
-            .workspace
-            .gem_products
-            .entry(self.gem_root.to_owned())
-            .or_insert_with(|| GemProducts {
-                name: self.gem.gem_name.clone(),
-                roles: BTreeMap::new(),
-            });
-        for role in module.roles {
-            products.roles.entry(role).or_default().push(name.into());
-        }
-        Ok(implementation)
+    targets: &mut BTreeMap<String, Declaration>,
+    workspace: &mut Workspace,
+) -> Result<()> {
+    let descriptor = gem_root.join("gem.json");
+    let gem: GemDescriptor = serde_json::from_slice(&fs::read(&descriptor)?)?;
+    if products.name != gem.gem_name {
+        return Err(format!(
+            "{}: Gem name {:?} must match gem_name {:?}",
+            descriptor.display(),
+            products.name,
+            gem.gem_name
+        )
+        .into());
     }
+    products
+        .modules
+        .retain(|name| targets[name].target.incompatibility.is_none());
+    for name in &products.modules {
+        let declaration = targets.get_mut(name).unwrap();
+        let target = &mut declaration.target;
+        let kind = if monolithic {
+            Kind::Static
+        } else {
+            Kind::Module
+        };
+        if declaration.automatic_linkage {
+            target.kind = kind;
+            declaration.automatic_linkage = false;
+        } else if target.kind != kind {
+            return Err(
+                format!("{name}: Gem module requires {kind:?} linkage for this build").into(),
+            );
+        }
+        target.compile_definitions.private.extend([
+            CompileDefinition::new("O3DE_GEM_NAME", Some(gem.gem_name.clone()))?,
+            CompileDefinition::new("O3DE_GEM_VERSION", Some(gem.version.clone()))?,
+        ]);
+        for (path, publicly) in [("Code/Include", true), ("Code/Source", false)] {
+            if target.prebuilt_file.is_none() && base.join(path).is_dir() {
+                let include = resolve_source(Path::new(path), base, roots)?;
+                if publicly {
+                    target.include_directories.public.push(include);
+                } else {
+                    target.include_directories.private.push(include);
+                }
+            }
+        }
+    }
+    products.roles.retain(|_, modules| {
+        modules.retain(|name| targets[name].target.incompatibility.is_none());
+        !modules.is_empty()
+    });
+    let gem = workspace
+        .gem_products
+        .entry(gem_root.to_owned())
+        .or_insert_with(|| GemProducts {
+            name: products.name,
+            modules: Vec::new(),
+            roles: BTreeMap::new(),
+        });
+    gem.modules.extend(products.modules);
+    for (role, modules) in products.roles {
+        gem.roles.entry(role).or_default().extend(modules);
+    }
+    Ok(())
 }
 
 fn marker(path: &Path) -> Option<PathBuf> {
@@ -517,7 +571,9 @@ fn walk(
     overlays: &mut BTreeSet<PathBuf>,
     files: &mut FileIndex,
 ) -> Result<()> {
-    if root != directory && marker(directory).is_some() {
+    if root != directory
+        && (marker(directory).is_some() || directory.join("template.json").is_file())
+    {
         return Ok(());
     }
     if !visited.insert(directory.into()) {
@@ -536,7 +592,7 @@ fn walk(
                 packages.insert(path);
             }
         } else if entry.directory {
-            if ignored_directory_name(Path::new(&entry.name)) {
+            if ignored_directory_name(Path::new(&entry.name), false) {
                 continue;
             }
             walk(root, &path, visited, packages, overlays, files)?;
@@ -545,11 +601,11 @@ fn walk(
     Ok(())
 }
 
-pub(crate) fn ignored_directory_name(path: &Path) -> bool {
+pub(crate) fn ignored_directory_name(path: &Path, include_assets: bool) -> bool {
     path.to_str().is_some_and(|name| {
         name.starts_with('.')
+            || (!include_assets && name.eq_ignore_ascii_case("assets"))
             || [
-                "assets",
                 "build",
                 "cache",
                 "cachedownloads",
@@ -629,6 +685,19 @@ fn resolve_path_fields(
     base: &Path,
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<()> {
+    if let Some(file) = &mut target.prebuilt_file {
+        let candidate = crate::packages::relative_path(file, base)?;
+        // A package can supply just the roles and configurations selected for its product.
+        *file = if candidate.exists() {
+            let path = resolve(file)?;
+            if !path.is_file() {
+                return Err(format!("expected a prebuilt file: {}", path.display()).into());
+            }
+            path
+        } else {
+            candidate
+        };
+    }
     for path in target
         .sources
         .iter_mut()
@@ -643,12 +712,15 @@ fn resolve_path_fields(
         .chain(&mut target.system_headers)
         .chain(&mut target.staged_sources)
         .chain(&mut target.windows_resource_inputs)
+        .chain(&mut target.export_file)
         .chain(&mut target.attribution_manifest)
         .chain(&mut target.unity.excluded_sources)
         .chain(&mut target.qt.meta_objects)
         .chain(&mut target.qt.user_interfaces)
         .chain(&mut target.qt.resources)
         .chain(&mut target.auto_packets.inputs)
+        .chain(&mut target.auto_components.inputs)
+        .chain(&mut target.script_canvas.inputs)
         .chain(&mut target.qt.ui_include_root)
         .chain(&mut target.qt_tools_directory)
         .chain(
@@ -659,6 +731,11 @@ fn resolve_path_fields(
         )
     {
         *path = resolve(path)?;
+    }
+    if let Some(file) = &target.export_file
+        && file.is_dir()
+    {
+        return Err(format!("export_file is a directory: {}", file.display()).into());
     }
     if let Some(header) = &mut target.precompiled_header.file {
         *header = resolve(header)?;
@@ -741,6 +818,23 @@ fn resolve_file_lists(
         selected.retain(|path| seen.insert(path.clone()));
         *paths = selected;
     }
+    for entry in std::mem::take(&mut target.runtime_data) {
+        if !entry.input.is_dir() {
+            target.runtime_data.push(entry);
+            continue;
+        }
+        for path in files.files(&entry.input, false, true)? {
+            let elf_runpath = entry
+                .elf_runpath
+                .as_ref()
+                .filter(|_| path.extension().is_some_and(|extension| extension == "so"));
+            target.runtime_data.push(RuntimeFile {
+                input: entry.input.join(path),
+                destination: entry.destination.join(path),
+                elf_runpath: elf_runpath.cloned(),
+            });
+        }
+    }
     Ok(())
 }
 
@@ -754,7 +848,20 @@ fn resolve_prepared_files(
     files: &mut FileIndex,
 ) -> Result<()> {
     for (name, target) in &mut workspace.targets {
-        if target.file_selections.is_empty() {
+        if target.incompatibility.is_some() {
+            continue;
+        }
+        let has_source_licenses = target
+            .attribution
+            .as_ref()
+            .is_some_and(|attribution| !attribution.source_license_files.is_empty());
+        if has_source_licenses && target.source.is_none() {
+            return Err(format!("{name}: source_license_files requires a source").into());
+        }
+        if target.file_selections.is_empty()
+            && target.runtime_data.is_empty()
+            && !has_source_licenses
+        {
             continue;
         }
         if let Some(source) = &target.source {
@@ -764,6 +871,18 @@ fn resolve_prepared_files(
                     crate::packages::relative_path(path, &directory)
                 })
                 .map_err(|error| format!("{name}: {error}"))?;
+                if let Some(attribution) = &mut target.attribution {
+                    let selected = select_files(
+                        &attribution.source_license_files,
+                        files,
+                        &directory,
+                        false,
+                        |path| crate::packages::relative_path(path, &directory),
+                    )
+                    .map_err(|error| format!("{name}: source_license_files: {error}"))?;
+                    attribution.license_files.extend(selected);
+                    attribution.source_license_files.clear();
+                }
             }
         }
     }
@@ -799,15 +918,30 @@ fn resolve_paths(
         }
         target.qt.resource_inputs.insert(collection.clone(), inputs);
     }
-    if let Some(path) = &mut target.library_file {
+    for path in target
+        .library_file
+        .iter_mut()
+        .chain(&mut target.static_archives)
+    {
         *path = resolve(path)?;
         if !path.is_file() {
             return Err(format!("imported library is not a file: {}", path.display()).into());
         }
     }
-    if !target.auto_packets.inputs.is_empty() {
-        target.auto_packets.template_directory = resolve(&target.auto_packets.template_directory)?;
-        target.auto_packets.package = crate::ninja::native_path(base.into());
+    for generation in [
+        &mut target.auto_packets,
+        &mut target.auto_components,
+        &mut target.script_canvas,
+    ] {
+        if !generation.inputs.is_empty() {
+            generation.template_directory = resolve(&generation.template_directory)?;
+            generation.package = generation
+                .source_root
+                .as_deref()
+                .map(resolve)
+                .transpose()?
+                .unwrap_or_else(|| crate::ninja::native_path(base.into()));
+        }
     }
     Ok(())
 }
@@ -830,7 +964,11 @@ fn resolve_installed(target: &mut Target, directory: &Path, files: &mut FileInde
         Ok(input)
     };
     resolve_path_fields(target, directory, resolve)?;
-    if let Some(library) = &mut target.library_file {
+    for library in target
+        .library_file
+        .iter_mut()
+        .chain(&mut target.static_archives)
+    {
         *library = resolve(library)?;
     }
     if let Some(attribution) = &mut target.attribution {
@@ -849,11 +987,17 @@ pub fn validate_installed(workspace: &Workspace, target: Option<&str>) -> Result
     let mut selected = BTreeMap::<&str, Vec<&PathBuf>>::new();
     for name in workspace.order_for(target)? {
         let target = &workspace.targets[name];
+        if let Some(file) = &target.prebuilt_file
+            && target.source.is_none()
+            && !file.is_file()
+        {
+            return Err(format!("{name}: missing prebuilt file {}", file.display()).into());
+        }
         if let Some(package) = &target.installed_package {
             selected
                 .entry(package)
                 .or_default()
-                .extend(&target.library_file);
+                .extend(target.library_file.iter().chain(&target.static_archives));
         }
     }
     if selected.is_empty() {
@@ -924,6 +1068,9 @@ fn resolve_attribution(
 }
 
 fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Result<()> {
+    if extension.export_file.is_some() {
+        base.export_file = extension.export_file;
+    }
     if extension.output_name.is_some() {
         base.output_name = extension.output_name;
     }
@@ -994,6 +1141,7 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
         .compile_options
         .extend(extension.ispc.compile_options);
     base.qt.meta_objects.extend(extension.qt.meta_objects);
+    base.qt.standalone_moc |= extension.qt.standalone_moc;
     base.qt.user_interfaces.extend(extension.qt.user_interfaces);
     base.qt.resources.extend(extension.qt.resources);
     if extension.qt.ui_include_root.is_some() {
@@ -1001,15 +1149,31 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     }
     base.wayland_protocols.extend(extension.wayland_protocols);
     base.qt.resource_inputs.extend(extension.qt.resource_inputs);
-    if !extension.auto_packets.inputs.is_empty() {
-        if !base.auto_packets.inputs.is_empty() {
-            return Err(format!(
-                "{}: {name} has two auto_packets declarations",
-                path.display()
-            )
-            .into());
+    for (field, base, overlay) in [
+        (
+            "auto_packets",
+            &mut base.auto_packets,
+            extension.auto_packets,
+        ),
+        (
+            "script_canvas",
+            &mut base.script_canvas,
+            extension.script_canvas,
+        ),
+        (
+            "auto_components",
+            &mut base.auto_components,
+            extension.auto_components,
+        ),
+    ] {
+        if !overlay.inputs.is_empty() {
+            if !base.inputs.is_empty() {
+                return Err(
+                    format!("{}: {name} has two {field} declarations", path.display()).into(),
+                );
+            }
+            *base = overlay;
         }
-        base.auto_packets = extension.auto_packets;
     }
     base.unity
         .excluded_sources
@@ -1028,15 +1192,46 @@ mod tests {
     use crate::toolchain::Architecture;
 
     #[test]
+    fn runtime_directory_applies_runpath_to_shared_objects() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        for name in ["binding.abi3.so", "binding.abi3.so.debug", "__init__.py"] {
+            fs::write(fixture.path().join(name), [])?;
+        }
+        let mut target = Target {
+            runtime_data: vec![RuntimeFile {
+                input: fixture.path().to_path_buf(),
+                destination: PathBuf::from("package"),
+                elf_runpath: Some("$ORIGIN/..".into()),
+            }],
+            ..Target::default()
+        };
+        resolve_file_lists(
+            &mut target,
+            &mut FileIndex::default(),
+            fixture.path(),
+            false,
+            |path| Ok(path.to_path_buf()),
+        )?;
+        assert_eq!(target.runtime_data.len(), 3);
+        for file in target.runtime_data {
+            let shared_object = file.destination == Path::new("package/binding.abi3.so");
+            assert_eq!(
+                file.elf_runpath.as_deref(),
+                shared_object.then_some("$ORIGIN/..")
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn automatic_library_linkage_follows_mode_platform_and_target_intent() {
         let mut build = BuildContext {
-            host_platform: "Windows",
-            target_platform: "Windows",
-            architecture: Architecture::X64,
+            host: crate::frontend::PlatformInfo::new("Windows", Architecture::X64),
+            target: crate::frontend::PlatformInfo::new("Windows", Architecture::X64),
+            toolchain: Default::default(),
             configuration: "Profile",
             monolithic: false,
-            direct3d12_available: true,
-            linux_window_manager: Default::default(),
+            engine_build_version: 0,
         };
         let target = Target::default();
         assert_eq!(library_linkage("AZ/Core", &target, &build), Kind::Shared);
@@ -1047,7 +1242,7 @@ mod tests {
         build.monolithic = true;
         assert_eq!(library_linkage("AZ/Core", &target, &build), Kind::Static);
         build.monolithic = false;
-        build.target_platform = "Emscripten";
+        build.target.platform = "Emscripten";
         assert_eq!(library_linkage("AZ/Core", &target, &build), Kind::Static);
 
         let mut tests = Target::default();
@@ -1059,7 +1254,7 @@ mod tests {
                 timeout_seconds: 60,
             },
         );
-        build.target_platform = "Windows";
+        build.target.platform = "Windows";
         assert_eq!(library_linkage("AZ/Tests", &tests, &build), Kind::Module);
     }
 }
