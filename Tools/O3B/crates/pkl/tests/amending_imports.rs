@@ -10,7 +10,7 @@ fn eval(dir_name: &str, files: &[(&str, &str)], main: &str) -> serde_json::Value
     for (name, source) in files {
         std::fs::write(dir.join(name), source).unwrap();
     }
-    let result = pklr::eval_to_json(&dir.join(main));
+    let result = pkl::eval_to_json(&dir.join(main));
     let _ = std::fs::remove_dir_all(&dir);
     result.expect("evaluation failed")
 }
@@ -67,7 +67,7 @@ fn child_import_with_a_query_keeps_the_fields_it_reads() {
          steps { [\"b\"] = Builtins.prettier }\n",
     )
     .unwrap();
-    let result = pklr::EvaluatorBuilder::new()
+    let result = pkl::EvaluatorBuilder::new()
         .module_path([dir.join("mp")])
         .eval_to_json(&dir.join("hk.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -93,7 +93,7 @@ fn merging_a_child_import_keeps_the_failed_members_of_the_base_import() {
         "hk.pkl",
         "amends \"mid.pkl\"\nimport \"Lib.pkl\"\nlocal other = Lib.ok\nvalue { ok2 = other }\n",
     );
-    let result = pklr::eval_to_json(&dir.join("hk.pkl"));
+    let result = pkl::eval_to_json(&dir.join("hk.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
     let error = result
         .expect_err("the failed member must still fail")
@@ -120,7 +120,7 @@ fn a_member_one_import_view_builds_is_not_failed_in_the_merged_import() {
         "hk.pkl",
         "amends \"mid.pkl\"\nimport \"Lib.pkl\"\nvalue = Lib.ok\n",
     );
-    let result = pklr::eval_to_json(&dir.join("hk.pkl"));
+    let result = pkl::eval_to_json(&dir.join("hk.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         result.expect("evaluation failed"),
@@ -147,7 +147,7 @@ fn a_failed_member_only_the_child_reads_still_fails() {
         "hk.pkl",
         "amends \"mid.pkl\"\nimport \"Lib.pkl\"\nother = Lib.bad\n",
     );
-    let result = pklr::eval_to_json(&dir.join("hk.pkl"));
+    let result = pkl::eval_to_json(&dir.join("hk.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
     let error = result
         .expect_err("reading a failed member must fail")

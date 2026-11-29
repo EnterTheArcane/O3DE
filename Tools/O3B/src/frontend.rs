@@ -5,12 +5,13 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::LazyLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Duration;
+use std::sync::{LazyLock, OnceLock};
+use std::time::{Duration, Instant};
 
-use pklr::lexer::{StringPart, Token, TokenKind, lex_named};
-use pklr::{EvalCapabilities, Evaluator};
+use pkl::lexer::{StringPart, Token, TokenKind, lex_named};
+use pkl::{EvalCapabilities, Evaluator};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -180,7 +181,7 @@ impl Session {
         let lookup = tracing::trace_span!("pkl.cache_lookup").entered();
         let context_bytes = serde_json::to_vec(context)?;
         let cache_file = cache.map(|root| {
-            let mut key = b"o3b-frontend-16\0pklr-6.1.0\0".to_vec();
+            let mut key = b"o3b-frontend-17\0pkl-a04dce9c\0".to_vec();
             key.extend_from_slice(SCHEMA.as_bytes());
             key.extend_from_slice(&context_bytes);
             key.extend_from_slice(path.as_os_str().as_encoded_bytes());
@@ -231,10 +232,18 @@ struct Evaluation<'a> {
 
 type EvaluationResult = std::result::Result<Declarations, String>;
 
+static WORKER_TRACE: OnceLock<PathBuf> = OnceLock::new();
+
+#[doc(hidden)]
+pub fn trace_workers(path: PathBuf) {
+    WORKER_TRACE.get_or_init(|| path);
+}
+
 struct Worker {
     child: Child,
-    requests: Sender<Vec<u8>>,
+    requests: Option<Sender<Vec<u8>>>,
     responses: Receiver<Result<Vec<u8>>>,
+    tracing: bool,
 }
 
 impl Worker {
@@ -245,7 +254,17 @@ impl Worker {
         let executable = Path::new("/proc/self/exe");
         #[cfg(not(target_os = "linux"))]
         let executable = std::env::current_exe()?;
-        let mut child = Command::new(executable.as_os_str())
+        let mut command = Command::new(executable.as_os_str());
+        let trace = WORKER_TRACE.get();
+        if let Some(path) = trace {
+            static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
+            let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            let mut trace = std::ffi::OsString::from("--trace=");
+            trace.push(path);
+            trace.push(format!(".pkl-{}-{sequence}.json", std::process::id()));
+            command.arg(trace);
+        }
+        let mut child = command
             .arg("internal-evaluate")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -283,8 +302,9 @@ impl Worker {
         });
         Ok(Self {
             child,
-            requests,
+            requests: Some(requests),
             responses,
+            tracing: trace.is_some(),
         })
     }
 
@@ -299,7 +319,7 @@ impl Worker {
             context: context.clone(),
             source: source.into(),
         })?;
-        self.requests.send(request)?;
+        self.requests.as_ref().unwrap().send(request)?;
         let response = self
             .receive()
             .map_err(|error| format!("{}: evaluator response: {error}", path.display()))?;
@@ -315,7 +335,6 @@ impl Worker {
     #[cfg(target_os = "macos")]
     fn receive(&self) -> Result<Vec<u8>> {
         use std::sync::mpsc::RecvTimeoutError;
-        use std::time::Instant;
 
         // shortcut: poll the kernel's peak footprint because Darwin can reserve more virtual address space than the memory budget at startup.
         let deadline = Instant::now() + EVALUATION_TIMEOUT;
@@ -363,6 +382,18 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
+        if self.tracing {
+            // Close stdin so the child can exit and flush its trace.
+            drop(self.requests.take());
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < deadline {
+                match self.child.try_wait() {
+                    Ok(Some(_)) => return,
+                    Ok(None) => std::thread::sleep(Duration::from_millis(5)),
+                    Err(_) => break,
+                }
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -1011,44 +1042,44 @@ fn constructors(path: &Path, tokens: &[Token]) -> Result<BTreeMap<String, String
 
 struct NoIo;
 
-fn denied<T>() -> pklr::Result<T> {
-    Err(pklr::Error::Eval(
+fn denied<T>() -> pkl::Result<T> {
+    Err(pkl::Error::Eval(
         "external access is unavailable in O3B".into(),
     ))
 }
 
 impl EvalCapabilities for NoIo {
-    fn read_to_string(&mut self, _: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, _: &Path) -> pkl::Result<String> {
         denied()
     }
-    fn path_exists(&mut self, _: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, _: &Path) -> pkl::Result<bool> {
         Ok(false)
     }
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         Ok(path.into())
     }
-    fn read_bytes(&mut self, _: &Path) -> pklr::Result<Vec<u8>> {
+    fn read_bytes(&mut self, _: &Path) -> pkl::Result<Vec<u8>> {
         denied()
     }
-    fn create_dir_all(&mut self, _: &Path) -> pklr::Result<()> {
+    fn create_dir_all(&mut self, _: &Path) -> pkl::Result<()> {
         denied()
     }
-    fn write_atomic(&mut self, _: &Path, _: &[u8]) -> pklr::Result<()> {
+    fn write_atomic(&mut self, _: &Path, _: &[u8]) -> pkl::Result<()> {
         denied()
     }
-    fn remove_file(&mut self, _: &Path) -> pklr::Result<()> {
+    fn remove_file(&mut self, _: &Path) -> pkl::Result<()> {
         denied()
     }
-    fn read_env(&mut self, _: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, _: &str) -> pkl::Result<Option<String>> {
         denied()
     }
-    fn fetch_text(&mut self, _: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, _: &str) -> pkl::Result<String> {
         denied()
     }
-    fn fetch_bytes(&mut self, _: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, _: &str) -> pkl::Result<Vec<u8>> {
         denied()
     }
-    fn temp_dir(&mut self, _: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, _: &str) -> pkl::Result<PathBuf> {
         denied()
     }
 }

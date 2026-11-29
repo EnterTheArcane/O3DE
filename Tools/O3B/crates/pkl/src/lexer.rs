@@ -8,6 +8,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>> {
     lex_named(source, "<input>")
 }
 
+#[cfg_attr(feature = "tracing", tracing::instrument(name = "pkl.lex", skip_all, fields(bytes = source.len())))]
 pub fn lex_named(source: &str, name: &str) -> Result<Vec<Token>> {
     let mut lexer = Lexer::new(source, name);
     lexer.tokenize()

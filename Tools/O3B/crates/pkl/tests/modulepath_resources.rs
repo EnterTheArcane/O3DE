@@ -1,7 +1,7 @@
 //! `read("modulepath:/...")`: resources served from the module path, like
 //! `pkl eval --module-path`. Expected values were confirmed with the pkl CLI.
 
-use pklr::EvaluatorBuilder;
+use pkl::EvaluatorBuilder;
 use serde_json::json;
 
 struct TestTempDir(std::path::PathBuf);

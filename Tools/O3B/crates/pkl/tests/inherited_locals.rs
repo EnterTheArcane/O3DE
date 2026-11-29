@@ -14,7 +14,7 @@ fn eval(dir_name: &str, files: &[(&str, &str)]) -> Result<serde_json::Value, Str
     for (name, source) in files {
         std::fs::write(dir.join(name), source).unwrap();
     }
-    let result = pklr::eval_to_json(&dir.join("child.pkl")).map_err(|error| error.to_string());
+    let result = pkl::eval_to_json(&dir.join("child.pkl")).map_err(|error| error.to_string());
     let _ = std::fs::remove_dir_all(&dir);
     result
 }

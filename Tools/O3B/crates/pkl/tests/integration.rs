@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use pklr::capabilities::{EvalCapabilities, NativeCapabilities};
-use pklr::eval::Evaluator;
-use pklr::lexer::{TokenKind, lex};
-use pklr::parser::{BinOp, Entry, Expr, TypeExpr, collect_imports, parse};
+use pkl::capabilities::{EvalCapabilities, NativeCapabilities};
+use pkl::eval::Evaluator;
+use pkl::lexer::{TokenKind, lex};
+use pkl::parser::{BinOp, Entry, Expr, TypeExpr, collect_imports, parse};
 
 fn lex_kinds(src: &str) -> Vec<TokenKind> {
     lex(src).unwrap().into_iter().map(|t| t.kind).collect()
@@ -26,29 +26,29 @@ struct ResourceCapabilities {
     files: HashMap<String, Vec<u8>>,
     io_paths: Arc<Mutex<Vec<PathBuf>>>,
     glob_calls: Arc<Mutex<usize>>,
-    remote_error: Option<pklr::Error>,
+    remote_error: Option<pkl::Error>,
 }
 
 impl EvalCapabilities for ResourceCapabilities {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
-        Err(pklr::Error::ImportNotFound(path.display().to_string()))
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
+        Err(pkl::Error::ImportNotFound(path.display().to_string()))
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.io_paths.lock().unwrap().push(path.to_path_buf());
         Ok(self.files.contains_key(&virtual_path_key(path)))
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.io_paths.lock().unwrap().push(path.to_path_buf());
         Ok(path.to_path_buf())
     }
 
-    fn read_bytes(&mut self, path: &Path) -> pklr::Result<Vec<u8>> {
+    fn read_bytes(&mut self, path: &Path) -> pkl::Result<Vec<u8>> {
         self.io_paths.lock().unwrap().push(path.to_path_buf());
         let key = virtual_path_key(path);
         if key == "virtual/race.txt" {
-            return Err(pklr::Error::Io(
+            return Err(pkl::Error::Io(
                 path.to_path_buf(),
                 std::io::ErrorKind::NotFound.into(),
             ));
@@ -56,51 +56,51 @@ impl EvalCapabilities for ResourceCapabilities {
         self.files
             .get(&key)
             .cloned()
-            .ok_or_else(|| pklr::Error::Io(path.to_path_buf(), std::io::ErrorKind::NotFound.into()))
+            .ok_or_else(|| pkl::Error::Io(path.to_path_buf(), std::io::ErrorKind::NotFound.into()))
     }
 
-    fn read_env(&mut self, _name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, _name: &str) -> pkl::Result<Option<String>> {
         Ok(None)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
-        Err(pklr::Error::ImportNotFound(url.to_string()))
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
+        Err(pkl::Error::ImportNotFound(url.to_string()))
     }
 
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         Err(self
             .remote_error
             .take()
-            .unwrap_or_else(|| pklr::Error::ImportNotFound(url.to_string())))
+            .unwrap_or_else(|| pkl::Error::ImportNotFound(url.to_string())))
     }
 
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         Ok(PathBuf::from(prefix))
     }
 
-    fn glob(&mut self, base: &Path, pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, base: &Path, pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         *self.glob_calls.lock().unwrap() += 1;
-        pklr::eval::expand_glob(base, pattern)
+        pkl::eval::expand_glob(base, pattern)
     }
 }
 
 impl EvalCapabilities for MemoryCapabilities {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         let key = path.display().to_string().replace('\\', "/");
         let source = self.modules.get(&key).cloned();
-        source.ok_or(pklr::Error::ImportNotFound(key))
+        source.ok_or(pkl::Error::ImportNotFound(key))
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         let key = path.display().to_string().replace('\\', "/");
         let exists = self.modules.contains_key(&key);
         Ok(exists)
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         if path == Path::new("uncanonicalized.pkl") {
             let path = path.to_path_buf();
-            return Err(pklr::Error::Io(
+            return Err(pkl::Error::Io(
                 path,
                 std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
@@ -112,34 +112,34 @@ impl EvalCapabilities for MemoryCapabilities {
         Ok(path)
     }
 
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.env_fetches.lock().unwrap().push(name.to_string());
         let value = self.env.get(name).cloned();
         Ok(value)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.fetches.lock().unwrap().push(url.to_string());
         let source = self.modules.get(url).cloned();
         let url = url.to_string();
-        source.ok_or(pklr::Error::ImportNotFound(url))
+        source.ok_or(pkl::Error::ImportNotFound(url))
     }
 
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         let url = url.to_string();
-        Err(pklr::Error::Unsupported(format!(
+        Err(pkl::Error::Unsupported(format!(
             "byte fetch unavailable in test capabilities: {url}"
         )))
     }
 
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         let prefix = prefix.to_string();
-        Err(pklr::Error::Unsupported(format!(
+        Err(pkl::Error::Unsupported(format!(
             "temp dir unavailable in test capabilities: {prefix}"
         )))
     }
 
-    fn glob(&mut self, _base: &Path, _pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, _base: &Path, _pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         Ok(Vec::new())
     }
 }
@@ -151,55 +151,55 @@ struct SandboxPackageCapabilities {
 }
 
 impl EvalCapabilities for SandboxPackageCapabilities {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
-        std::fs::read_to_string(path).map_err(|error| pklr::Error::Io(path.to_path_buf(), error))
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
+        std::fs::read_to_string(path).map_err(|error| pkl::Error::Io(path.to_path_buf(), error))
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         Ok(path.exists())
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         path.canonicalize()
-            .map_err(|error| pklr::Error::Io(path.to_path_buf(), error))
+            .map_err(|error| pkl::Error::Io(path.to_path_buf(), error))
     }
 
-    fn read_env(&mut self, _name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, _name: &str) -> pkl::Result<Option<String>> {
         Ok(None)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         let url = url.to_string();
-        Err(pklr::Error::Unsupported(format!(
+        Err(pkl::Error::Unsupported(format!(
             "text fetch unavailable in package test: {url}"
         )))
     }
 
-    fn fetch_bytes(&mut self, _url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, _url: &str) -> pkl::Result<Vec<u8>> {
         let archive = self.archive.clone();
         Ok(archive)
     }
 
-    fn temp_dir(&mut self, _prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, _prefix: &str) -> pkl::Result<PathBuf> {
         let extraction_dir = self.extraction_dir.clone();
         std::fs::create_dir_all(&extraction_dir)
-            .map_err(|error| pklr::Error::Io(extraction_dir.clone(), error))?;
+            .map_err(|error| pkl::Error::Io(extraction_dir.clone(), error))?;
         Ok(extraction_dir)
     }
 
-    fn extract_zip(&mut self, bytes: Vec<u8>, destination: &Path) -> pklr::Result<()> {
+    fn extract_zip(&mut self, bytes: Vec<u8>, destination: &Path) -> pkl::Result<()> {
         if self.fail_extraction {
             std::fs::write(destination.join("partial.pkl"), b"answer = ").unwrap();
-            return Err(pklr::Error::Eval("simulated extraction failure".into()));
+            return Err(pkl::Error::Eval("simulated extraction failure".into()));
         }
         NativeCapabilities::new().extract_zip(bytes, destination)
     }
 
-    fn remove_temp_dir(&mut self, path: &Path) -> pklr::Result<()> {
-        std::fs::remove_dir_all(path).map_err(|error| pklr::Error::Io(path.to_path_buf(), error))
+    fn remove_temp_dir(&mut self, path: &Path) -> pkl::Result<()> {
+        std::fs::remove_dir_all(path).map_err(|error| pkl::Error::Io(path.to_path_buf(), error))
     }
 
-    fn glob(&mut self, _base: &Path, _pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, _base: &Path, _pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         Ok(Vec::new())
     }
 }
@@ -207,7 +207,7 @@ impl EvalCapabilities for SandboxPackageCapabilities {
 #[test]
 fn evaluator_is_send() {
     fn assert_send<T: Send>() {}
-    assert_send::<pklr::Evaluator>();
+    assert_send::<pkl::Evaluator>();
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn custom_capabilities_handle_http_import() {
         "value = 42\n".to_string(),
     );
 
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules,
         env: HashMap::new(),
         env_fetches: Arc::new(Mutex::new(Vec::new())),
@@ -329,7 +329,7 @@ fn failed_package_extraction_is_cleaned_up_on_drop() {
 #[test]
 fn custom_capabilities_preserve_fetch_errors() {
     let fetches = Arc::new(Mutex::new(Vec::new()));
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules: HashMap::new(),
         env: HashMap::new(),
         env_fetches: Arc::new(Mutex::new(Vec::new())),
@@ -344,7 +344,7 @@ fn custom_capabilities_preserve_fetch_errors() {
 
     assert!(matches!(
         error,
-        pklr::Error::ImportNotFound(url) if url == "http://example.test/missing.pkl"
+        pkl::Error::ImportNotFound(url) if url == "http://example.test/missing.pkl"
     ));
 }
 
@@ -353,7 +353,7 @@ fn custom_capabilities_handle_virtual_local_import() {
     let mut modules = HashMap::new();
     modules.insert("virtual/Main.pkl".to_string(), "value = 42\n".to_string());
 
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules,
         env: HashMap::new(),
         env_fetches: Arc::new(Mutex::new(Vec::new())),
@@ -374,11 +374,11 @@ fn custom_capabilities_handle_virtual_local_import() {
 fn resource_reads_keep_virtual_paths_relative_and_missing_remote_is_nullable() {
     let io_paths = Arc::new(Mutex::new(Vec::new()));
     let glob_calls = Arc::new(Mutex::new(0));
-    let mut evaluator = pklr::Evaluator::with_capabilities(ResourceCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(ResourceCapabilities {
         files: HashMap::from([("virtual/data.txt".to_string(), b"virtual".to_vec())]),
         io_paths: io_paths.clone(),
         glob_calls,
-        remote_error: Some(pklr::Error::ImportNotFound(
+        remote_error: Some(pkl::Error::ImportNotFound(
             "https://example.test/missing".to_string(),
         )),
     });
@@ -405,7 +405,7 @@ fn resource_reads_keep_virtual_paths_relative_and_missing_remote_is_nullable() {
 fn resource_glob_rejects_triple_dot_before_capability_io() {
     let io_paths = Arc::new(Mutex::new(Vec::new()));
     let glob_calls = Arc::new(Mutex::new(0));
-    let mut evaluator = pklr::Evaluator::with_capabilities(ResourceCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(ResourceCapabilities {
         files: HashMap::new(),
         io_paths: io_paths.clone(),
         glob_calls: glob_calls.clone(),
@@ -436,7 +436,7 @@ fn resource_glob_rejects_triple_dot_before_capability_io() {
 #[test]
 fn denied_relative_resource_does_not_resolve_or_read_it() {
     let io_paths = Arc::new(Mutex::new(Vec::new()));
-    let mut evaluator = pklr::Evaluator::with_capabilities(ResourceCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(ResourceCapabilities {
         files: HashMap::new(),
         io_paths: io_paths.clone(),
         glob_calls: Arc::new(Mutex::new(0)),
@@ -464,7 +464,7 @@ fn denied_relative_resource_does_not_resolve_or_read_it() {
 #[test]
 fn empty_resource_allowlist_rejects_relative_reads_before_target_io() {
     let io_paths = Arc::new(Mutex::new(Vec::new()));
-    let mut evaluator = pklr::Evaluator::with_capabilities(ResourceCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(ResourceCapabilities {
         files: HashMap::new(),
         io_paths: io_paths.clone(),
         glob_calls: Arc::new(Mutex::new(0)),
@@ -492,7 +492,7 @@ fn empty_resource_allowlist_rejects_relative_reads_before_target_io() {
 
 #[test]
 fn nullable_local_resource_read_handles_not_found_races() {
-    let mut evaluator = pklr::Evaluator::with_capabilities(ResourceCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(ResourceCapabilities {
         // `path_exists` returns true, but `read_bytes` returns NotFound.
         files: HashMap::from([("virtual/race.txt".to_string(), Vec::new())]),
         io_paths: Arc::new(Mutex::new(Vec::new())),
@@ -511,11 +511,11 @@ fn nullable_local_resource_read_handles_not_found_races() {
 
 #[test]
 fn nullable_resource_reads_map_not_found_io_to_null() {
-    let mut evaluator = pklr::Evaluator::with_capabilities(ResourceCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(ResourceCapabilities {
         files: HashMap::new(),
         io_paths: Arc::new(Mutex::new(Vec::new())),
         glob_calls: Arc::new(Mutex::new(0)),
-        remote_error: Some(pklr::Error::Io(
+        remote_error: Some(pkl::Error::Io(
             PathBuf::from("package-entry"),
             std::io::ErrorKind::NotFound.into(),
         )),
@@ -532,7 +532,7 @@ fn nullable_resource_reads_map_not_found_io_to_null() {
 
 #[test]
 fn evaluator_records_environment_hits_and_misses_in_name_order() {
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules: HashMap::new(),
         env: HashMap::from([
             ("ZEBRA".to_string(), "last".to_string()),
@@ -570,7 +570,7 @@ fn evaluator_records_environment_reads_from_imported_modules() {
         "virtual/Imported.pkl".to_string(),
         "value = read(\"env:IMPORTED_VALUE\")\n".to_string(),
     );
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules,
         env: HashMap::from([("IMPORTED_VALUE".to_string(), "transitive".to_string())]),
         env_fetches: Arc::new(Mutex::new(Vec::new())),
@@ -594,7 +594,7 @@ fn evaluator_records_environment_reads_from_imported_modules() {
 
 #[test]
 fn evaluator_resets_environment_reads_between_evaluations() {
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules: HashMap::new(),
         env: HashMap::from([
             ("FIRST".to_string(), "one".to_string()),
@@ -629,7 +629,7 @@ fn evaluator_reevaluates_imports_between_evaluations() {
         "value = read(\"env:IMPORTED_VALUE\")\n".to_string(),
     );
     let env_fetches = Arc::new(Mutex::new(Vec::new()));
-    let mut evaluator = pklr::Evaluator::with_capabilities(MemoryCapabilities {
+    let mut evaluator = pkl::Evaluator::with_capabilities(MemoryCapabilities {
         modules,
         env: HashMap::from([("IMPORTED_VALUE".to_string(), "cached".to_string())]),
         env_fetches: env_fetches.clone(),
@@ -665,7 +665,7 @@ fn eval_outcome_exposes_environment_reads() {
     let path = dir.join("main.pkl");
     std::fs::write(&path, "value = read?(\"env:PATH\")\n").unwrap();
 
-    let outcome = pklr::eval_with_options(&path, pklr::EvalOptions::default()).unwrap();
+    let outcome = pkl::eval_with_options(&path, pkl::EvalOptions::default()).unwrap();
 
     assert_eq!(outcome.env_reads["PATH"], std::env::var("PATH").ok());
     assert_eq!(
@@ -759,7 +759,7 @@ value: Mapping<String, String>?(length > 0, !isEmpty)
 #[test]
 fn trace_records_its_source_text_and_line() {
     let source = "a = 1\nb = trace(new {\n  x = 1\n} )\nc = new Listing { trace(a) }\n";
-    let module = pklr::parser::parse_named(&lex(source).unwrap(), source, "main.pkl").unwrap();
+    let module = pkl::parser::parse_named(&lex(source).unwrap(), source, "main.pkl").unwrap();
     let Entry::Property(b) = &module.body[1] else {
         panic!("expected property b");
     };
@@ -781,7 +781,7 @@ fn trace_records_its_source_text_and_line() {
 #[test]
 fn trace_uses_the_argument_source_section() {
     let source = "a = trace(\n  /* grouping */ ((1)) /* note */\n)\nb = trace(1 // note\n)\nc = trace(\"https://example.com/(x)\")\nd = trace(// annotation\n  1)\n";
-    let module = pklr::parser::parse_named(&lex(source).unwrap(), source, "main.pkl").unwrap();
+    let module = pkl::parser::parse_named(&lex(source).unwrap(), source, "main.pkl").unwrap();
     let Entry::Property(a) = &module.body[0] else {
         panic!("expected property a");
     };
@@ -822,7 +822,7 @@ fn trace_source_keeps_the_enclosing_interpolated_string_span() {
         "x = trace(\"\"\"\nfirst\n  \\(1)\nlast\n\"\"\")\n",
     ] {
         let tokens = lex(source).unwrap();
-        let module = pklr::parser::parse_named(&tokens, source, "main.pkl").unwrap();
+        let module = pkl::parser::parse_named(&tokens, source, "main.pkl").unwrap();
         let Entry::Property(x) = &module.body[0] else {
             panic!("expected property x");
         };
@@ -835,7 +835,7 @@ fn trace_source_keeps_the_enclosing_interpolated_string_span() {
         assert_eq!(site.line, 1);
         let token = tokens
             .iter()
-            .find(|token| matches!(token.kind, pklr::lexer::TokenKind::InterpolatedString(_)))
+            .find(|token| matches!(token.kind, pkl::lexer::TokenKind::InterpolatedString(_)))
             .unwrap();
         assert_eq!(token.offset, start);
         assert_eq!(token.end, end);
@@ -926,7 +926,7 @@ import "right.pkl"
     std::fs::write(dir.join("right.pkl"), r#"import "shared.pkl""#).unwrap();
     std::fs::write(dir.join("shared.pkl"), "x = 1").unwrap();
 
-    let imports = pklr::analyze_imports(&dir.join("main.pkl")).unwrap();
+    let imports = pkl::analyze_imports(&dir.join("main.pkl")).unwrap();
     let shared = dir.join("shared.pkl");
     assert_eq!(
         imports.iter().filter(|path| **path == shared).count(),
@@ -960,7 +960,7 @@ fn analyze_imports_decodes_file_uri_paths() {
     let main = dir.join("main.pkl");
     std::fs::write(&main, format!("import \"{uri}\"\n")).unwrap();
 
-    let imports = pklr::analyze_imports(&main).unwrap();
+    let imports = pkl::analyze_imports(&main).unwrap();
     assert_eq!(imports, vec![dependency]);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -986,7 +986,7 @@ count = generated.length + single.x
     )
     .unwrap();
 
-    let mut imports = pklr::analyze_imports(&dir.join("main.pkl")).unwrap();
+    let mut imports = pkl::analyze_imports(&dir.join("main.pkl")).unwrap();
     imports.sort();
     assert_eq!(
         imports,
@@ -1017,7 +1017,7 @@ nested = "got \(new Listing { "\(import("nested.pkl").value)" })"
     )
     .unwrap();
 
-    let mut imports = pklr::analyze_imports(&dir.join("main.pkl")).unwrap();
+    let mut imports = pkl::analyze_imports(&dir.join("main.pkl")).unwrap();
     imports.sort();
     assert_eq!(
         imports,
@@ -1044,7 +1044,7 @@ import "existing.pkl"
     .unwrap();
     std::fs::write(dir.join("existing.pkl"), "x = 1").unwrap();
 
-    let imports = pklr::analyze_imports(&dir.join("main.pkl")).unwrap();
+    let imports = pkl::analyze_imports(&dir.join("main.pkl")).unwrap();
     assert_eq!(imports, vec![dir.join("existing.pkl")]);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1210,7 +1210,7 @@ fail_fast = true
 #[test]
 #[ignore = "requires network access to fetch package zip"]
 fn test_hk_config_amends() {
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(
         r#"amends "package://github.com/jdx/hk/releases/download/v1.40.0/hk@1.40.0#/Config.pkl""#,
         std::path::Path::new("test_hk.pkl"),
@@ -1224,7 +1224,7 @@ fn test_hk_config_amends() {
 
 #[test]
 fn test_github_actions_workflow() {
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let cache_dir = std::env::temp_dir().join(format!(
         "pklr-github-actions-{}-{:?}",
         std::process::id(),
@@ -1295,7 +1295,7 @@ hooks {
     }
 }
 "#;
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(src, std::path::Path::new("test_hk_full.pkl"));
     eprintln!("eval completed, is_ok={}", result.is_ok());
     if let Err(ref e) = result {
@@ -1426,7 +1426,7 @@ fn spawn_header_check_http_server(
 
 #[test]
 fn native_capabilities_fetch_bytes_uses_configured_agent() {
-    use pklr::ureq;
+    use pkl::ureq;
 
     let base = spawn_header_check_http_server("/pkg.zip", "x-pklr-test", "ok", "zip-bytes");
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -1441,7 +1441,7 @@ fn native_capabilities_fetch_bytes_uses_configured_agent() {
         )
         .build()
         .into();
-    let mut capabilities = pklr::NativeCapabilities::with_http_agent(agent);
+    let mut capabilities = pkl::NativeCapabilities::with_http_agent(agent);
 
     let bytes = capabilities
         .fetch_bytes(&format!("{base}/pkg.zip"))
@@ -1453,20 +1453,20 @@ fn native_capabilities_fetch_bytes_uses_configured_agent() {
 #[test]
 fn native_capabilities_map_not_found_to_import_errors() {
     let base = spawn_test_http_server(vec![]);
-    let mut capabilities = pklr::NativeCapabilities::new();
+    let mut capabilities = pkl::NativeCapabilities::new();
 
     let text_url = format!("{base}/missing.pkl");
     let text_error = capabilities.fetch_text(&text_url).unwrap_err();
     assert!(matches!(
         text_error,
-        pklr::Error::ImportNotFound(url) if url == text_url
+        pkl::Error::ImportNotFound(url) if url == text_url
     ));
 
     let bytes_url = format!("{base}/missing.zip");
     let bytes_error = capabilities.fetch_bytes(&bytes_url).unwrap_err();
     assert!(matches!(
         bytes_error,
-        pklr::Error::ImportNotFound(url) if url == bytes_url
+        pkl::Error::ImportNotFound(url) if url == bytes_url
     ));
 }
 
@@ -1483,7 +1483,7 @@ fn http_module_resolves_relative_import() {
     ]);
     let src = format!("import \"{base}/cfg/Main.pkl\" as Main\nresult = Main.value\n");
 
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(&src, std::path::Path::new("entry.pkl"));
     if let Err(ref e) = result {
         eprintln!("error: {e}");
@@ -1506,7 +1506,7 @@ fn http_module_resolves_relative_amends() {
     ]);
     let src = format!("amends \"{base}/cfg/Main.pkl\"\n");
 
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(&src, std::path::Path::new("entry.pkl"));
     if let Err(ref e) = result {
         eprintln!("error: {e}");
@@ -1532,7 +1532,7 @@ fn http_module_resolves_relative_extends() {
     ]);
     let src = format!("import \"{base}/cfg/Main.pkl\" as Main\nresult = Main\n");
 
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(&src, std::path::Path::new("entry.pkl"));
     if let Err(ref e) = result {
         eprintln!("error: {e}");
@@ -1547,7 +1547,7 @@ fn http_module_cannot_extend_closed_base() {
     let base = spawn_test_http_server(vec![("/Closed.pkl", "value = 1\n")]);
     let src = format!("extends \"{base}/Closed.pkl\"\nvalue = 2\n");
 
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let error = evaluator
         .eval_source(&src, std::path::Path::new("entry.pkl"))
         .unwrap_err()
@@ -1585,7 +1585,7 @@ local steps = new Mapping<String, Step> {
 
 result = steps
 "#;
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(src, std::path::Path::new("test_min.pkl"));
     eprintln!("eval completed, is_ok={}", result.is_ok());
     if let Err(ref e) = result {
@@ -1646,7 +1646,7 @@ class Hook {
 
 hooks: Mapping<String, Hook> = new Mapping<String, Hook> {}
 "#;
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(src, std::path::Path::new("test_nested.pkl"));
     eprintln!("eval completed, is_ok={}", result.is_ok());
     if let Err(ref e) = result {
@@ -1703,7 +1703,7 @@ hooks: Mapping<String, Hook> = new Mapping<String, Hook> {
     }
 }
 "#;
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(src, std::path::Path::new("test_nested_amend.pkl"));
     eprintln!("eval completed, is_ok={}", result.is_ok());
     if let Err(ref e) = result {
@@ -1717,7 +1717,7 @@ hooks: Mapping<String, Hook> = new Mapping<String, Hook> {
 fn test_local_config_pkl() {
     // Test with the actual extracted Config.pkl
     let src = std::fs::read_to_string("/tmp/hk-extracted/Config.pkl").unwrap();
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let result = evaluator.eval_source(&src, std::path::Path::new("/tmp/hk-extracted/Config.pkl"));
     eprintln!("eval completed, is_ok={}", result.is_ok());
     if let Err(ref e) = result {
@@ -1731,7 +1731,7 @@ fn test_local_config_pkl() {
 fn test_single_builtin() {
     // Test evaluating just one builtin file directly
     let src = std::fs::read_to_string("/tmp/hk-extracted/builtins/actionlint.pkl").unwrap();
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let start = std::time::Instant::now();
     let result = evaluator.eval_source(
         &src,
@@ -1752,7 +1752,7 @@ fn test_single_builtin() {
 fn test_builtins_pkl() {
     // Test evaluating Builtins.pkl (which imports all 128 builtins)
     let src = std::fs::read_to_string("/tmp/hk-extracted/Builtins.pkl").unwrap();
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let start = std::time::Instant::now();
     let result =
         evaluator.eval_source(&src, std::path::Path::new("/tmp/hk-extracted/Builtins.pkl"));
@@ -1786,7 +1786,7 @@ class TestMaker {
 local tm = new TestMaker { before = "git init" }
 result = tm.checkPass()
 "#;
-    let mut ev = pklr::Evaluator::new();
+    let mut ev = pkl::Evaluator::new();
     let result = ev.eval_source(src, std::path::Path::new("test_outer.pkl"));
     eprintln!("result: {:?}", result.as_ref().map(|v| v.to_json()));
     if let Err(ref e) = result {
@@ -1806,7 +1806,7 @@ fn test_outer_before_with_local_config() {
         return;
     }
     // Test: can we evaluate helpers.pkl which uses outer.before?
-    let mut ev = pklr::Evaluator::new();
+    let mut ev = pkl::Evaluator::new();
     let result = ev.eval_source(
         &src,
         std::path::Path::new("/tmp/hk-extracted/builtins/test/helpers.pkl"),
@@ -1826,7 +1826,7 @@ fn test_outer_before_single_builtin() {
     if src.is_empty() {
         return;
     }
-    let mut ev = pklr::Evaluator::new();
+    let mut ev = pkl::Evaluator::new();
     let result = ev.eval_source(
         &src,
         std::path::Path::new("/tmp/hk-extracted/builtins/no_commit_to_branch.pkl"),
@@ -1844,7 +1844,7 @@ fn test_outer_before_single_builtin() {
 fn test_imported_class_method_names_its_own_class() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/class_self_method_user.pkl");
-    let json = pklr::eval_to_json(&path).unwrap();
+    let json = pkl::eval_to_json(&path).unwrap();
     assert_eq!(json["renamed"], "b");
     assert_eq!(json["takes_self"], "f");
     assert_eq!(json["constructed"], "c");
@@ -1857,7 +1857,7 @@ fn test_imported_class_method_names_its_own_class() {
 fn test_amended_instance_rereads_members_an_inherited_override_reads() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/typed_override_reads_sibling_user.pkl");
-    let json = pklr::eval_to_json(&path).unwrap();
+    let json = pkl::eval_to_json(&path).unwrap();
     assert_eq!(json["base"]["tests"]["t"], "a/r");
     assert_eq!(json["amended"]["tests"]["t"], "b/r");
 }
@@ -1868,7 +1868,7 @@ fn test_amended_instance_rereads_members_an_inherited_override_reads() {
 fn test_typed_mapping_member_reads_local_named_like_a_class_property() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/typed_mapping_member_reads_local.pkl");
-    let json = pklr::eval_to_json(&path).unwrap();
+    let json = pkl::eval_to_json(&path).unwrap();
     assert_eq!(
         json["formatter"]["tests"]["a"]["write"]["a.txt"],
         "formatted\n"
@@ -1882,7 +1882,7 @@ fn test_typed_mapping_member_reads_local_named_like_a_class_property() {
 fn test_unread_member_naming_a_missing_property_stays_deferred() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/unread_missing_member_defers.pkl");
-    let json = pklr::eval_to_json(&path).unwrap();
+    let json = pkl::eval_to_json(&path).unwrap();
     assert_eq!(json["a"], 1);
     assert_eq!(json["b"], 2);
 }
@@ -1893,7 +1893,7 @@ fn test_unread_member_naming_a_missing_property_stays_deferred() {
 fn test_local_wins_over_a_class_property_declared_without_a_value() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/local_over_class_property.pkl");
-    let json = pklr::eval_to_json(&path).unwrap();
+    let json = pkl::eval_to_json(&path).unwrap();
     assert_eq!(
         json["amended"]["tests"]["a"]["write"]["a.txt"],
         "formatted\n"
@@ -1913,7 +1913,7 @@ fn missing_local_amends_target_is_an_error() {
         .unwrap();
         let err = Evaluator::new().eval_file(&path).unwrap_err();
         assert!(
-            matches!(err, pklr::Error::ImportNotFound(ref p) if p.ends_with("nope/base.pkl")),
+            matches!(err, pkl::Error::ImportNotFound(ref p) if p.ends_with("nope/base.pkl")),
             "{keyword}: {err:?}"
         );
     }

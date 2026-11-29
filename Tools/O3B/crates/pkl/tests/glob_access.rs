@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pklr::{
+use pkl::{
     Error, EvalCapabilities, Evaluator, GlobAccess, NativeCapabilities, NativeGlobAccess,
     expand_glob, expand_glob_with,
 };
@@ -45,7 +45,7 @@ impl Vfs {
         }
     }
 
-    fn check(&self, path: &Path) -> pklr::Result<()> {
+    fn check(&self, path: &Path) -> pkl::Result<()> {
         self.asked.lock().unwrap().push(path.to_path_buf());
         if self.denied.iter().any(|denied| path.starts_with(denied)) {
             return Err(Error::Eval(format!("view denies {}", path.display())));
@@ -55,12 +55,12 @@ impl Vfs {
 }
 
 impl GlobAccess for Vfs {
-    fn is_file(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn is_file(&mut self, path: &Path) -> pkl::Result<bool> {
         self.check(path)?;
         Ok(self.nodes.get(path) == Some(&false))
     }
 
-    fn list_dir(&mut self, path: &Path) -> pklr::Result<Vec<(String, bool)>> {
+    fn list_dir(&mut self, path: &Path) -> pkl::Result<Vec<(String, bool)>> {
         self.check(path)?;
         Ok(self
             .nodes
@@ -86,28 +86,28 @@ struct Hosted {
 }
 
 impl EvalCapabilities for Hosted {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         self.native.read_to_string(path)
     }
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.native.path_exists(path)
     }
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.native.canonicalize(path)
     }
-    fn read_bytes(&mut self, path: &Path) -> pklr::Result<Vec<u8>> {
+    fn read_bytes(&mut self, path: &Path) -> pkl::Result<Vec<u8>> {
         self.native.read_bytes(path)
     }
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.native.read_env(name)
     }
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.native.fetch_text(url)
     }
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         self.native.fetch_bytes(url)
     }
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         self.native.temp_dir(prefix)
     }
     // No `glob` override: the default uses the access hooks.
@@ -125,34 +125,34 @@ impl EvalCapabilities for Hosted {
 struct BoxCaps(Box<dyn EvalCapabilities>);
 
 impl EvalCapabilities for BoxCaps {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         self.0.read_to_string(path)
     }
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.0.path_exists(path)
     }
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.0.canonicalize(path)
     }
-    fn read_bytes(&mut self, path: &Path) -> pklr::Result<Vec<u8>> {
+    fn read_bytes(&mut self, path: &Path) -> pkl::Result<Vec<u8>> {
         self.0.read_bytes(path)
     }
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.0.read_env(name)
     }
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.0.fetch_text(url)
     }
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         self.0.fetch_bytes(url)
     }
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         self.0.temp_dir(prefix)
     }
-    fn glob(&mut self, base: &Path, pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, base: &Path, pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         self.0.glob(base, pattern)
     }
-    fn resource_glob(&mut self, base: &Path, pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn resource_glob(&mut self, base: &Path, pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         self.0.resource_glob(base, pattern)
     }
 }
@@ -402,11 +402,11 @@ fn walk_asks_the_view_not_the_disk() {
 fn bare_relative_base_means_the_current_directory() {
     struct Record(Vec<PathBuf>);
     impl GlobAccess for Record {
-        fn is_file(&mut self, path: &Path) -> pklr::Result<bool> {
+        fn is_file(&mut self, path: &Path) -> pkl::Result<bool> {
             self.0.push(path.to_path_buf());
             Ok(true)
         }
-        fn list_dir(&mut self, path: &Path) -> pklr::Result<Vec<(String, bool)>> {
+        fn list_dir(&mut self, path: &Path) -> pkl::Result<Vec<(String, bool)>> {
             self.0.push(path.to_path_buf());
             Ok(vec![("m.pkl".into(), false)])
         }
@@ -421,28 +421,28 @@ fn bare_relative_base_means_the_current_directory() {
 fn default_glob_without_access_fails_instead_of_touching_the_disk() {
     struct Bare(NativeCapabilities);
     impl EvalCapabilities for Bare {
-        fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+        fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
             self.0.read_to_string(path)
         }
-        fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+        fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
             self.0.path_exists(path)
         }
-        fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+        fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
             self.0.canonicalize(path)
         }
-        fn read_bytes(&mut self, path: &Path) -> pklr::Result<Vec<u8>> {
+        fn read_bytes(&mut self, path: &Path) -> pkl::Result<Vec<u8>> {
             self.0.read_bytes(path)
         }
-        fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+        fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
             self.0.read_env(name)
         }
-        fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+        fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
             self.0.fetch_text(url)
         }
-        fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+        fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
             self.0.fetch_bytes(url)
         }
-        fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+        fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
             self.0.temp_dir(prefix)
         }
     }
@@ -460,28 +460,28 @@ struct OneHook {
 }
 
 impl EvalCapabilities for OneHook {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         self.native.read_to_string(path)
     }
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.native.path_exists(path)
     }
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.native.canonicalize(path)
     }
-    fn read_bytes(&mut self, path: &Path) -> pklr::Result<Vec<u8>> {
+    fn read_bytes(&mut self, path: &Path) -> pkl::Result<Vec<u8>> {
         self.native.read_bytes(path)
     }
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.native.read_env(name)
     }
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.native.fetch_text(url)
     }
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         self.native.fetch_bytes(url)
     }
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         self.native.temp_dir(prefix)
     }
     fn glob_access(&mut self) -> Option<&mut dyn GlobAccess> {

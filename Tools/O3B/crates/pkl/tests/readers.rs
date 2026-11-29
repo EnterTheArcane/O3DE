@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use pklr::EvaluatorBuilder;
+use pkl::EvaluatorBuilder;
 
 struct TestTempDir(std::path::PathBuf);
 
@@ -34,7 +34,7 @@ impl Drop for TestTempDir {
 fn modules(
     modules: &[(&str, &str)],
 ) -> (
-    impl Fn(&str) -> pklr::Result<Option<String>> + Send + Sync + 'static,
+    impl Fn(&str) -> pkl::Result<Option<String>> + Send + Sync + 'static,
     Arc<AtomicUsize>,
 ) {
     let modules: HashMap<String, String> = modules
@@ -124,8 +124,8 @@ fn reader_errors_are_reported() {
     let dir = TestTempDir::new("pklr_reader_error");
     let main = dir.write("main.pkl", "import \"test:/Config.pkl\"\nx = Config\n");
     let err = EvaluatorBuilder::new()
-        .module_reader("test", |_: &str| -> pklr::Result<Option<String>> {
-            Err(pklr::Error::Eval("reader exploded".into()))
+        .module_reader("test", |_: &str| -> pkl::Result<Option<String>> {
+            Err(pkl::Error::Eval("reader exploded".into()))
         })
         .eval_to_json(&main)
         .unwrap_err()
@@ -188,7 +188,7 @@ fn reads_resources_from_a_reader() {
         "text = read(\"data:/greeting.txt\").text\nmissing = read?(\"data:/nope.txt\") == null\n",
     );
     let json = EvaluatorBuilder::new()
-        .resource_reader("data", |uri: &str| -> pklr::Result<Option<Vec<u8>>> {
+        .resource_reader("data", |uri: &str| -> pkl::Result<Option<Vec<u8>>> {
             Ok((uri == "data:/greeting.txt").then(|| b"hello".to_vec()))
         })
         .eval_to_json(&main)
@@ -201,7 +201,7 @@ fn resource_scheme_respects_explicit_allowed_resources() {
     let dir = TestTempDir::new("pklr_reader_resource_allowed");
     let main = dir.write("main.pkl", "text = read(\"data:/greeting.txt\").text\n");
     let err = EvaluatorBuilder::new()
-        .resource_reader("data", |_: &str| -> pklr::Result<Option<Vec<u8>>> {
+        .resource_reader("data", |_: &str| -> pkl::Result<Option<Vec<u8>>> {
             Ok(Some(b"hello".to_vec()))
         })
         .allowed_resources(["file:".to_string()])
@@ -216,8 +216,8 @@ fn unused_reader_imports_are_not_read() {
     let dir = TestTempDir::new("pklr_reader_unused");
     let main = dir.write("main.pkl", "import \"test:/Config.pkl\"\nx = 1\n");
     let json = EvaluatorBuilder::new()
-        .module_reader("test", |_: &str| -> pklr::Result<Option<String>> {
-            Err(pklr::Error::Eval("reader exploded".into()))
+        .module_reader("test", |_: &str| -> pkl::Result<Option<String>> {
+            Err(pkl::Error::Eval("reader exploded".into()))
         })
         .allowed_modules(["file:".to_string()])
         .eval_to_json(&main)
@@ -252,7 +252,7 @@ fn relative_reads_in_reader_modules_use_the_resource_reader() {
     let (reader, _) = modules(&[("test:/dir/Reads.pkl", "text = read(\"data.txt\").text\n")]);
     let json = EvaluatorBuilder::new()
         .module_reader("test", reader)
-        .resource_reader("test", |uri: &str| -> pklr::Result<Option<Vec<u8>>> {
+        .resource_reader("test", |uri: &str| -> pkl::Result<Option<Vec<u8>>> {
             Ok(Some(format!("read {uri}").into_bytes()))
         })
         .eval_to_json(&main)
@@ -315,7 +315,7 @@ fn an_unused_malformed_reader_import_is_still_reported() {
 /// A resource reader serving `files`, which answers `None` for anything else.
 fn resources(
     files: &[(&str, &str)],
-) -> impl Fn(&str) -> pklr::Result<Option<Vec<u8>>> + Send + Sync + 'static {
+) -> impl Fn(&str) -> pkl::Result<Option<Vec<u8>>> + Send + Sync + 'static {
     let files: HashMap<String, Vec<u8>> = files
         .iter()
         .map(|(uri, text)| (uri.to_string(), text.as_bytes().to_vec()))

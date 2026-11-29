@@ -2,17 +2,17 @@
 //! is an error. The test harness runs each test on a 2 MiB stack, so these
 //! cover the case where a caller's own stack is far too small.
 
-use pklr::Evaluator;
+use pkl::Evaluator;
 
 /// Evaluate `src` as a file through the public entry point, as a host does.
-fn eval_source(src: &str) -> pklr::Result<serde_json::Value> {
+fn eval_source(src: &str) -> pkl::Result<serde_json::Value> {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("pklr-nesting-{}-{id}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("nesting.pkl");
     std::fs::write(&path, src).unwrap();
-    let result = pklr::eval_to_json(&path);
+    let result = pkl::eval_to_json(&path);
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
@@ -91,8 +91,8 @@ fn direct_parse_keeps_the_conservative_cap() {
         .stack_size(256 << 20)
         .spawn(|| {
             let src = format!("x = {}1{}", "(".repeat(1_000), ")".repeat(1_000));
-            let tokens = pklr::lexer::lex(&src).unwrap();
-            pklr::parser::parse(&tokens).unwrap_err().to_string()
+            let tokens = pkl::lexer::lex(&src).unwrap();
+            pkl::parser::parse(&tokens).unwrap_err().to_string()
         })
         .unwrap()
         .join()
@@ -134,7 +134,7 @@ fn a_long_amends_chain_is_an_error_or_a_result_not_a_crash() {
         };
         std::fs::write(dir.join(format!("m{i}.pkl")), body).unwrap();
     }
-    let result = pklr::eval_to_json(&dir.join("m0.pkl"));
+    let result = pkl::eval_to_json(&dir.join("m0.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
     if let Ok(json) = result {
         assert_eq!(json["x"], 1);

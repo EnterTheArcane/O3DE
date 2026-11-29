@@ -95,8 +95,8 @@ fn reqwest_only_fetches_remote_imports() {
         "import \"https://example.test/Main.pkl\" as Main\nresult = Main.total\n",
     );
 
-    let json = pklr::EvaluatorBuilder::new()
-        .http_client(pklr::reqwest::Client::new())
+    let json = pkl::EvaluatorBuilder::new()
+        .http_client(pkl::reqwest::Client::new())
         .http_rewrites([format!("https://example.test/={}/", server.base)])
         .eval_to_json(&path)
         .unwrap();
@@ -111,10 +111,10 @@ fn reqwest_client_factory_is_not_called_without_remote_imports() {
     let calls = Arc::new(AtomicUsize::new(0));
     let counted = calls.clone();
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_client_with(move || {
             counted.fetch_add(1, Ordering::SeqCst);
-            Ok(pklr::reqwest::Client::new())
+            Ok(pkl::reqwest::Client::new())
         })
         .eval_to_json(&path)
         .unwrap();
@@ -135,10 +135,10 @@ fn reqwest_client_factory_builds_the_client_once_for_remote_imports() {
     let calls = Arc::new(AtomicUsize::new(0));
     let counted = calls.clone();
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_client_with(move || {
             counted.fetch_add(1, Ordering::SeqCst);
-            Ok(pklr::reqwest::Client::new())
+            Ok(pkl::reqwest::Client::new())
         })
         .http_rewrites([format!("https://example.test/={}/", server.base)])
         .eval_to_json(&path)
@@ -151,13 +151,13 @@ fn reqwest_client_factory_builds_the_client_once_for_remote_imports() {
 
 #[test]
 fn reqwest_client_factory_is_not_called_for_batches_that_send_nothing() {
-    use pklr::{EvalCapabilities, FetchBudget, NativeCapabilities};
+    use pkl::{EvalCapabilities, FetchBudget, NativeCapabilities};
 
     let calls = Arc::new(AtomicUsize::new(0));
     let counted = calls.clone();
     let mut capabilities = NativeCapabilities::with_reqwest_client_factory(move || {
         counted.fetch_add(1, Ordering::SeqCst);
-        Ok(pklr::reqwest::Client::new())
+        Ok(pkl::reqwest::Client::new())
     });
     let urls = vec!["https://example.test/a.pkl".to_owned()];
 
@@ -188,7 +188,7 @@ fn reqwest_client_factory_error_fails_the_remote_import() {
         "import \"https://example.test/Main.pkl\" as Main\nresult = Main.total\n",
     );
 
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .http_client_with(|| Err("invalid proxy URL".to_owned()))
         .eval_to_json(&path)
         .unwrap_err()
@@ -220,12 +220,12 @@ fn reqwest_only_uses_the_configured_proxy() {
         "main.pkl",
         "import \"http://origin.invalid/Imported.pkl\" as Imported\nresult = Imported.value\n",
     );
-    let client = pklr::reqwest::Client::builder()
-        .proxy(pklr::reqwest::Proxy::all(proxy).unwrap())
+    let client = pkl::reqwest::Client::builder()
+        .proxy(pkl::reqwest::Proxy::all(proxy).unwrap())
         .build()
         .unwrap();
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_client(client)
         .eval_to_json(&path)
         .unwrap();
@@ -265,14 +265,14 @@ fn reqwest_only_accepts_a_configured_private_ca() {
         "main.pkl",
         &format!("import \"{endpoint}/Imported.pkl\" as Imported\nresult = Imported.value\n"),
     );
-    let client = pklr::reqwest::Client::builder()
+    let client = pkl::reqwest::Client::builder()
         .tls_certs_only([
-            pklr::reqwest::Certificate::from_pem(PRIVATE_CA_CERTIFICATE.as_bytes()).unwrap(),
+            pkl::reqwest::Certificate::from_pem(PRIVATE_CA_CERTIFICATE.as_bytes()).unwrap(),
         ])
         .build()
         .unwrap();
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_client(client)
         .eval_to_json(&path)
         .unwrap();

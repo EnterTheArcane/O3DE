@@ -3,7 +3,7 @@
 //! Tests marked `#[ignore]` document features not yet implemented.
 //! As features are added, remove the `#[ignore]` attribute.
 
-use pklr::eval::Evaluator;
+use pkl::eval::Evaluator;
 
 fn eval(src: &str) -> serde_json::Value {
     let mut ev = Evaluator::new();

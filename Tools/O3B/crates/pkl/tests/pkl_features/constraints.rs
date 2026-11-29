@@ -328,7 +328,7 @@ fn null_default_does_not_build_a_conditional_new_default() {
 #[test]
 fn a_path_converter_keeps_an_undefined_member_failing() {
     let src = "class P { age: Int }\nitem = new P {}\nother = 1\noutput { renderer = new JsonRenderer { converters { [\"other\"] = (it) -> it } } }\n";
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let val = ev
         .eval_source(src, std::path::Path::new("test.pkl"))
         .unwrap();
@@ -339,7 +339,7 @@ fn a_path_converter_keeps_an_undefined_member_failing() {
 #[test]
 fn a_class_converter_returning_an_object_with_an_undefined_member_fails() {
     let src = "class P { age: Int }\nitem = new P {}\noutput { renderer = new JsonRenderer { converters { [P] = (it) -> it } } }\n";
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let val = ev
         .eval_source(src, std::path::Path::new("test.pkl"))
         .unwrap();

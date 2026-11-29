@@ -4,44 +4,44 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use pklr::{EvalCapabilities, Evaluator};
+use pkl::{EvalCapabilities, Evaluator};
 
 #[derive(Clone, Default)]
 struct MemoryCacheCapabilities {
     files: Arc<Mutex<HashMap<PathBuf, Vec<u8>>>>,
 }
 
-fn not_found(path: &Path) -> pklr::Error {
-    pklr::Error::Io(
+fn not_found(path: &Path) -> pkl::Error {
+    pkl::Error::Io(
         path.to_path_buf(),
         std::io::Error::from(std::io::ErrorKind::NotFound),
     )
 }
 
 impl EvalCapabilities for MemoryCacheCapabilities {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         let bytes = self.read_bytes(path)?;
-        String::from_utf8(bytes).map_err(|error| pklr::Error::Eval(error.to_string()))
+        String::from_utf8(bytes).map_err(|error| pkl::Error::Eval(error.to_string()))
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         Ok(self.files.lock().unwrap().contains_key(path))
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         Ok(path.to_path_buf())
     }
 
-    fn read_bytes(&mut self, path: &Path) -> pklr::Result<Vec<u8>> {
+    fn read_bytes(&mut self, path: &Path) -> pkl::Result<Vec<u8>> {
         let bytes = self.files.lock().unwrap().get(path).cloned();
         bytes.ok_or_else(|| not_found(path))
     }
 
-    fn create_dir_all(&mut self, _path: &Path) -> pklr::Result<()> {
+    fn create_dir_all(&mut self, _path: &Path) -> pkl::Result<()> {
         Ok(())
     }
 
-    fn write_atomic(&mut self, path: &Path, bytes: &[u8]) -> pklr::Result<()> {
+    fn write_atomic(&mut self, path: &Path, bytes: &[u8]) -> pkl::Result<()> {
         self.files
             .lock()
             .unwrap()
@@ -49,23 +49,23 @@ impl EvalCapabilities for MemoryCacheCapabilities {
         Ok(())
     }
 
-    fn read_env(&mut self, _name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, _name: &str) -> pkl::Result<Option<String>> {
         Ok(None)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
-        Err(pklr::Error::Unsupported(url.to_string()))
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
+        Err(pkl::Error::Unsupported(url.to_string()))
     }
 
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
-        Err(pklr::Error::Unsupported(url.to_string()))
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
+        Err(pkl::Error::Unsupported(url.to_string()))
     }
 
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         Ok(PathBuf::from(prefix))
     }
 
-    fn glob(&mut self, _base: &Path, _pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, _base: &Path, _pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         Ok(Vec::new())
     }
 }
@@ -141,7 +141,7 @@ fn import_analysis_is_synchronous() {
     )
     .unwrap();
 
-    let imports = pklr::analyze_imports(&main).unwrap();
+    let imports = pkl::analyze_imports(&main).unwrap();
 
     assert_eq!(imports, vec![dependency]);
     let _ = std::fs::remove_dir_all(dir);
@@ -160,9 +160,9 @@ fn configured_evaluation_returns_environment_reads() {
     )
     .unwrap();
 
-    let outcome = pklr::eval_with_options(
+    let outcome = pkl::eval_with_options(
         &path,
-        pklr::EvalOptions {
+        pkl::EvalOptions {
             http_rewrites: vec![format!("https://example.com/={base}/")],
             ..Default::default()
         },
@@ -224,7 +224,7 @@ fn failed_entry_read_resets_evaluation_state() {
 #[test]
 fn http_rejects_invalid_utf8() {
     let base = spawn_test_http_bytes_server("/invalid.pkl", b"value = \"\xff\"\n".to_vec());
-    let mut capabilities = pklr::NativeCapabilities::new();
+    let mut capabilities = pkl::NativeCapabilities::new();
 
     let error = capabilities
         .fetch_text(&format!("{base}/invalid.pkl"))
@@ -246,7 +246,7 @@ fn evaluation_loads_preloaded_package_archives() {
     )
     .unwrap();
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .package_cache_dir(dir.join("cache"))
         .offline(true)
         .preload_package(
@@ -276,7 +276,7 @@ fn package_root_imports_work_in_default_builds() {
     )
     .unwrap();
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .package_cache_dir(dir.join("cache"))
         .offline(true)
         .preload_package(
@@ -317,58 +317,58 @@ fn preload_uses_custom_capabilities() {
 
 /// Native capabilities without batch fetching, so every remote module is
 /// fetched when evaluation reaches it, as it was before prefetching.
-struct NoPrefetch(pklr::NativeCapabilities);
+struct NoPrefetch(pkl::NativeCapabilities);
 
 impl EvalCapabilities for NoPrefetch {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         self.0.read_to_string(path)
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.0.path_exists(path)
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.0.canonicalize(path)
     }
 
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.0.read_env(name)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.0.fetch_text(url)
     }
 
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         self.0.fetch_bytes(url)
     }
 
     fn fetch_text_many(
         &mut self,
         urls: &[String],
-        _budget: &pklr::FetchBudget,
-    ) -> Vec<pklr::Result<String>> {
+        _budget: &pkl::FetchBudget,
+    ) -> Vec<pkl::Result<String>> {
         urls.iter()
-            .map(|url| Err(pklr::Error::Unsupported(url.clone())))
+            .map(|url| Err(pkl::Error::Unsupported(url.clone())))
             .collect()
     }
 
     fn fetch_bytes_many(
         &mut self,
         urls: &[String],
-        _budget: &pklr::FetchBudget,
-    ) -> Vec<pklr::Result<Vec<u8>>> {
+        _budget: &pkl::FetchBudget,
+    ) -> Vec<pkl::Result<Vec<u8>>> {
         urls.iter()
-            .map(|url| Err(pklr::Error::Unsupported(url.clone())))
+            .map(|url| Err(pkl::Error::Unsupported(url.clone())))
             .collect()
     }
 
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         self.0.temp_dir(prefix)
     }
 
-    fn glob(&mut self, base: &Path, pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, base: &Path, pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         self.0.glob(base, pattern)
     }
 }
@@ -385,7 +385,7 @@ fn remote_imports_are_prefetched_concurrently() {
     );
 
     let started = std::time::Instant::now();
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_rewrites([format!("https://example.com/={}/", server.base)])
         .eval_to_json(&path)
         .unwrap();
@@ -413,7 +413,7 @@ fn prefetching_does_not_change_results() {
         .eval_source(&source, Path::new("entry.pkl"))
         .unwrap()
         .to_json();
-    let fetched = Evaluator::with_capabilities(NoPrefetch(pklr::NativeCapabilities::new()))
+    let fetched = Evaluator::with_capabilities(NoPrefetch(pkl::NativeCapabilities::new()))
         .eval_source(&source, Path::new("entry.pkl"))
         .unwrap()
         .to_json();
@@ -465,7 +465,7 @@ fn used_remote_import_that_fails_to_prefetch_reports_the_fetch_error() {
         .eval_source(&source, Path::new("entry.pkl"))
         .unwrap_err()
         .to_string();
-    let fetched = Evaluator::with_capabilities(NoPrefetch(pklr::NativeCapabilities::new()))
+    let fetched = Evaluator::with_capabilities(NoPrefetch(pkl::NativeCapabilities::new()))
         .eval_source(&source, Path::new("entry.pkl"))
         .unwrap_err()
         .to_string();
@@ -485,7 +485,7 @@ fn offline_evaluation_does_not_prefetch() {
         &format!("import \"{}/Main.pkl\"\nresult = Main.total\n", server.base),
     );
 
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .offline(true)
         .eval_to_json(&path)
         .unwrap_err()
@@ -510,11 +510,11 @@ fn native_batch_fetch_returns_results_in_order() {
         .collect();
 
     let results =
-        pklr::NativeCapabilities::new().fetch_text_many(&urls, &pklr::FetchBudget::unlimited());
+        pkl::NativeCapabilities::new().fetch_text_many(&urls, &pkl::FetchBudget::unlimited());
 
     assert_eq!(results.len(), 3);
     assert_eq!(results[0].as_ref().unwrap(), "first");
-    assert!(matches!(results[1], Err(pklr::Error::ImportNotFound(_))));
+    assert!(matches!(results[1], Err(pkl::Error::ImportNotFound(_))));
     assert_eq!(results[2].as_ref().unwrap(), "third");
 }
 
@@ -538,7 +538,7 @@ fn remote_imports_of_local_modules_are_prefetched() {
     std::fs::write(&path, "amends \"lib.pkl\"\n").unwrap();
 
     let started = std::time::Instant::now();
-    let json = pklr::eval_to_json(&path).unwrap();
+    let json = pkl::eval_to_json(&path).unwrap();
     let elapsed = started.elapsed();
 
     assert_eq!(json["total"], expected);
@@ -682,7 +682,7 @@ fn native_batch_fetch_is_bounded() {
         .collect();
 
     let results =
-        pklr::NativeCapabilities::new().fetch_text_many(&urls, &pklr::FetchBudget::unlimited());
+        pkl::NativeCapabilities::new().fetch_text_many(&urls, &pkl::FetchBudget::unlimited());
 
     assert!(results.iter().all(|result| result.is_ok()));
     assert!(server.peak_in_flight() <= 8, "{}", server.peak_in_flight());
@@ -692,47 +692,47 @@ fn native_batch_fetch_is_bounded() {
 /// Native capabilities that record every batch fetch and zip extraction.
 #[derive(Default)]
 struct Recording {
-    native: pklr::NativeCapabilities,
+    native: pkl::NativeCapabilities,
     text_batches: Arc<Mutex<Vec<Vec<String>>>>,
     bytes_batches: Arc<Mutex<Vec<Vec<String>>>>,
     extractions: Arc<Mutex<usize>>,
 }
 
 impl EvalCapabilities for Recording {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         self.native.read_to_string(path)
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.native.path_exists(path)
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.native.canonicalize(path)
     }
 
-    fn extract_zip(&mut self, bytes: Vec<u8>, destination: &Path) -> pklr::Result<()> {
+    fn extract_zip(&mut self, bytes: Vec<u8>, destination: &Path) -> pkl::Result<()> {
         *self.extractions.lock().unwrap() += 1;
         self.native.extract_zip(bytes, destination)
     }
 
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.native.read_env(name)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.native.fetch_text(url)
     }
 
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         self.native.fetch_bytes(url)
     }
 
     fn fetch_text_many(
         &mut self,
         urls: &[String],
-        budget: &pklr::FetchBudget,
-    ) -> Vec<pklr::Result<String>> {
+        budget: &pkl::FetchBudget,
+    ) -> Vec<pkl::Result<String>> {
         self.text_batches.lock().unwrap().push(urls.to_vec());
         self.native.fetch_text_many(urls, budget)
     }
@@ -740,17 +740,17 @@ impl EvalCapabilities for Recording {
     fn fetch_bytes_many(
         &mut self,
         urls: &[String],
-        budget: &pklr::FetchBudget,
-    ) -> Vec<pklr::Result<Vec<u8>>> {
+        budget: &pkl::FetchBudget,
+    ) -> Vec<pkl::Result<Vec<u8>>> {
         self.bytes_batches.lock().unwrap().push(urls.to_vec());
         self.native.fetch_bytes_many(urls, budget)
     }
 
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         self.native.temp_dir(prefix)
     }
 
-    fn glob(&mut self, base: &Path, pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, base: &Path, pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         self.native.glob(base, pattern)
     }
 }
@@ -872,7 +872,7 @@ fn nesting_past_the_limit_is_a_parse_error() {
         &format!("value = {}1{}\n", "(".repeat(depth), ")".repeat(depth)),
     );
 
-    let error = on_large_stack(move || pklr::eval_to_json(&path))
+    let error = on_large_stack(move || pkl::eval_to_json(&path))
         .unwrap_err()
         .to_string();
 
@@ -882,21 +882,21 @@ fn nesting_past_the_limit_is_a_parse_error() {
 #[test]
 fn nesting_up_to_the_limit_parses() {
     // The module body and the property's value take two levels.
-    let depth = pklr::parser::MAX_NESTING_DEPTH - 2;
+    let depth = pkl::parser::MAX_NESTING_DEPTH - 2;
     let path = common::write_entry(
         "nesting_below_limit",
         "main.pkl",
         &format!("value = {}1{}\n", "(".repeat(depth), ")".repeat(depth)),
     );
 
-    let json = on_large_stack(move || pklr::eval_to_json(&path)).unwrap();
+    let json = on_large_stack(move || pkl::eval_to_json(&path)).unwrap();
 
     assert_eq!(json["value"], 1);
 }
 
 #[test]
 fn interpolation_nesting_past_the_limit_is_a_lex_error() {
-    let depth = pklr::parser::MAX_NESTING_DEPTH + 1;
+    let depth = pkl::parser::MAX_NESTING_DEPTH + 1;
     let path = common::write_entry(
         "interpolation_limit",
         "main.pkl",
@@ -907,7 +907,7 @@ fn interpolation_nesting_past_the_limit_is_a_lex_error() {
         ),
     );
 
-    let error = on_large_stack(move || pklr::eval_to_json(&path))
+    let error = on_large_stack(move || pkl::eval_to_json(&path))
         .unwrap_err()
         .to_string();
 
@@ -939,7 +939,7 @@ fn a_shared_download_fills_the_package_cache_for_offline_use() {
     );
     let cache_dir = path.with_file_name("cache");
 
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite.clone()])
         .package_cache_dir(&cache_dir)
         .eval_to_json(&path)
@@ -953,7 +953,7 @@ fn a_shared_download_fills_the_package_cache_for_offline_use() {
         "import \"package://pkg.pkl-lang.org/github.com/o/r@v1#/Config.pkl\" as Pkg\nresult = Pkg.value\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite])
         .package_cache_dir(&cache_dir)
         .offline(true)
@@ -993,40 +993,40 @@ fn glob_imports_in_fetched_modules_are_not_prefetched() {
 /// Native capabilities that add up the response bytes batch fetches return.
 #[derive(Default)]
 struct CountingBatches {
-    native: pklr::NativeCapabilities,
+    native: pkl::NativeCapabilities,
     held: Arc<Mutex<usize>>,
 }
 
 impl EvalCapabilities for CountingBatches {
-    fn read_to_string(&mut self, path: &Path) -> pklr::Result<String> {
+    fn read_to_string(&mut self, path: &Path) -> pkl::Result<String> {
         self.native.read_to_string(path)
     }
 
-    fn path_exists(&mut self, path: &Path) -> pklr::Result<bool> {
+    fn path_exists(&mut self, path: &Path) -> pkl::Result<bool> {
         self.native.path_exists(path)
     }
 
-    fn canonicalize(&mut self, path: &Path) -> pklr::Result<PathBuf> {
+    fn canonicalize(&mut self, path: &Path) -> pkl::Result<PathBuf> {
         self.native.canonicalize(path)
     }
 
-    fn read_env(&mut self, name: &str) -> pklr::Result<Option<String>> {
+    fn read_env(&mut self, name: &str) -> pkl::Result<Option<String>> {
         self.native.read_env(name)
     }
 
-    fn fetch_text(&mut self, url: &str) -> pklr::Result<String> {
+    fn fetch_text(&mut self, url: &str) -> pkl::Result<String> {
         self.native.fetch_text(url)
     }
 
-    fn fetch_bytes(&mut self, url: &str) -> pklr::Result<Vec<u8>> {
+    fn fetch_bytes(&mut self, url: &str) -> pkl::Result<Vec<u8>> {
         self.native.fetch_bytes(url)
     }
 
     fn fetch_text_many(
         &mut self,
         urls: &[String],
-        budget: &pklr::FetchBudget,
-    ) -> Vec<pklr::Result<String>> {
+        budget: &pkl::FetchBudget,
+    ) -> Vec<pkl::Result<String>> {
         let results = self.native.fetch_text_many(urls, budget);
         *self.held.lock().unwrap() += results
             .iter()
@@ -1036,11 +1036,11 @@ impl EvalCapabilities for CountingBatches {
         results
     }
 
-    fn temp_dir(&mut self, prefix: &str) -> pklr::Result<PathBuf> {
+    fn temp_dir(&mut self, prefix: &str) -> pkl::Result<PathBuf> {
         self.native.temp_dir(prefix)
     }
 
-    fn glob(&mut self, base: &Path, pattern: &str) -> pklr::Result<Vec<PathBuf>> {
+    fn glob(&mut self, base: &Path, pattern: &str) -> pkl::Result<Vec<PathBuf>> {
         self.native.glob(base, pattern)
     }
 }
@@ -1097,7 +1097,7 @@ fn prefetching_large_unused_imports_stays_within_the_byte_budget() {
 /// Evaluate `source` as a local file on a large stack and return the error.
 fn deep_source_error(name: &str, source: String) -> String {
     let path = common::write_entry(name, "main.pkl", &source);
-    on_large_stack(move || pklr::eval_to_json(&path))
+    on_large_stack(move || pkl::eval_to_json(&path))
         .unwrap_err()
         .to_string()
 }
@@ -1216,7 +1216,7 @@ fn long_prefix_and_body_chains_do_not_crash() {
 
 #[test]
 fn short_operator_chains_still_parse() {
-    let json = pklr::Evaluator::new()
+    let json = pkl::Evaluator::new()
         .eval_source(
             "pow = 2 ** 3 ** 2\nsum = 1 + 2 + 3 + 4\nfield = new { a = new { b = 5 } }.a.b\n",
             Path::new("entry.pkl"),
@@ -1311,11 +1311,11 @@ fn amended_object_sees_override_in_a_later_module() {
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&dir.join("m2c.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("m2c.pkl")).unwrap();
     assert_eq!(json["p3"], serde_json::json!({ "a": 4, "b": 8, "c": 7 }));
-    let json = pklr::eval_to_json(&dir.join("m2.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("m2.pkl")).unwrap();
     assert_eq!(json["p3"], serde_json::json!({ "a": 4, "b": 6 }));
-    let json = pklr::eval_to_json(&dir.join("m3.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("m3.pkl")).unwrap();
     assert_eq!(json["p3"], serde_json::json!({ "a": 4, "b": 8, "c": 7 }));
 }
 
@@ -1344,7 +1344,7 @@ fn amending_a_long_template_settles_in_either_declaration_order() {
         let path = common::write_entry(&format!("late_order_{name}"), "Template.pkl", &template);
         let child = path.with_file_name("Child.pkl");
         std::fs::write(&child, "amends \"Template.pkl\"\nbase = 10\n").unwrap();
-        let json = pklr::eval_to_json(&child).unwrap();
+        let json = pkl::eval_to_json(&child).unwrap();
         assert_eq!(json["p1"], 11, "{name}");
         assert_eq!(json[format!("p{N}")], 10 + N as i64, "{name}");
     }
@@ -1360,7 +1360,7 @@ fn late_binding_keeps_going_when_only_the_sign_of_zero_changes() {
     let child = template.with_file_name("Child.pkl");
     std::fs::write(&child, "amends \"Template.pkl\"\nbase = -1.0\n").unwrap();
 
-    let json = pklr::eval_to_json(&child).unwrap();
+    let json = pkl::eval_to_json(&child).unwrap();
     assert_eq!(json["result"], true);
 }
 
@@ -1374,7 +1374,7 @@ fn late_binding_keeps_going_when_only_the_entry_order_changes() {
     let child = template.with_file_name("Child.pkl");
     std::fs::write(&child, "amends \"Template.pkl\"\nbase = false\n").unwrap();
 
-    let json = pklr::eval_to_json(&child).unwrap();
+    let json = pkl::eval_to_json(&child).unwrap();
     assert_eq!(json["result"], serde_json::json!([2, 1]));
 }
 
@@ -1386,7 +1386,7 @@ fn amended_pair(name: &str, template: &str, config: &str) -> serde_json::Value {
         format!("amends \"Template.pkl\"\n{config}"),
     )
     .unwrap();
-    pklr::eval_to_json(&dir.join("Config.pkl")).unwrap()
+    pkl::eval_to_json(&dir.join("Config.pkl")).unwrap()
 }
 
 #[test]
@@ -1465,7 +1465,7 @@ fn amended_pair_dir(name: &str, template: &str, config: &str) -> serde_json::Val
     let base = common::write_entry(name, "Template.pkl", template);
     let dir = base.parent().unwrap();
     std::fs::write(dir.join("Config.pkl"), config).unwrap();
-    pklr::eval_to_json(&dir.join("Config.pkl")).unwrap()
+    pkl::eval_to_json(&dir.join("Config.pkl")).unwrap()
 }
 
 #[test]
@@ -1521,7 +1521,7 @@ fn amended_mapping_default_keeps_locals_and_earlier_amendments() {
         "amends \"Middle.pkl\"\nv { default = new { inherited = 2 } }\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&dir.join("Config.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("Config.pkl")).unwrap();
     assert_eq!(json["v"]["a"]["extra"], 1);
 }
 
@@ -1543,7 +1543,7 @@ fn successive_amended_mapping_defaults_each_apply_to_the_base_entries() {
         "amends \"Middle.pkl\"\nv { default = new { inherited = 3 } }\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&dir.join("Config.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("Config.pkl")).unwrap();
     assert_eq!(json["v"]["a"]["inherited"], 3);
 }
 
@@ -1575,7 +1575,7 @@ fn amended_mapping_default_is_kept_when_every_base_entry_is_replaced() {
         "amends \"Middle.pkl\"\nv { [\"b\"] {} }\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&dir.join("Config.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("Config.pkl")).unwrap();
     assert_eq!(json["v"]["b"]["inherited"], 2);
 
     std::fs::write(
@@ -1588,7 +1588,7 @@ fn amended_mapping_default_is_kept_when_every_base_entry_is_replaced() {
         "amends \"Template.pkl\"\nv {\n  default = new { other = 2 }\n  [\"a\"] = new { ok = true }\n}\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&dir.join("Config.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("Config.pkl")).unwrap();
     assert_eq!(json["v"]["a"]["ok"], true);
     assert_eq!(json["v"]["b"]["other"], 2);
 }
@@ -1611,7 +1611,7 @@ fn amended_mapping_default_replay_keeps_replaced_values_readable() {
         "amends \"Middle.pkl\"\nv { [\"c\"] = 4 }\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&dir.join("Config.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("Config.pkl")).unwrap();
     assert_eq!(json["v"]["a"], 3);
     assert_eq!(json["v"]["c"], 4);
 }

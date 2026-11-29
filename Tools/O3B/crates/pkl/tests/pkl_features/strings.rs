@@ -318,7 +318,7 @@ async fn regex_cannot_be_rendered_as_json() {
     let temp = TestTempDir::new("pklr_test_regex_json");
     let path = temp.path().join("test.pkl");
     std::fs::write(&path, "glob = Regex(\"a.*\")\n").unwrap();
-    let error = pklr::eval_to_json_async(&path)
+    let error = pkl::eval_to_json_async(&path)
         .await
         .unwrap_err()
         .to_string();
@@ -350,7 +350,7 @@ output {
 "##,
     )
     .unwrap();
-    let json = pklr::eval_to_json_async(&path).await.unwrap();
+    let json = pkl::eval_to_json_async(&path).await.unwrap();
     assert_eq!(
         json["glob"],
         serde_json::json!({"_type": "regex", "pattern": r"^.*\.json$"})

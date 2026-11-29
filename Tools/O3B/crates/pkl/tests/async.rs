@@ -3,7 +3,7 @@
 
 mod common;
 
-use pklr::EvalCapabilities;
+use pkl::EvalCapabilities;
 
 fn multi_thread_runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread()
@@ -23,9 +23,9 @@ fn current_thread_runtime() -> tokio::runtime::Runtime {
 #[test]
 fn sync_evaluation_works_inside_and_outside_a_runtime() {
     let path = std::path::Path::new("tests/fixtures/base.pkl");
-    let expected = pklr::eval_to_json(path).unwrap();
+    let expected = pkl::eval_to_json(path).unwrap();
 
-    let actual = current_thread_runtime().block_on(async { pklr::eval_to_json(path).unwrap() });
+    let actual = current_thread_runtime().block_on(async { pkl::eval_to_json(path).unwrap() });
 
     assert_eq!(actual, expected);
 }
@@ -44,9 +44,9 @@ fn reqwest_batch_fetch_runs_concurrently_on_a_multi_thread_runtime() {
     let (results, elapsed) = multi_thread_runtime().block_on(async move {
         tokio::spawn(async move {
             let mut capabilities =
-                pklr::NativeCapabilities::with_reqwest_client(pklr::reqwest::Client::new());
+                pkl::NativeCapabilities::with_reqwest_client(pkl::reqwest::Client::new());
             let started = std::time::Instant::now();
-            let results = capabilities.fetch_text_many(&urls, &pklr::FetchBudget::unlimited());
+            let results = capabilities.fetch_text_many(&urls, &pkl::FetchBudget::unlimited());
             (results, started.elapsed())
         })
         .await
@@ -59,7 +59,7 @@ fn reqwest_batch_fetch_runs_concurrently_on_a_multi_thread_runtime() {
     }
     assert!(matches!(
         results.last().unwrap(),
-        Err(pklr::Error::ImportNotFound(_))
+        Err(pkl::Error::ImportNotFound(_))
     ));
     let sequential = common::DELAY * results.len() as u32;
     assert!(
@@ -72,7 +72,7 @@ fn reqwest_batch_fetch_runs_concurrently_on_a_multi_thread_runtime() {
 fn reqwest_fetch_works_outside_a_runtime() {
     let server = common::DelayedServer::start(&[("/a", "first")], std::time::Duration::ZERO);
     let mut capabilities =
-        pklr::NativeCapabilities::with_reqwest_client(pklr::reqwest::Client::new());
+        pkl::NativeCapabilities::with_reqwest_client(pkl::reqwest::Client::new());
 
     for _ in 0..2 {
         let body = capabilities
@@ -94,8 +94,8 @@ fn eval_async_on_a_current_thread_runtime() {
     let rewrite = format!("https://example.com/={}/", server.base);
 
     let json = current_thread_runtime().block_on(async {
-        pklr::EvaluatorBuilder::new()
-            .http_client(pklr::reqwest::Client::new())
+        pkl::EvaluatorBuilder::new()
+            .http_client(pkl::reqwest::Client::new())
             .http_rewrites([rewrite])
             .eval_to_json_async(&path)
             .await
@@ -109,10 +109,10 @@ fn eval_async_on_a_current_thread_runtime() {
 #[test]
 fn free_eval_to_json_async_matches_the_sync_result() {
     let path = std::path::Path::new("tests/fixtures/base.pkl");
-    let expected = pklr::eval_to_json(path).unwrap();
+    let expected = pkl::eval_to_json(path).unwrap();
 
     let actual = multi_thread_runtime()
-        .block_on(pklr::eval_to_json_async(path))
+        .block_on(pkl::eval_to_json_async(path))
         .unwrap();
 
     assert_eq!(actual, expected);
@@ -137,13 +137,13 @@ fn eval_inside_block_in_place() {
             tokio::task::block_in_place(|| {
                 let from_async = handle
                     .block_on(
-                        pklr::EvaluatorBuilder::new()
-                            .http_client(pklr::reqwest::Client::new())
+                        pkl::EvaluatorBuilder::new()
+                            .http_client(pkl::reqwest::Client::new())
                             .eval_to_json_async(&path),
                     )
                     .unwrap();
-                let from_sync = pklr::EvaluatorBuilder::new()
-                    .http_client(pklr::reqwest::Client::new())
+                let from_sync = pkl::EvaluatorBuilder::new()
+                    .http_client(pkl::reqwest::Client::new())
                     .eval_to_json(&path)
                     .unwrap();
                 (from_async, from_sync)
@@ -169,8 +169,8 @@ fn reqwest_batch_fetch_is_bounded() {
 
     let results = multi_thread_runtime().block_on(async move {
         tokio::spawn(async move {
-            pklr::NativeCapabilities::with_reqwest_client(pklr::reqwest::Client::new())
-                .fetch_text_many(&urls, &pklr::FetchBudget::unlimited())
+            pkl::NativeCapabilities::with_reqwest_client(pkl::reqwest::Client::new())
+                .fetch_text_many(&urls, &pkl::FetchBudget::unlimited())
         })
         .await
         .unwrap()
@@ -201,8 +201,8 @@ async fn eval_async_with_reqwest_on_a_multi_thread_runtime() {
         ),
     );
 
-    let json = pklr::EvaluatorBuilder::new()
-        .http_client(pklr::reqwest::Client::new())
+    let json = pkl::EvaluatorBuilder::new()
+        .http_client(pkl::reqwest::Client::new())
         .eval_to_json_async(&path)
         .await
         .unwrap();
@@ -228,8 +228,8 @@ async fn eval_async_with_reqwest_on_a_current_thread_runtime() {
         ),
     );
 
-    let json = pklr::EvaluatorBuilder::new()
-        .http_client(pklr::reqwest::Client::new())
+    let json = pkl::EvaluatorBuilder::new()
+        .http_client(pkl::reqwest::Client::new())
         .eval_to_json_async(&path)
         .await
         .unwrap();
@@ -265,7 +265,7 @@ async fn timing_out_eval_async_stops_fetching() {
 
     let result = tokio::time::timeout(
         std::time::Duration::from_millis(500),
-        pklr::EvaluatorBuilder::new().eval_to_json_async(&path),
+        pkl::EvaluatorBuilder::new().eval_to_json_async(&path),
     )
     .await;
     assert!(result.is_err(), "evaluation finished before the timeout");
@@ -285,7 +285,7 @@ async fn timing_out_eval_async_stops_fetching() {
 
 #[test]
 fn a_cancelled_evaluation_fails_with_a_cancelled_error() {
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
     evaluator.set_cancel_flag(flag);
 
@@ -326,8 +326,8 @@ async fn timing_out_eval_async_stops_a_reqwest_batch() {
     // the whole batch would take four more.
     let result = tokio::time::timeout(
         std::time::Duration::from_millis(450),
-        pklr::EvaluatorBuilder::new()
-            .http_client(pklr::reqwest::Client::new())
+        pkl::EvaluatorBuilder::new()
+            .http_client(pkl::reqwest::Client::new())
             .eval_to_json_async(&path),
     )
     .await;

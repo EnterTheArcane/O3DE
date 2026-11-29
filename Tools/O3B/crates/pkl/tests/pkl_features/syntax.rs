@@ -1659,7 +1659,7 @@ null_safe = "false"?.toBoolean()
 
 #[test]
 fn import_local_file() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     // Set base path so relative imports resolve correctly
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
@@ -1679,7 +1679,7 @@ x = helper.value
 
 #[test]
 fn amends_local_file() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let src = r#"
@@ -1704,7 +1704,7 @@ fn amending_module_inherits_property_type_and_default() {
         fixtures.join("amending_property_default_new_child.pkl"),
     ] {
         assert_eq!(
-            pklr::eval_to_json(&child).unwrap(),
+            pkl::eval_to_json(&child).unwrap(),
             serde_json::json!({
                 "hooks": {
                     "pre": {
@@ -1757,7 +1757,7 @@ other = 43
         )
         .unwrap();
         assert_eq!(
-            pklr::eval_to_json(&unused).unwrap(),
+            pkl::eval_to_json(&unused).unwrap(),
             serde_json::json!({ "result": 43 })
         );
 
@@ -1767,7 +1767,7 @@ other = 43
             format!("import \"{child}.pkl\" as child\nresult = child.checks\n"),
         )
         .unwrap();
-        let error = pklr::eval_to_json(&read).unwrap_err().to_string();
+        let error = pkl::eval_to_json(&read).unwrap_err().to_string();
         assert!(
             error.contains("checks"),
             "reading the invalid inherited property should report its declared type for {child}, got {error:?}"
@@ -1788,7 +1788,7 @@ summary = checks.length
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "amends \"Base.pkl\"\nchecks { 2 }\n").unwrap();
-    let error = pklr::eval_to_json(&child).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&child).unwrap_err().to_string();
     assert!(
         error.contains("checks") || error.contains("constraint"),
         "dependent reads should report the inherited constraint failure, got {error:?}"
@@ -1818,7 +1818,7 @@ other = 42
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&unused).unwrap(),
+        pkl::eval_to_json(&unused).unwrap(),
         serde_json::json!({ "result": 42 })
     );
 
@@ -1835,7 +1835,7 @@ other = 42
     )
     .unwrap();
     for source in [child.clone(), read, dependent] {
-        let error = pklr::eval_to_json(&source).unwrap_err().to_string();
+        let error = pkl::eval_to_json(&source).unwrap_err().to_string();
         assert!(
             error.contains("constraint boom"),
             "the constraint failure should surface only when requested, got {error:?}"
@@ -1863,7 +1863,7 @@ summary = if (false) checks.length else 42
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&read).unwrap(),
+        pkl::eval_to_json(&read).unwrap(),
         serde_json::json!({ "result": 42 })
     );
 }
@@ -1897,7 +1897,7 @@ noisy = read("env:PKLR_UNREQUESTED_PROBE")
     )
     .unwrap();
 
-    let outcome = pklr::EvaluatorBuilder::new()
+    let outcome = pkl::EvaluatorBuilder::new()
         .environment_variables([(
             "PKLR_UNREQUESTED_PROBE".to_string(),
             "must stay unread".to_string(),
@@ -1940,7 +1940,7 @@ result = selected().length
     )
     .unwrap();
 
-    let error = pklr::eval_to_json(&read).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&read).unwrap_err().to_string();
     assert!(
         error.contains("local-indirect boom"),
         "a local helper dependent must surface the inherited constraint failure, got {error:?}"
@@ -1975,7 +1975,7 @@ result = selected().length
     )
     .unwrap();
 
-    let error = pklr::eval_to_json(&read).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&read).unwrap_err().to_string();
     assert!(
         error.contains("method-indirect boom"),
         "a module method dependent must surface the inherited constraint failure, got {error:?}"
@@ -2010,7 +2010,7 @@ result = selected.length
     )
     .unwrap();
 
-    let error = pklr::eval_to_json(&read).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&read).unwrap_err().to_string();
     assert!(
         error.contains("local-value boom"),
         "a local value dependent must surface the inherited constraint failure, got {error:?}"
@@ -2039,7 +2039,7 @@ other = 42
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&unused).unwrap(),
+        pkl::eval_to_json(&unused).unwrap(),
         serde_json::json!({ "result": 42 })
     );
 
@@ -2049,7 +2049,7 @@ other = 42
         "import \"Child.pkl\" as child\nresult = child.checks\n",
     )
     .unwrap();
-    let error = pklr::eval_to_json(&read).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&read).unwrap_err().to_string();
     assert!(
         error.contains("indirect constraint boom"),
         "the indirect constraint failure should surface when requested, got {error:?}"
@@ -2083,7 +2083,7 @@ other = 42
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&unused).unwrap(),
+        pkl::eval_to_json(&unused).unwrap(),
         serde_json::json!({ "result": 42 })
     );
 
@@ -2093,7 +2093,7 @@ other = 42
         "import \"Child.pkl\" as child\nresult = child.checks\n",
     )
     .unwrap();
-    let error = pklr::eval_to_json(&read).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&read).unwrap_err().to_string();
     assert!(
         error.contains("qualified constraint boom"),
         "the qualified constraint failure should surface when requested, got {error:?}"
@@ -2129,11 +2129,11 @@ typedMap { ["bad"] = "wrong" }
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&unused).unwrap(),
+        pkl::eval_to_json(&unused).unwrap(),
         serde_json::json!({ "result": 42 })
     );
 
-    let direct = pklr::eval_to_json(&child);
+    let direct = pkl::eval_to_json(&child);
     assert!(
         direct.is_err(),
         "rendering the invalid inherited Mapping should fail, got {direct:?}"
@@ -2145,7 +2145,7 @@ typedMap { ["bad"] = "wrong" }
         "import \"Child.pkl\" as child\nresult = child.typedMap\n",
     )
     .unwrap();
-    let read = pklr::eval_to_json(&read);
+    let read = pkl::eval_to_json(&read);
     assert!(
         read.is_err(),
         "reading the invalid inherited Mapping should fail, got {read:?}"
@@ -2163,7 +2163,7 @@ fn amending_module_inherited_mapping_checks_keys_and_late_values() {
     let bad_key = temp.path().join("BadKey.pkl");
     std::fs::write(&bad_key, "amends \"KeyBase.pkl\"\ntyped { [1] = 1 }\n").unwrap();
     assert!(
-        pklr::eval_to_json(&bad_key).is_err(),
+        pkl::eval_to_json(&bad_key).is_err(),
         "an inherited Mapping key outside its declaration should fail"
     );
 
@@ -2195,11 +2195,11 @@ typed = new { ["x"] = value }
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&unused).unwrap(),
+        pkl::eval_to_json(&unused).unwrap(),
         serde_json::json!({ "result": 42 })
     );
     assert!(
-        pklr::eval_to_json(&late).is_err(),
+        pkl::eval_to_json(&late).is_err(),
         "a late-recomputed inherited Mapping value outside its declaration should fail"
     );
     let read = temp.path().join("LateRead.pkl");
@@ -2209,7 +2209,7 @@ typed = new { ["x"] = value }
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&read).is_err(),
+        pkl::eval_to_json(&read).is_err(),
         "reading the late-invalid inherited Mapping should fail"
     );
 }
@@ -2230,7 +2230,7 @@ fn amending_module_inherited_mapping_preserves_compound_keys_and_union_selection
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&compound).is_ok(),
+        pkl::eval_to_json(&compound).is_ok(),
         "a valid compound Mapping key should retain its runtime type"
     );
 
@@ -2246,7 +2246,7 @@ fn amending_module_inherited_mapping_preserves_compound_keys_and_union_selection
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&mixed).is_err(),
+        pkl::eval_to_json(&mixed).is_err(),
         "one inherited Mapping must satisfy a single declared union alternative"
     );
 
@@ -2262,7 +2262,7 @@ fn amending_module_inherited_mapping_preserves_compound_keys_and_union_selection
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&object_union).is_err(),
+        pkl::eval_to_json(&object_union).is_err(),
         "a constructed Mapping selects its Mapping union arm, whose entry types apply"
     );
 
@@ -2286,7 +2286,7 @@ typed: Mapping<Duration(this.unit == "s"), Int> = new Mapping { [1.s] = 1 }
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&duration_read).is_err(),
+        pkl::eval_to_json(&duration_read).is_err(),
         "an equal unit Mapping key amendment must be checked using its new spelling"
     );
 
@@ -2302,7 +2302,7 @@ typed: Mapping<Duration(this.unit == "s"), Int> = new Mapping { [1.s] = 1 }
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&unknown_key).is_err(),
+        pkl::eval_to_json(&unknown_key).is_err(),
         "an uncheckable Mapping key type must not disable a checkable value type"
     );
 }
@@ -2339,7 +2339,7 @@ items { ["bad"] { port = -1 } }
     )
     .unwrap();
     assert!(
-        pklr::eval_to_json(&child).is_err(),
+        pkl::eval_to_json(&child).is_err(),
         "a simple imported class amendment must enforce its definition-site alias"
     );
 }
@@ -2368,7 +2368,7 @@ items { ["updated"] { value = 3 } }
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&child).unwrap(),
+        pkl::eval_to_json(&child).unwrap(),
         serde_json::json!({
             "items": { "updated": { "value": 3, "doubled": 6 } },
         })
@@ -2403,7 +2403,7 @@ steps { ["child"] { value = 2 } }
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&alias_child).unwrap(),
+        pkl::eval_to_json(&alias_child).unwrap(),
         serde_json::json!({
             "steps": {
                 "base": { "value": 1, "label": "base" },
@@ -2430,7 +2430,7 @@ steps { ["child"] { value = 2 } }
         let child = temp.path().join(child);
         std::fs::write(&child, source).unwrap();
         assert_eq!(
-            pklr::eval_to_json(&child).unwrap(),
+            pkl::eval_to_json(&child).unwrap(),
             serde_json::json!({ "values": [1, 2, 3] })
         );
     }
@@ -2467,7 +2467,7 @@ steps { ["leaf"] { value = 3 } }
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&leaf).unwrap(),
+        pkl::eval_to_json(&leaf).unwrap(),
         serde_json::json!({
             "steps": {
                 "base": { "value": 1, "label": "base" },
@@ -2480,7 +2480,7 @@ steps { ["leaf"] { value = 3 } }
 
 #[test]
 fn amends_strips_inherited_class_definitions() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let src = r#"
@@ -2499,7 +2499,7 @@ name = "override"
 
 #[test]
 fn extends_strips_inherited_class_definitions() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let src = r#"
@@ -2522,7 +2522,7 @@ name = "child"
 
 #[test]
 fn circular_import_does_not_loop() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let path = base.join("circular_a.pkl");
@@ -2564,7 +2564,7 @@ result = a.a_value
     )
     .unwrap();
 
-    let val = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let val = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(val["result"], "from_a");
 }
 
@@ -2617,7 +2617,7 @@ obj {
   ["a"] = 3
 }
 "#;
-    pklr::parser::parse(&pklr::lexer::lex(src).unwrap()).unwrap();
+    pkl::parser::parse(&pkl::lexer::lex(src).unwrap()).unwrap();
 
     // Duplicates a generator adds are only found when it runs.
     let json = eval("gen {\n  a = 1\n  when (false) { a = 2 }\n}\n");
@@ -2786,7 +2786,7 @@ fn amending_module_member_rules() {
         ),
     ] {
         std::fs::write(&path, src).unwrap();
-        let err = pklr::eval_to_json(&path).unwrap_err().to_string();
+        let err = pkl::eval_to_json(&path).unwrap_err().to_string();
         assert!(err.contains(message), "{src}: {err}");
     }
     std::fs::write(
@@ -2794,7 +2794,7 @@ fn amending_module_member_rules() {
         "amends \"base.pkl\"\nlocal suffix: String = \"!\"\nlocal function f(s) = s + suffix\nlocal class C\nname = f(\"x\")\n",
     )
     .unwrap();
-    assert_eq!(pklr::eval_to_json(&path).unwrap()["name"], "x!");
+    assert_eq!(pkl::eval_to_json(&path).unwrap()["name"], "x!");
 }
 
 // ============================================================
@@ -2914,7 +2914,7 @@ fn annotation_checks_follow_aliases_and_trust_other_modules() {
         "import \"Lib.pkl\"\nclass Sub extends Lib.BaseAnn {}\n@Sub\nfoo = 1\n",
     )
     .unwrap();
-    assert_eq!(pklr::eval_to_json(&dir.join("main.pkl")).unwrap()["foo"], 1);
+    assert_eq!(pkl::eval_to_json(&dir.join("main.pkl")).unwrap()["foo"], 1);
 }
 
 #[test]
@@ -2938,7 +2938,7 @@ fn type_alias_cycle_check_uses_qualified_names() {
         "import \"Lib.pkl\"\ntypealias Config = Listing<Lib.Config>\nx: Config = new Listing<Lib.Config> {}\ny = 1\n",
     )
     .unwrap();
-    assert_eq!(pklr::eval_to_json(&dir.join("main.pkl")).unwrap()["y"], 1);
+    assert_eq!(pkl::eval_to_json(&dir.join("main.pkl")).unwrap()["y"], 1);
 }
 
 #[test]
@@ -3441,7 +3441,7 @@ fn module_type_rejects_another_module_of_the_same_name() {
         "module foo.bar\n\nimport \"helper.pkl\"\n\nmod: module = helper\n",
     )
     .unwrap();
-    let err = pklr::eval_to_json(&dir.join("main.pkl"))
+    let err = pkl::eval_to_json(&dir.join("main.pkl"))
         .unwrap_err()
         .to_string();
     assert!(err.contains("Module version conflict"), "{err}");

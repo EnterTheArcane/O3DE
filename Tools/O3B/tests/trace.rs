@@ -63,6 +63,32 @@ application = new Application {
             events.iter().any(|event| event["name"] == phase),
             "{command} did not include phase {phase}"
         );
+        if command == "check" && target == "TraceFixture" {
+            let mut worker_events = Vec::new();
+            for entry in fs::read_dir(root)? {
+                let entry = entry?;
+                if entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("trace.json.pkl-")
+                {
+                    let events: Vec<Value> = serde_json::from_reader(File::open(entry.path())?)?;
+                    worker_events.extend(events);
+                }
+            }
+            for phase in [
+                "pkl.lex",
+                "pkl.parse",
+                "pkl.eval_source",
+                "pkl.eval_module",
+                "pkl.to_json",
+            ] {
+                assert!(
+                    worker_events.iter().any(|event| event["name"] == phase),
+                    "evaluator trace did not include phase {phase}"
+                );
+            }
+        }
         if command == "generate" {
             assert!(String::from_utf8_lossy(&output.stderr).contains("time.busy"));
             let stdout = String::from_utf8(output.stdout)?;

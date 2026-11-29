@@ -561,7 +561,7 @@ excluded = new Library {
             "--platform",
             "Windows",
         ],
-        "architecture w32 is outside [x64, a64]",
+        "architecture w32 is outside [a64, x64]",
     )?;
     expect_error(
         &[

@@ -1,7 +1,7 @@
 //! The module policy: `EvaluatorBuilder::allowed_modules`, like
 //! `pkl --allowed-modules`.
 
-use pklr::EvaluatorBuilder;
+use pkl::EvaluatorBuilder;
 
 struct TestTempDir(std::path::PathBuf);
 

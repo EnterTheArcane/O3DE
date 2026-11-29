@@ -8,8 +8,8 @@
 
 use std::io::{BufReader, BufWriter, Write};
 
-use pklr::EvaluatorBuilder;
-use pklr::external_reader::{
+use pkl::EvaluatorBuilder;
+use pkl::external_reader::{
     Message, ModuleReaderSpec, ResourceReaderSpec, read_message, write_message,
 };
 

@@ -655,6 +655,10 @@ impl Evaluator {
         members
     }
 
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(name = "pkl.eval_module", skip_all)
+    )]
     pub(super) fn eval_module_with_scope(
         &mut self,
         module: &Module,

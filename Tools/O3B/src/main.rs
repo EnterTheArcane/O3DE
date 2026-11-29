@@ -249,6 +249,9 @@ fn run() -> Result<ExitCode> {
         o3b::frontend::worker()?;
         return Ok(ExitCode::SUCCESS);
     }
+    if let Some(path) = &cli.trace {
+        o3b::frontend::trace_workers(path.clone());
+    }
     if let Commands::InternalAutogen { manifest } = &cli.command {
         o3b::autogen::generate(manifest)?;
         return Ok(ExitCode::SUCCESS);

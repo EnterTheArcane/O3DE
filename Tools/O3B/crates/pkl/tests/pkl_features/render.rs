@@ -194,7 +194,7 @@ fn output_text_uses_module_renderer() {
         "pklr_render_output_renderer",
         "a = 1\nb { c = \"x\" }\noutput { renderer = new YamlRenderer {} }\n",
     );
-    assert_eq!(pklr::eval_to_text(&path).unwrap(), "a: 1\nb:\n  c: x\n");
+    assert_eq!(pkl::eval_to_text(&path).unwrap(), "a: 1\nb:\n  c: x\n");
 }
 
 #[cfg(feature = "native-io")]
@@ -202,7 +202,7 @@ fn output_text_uses_module_renderer() {
 fn output_text_defaults_to_pcf() {
     let (_dir, path) = module_file("pklr_render_output_pcf", "a = 1\nb { c = \"x\" }\n");
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "a = 1\nb {\n  c = \"x\"\n}\n"
     );
 }
@@ -211,17 +211,17 @@ fn output_text_defaults_to_pcf() {
 #[test]
 fn output_text_and_value() {
     let (_dir, path) = module_file("pklr_render_output_text", "output { text = \"hi\" }\n");
-    assert_eq!(pklr::eval_to_text(&path).unwrap(), "hi");
+    assert_eq!(pkl::eval_to_text(&path).unwrap(), "hi");
     let (_dir, path) = module_file(
         "pklr_render_output_value",
         "pigeon { name = \"p\" }\noutput { value = pigeon; renderer = new JsonRenderer {} }\n",
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"name\": \"p\"\n}\n"
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"name": "p"})
     );
 }
@@ -249,7 +249,7 @@ fn eval_to_json_refuses_what_json_renderer_refuses() {
         ),
     ] {
         let (_dir, path) = module_file("pklr_render_json_refuses", src);
-        let err = pklr::eval_to_json(&path).unwrap_err().to_string();
+        let err = pkl::eval_to_json(&path).unwrap_err().to_string();
         assert!(err.contains(message), "{src}: {err}");
     }
 }
@@ -262,19 +262,19 @@ fn eval_to_json_omits_null_properties_by_default() {
     let src = "p: String? = null\nd { a = null; b = 1 }\nm = new Mapping { [\"k\"] = null; [\"j\"] = 1 }\nl = new Listing { null; 1 }\n";
     let expected = serde_json::json!({"d": {"b": 1}, "m": {"j": 1}, "l": [null, 1]});
     let (_dir, path) = module_file("pklr_render_json_nulls", src);
-    assert_eq!(pklr::eval_to_json(&path).unwrap(), expected);
+    assert_eq!(pkl::eval_to_json(&path).unwrap(), expected);
     // An explicit renderer with no setting behaves the same.
     let (_dir, path) = module_file(
         "pklr_render_json_explicit_default",
         &format!("{src}output {{ renderer = new JsonRenderer {{}} }}\n"),
     );
-    assert_eq!(pklr::eval_to_json(&path).unwrap(), expected);
+    assert_eq!(pkl::eval_to_json(&path).unwrap(), expected);
     let (_dir, path) = module_file(
         "pklr_render_json_omit_nulls",
         "a = null\nb = 1\noutput { renderer = new JsonRenderer { omitNullProperties = true } }\n",
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"b": 1})
     );
 }
@@ -289,7 +289,7 @@ fn eval_to_json_omits_null_entries_with_non_string_keys() {
         "m = new Mapping { [1] = null }\nn { a = new Mapping { [2] = null; [\"k\"] = 1 } }\n",
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"m": {}, "n": {"a": {"k": 1}}})
     );
     for src in [
@@ -298,7 +298,7 @@ fn eval_to_json_omits_null_entries_with_non_string_keys() {
         "m = new Mapping { [1] = null }\noutput { renderer = new JsonRenderer { omitNullProperties = false } }\n",
     ] {
         let (_dir, path) = module_file("pklr_render_json_int_key_errors", src);
-        let err = pklr::eval_to_json(&path).unwrap_err().to_string();
+        let err = pkl::eval_to_json(&path).unwrap_err().to_string();
         assert!(
             err.contains("Cannot render object with non-string key as JSON"),
             "{src}: {err}"
@@ -314,7 +314,7 @@ fn eval_to_json_keeps_nulls_when_renderer_sets_omit_false() {
         "a = null\nb = 1\nm = new Mapping { [\"k\"] = null }\noutput { renderer = new JsonRenderer { omitNullProperties = false } }\n",
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"a": null, "b": 1, "m": {"k": null}})
     );
 }
@@ -329,12 +329,12 @@ fn eval_to_json_reads_the_evaluated_omit_setting() {
         "pklr_render_computed_omit_false",
         "local keep = true\na = null\nb = 1\noutput { renderer = new JsonRenderer { omitNullProperties = !keep } }\n",
     );
-    assert_eq!(pklr::eval_to_json(&path).unwrap(), expected);
+    assert_eq!(pkl::eval_to_json(&path).unwrap(), expected);
     let (_dir, path) = module_file(
         "pklr_render_inherited_omit_false",
         "local base = new JsonRenderer { omitNullProperties = true }\na = null\nb = 1\noutput { renderer = (base) { omitNullProperties = false } }\n",
     );
-    assert_eq!(pklr::eval_to_json(&path).unwrap(), expected);
+    assert_eq!(pkl::eval_to_json(&path).unwrap(), expected);
 }
 
 #[cfg(feature = "native-io")]
@@ -345,7 +345,7 @@ fn output_renderer_defaults_omit_nulls_when_only_converters_are_set() {
         "a = null\nb = 1\noutput { renderer = new JsonRenderer { converters { [Int] = (n) -> n + 1 } } }\n",
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"b": 2})
     );
 }
@@ -364,7 +364,7 @@ fn output_must_be_module_output() {
         ),
     ] {
         let (_dir, path) = module_file("pklr_render_invalid_output", src);
-        let err = pklr::eval_to_json(&path).unwrap_err().to_string();
+        let err = pkl::eval_to_json(&path).unwrap_err().to_string();
         assert!(err.contains(message), "{src}: {err}");
     }
 }
@@ -391,7 +391,7 @@ output {
 "#,
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({
             "name": "pigeon",
             "friends": ["barn owlx", "parrotx"],
@@ -413,12 +413,9 @@ fn output_is_inherited_through_the_amends_chain() {
     std::fs::write(dir.path().join("b.pkl"), "amends \"c.pkl\"\nx = \"b\"\n").unwrap();
     std::fs::write(dir.path().join("a.pkl"), "amends \"b.pkl\"\nx = \"a\"\n").unwrap();
     let path = dir.path().join("a.pkl");
+    assert_eq!(pkl::eval_to_text(&path).unwrap(), "{\n  \"x\": \"a!\"\n}\n");
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
-        "{\n  \"x\": \"a!\"\n}\n"
-    );
-    assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"x": "a!"})
     );
 }
@@ -466,7 +463,7 @@ childValue = "child-member"
     .unwrap();
 
     assert_eq!(
-        pklr::eval_to_json(&child).unwrap(),
+        pkl::eval_to_json(&child).unwrap(),
         serde_json::json!("base-local:base-import:base-class:child-member!")
     );
 }
@@ -498,7 +495,7 @@ output {
     .unwrap();
 
     assert_eq!(
-        pklr::eval_to_json(&child).unwrap(),
+        pkl::eval_to_json(&child).unwrap(),
         serde_json::json!("base")
     );
 }
@@ -526,7 +523,7 @@ output {
     .unwrap();
 
     assert_eq!(
-        pklr::eval_to_json(&child).unwrap(),
+        pkl::eval_to_json(&child).unwrap(),
         serde_json::json!("child")
     );
 }
@@ -550,7 +547,7 @@ output {
     );
 
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"pattern": "x!"})
     );
 }
@@ -570,7 +567,7 @@ fn output_super_text_uses_the_inherited_value_and_renderer() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
         "{\n  \"inherited\": \"yes\"\n}\n"
     );
 }
@@ -610,7 +607,7 @@ fn output_super_text_preserves_explicit_value_kinds() {
         )
         .unwrap();
         assert_eq!(
-            pklr::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
+            pkl::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
             expected,
             "{name}"
         );
@@ -632,7 +629,7 @@ fn output_super_text_treats_implicit_module_values_as_typed() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
         "{\n  \"a\": \"module\"\n}\n"
     );
 }
@@ -652,11 +649,11 @@ fn output_super_text_falls_back_for_empty_module_output() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("base.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("base.pkl")).unwrap(),
         "a = 1\n"
     );
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("child.pkl")).unwrap(),
         "a = 1\n"
     );
 }
@@ -724,7 +721,7 @@ output {
         .unwrap();
         for path in [dir.path().join("base.pkl"), dir.path().join("child.pkl")] {
             assert_eq!(
-                pklr::eval_to_text(&path).unwrap(),
+                pkl::eval_to_text(&path).unwrap(),
                 expected,
                 "{name}: {path:?}"
             );
@@ -739,7 +736,7 @@ fn output_body_sees_default_renderer_and_value() {
         "pklr_render_output_defaults",
         "x = 1\noutput {\n  value = new Dynamic { a = 1 }\n  text = renderer.renderDocument(value)\n}\n",
     );
-    assert_eq!(pklr::eval_to_text(&path).unwrap(), "a = 1\n");
+    assert_eq!(pkl::eval_to_text(&path).unwrap(), "a = 1\n");
 }
 
 #[cfg(feature = "native-io")]
@@ -769,7 +766,7 @@ output {{
             ),
         );
         assert_eq!(
-            pklr::eval_to_json(&path).unwrap(),
+            pkl::eval_to_json(&path).unwrap(),
             serde_json::json!({"m": {"duration-key": "value"}}),
             "{name}"
         );
@@ -779,7 +776,7 @@ output {{
         "pklr_render_output_called_super_text_lambda",
         "a = 1\noutput {\n  local delayed = () -> super.text\n  text = delayed()\n}\n",
     );
-    assert_eq!(pklr::eval_to_text(&path).unwrap(), "a = 1\n");
+    assert_eq!(pkl::eval_to_text(&path).unwrap(), "a = 1\n");
 }
 
 #[cfg(feature = "native-io")]
@@ -797,7 +794,7 @@ output {
 "#,
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"m": {"a!": "b!"}, "d": {"x": "y!", "k!": 1}})
     );
 }
@@ -831,11 +828,11 @@ output {
 "#,
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"m": {"one": "converted"}})
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"m\": {\n    \"one\": \"converted\"\n  }\n}\n"
     );
 }
@@ -847,7 +844,7 @@ fn eval_to_json_rejects_invalid_xml_comments() {
         "pklr_render_json_xml_comment",
         "import \"pkl:xml\"\nx = xml.Comment(\"--\")\n",
     );
-    let err = pklr::eval_to_json(&path).unwrap_err().to_string();
+    let err = pkl::eval_to_json(&path).unwrap_err().to_string();
     assert!(err.contains("XML comments must not contain `--`"), "{err}");
 }
 
@@ -860,7 +857,7 @@ fn apply_converters_converts_lists() {
         path,
     )
     .unwrap();
-    let list = pklr::Value::from(serde_json::json!([1, [2]]));
+    let list = pkl::Value::from(serde_json::json!([1, [2]]));
     let converted = ev.apply_converters(list).unwrap();
     assert_eq!(converted.to_json(), serde_json::json!([2, [3]]));
 }
@@ -963,7 +960,7 @@ fn default_output_value_is_the_typed_module() {
         "x = 1\ny { z = 2 }\noutput {\n  text = renderer.renderDocument(value) + \"--\\n\" + new YamlRenderer {}.renderDocument(value)\n}\n",
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "x = 1\ny {\n  z = 2\n}\n--\nx: 1\n'y':\n  z: 2\n"
     );
 }
@@ -983,7 +980,7 @@ fn base_output_uses_base_locals_and_final_properties() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
         serde_json::json!({"suffix2": "%!%", "x": "child!%"})
     );
 }
@@ -1779,7 +1776,7 @@ fn text_output_with_an_unrelated_path_converter_keeps_a_failed_member_failing() 
         "pklr_render_text_path_converter_failed_member",
         "class P { age: Int }\nitem = new P {}\nother = 1\noutput {\n  renderer = new YamlRenderer { converters { [\"other\"] = (it) -> it } }\n}\n",
     );
-    let err = pklr::eval_to_text(&path).unwrap_err().to_string();
+    let err = pkl::eval_to_text(&path).unwrap_err().to_string();
     assert!(err.contains("`age`"), "{err}");
 }
 
@@ -1937,7 +1934,7 @@ output { renderer = new PcfRenderer {} }
 "#,
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "foo = \"a\"\nbar 1 // note\nnested {\n  a = 2\n  b = 3\n}\n"
     );
     let (_dir, path) = module_file(
@@ -1945,7 +1942,7 @@ output { renderer = new PcfRenderer {} }
         "import \"pkl:json\"\n@json.Property { name = \"FOO\" }\nfoo: String = \"a\"\noutput { renderer = new JsonRenderer {} }\n",
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"FOO\": \"a\"\n}\n"
     );
 }
@@ -2012,7 +2009,7 @@ fn amending_a_module_does_not_repeat_the_elements_of_an_inherited_member() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"o\": [\n    \"p\",\n    \"q\"\n  ]\n}\n"
     );
 }
@@ -2044,7 +2041,7 @@ fn import_used_only_in_a_property_annotation_is_bound() {
         ],
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"renamed\": 1\n}\n"
     );
 }
@@ -2067,7 +2064,7 @@ fn module_property_annotations_are_inherited_through_amends() {
         ],
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"renamed\": 2\n}\n"
     );
 }
@@ -2091,7 +2088,7 @@ fn inherited_class_annotation_keeps_its_declaring_scope() {
         ],
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"renamed\": 5\n}\n"
     );
 }
@@ -2110,7 +2107,7 @@ fn json_conversion_applies_property_annotations() {
         ],
     );
     let expected = serde_json::json!({"zed": 3, "c": {"renamed": 1, "b": 2}});
-    assert_eq!(pklr::eval_to_json(&path).unwrap(), expected);
+    assert_eq!(pkl::eval_to_json(&path).unwrap(), expected);
 }
 
 #[test]
@@ -2177,7 +2174,7 @@ fn json_compound_key_converted_to_a_string_renders() {
         "output {\n  renderer = new JsonRenderer { converters { [List] = (key) -> \"items\" } }\n  value = new Mapping { [List(1)] = 2 }\n}\n",
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"items": 2})
     );
 }
@@ -2188,7 +2185,7 @@ fn text_annotation_without_an_output_renderer_sees_a_pcf_renderer() {
         "pklr_render_text_default_renderer_annotation",
         "class Tag extends ConvertProperty {\n  render = (prop, r) -> Pair(\"\\(r.getClass().simpleName)_\\(prop.first)\", prop.second)\n}\nclass C {\n  @Tag {}\n  a: Int = 1\n}\nres = new C {}\n",
     );
-    let text = pklr::eval_to_text(&path).unwrap();
+    let text = pkl::eval_to_text(&path).unwrap();
     assert_eq!(text, "res {\n  PcfRenderer_a = 1\n}\n");
 }
 
@@ -2220,7 +2217,7 @@ fn inherited_listing_amendment_follows_indirect_reads_of_overridden_members() {
         ],
     );
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"a": 2, "b": 2, "o": [2]})
     );
 }
@@ -2258,7 +2255,7 @@ fn body_only_declarations_accumulate_across_the_amends_chain() {
     .unwrap();
     std::fs::write(dir.path().join("main.pkl"), "amends \"mid.pkl\"\na = 2\n").unwrap();
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("main.pkl")).unwrap(),
         "a = 2\no {\n  \"base\"\n  2\n}\n"
     );
 }
@@ -2269,7 +2266,7 @@ fn eval_module_chain(name: &str, files: &[(&str, &str)]) -> serde_json::Value {
     for (file, src) in files {
         std::fs::write(dir.path().join(file), src).unwrap();
     }
-    pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap()
+    pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap()
 }
 
 const NESTED_LISTING_BASE: &str = "class N { also: Listing<String> }\nm: Mapping<String, N>\n";
@@ -2548,7 +2545,7 @@ fn class_converters_tell_same_named_classes_apart() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
         serde_json::json!({"a": "A", "b": {"x": 2}, "s": "A"})
     );
 }
@@ -2576,7 +2573,7 @@ fn inherited_property_annotations_resolve_in_their_declaring_module() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("c.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("c.pkl")).unwrap(),
         serde_json::json!({"v": {"renamed": 6, "q": 9}})
     );
 }
@@ -2597,7 +2594,7 @@ fn amending_an_annotated_module_keeps_its_members() {
         "import \"base.pkl\" as base\nx = (base) { a = 9 }\noutput { renderer = new JsonRenderer {} }\n",
     )
     .unwrap();
-    let json = pklr::eval_to_text(&dir.path().join("main.pkl")).unwrap();
+    let json = pkl::eval_to_text(&dir.path().join("main.pkl")).unwrap();
     assert_eq!(
         json,
         "{\n  \"x\": {\n    \"renamed\": 9,\n    \"b\": 2\n  }\n}\n"
@@ -2621,7 +2618,7 @@ fn output_super_text_applies_module_property_annotations() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("main.pkl")).unwrap(),
         "T:{\n  \"renamed\": 1,\n  \"b\": 0\n}\n"
     );
 }
@@ -2644,7 +2641,7 @@ fn body_only_layers_keep_their_own_locals() {
     .unwrap();
     std::fs::write(dir.path().join("main.pkl"), "amends \"mid.pkl\"\na = 2\n").unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
         serde_json::json!({"a": 2, "o": [1, 10, 4, 5]})
     );
 }
@@ -2666,7 +2663,7 @@ fn user_class_converter_does_not_convert_the_builtin_of_the_same_name() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
         serde_json::json!({"a": 6, "b": "U"})
     );
 }
@@ -2682,7 +2679,7 @@ fn annotation_reads_module_members_through_outer() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
         serde_json::json!({"label": "renamed", "renamed": 1, "b": 2})
     );
 }
@@ -2704,7 +2701,7 @@ fn user_annotation_named_like_a_stdlib_annotation_converts() {
         ),
     );
     assert_eq!(
-        pklr::eval_to_text(&path).unwrap(),
+        pkl::eval_to_text(&path).unwrap(),
         "{\n  \"S_a\": 1,\n  \"b\": 2\n}\n"
     );
 }
@@ -2722,7 +2719,7 @@ fn mapping_class_key_keeps_its_declaring_module() {
         "import \"ca.pkl\"\nimport \"cb.pkl\"\nn: Mapping<ca.P, Int> = new { [cb.P] = 1 }\n",
     )
     .unwrap();
-    let err = pklr::eval_to_json(&dir.path().join("main.pkl"))
+    let err = pkl::eval_to_json(&dir.path().join("main.pkl"))
         .unwrap_err()
         .to_string();
     assert!(err.contains("Value: cb#P"), "{err}");
@@ -2750,7 +2747,7 @@ fn inherited_user_annotation_resolves_in_the_declaring_module() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_text(&dir.path().join("m3.pkl")).unwrap(),
+        pkl::eval_to_text(&dir.path().join("m3.pkl")).unwrap(),
         "{\n  \"res\": {\n    \"S_p\": 5,\n    \"q\": 2\n  }\n}\n"
     );
 }
@@ -2773,7 +2770,7 @@ fn listing_body_reads_overridden_member_through_outer() {
     .unwrap();
     std::fs::write(dir.path().join("main.pkl"), "amends \"b1.pkl\"\nx = 2\n").unwrap();
     assert_eq!(
-        pklr::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&dir.path().join("main.pkl")).unwrap(),
         serde_json::json!({"x": 2, "l": [0, 2]})
     );
     assert_eq!(

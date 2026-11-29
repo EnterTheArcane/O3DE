@@ -1265,6 +1265,10 @@ impl Value {
 
     /// Convert to JSON, failing like `pkl eval -f json` does on values JSON
     /// cannot represent.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(name = "pkl.to_json", skip_all)
+    )]
     pub fn try_to_json(&self) -> Result<serde_json::Value, crate::Error> {
         let mut unrenderable = None;
         let json = self.json_checked(&mut unrenderable);

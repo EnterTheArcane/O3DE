@@ -1330,7 +1330,7 @@ amended = new Child { extra = 1 }
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(json["plain"]["inner"]["seen"], "parent module");
     assert_eq!(json["amended"]["inner"]["seen"], "parent module");
 }
@@ -1350,7 +1350,7 @@ t = new T { seen = lib.x }
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(json["t"]["seen"], "import");
 }
 
@@ -1462,7 +1462,7 @@ result = (defs.c) { extra = 1 }
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(json["result"]["inner"]["seen"], "import");
 }
 
@@ -1498,7 +1498,7 @@ hooks { ["a"] { check = new Alias.Script { linux = "echo hi" } } }
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(json["hooks"]["a"]["check"]["linux"], "echo hi");
 }
 
@@ -1518,7 +1518,7 @@ fn typealias_replacing_inherited_property_cannot_be_rendered() {
     .unwrap();
 
     // The alias replaces the property, and Pkl rejects rendering it.
-    let error = pklr::eval_to_json(&dir.join("main.pkl")).unwrap_err();
+    let error = pkl::eval_to_json(&dir.join("main.pkl")).unwrap_err();
     assert!(
         error
             .to_string()
@@ -1550,7 +1550,7 @@ typealias Pair = String | Int
             format!("import \"lib.pkl\"\n{body}\n"),
         )
         .unwrap();
-        pklr::eval_to_json(&dir.join("main.pkl"))
+        pkl::eval_to_json(&dir.join("main.pkl"))
     };
 
     // The class identity shows which names resolved to the class.
@@ -2048,9 +2048,9 @@ hooks {
     )
     .unwrap();
 
-    let json = pklr::eval_with_options(
+    let json = pkl::eval_with_options(
         &child_path,
-        pklr::EvalOptions {
+        pkl::EvalOptions {
             http_rewrites: vec![format!("https://example.com/=http://{addr}/")],
             ..Default::default()
         },
@@ -2102,7 +2102,7 @@ fn package_cache_survives_across_offline_evaluators() {
     )
     .unwrap();
     let rewrite = format!("https://example.com/=http://{addr}/");
-    let first = pklr::EvaluatorBuilder::new()
+    let first = pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite.clone()])
         .package_cache_dir(cache_dir.clone())
         .eval_to_json(&config_path)
@@ -2111,7 +2111,7 @@ fn package_cache_survives_across_offline_evaluators() {
     assert_eq!(first["answer"], 42);
 
     // A new evaluator succeeds after the one-shot server has shut down.
-    let second = pklr::EvaluatorBuilder::new()
+    let second = pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite])
         .package_cache_dir(cache_dir)
         .offline(true)
@@ -2148,7 +2148,7 @@ fn preloaded_package_evaluates_offline_without_a_cold_start() {
     .unwrap();
 
     // No server is ever started: the preloaded zip is the only source.
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .package_cache_dir(temp.path().join("cache"))
         .offline(true)
         .preload_package(
@@ -2193,7 +2193,7 @@ fn preloaded_package_does_not_override_a_cached_download() {
     )
     .unwrap();
     let rewrite = format!("https://example.com/=http://{addr}/");
-    pklr::EvaluatorBuilder::new()
+    pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite])
         .package_cache_dir(cache_dir.clone())
         .eval_to_json(&config_path)
@@ -2201,7 +2201,7 @@ fn preloaded_package_does_not_override_a_cached_download() {
     server.join().unwrap();
 
     // The downloaded package is already cached, so the preloaded copy is ignored.
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .package_cache_dir(cache_dir)
         .offline(true)
         .preload_package(
@@ -2225,7 +2225,7 @@ fn preloading_a_package_for_another_version_is_a_cache_miss() {
     )
     .unwrap();
 
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .package_cache_dir(temp.path().join("cache"))
         .offline(true)
         .preload_package(
@@ -2245,7 +2245,7 @@ fn preloading_a_package_for_another_version_is_a_cache_miss() {
 #[test]
 fn preloading_invalid_package_bytes_is_rejected() {
     let temp = TestTempDir::new("pklr_test_preload_invalid");
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     evaluator.set_package_cache_dir(temp.path().join("cache"));
     let error = evaluator
         .preload_package("https://example.com/pkg@1.0.0.zip", "zip", b"not a zip")
@@ -2265,7 +2265,7 @@ fn preloading_reports_a_cache_write_failure() {
     let cache_path = temp.path().join("cache");
     std::fs::write(&cache_path, b"not a directory").unwrap();
 
-    let mut evaluator = pklr::Evaluator::new();
+    let mut evaluator = pkl::Evaluator::new();
     evaluator.set_package_cache_dir(&cache_path);
     let error = evaluator
         .preload_package(
@@ -2320,7 +2320,7 @@ fn direct_package_relatives_survive_across_offline_evaluators() {
     )
     .unwrap();
     let rewrite = format!("https://github.com/acme/pkg/releases/download/v1/=http://{addr}/");
-    let first = pklr::EvaluatorBuilder::new()
+    let first = pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite.clone()])
         .package_cache_dir(cache_dir.clone())
         .eval_to_json(&config_path)
@@ -2329,7 +2329,7 @@ fn direct_package_relatives_survive_across_offline_evaluators() {
     assert_eq!(first["base"], 41);
     assert_eq!(first["answer"], 42);
 
-    let second = pklr::EvaluatorBuilder::new()
+    let second = pkl::EvaluatorBuilder::new()
         .http_rewrites([rewrite])
         .package_cache_dir(cache_dir)
         .offline(true)
@@ -2378,7 +2378,7 @@ fn unreadable_package_cache_is_a_miss_while_online() {
         "amends \"package://example.com/pkg@1.0.0#/Config.pkl\"\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new()
+    let json = pkl::EvaluatorBuilder::new()
         .http_rewrites([format!("https://example.com/=http://{addr}/")])
         .package_cache_dir(cache_path)
         .eval_to_json(&config_path)
@@ -2397,7 +2397,7 @@ fn offline_package_cache_miss_is_actionable() {
     )
     .unwrap();
 
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .package_cache_dir(temp.path().join("cache"))
         .offline(true)
         .eval_to_json(&config_path)
@@ -3570,7 +3570,7 @@ fn typealias_replacing_inherited_property_is_rejected_through_amends_and_imports
     std::fs::write(dir.join("main.pkl"), "result = import(\"child.pkl\")\n").unwrap();
 
     for file in ["child.pkl", "main.pkl"] {
-        let error = pklr::eval_to_json(&dir.join(file)).unwrap_err();
+        let error = pkl::eval_to_json(&dir.join(file)).unwrap_err();
         assert!(
             error
                 .to_string()

@@ -67,6 +67,7 @@ Platform traits include `desktop`, `mobile`, `console`, `unix`, `posix`, and `ap
 ## Tracing
 
 Pass `--trace <file>` to any command to record its wall-clock timeline in Chrome Trace Event format.
+When a command evaluates uncached definitions, each evaluator worker writes a separate `<file>.pkl-<pid>-<sequence>.json` trace with lexer, parser, module evaluation, and JSON conversion timings.
 
 ```text
 O3B generate --trace generate.json

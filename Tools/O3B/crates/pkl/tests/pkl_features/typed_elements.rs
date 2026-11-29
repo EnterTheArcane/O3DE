@@ -1696,7 +1696,7 @@ fn object_and_list_mapping_keys_do_not_render_as_json_strings() {
     ] {
         let path = temp.path().join(name);
         std::fs::write(&path, src).unwrap();
-        let error = pklr::eval_to_json(&path).unwrap_err().to_string();
+        let error = pkl::eval_to_json(&path).unwrap_err().to_string();
         assert!(error.contains("non-string key"), "{name}: {error}");
     }
 }
@@ -1712,14 +1712,14 @@ fn amending_a_checked_new_listing_keeps_late_binding_and_drops_its_type_argument
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "amends \"Base.pkl\"\nbase = 2\nitems { 3 }\n").unwrap();
     assert_eq!(
-        pklr::eval_to_json(&child).unwrap(),
+        pkl::eval_to_json(&child).unwrap(),
         serde_json::json!({"base": 2, "items": [2, 3]})
     );
     // pkl does not carry `new Listing<Int>`'s type argument to an amendment.
     let loose = temp.path().join("Loose.pkl");
     std::fs::write(&loose, "amends \"Base.pkl\"\nitems { \"x\" }\n").unwrap();
     assert_eq!(
-        pklr::eval_to_json(&loose).unwrap(),
+        pkl::eval_to_json(&loose).unwrap(),
         serde_json::json!({"base": 1, "items": [1, "x"]})
     );
 }
@@ -1738,7 +1738,7 @@ fn amending_a_checked_new_listing_still_checks_its_original_entries() {
         "amends \"Base.pkl\"\nbase = \"\"\nitems { \"extra\" }\n",
     )
     .unwrap();
-    let err = pklr::eval_to_json(&child).unwrap_err().to_string();
+    let err = pkl::eval_to_json(&child).unwrap_err().to_string();
     assert!(err.contains("!isEmpty"), "{err}");
 }
 
@@ -1751,7 +1751,7 @@ fn json_renderer_rejects_object_and_list_mapping_keys() {
         "r = new JsonRenderer {}.renderValue(new Mapping { [List(1)] = 1 })\n",
     )
     .unwrap();
-    let err = pklr::eval_to_json(&file).unwrap_err().to_string();
+    let err = pkl::eval_to_json(&file).unwrap_err().to_string();
     assert!(err.contains("non-string key as JSON"), "{err}");
 }
 
@@ -1765,7 +1765,7 @@ fn json_renderer_omits_null_entries_with_compound_keys() {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&file).unwrap(),
+        pkl::eval_to_json(&file).unwrap(),
         serde_json::json!({"r": "{}"})
     );
 }
@@ -2096,5 +2096,5 @@ fn output_that_skips_a_failed_member_does_not_raise_it() {
         "local bad: Listing<Int> = new { \"x\" }\noutput { value = 42 }\n",
     )
     .unwrap();
-    assert_eq!(pklr::eval_to_json(&path).unwrap(), 42);
+    assert_eq!(pkl::eval_to_json(&path).unwrap(), 42);
 }

@@ -407,7 +407,7 @@ output {
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"m": {"duration-key": "value", "data-size-key": "dataSize"}})
     );
 }
@@ -417,7 +417,7 @@ fn durations_cannot_be_rendered_as_json() {
     let temp = TestTempDir::new("pklr_test_duration_json");
     let path = temp.path().join("test.pkl");
     std::fs::write(&path, "timeout = 5.min\n").unwrap();
-    let error = pklr::eval_to_json(&path).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&path).unwrap_err().to_string();
     assert!(
         error.contains("Cannot render value of type `Duration` as JSON.\nValue: 5.min"),
         "{error}"

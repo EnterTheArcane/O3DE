@@ -14,7 +14,7 @@ fn eval_extending(base: &str, main: &str) -> serde_json::Value {
     std::fs::write(&path, main).unwrap();
     let (send, receive) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = send.send(pklr::eval_to_json(&path));
+        let _ = send.send(pkl::eval_to_json(&path));
     });
     let result = receive.recv_timeout(Duration::from_secs(30));
     let _ = std::fs::remove_dir_all(&dir);

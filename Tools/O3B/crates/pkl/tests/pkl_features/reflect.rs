@@ -519,7 +519,7 @@ name = reflect.Class(A).methods["f"].returnType.referent.name
 "#,
     )
     .unwrap();
-    let result = pklr::eval_to_json(&main).unwrap();
+    let result = pkl::eval_to_json(&main).unwrap();
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(result["name"], json!("C"));
 }

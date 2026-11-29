@@ -1,3 +1,16 @@
+[workspace]
+members = ["crates/pkl"]
+resolver = "3"
+
+[workspace.dependencies]
+md-5 = "0.11"
+serde_json = "1"
+sha2 = "0.11"
+tracing = "0.1"
+ureq = { version = "3.5", default-features = false }
+url = "2.5"
+zip = { version = "9.9", default-features = false }
+
 [package]
 name = "o3b"
 version = "0.1.0"
@@ -17,28 +30,28 @@ clap = { version = "4", features = ["derive"] }
 flate2 = "1"
 globset = "0.4"
 http-auth = { version = "0.1", default-features = false }
-md-5 = "0.11"
+md-5.workspace = true
 minijinja = "3.1.0"
 ninja-writer = "0.3"
 notify = "9.0"
 pep440_rs = "0.7"
-pklr = { version = "6.1", default-features = false, features = ["eval-core"] }
+pkl = { path = "crates/pkl", default-features = false, features = ["eval-core", "tracing"] }
 quick-xml = "0.42"
 ruzstd = "0.8"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.11"
+serde_json.workspace = true
+sha2.workspace = true
 tar = { version = "0.4", default-features = false }
 tempfile = "3"
 time = { version = "0.3", features = ["formatting"] }
-tracing = "0.1"
+tracing.workspace = true
 tracing-chrome = "0.7"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 typetag = "0.2"
-ureq = { version = "3.5", default-features = false, features = ["rustls", "platform-verifier"] }
-url = "2.5"
+ureq = { workspace = true, features = ["rustls", "platform-verifier"] }
+url.workspace = true
 xz2 = { version = "0.1", features = ["static"] }
-zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
+zip = { workspace = true, features = ["deflate-flate2"] }
 
 [dev-dependencies]
 glob = "0.3"
@@ -51,5 +64,5 @@ windows-registry = "0.6"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-[profile.dev.package.pklr]
+[profile.dev.package.pkl]
 opt-level = 2

@@ -81,6 +81,7 @@ impl<'a> Parser<'a> {
         Ok(Annotation { name, body })
     }
 
+    #[cfg_attr(feature = "tracing", tracing::instrument(name = "pkl.parse", skip_all, fields(tokens = self.tokens.len())))]
     pub(super) fn parse_module(&mut self) -> Result<Module> {
         let mut annotations = Vec::new();
         let mut amends = None;

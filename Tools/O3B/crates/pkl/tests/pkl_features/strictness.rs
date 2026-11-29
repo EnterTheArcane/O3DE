@@ -118,7 +118,7 @@ fn an_imported_module_names_its_types() {
     let eval_main = |body: &str| {
         let path = temp.path().join("main.pkl");
         std::fs::write(&path, format!("import \"m.pkl\"\n{body}\n")).unwrap();
-        pklr::eval_to_json(&path)
+        pkl::eval_to_json(&path)
     };
     assert_eq!(
         eval_main("a = new m.C {} is m.C\nb = 1 is m.C").unwrap(),
@@ -199,7 +199,7 @@ fn json_of_a_dynamic_with_elements_and_members_keeps_the_elements() {
     let path =
         std::env::temp_dir().join(format!("pklr_elements_members_{}.pkl", std::process::id()));
     std::fs::write(&path, src).unwrap();
-    let error = pklr::eval_to_json(&path).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&path).unwrap_err().to_string();
     let _ = std::fs::remove_file(&path);
     assert!(
         error.contains("Cannot render object with both elements"),
@@ -301,7 +301,7 @@ fn an_imported_module_names_its_type_aliases() {
     let eval_main = |body: &str| {
         let path = temp.path().join("main.pkl");
         std::fs::write(&path, format!("import \"m.pkl\"\n{body}\n")).unwrap();
-        pklr::eval_to_json(&path)
+        pkl::eval_to_json(&path)
     };
     assert_eq!(
         eval_main(
@@ -337,7 +337,7 @@ fn the_names_in_an_imported_type_alias_are_checked() {
             format!("import \"m.pkl\"\nimport \"n.pkl\"\n{body}\n"),
         )
         .unwrap();
-        pklr::eval_to_json(&path)
+        pkl::eval_to_json(&path)
     };
     for (body, name) in [
         ("r = 1 is m.A", "Foo"),
@@ -382,7 +382,7 @@ fn an_inherited_type_alias_resolves_in_the_module_that_declares_it() {
     let eval_main = |module: &str, body: &str| {
         let path = temp.path().join("main.pkl");
         std::fs::write(&path, format!("import \"{module}.pkl\"\nr = {body}\n")).unwrap();
-        pklr::eval_to_json(&path)
+        pkl::eval_to_json(&path)
     };
     for (module, body, expected) in [
         ("child", "1 is child.A", false),
@@ -432,7 +432,7 @@ fn an_inherited_type_alias_matches_values_in_the_module_that_declares_it() {
     let eval_main = |module: &str, body: &str| {
         let path = temp.path().join("main.pkl");
         std::fs::write(&path, format!("import \"{module}.pkl\"\n{body}\n")).unwrap();
-        pklr::eval_to_json(&path).unwrap()
+        pkl::eval_to_json(&path).unwrap()
     };
     for (module, name) in [
         ("child", "A"),
@@ -471,7 +471,7 @@ fn an_inherited_alias_named_in_the_inheriting_module_resolves_in_the_declaring_o
         "extends \"base.pkl\"\ntypealias G = GB\nu1 = 1 is B\nu2 = List(1) is GB\nu3 = 1 as B\nu4 = List(1) is G\nu5 = \"s\" is B\n",
     );
     write("am.pkl", "amends \"base.pkl\"\nx = 1 is B\n");
-    let eval = |name: &str| pklr::eval_to_json(&temp.path().join(name)).unwrap();
+    let eval = |name: &str| pkl::eval_to_json(&temp.path().join(name)).unwrap();
     assert_eq!(
         eval("child.pkl"),
         serde_json::json!({"x": 0, "u1": true, "u2": true, "u3": 1, "u4": true, "u5": false})
@@ -493,7 +493,7 @@ fn alias_chains_across_modules_are_no_cycle() {
         "import \"m.pkl\"\nr = 1 is m.A\ns = 1 as m.A\nt = \"x\" is m.A\n",
     );
     assert_eq!(
-        pklr::eval_to_json(&temp.path().join("main.pkl")).unwrap(),
+        pkl::eval_to_json(&temp.path().join("main.pkl")).unwrap(),
         serde_json::json!({"r": true, "s": 1, "t": false})
     );
 }
@@ -854,7 +854,7 @@ fn to_dynamic_works_on_a_module_that_carries_a_source() {
     let path = temp.path().join("main.pkl");
     std::fs::write(&path, "import \"m.pkl\"\nr = m.toDynamic().x\n").unwrap();
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"r": 2})
     );
 }
@@ -955,7 +955,7 @@ g = let (m = 0) (1 is m.A)
     )
     .unwrap();
     assert_eq!(
-        pklr::eval_to_json(&path).unwrap(),
+        pkl::eval_to_json(&path).unwrap(),
         serde_json::json!({"a": true, "b": false, "c": {}, "d": true, "e": [true], "g": true})
     );
 }
@@ -977,7 +977,7 @@ fn a_module_exports_the_types_of_every_base_it_amends_or_extends() {
     let eval = |module: &str, body: &str| {
         let path = temp.path().join("main.pkl");
         std::fs::write(&path, format!("import \"{module}.pkl\"\n{body}\n")).unwrap();
-        pklr::eval_to_json(&path)
+        pkl::eval_to_json(&path)
     };
     // Through two levels of extends, and through amends.
     assert_eq!(

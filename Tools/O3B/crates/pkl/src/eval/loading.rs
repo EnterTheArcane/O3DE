@@ -707,6 +707,7 @@ impl Evaluator {
     }
 
     /// Evaluate `source` as the module at `path`.
+    #[cfg_attr(feature = "tracing", tracing::instrument(name = "pkl.eval_source", skip_all, fields(bytes = source.len())))]
     pub fn eval_source(&mut self, source: &str, path: &Path) -> Result<Value> {
         self.on_grown_stack(|this| {
             this.begin_evaluation();

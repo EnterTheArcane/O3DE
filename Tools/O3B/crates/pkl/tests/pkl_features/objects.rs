@@ -147,7 +147,7 @@ examples { [x] = new Listing {}; [y] = new Listing {} }
 "#,
     )
     .unwrap();
-    let val = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let val = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(
         val,
         serde_json::json!({ "examples": { "boom": [], "bare": [] } })
@@ -256,7 +256,7 @@ typed = test.catch(() -> settings.bird.age)
 "#,
     )
     .unwrap();
-    let val = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let val = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(
         val["typed"],
         "Cannot find property `age` in object of type `company.Settings#Bird`."
@@ -266,7 +266,7 @@ typed = test.catch(() -> settings.bird.age)
         "import \"settings.pkl\"\nx = settings.nope\n",
     )
     .unwrap();
-    let err = pklr::eval_to_json(&dir.join("main.pkl"))
+    let err = pkl::eval_to_json(&dir.join("main.pkl"))
         .unwrap_err()
         .to_string();
     assert!(err.contains("Cannot find property `nope` in module `company.Settings`."));
@@ -1281,7 +1281,7 @@ x = name
 
 #[test]
 fn const_cannot_override_in_amends() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     // Create a base file with const property
@@ -1742,7 +1742,7 @@ fn inherited_late_binding_recomputes_dependency_chains() {
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "extends \"Base.pkl\"\nc = 2\ne = d + 1\n").unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["a"], 2);
     assert_eq!(json["m"], 2);
     assert_eq!(json["b"], 2);
@@ -1764,7 +1764,7 @@ fn child_locals_recompute_after_inherited_properties_are_overridden() {
         "extends \"Base.pkl\"\nlocal derived = source + 1\nresult = derived\nsource = 2\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["source"], 2);
     assert_eq!(json["result"], 3);
     assert!(json.get("derived").is_none());
@@ -1780,7 +1780,7 @@ fn inherited_late_binding_preserves_parent_locals() {
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "extends \"Base.pkl\"\nsource = 2\n").unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["source"], 2);
     assert_eq!(json["derived"], 3);
     assert!(json.get("offset").is_none());
@@ -1805,7 +1805,7 @@ fn inherited_late_binding_reaches_grandparent_declarations() {
         "extends \"Parent.pkl\"\nsource = 2\nresult = derived\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["source"], 2);
     assert_eq!(json["derived"], 3);
     assert_eq!(json["result"], 3);
@@ -1825,7 +1825,7 @@ fn computed_sibling_access_recomputes_after_child_override() {
         "extends \"Base.pkl\"\nlocal keyName = \"source\"\nresult = this[keyName]\nsource = 2\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["result"], 2);
 }
 
@@ -1843,7 +1843,7 @@ fn aliased_module_snapshot_recomputes_after_child_override() {
         "extends \"Base.pkl\"\nlocal snapshot = this\nresult = snapshot.source\nsource = 2\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["result"], 2);
 }
 
@@ -1857,7 +1857,7 @@ fn amended_typed_defaults_render_as_in_pkl() {
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "amends \"Base.pkl\"\n").unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["implicit"], serde_json::json!({}));
     assert_eq!(json["visible"], 0);
 }
@@ -1872,7 +1872,7 @@ fn inherited_late_binding_propagates_errors() {
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "extends \"Base.pkl\"\ndenominator = 0\n").unwrap();
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .eval_to_json(&child)
         .unwrap_err()
         .to_string();
@@ -1902,7 +1902,7 @@ fn used_unresolved_abstract_member_still_errors() {
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "extends \"Base.pkl\"\nresult = dependent\n").unwrap();
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .eval_to_json(&child)
         .unwrap_err()
         .to_string();
@@ -1919,7 +1919,7 @@ fn concrete_module_must_implement_inherited_abstract_property() {
     .unwrap();
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "extends \"Base.pkl\"\n").unwrap();
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .eval_to_json(&child)
         .unwrap_err()
         .to_string();
@@ -1930,7 +1930,7 @@ fn concrete_module_must_implement_inherited_abstract_property() {
         "extends \"Base.pkl\"\nrequired { \"implemented\" }\n",
     )
     .unwrap();
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["required"], serde_json::json!(["implemented"]));
 }
 
@@ -2178,7 +2178,7 @@ different = item is right.Item
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["same"], true);
     assert_eq!(json["different"], false);
 }
@@ -2218,7 +2218,7 @@ valueIsLocal = importedValue is Item
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["localIsImported"], false);
     assert_eq!(json["directIsImported"], true);
     assert_eq!(json["valueIsImported"], true);
@@ -2263,7 +2263,7 @@ capturedImportMatches = wrapper.accepts(types.instance)
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["reexportedMatches"], true);
     assert_eq!(json["amendedMatches"], true);
     assert_eq!(json["functionResultMatches"], true);
@@ -2317,7 +2317,7 @@ result = new helpers.Container {
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["marker"], 1);
     assert_eq!(json["result"]["test"]["expect"]["code"], 1);
 }
@@ -2358,7 +2358,7 @@ result = (base.holder) {}
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["result"]["selected"], "base");
     assert_eq!(json["result"]["hasStale"], true);
 }
@@ -2410,7 +2410,7 @@ result = (helper.holder) {
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["result"]["left"], "left");
     assert_eq!(json["result"]["right"], "right");
 }
@@ -2465,7 +2465,7 @@ result = (helper.holder) {}
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["selected"], true);
     assert_eq!(json["result"]["hasBase"], true);
     assert_eq!(json["result"]["hasCurrent"], false);
@@ -2805,7 +2805,7 @@ x = new Child {}
 
 #[test]
 fn module_extends_inherits_properties() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let src = r#"
@@ -2826,7 +2826,7 @@ extra = "new property"
 
 #[test]
 fn module_extends_inherits_classes() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let src = r#"
@@ -2866,7 +2866,7 @@ same = wrapper.instance is base.Item
     )
     .unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["same"], true);
 }
 
@@ -2898,7 +2898,7 @@ x = read?("env:DEFINITELY_NOT_SET_12345")
 
 #[test]
 fn read_local_file() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let src = r#"
@@ -2912,7 +2912,7 @@ x = read("readme.txt")
 
 #[test]
 fn read_file_uri() {
-    let mut ev = pklr::eval::Evaluator::new();
+    let mut ev = pkl::eval::Evaluator::new();
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let file_path = base.join("readme.txt");
@@ -2965,7 +2965,7 @@ fn resources_are_module_relative_and_preserve_bytes() {
     std::fs::create_dir_all(dir.join("nested")).unwrap();
     std::fs::write(dir.join("nested/data.bin"), [0, 255, b'x']).unwrap();
     std::fs::write(dir.join("nested/main.pkl"), "value = read(\"data.bin\")\n").unwrap();
-    let value = pklr::eval_to_json(&dir.join("nested/main.pkl")).unwrap();
+    let value = pkl::eval_to_json(&dir.join("nested/main.pkl")).unwrap();
     assert_eq!(value["value"]["base64"], "AP94");
     assert!(
         value["value"]["uri"]
@@ -2984,7 +2984,7 @@ fn resource_read_question_only_suppresses_missing_resources() {
         "missing = read?(\"missing.txt\")\ndenied = read?(\"env:HOME\")\n",
     )
     .unwrap();
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec!["file:".to_string()])
         .eval_to_json(&path)
         .unwrap_err()
@@ -3004,7 +3004,7 @@ fn resource_allowlist_normalizes_paths_before_io() {
     let path = dir.join("allowed/main.pkl");
     std::fs::write(&path, "x = read(\"../secret.txt\")\n").unwrap();
     let allowed = format!("file://{}/allowed/", dir.display());
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
         .unwrap_err()
@@ -3017,13 +3017,13 @@ fn resource_allowlist_normalizes_paths_before_io() {
     let path = dir.join("allowed/main.pkl");
     std::fs::write(&path, "value = read(\"config-current.txt\")\n").unwrap();
     let allowed = format!("file:{}/allowed/config-", dir.display());
-    let value = pklr::EvaluatorBuilder::new()
+    let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
         .unwrap();
     assert_eq!(value["value"]["text"], "prefix");
 
-    let value = pklr::EvaluatorBuilder::new()
+    let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec!["file:///".to_string()])
         .eval_to_json(&path)
         .unwrap();
@@ -3042,7 +3042,7 @@ fn resource_env_prop_and_file_globs() {
         "envs = read*(\"env:APP_*\")\nprops = read*(\"prop:app*\")\nfiles = read*(\"*.txt\")\n",
     )
     .unwrap();
-    let value = pklr::EvaluatorBuilder::new()
+    let value = pkl::EvaluatorBuilder::new()
         .environment_variables(vec![("APP_MODE".to_string(), "test".to_string())])
         .external_properties(vec![("apple".to_string(), "pie".to_string())])
         .eval_to_json(&path)
@@ -3065,7 +3065,7 @@ fn resource_glob_keys_stay_module_relative_and_braces_do_not_expand() {
         "values = read*(\"../literal/*.txt\")\n",
     )
     .unwrap();
-    let value = pklr::eval_to_json(&dir.join("nested/main.pkl")).unwrap();
+    let value = pkl::eval_to_json(&dir.join("nested/main.pkl")).unwrap();
     assert_eq!(value["values"]["../literal/value.txt"]["text"], "value");
 
     // This is deliberately invoked through read* so the production resolver,
@@ -3078,7 +3078,7 @@ fn resource_glob_keys_stay_module_relative_and_braces_do_not_expand() {
         format!("values = read*(\"{pattern}\")\n"),
     )
     .unwrap();
-    let value = pklr::eval_to_json(&dir.join("main.pkl")).unwrap();
+    let value = pkl::eval_to_json(&dir.join("main.pkl")).unwrap();
     assert_eq!(value["values"][name]["text"], "safe");
 }
 
@@ -3090,7 +3090,7 @@ fn resource_file_allowlist_accepts_equivalent_uri_spellings() {
     let path = dir.join("main.pkl");
     std::fs::write(&path, "value = read(\"data.txt\")\n").unwrap();
     let allowed = format!("file:{}", dir.display());
-    let value = pklr::EvaluatorBuilder::new()
+    let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
         .unwrap();
@@ -3102,7 +3102,7 @@ fn resource_file_allowlist_accepts_equivalent_uri_spellings() {
     let path = dir.join("allowed/main.pkl");
     std::fs::write(&path, "value = read(\"../allowed-sibling/secret.txt\")\n").unwrap();
     let allowed = format!("file:{}/allowed/", dir.display());
-    let error = pklr::EvaluatorBuilder::new()
+    let error = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
         .unwrap_err()
@@ -3118,7 +3118,7 @@ fn narrow_native_allowlist_keeps_missing_relative_resources_nullable() {
     let path = dir.join("main.pkl");
     std::fs::write(&path, "value = read?(\"missing.txt\")\n").unwrap();
     let allowed = format!("file:{}/", dir.display());
-    let value = pklr::EvaluatorBuilder::new()
+    let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
         .unwrap();
@@ -3128,7 +3128,7 @@ fn narrow_native_allowlist_keeps_missing_relative_resources_nullable() {
     // parent still establishes the native allowlist base.
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let allowed = format!("file:{}/", fixture.display());
-    let mut evaluator = pklr::eval::Evaluator::new();
+    let mut evaluator = pkl::eval::Evaluator::new();
     evaluator.set_allowed_resources(vec![allowed]);
     let value = evaluator
         .eval_source(
@@ -3141,7 +3141,7 @@ fn narrow_native_allowlist_keeps_missing_relative_resources_nullable() {
 
     let cwd = std::env::current_dir().unwrap();
     let allowed = format!("file:{}/", cwd.display());
-    let mut evaluator = pklr::eval::Evaluator::new();
+    let mut evaluator = pkl::eval::Evaluator::new();
     evaluator.set_allowed_resources(vec![allowed]);
     let value = evaluator
         .eval_source(
@@ -3375,7 +3375,7 @@ md { ["a"] { anything = 1 } }
 "#,
     )
     .unwrap();
-    let json = pklr::eval_to_json(&dir.join("mid.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("mid.pkl")).unwrap();
     assert_eq!(json["n"], serde_json::json!({"approve": true, "other": 1}));
     assert_eq!(json["o"], serde_json::json!({"approve": false, "extra": 1}));
     assert_eq!(
@@ -3393,7 +3393,7 @@ md { ["a"] { anything = 1 } }
         ("mid.pkl", r#"m { ["a"] { aprove = true } }"#),
     ] {
         std::fs::write(dir.join("main.pkl"), format!("amends \"{base}\"\n{body}\n")).unwrap();
-        let err = pklr::eval_to_json(&dir.join("main.pkl"))
+        let err = pkl::eval_to_json(&dir.join("main.pkl"))
             .expect_err(&format!("{base}: {body}"))
             .to_string();
         assert!(
@@ -3878,7 +3878,7 @@ hooks = new {
     .unwrap();
     let path = dir.join("test.pkl");
     let start = std::time::Instant::now();
-    let val = pklr::eval_to_json(&path).unwrap();
+    let val = pkl::eval_to_json(&path).unwrap();
     let elapsed = start.elapsed();
     eprintln!("eval_amends_perf: {elapsed:?}");
     assert!(
@@ -3918,7 +3918,7 @@ x {
     )
     .unwrap();
     let path = dir.join("main.pkl");
-    let val = pklr::eval_to_json(&path).unwrap();
+    let val = pkl::eval_to_json(&path).unwrap();
     assert_eq!(val["x"]["tests"]["check bad file"], "check:src/main.rs");
 }
 
@@ -3947,7 +3947,7 @@ result = testMaker.checkFail("bad", 1)
     )
     .unwrap();
     let path = dir.join("main.pkl");
-    let val = pklr::eval_to_json(&path).unwrap();
+    let val = pkl::eval_to_json(&path).unwrap();
     assert_eq!(val["result"], "check:main.rs");
 }
 
@@ -4676,7 +4676,7 @@ fn amended_module_checks_the_final_declared_property_value() {
     let child = temp.path().join("Child.pkl");
     std::fs::write(&child, "amends \"Base.pkl\"\nfoo = 5\n").unwrap();
 
-    let json = pklr::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
+    let json = pkl::EvaluatorBuilder::new().eval_to_json(&child).unwrap();
     assert_eq!(json["foo"], 5);
 }
 
@@ -5109,13 +5109,13 @@ fn super_in_an_extending_module_reads_the_base_module() {
         "extends \"mid.pkl\"\nsameProp = super.sameProp + \"c\"\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&temp.path().join("mid.pkl")).unwrap();
+    let json = pkl::eval_to_json(&temp.path().join("mid.pkl")).unwrap();
     assert_eq!(json["sameProp"], "ab");
     assert_eq!(json["hello"], "Hi there");
     assert_eq!(json["secretCopy"], 42);
     assert_eq!(json["pigeon"]["name"], "PIGEON");
     // A base module's property reading `super` keeps reading its own base.
-    let json = pklr::eval_to_json(&child).unwrap();
+    let json = pkl::eval_to_json(&child).unwrap();
     assert_eq!(json["sameProp"], "abc");
 }
 
@@ -5130,7 +5130,7 @@ fn nested_object_super_does_not_freeze_inherited_module_properties() {
     let child = temp.path().join("child.pkl");
     std::fs::write(&child, "extends \"base.pkl\"\np = 2\n").unwrap();
 
-    let json = pklr::eval_to_json(&child).unwrap();
+    let json = pkl::eval_to_json(&child).unwrap();
     assert_eq!(json["obj"]["x"], 12);
 }
 
@@ -5150,7 +5150,7 @@ fn inherited_method_keeps_its_defining_module_super() {
     )
     .unwrap();
 
-    assert_eq!(pklr::eval_to_json(&child).unwrap()["result"], 1);
+    assert_eq!(pkl::eval_to_json(&child).unwrap()["result"], 1);
 }
 
 #[test]
@@ -5163,14 +5163,14 @@ fn amending_module_super_reads_hidden_properties_but_not_methods() {
     .unwrap();
     let child = temp.path().join("child.pkl");
     std::fs::write(&child, "amends \"base.pkl\"\ncopy = super.secret\n").unwrap();
-    assert_eq!(pklr::eval_to_json(&child).unwrap()["copy"], 42);
+    assert_eq!(pkl::eval_to_json(&child).unwrap()["copy"], 42);
 
     std::fs::write(
         &child,
         "amends \"base.pkl\"\nresult = super.say(\"there\")\n",
     )
     .unwrap();
-    assert!(pklr::eval_to_json(&child).is_err());
+    assert!(pkl::eval_to_json(&child).is_err());
 }
 
 #[test]
@@ -5179,7 +5179,7 @@ fn only_open_or_abstract_modules_can_be_extended() {
     std::fs::write(temp.path().join("closed.pkl"), "a = 1\n").unwrap();
     let child = temp.path().join("child.pkl");
     std::fs::write(&child, "extends \"closed.pkl\"\nb = 2\n").unwrap();
-    let err = pklr::eval_to_json(&child).unwrap_err().to_string();
+    let err = pkl::eval_to_json(&child).unwrap_err().to_string();
     assert!(
         err.contains("Cannot extend non-open module `closed`"),
         "{err}"
@@ -5346,12 +5346,12 @@ fn qualified_imported_typed_defaults_materialize_deferred_class_errors() {
         "import \"lib.pkl\" as lib\ntypealias Imported = lib.C\nresult: Imported\n",
     ] {
         std::fs::write(&main, source).unwrap();
-        let error = pklr::eval_to_json(&main).unwrap_err().to_string();
+        let error = pkl::eval_to_json(&main).unwrap_err().to_string();
         assert!(error.contains("boom"), "{error}");
     }
 
     std::fs::write(&main, "import \"lib.pkl\" as lib\nanswer = 1\n").unwrap();
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["answer"], 1);
 }
 
@@ -5404,7 +5404,7 @@ fn imported_amending_module_exports_inherited_classes() {
     let main = dir.path.join("main.pkl");
     std::fs::write(&main, "import \"child.pkl\"\nres = new child.Person {}\n").unwrap();
 
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["res"], serde_json::json!({}));
 }
 
@@ -5425,7 +5425,7 @@ fn amending_module_rejects_invalid_fixed_and_const_before_member_evaluation() {
         ),
     ] {
         std::fs::write(&main, format!("amends \"base.pkl\"\n{member}\n")).unwrap();
-        let error = pklr::eval_to_json(&main).unwrap_err().to_string();
+        let error = pkl::eval_to_json(&main).unwrap_err().to_string();
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -5513,7 +5513,7 @@ fn inherited_module_union_property_without_default_fails() {
     for header in ["amends", "extends"] {
         let main = dir.path().join("main.pkl");
         std::fs::write(&main, format!("{header} \"base.pkl\"\n")).unwrap();
-        let error = pklr::eval_to_json(&main).unwrap_err().to_string();
+        let error = pkl::eval_to_json(&main).unwrap_err().to_string();
         assert!(error.contains("no selected default"), "{header}: {error}");
     }
 }
@@ -5688,11 +5688,11 @@ fn amending_union_property_of_amended_module_without_default_is_undefined() {
         "amends \"marked.pkl\"\nargv { \"a\" }\n",
     )
     .unwrap();
-    let error = pklr::eval_to_json(&dir.join("child.pkl")).unwrap_err();
+    let error = pkl::eval_to_json(&dir.join("child.pkl")).unwrap_err();
     assert!(error.to_string().contains(UNDEFINED), "{error}");
-    let json = pklr::eval_to_json(&dir.join("assign.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("assign.pkl")).unwrap();
     assert_eq!(json["argv"], serde_json::json!(["a"]));
-    let json = pklr::eval_to_json(&dir.join("marked_child.pkl")).unwrap();
+    let json = pkl::eval_to_json(&dir.join("marked_child.pkl")).unwrap();
     assert_eq!(json["argv"], serde_json::json!(["a"]));
 }
 
@@ -5713,7 +5713,7 @@ fn amending_union_property_with_alias_from_imported_module() {
             ),
         )
         .unwrap();
-        pklr::eval_to_json(&dir.join("main.pkl"))
+        pkl::eval_to_json(&dir.join("main.pkl"))
     };
     assert!(main("lib.A").unwrap_err().to_string().contains(UNDEFINED));
     assert!(
@@ -5735,12 +5735,12 @@ fn amending_union_property_with_alias_from_imported_module() {
 }
 
 /// Evaluate `main.pkl` of a temporary directory holding `files`.
-fn eval_union_files(tag: &str, files: &[(&str, &str)]) -> Result<serde_json::Value, pklr::Error> {
+fn eval_union_files(tag: &str, files: &[(&str, &str)]) -> Result<serde_json::Value, pkl::Error> {
     let temp = TestTempDir::new(&format!("pklr_test_union_amend_{tag}"));
     for (name, source) in files {
         std::fs::write(temp.path().join(name), source).unwrap();
     }
-    pklr::eval_to_json(&temp.path().join("main.pkl"))
+    pkl::eval_to_json(&temp.path().join("main.pkl"))
 }
 
 const UNION_MAIN: &str = "import \"lib.pkl\" as L\nx = new L.C { argv { \"a\" } }\n";
@@ -6294,7 +6294,7 @@ fn typed_listing_new_element_class_only_visible_in_the_declaring_module() {
         "import \"lib.pkl\" as L\np = new L.Play { tasks { new { name = \"t\" } } }\n",
     )
     .unwrap();
-    let result = pklr::eval_to_json(&main).unwrap();
+    let result = pkl::eval_to_json(&main).unwrap();
     assert_eq!(
         result["p"]["tasks"],
         serde_json::json!([{"name": "t", "loopVar": "item"}])
@@ -6304,7 +6304,7 @@ fn typed_listing_new_element_class_only_visible_in_the_declaring_module() {
         "import \"lib.pkl\" as L\np = new L.Play { tasks { new { nme = \"t\" } } }\n",
     )
     .unwrap();
-    let error = pklr::eval_to_json(&main).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&main).unwrap_err().to_string();
     assert!(error.contains("nme"), "{error}");
 }
 
@@ -6386,14 +6386,14 @@ fn typed_nullable_listing_amendment_uses_the_declaring_scope_class() {
         "import \"lib.pkl\" as L\np = new L.P { nested { new {} } }\n",
     )
     .unwrap();
-    let result = pklr::eval_to_json(&main).unwrap();
+    let result = pkl::eval_to_json(&main).unwrap();
     assert_eq!(result["p"]["nested"], serde_json::json!([{"x": 1}]));
     std::fs::write(
         &main,
         "import \"lib.pkl\" as L\np = new L.P { nested { new { x = \"s\" } } }\n",
     )
     .unwrap();
-    let error = pklr::eval_to_json(&main).unwrap_err().to_string();
+    let error = pkl::eval_to_json(&main).unwrap_err().to_string();
     assert!(error.contains("Expected value of type `Int`"), "{error}");
 }
 
@@ -6992,7 +6992,7 @@ o = (new lib.Outer {}) {
 /// Modules `m1`..`m3` each import their successor as `m` and declare
 /// `typealias A = m.A`, so the lookups print identically yet are distinct
 /// aliases; `m4` ends the chain in `end`.
-fn eval_import_chain(end: &str, property_type: &str) -> Result<serde_json::Value, pklr::Error> {
+fn eval_import_chain(end: &str, property_type: &str) -> Result<serde_json::Value, pkl::Error> {
     let end_src = format!("typealias A = {end}\n");
     let main = format!(
         "import \"m1.pkl\" as m\nclass C {{ argv: {property_type} }}\nc = new C {{ argv {{ x = 1 }} }}\n"
@@ -7974,7 +7974,7 @@ fn render_json(src: &str) -> Result<serde_json::Value, String> {
     let temp = TestTempDir::new("pklr_test_render_json");
     let path = temp.path().join("main.pkl");
     std::fs::write(&path, src).unwrap();
-    pklr::eval_to_json(&path).map_err(|error| error.to_string())
+    pkl::eval_to_json(&path).map_err(|error| error.to_string())
 }
 
 #[test]
@@ -8030,7 +8030,7 @@ fn undefined_property_is_not_read_when_output_or_a_converter_avoids_it() {
         "extends \"P.pkl\"\nname: String\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&temp.path().join("main.pkl")).unwrap();
+    let json = pkl::eval_to_json(&temp.path().join("main.pkl")).unwrap();
     assert_eq!(json, serde_json::json!(1));
 }
 
@@ -8053,7 +8053,7 @@ fn undefined_property_is_reported_despite_unrelated_converters_or_inherited_rend
         "extends \"P.pkl\"\nname: String\n",
     )
     .unwrap();
-    let error = pklr::eval_to_json(&temp.path().join("main.pkl")).unwrap_err();
+    let error = pkl::eval_to_json(&temp.path().join("main.pkl")).unwrap_err();
     assert!(
         error.to_string().contains("but its value is undefined."),
         "{error}"
@@ -8421,7 +8421,7 @@ fn amending_module_rejects_properties_the_base_lacks() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("base.pkl"), "a = 1\n").unwrap();
     std::fs::write(dir.join("child.pkl"), "amends \"base.pkl\"\nb = 2\n").unwrap();
-    let r = pklr::eval_to_json(&dir.join("child.pkl"));
+    let r = pkl::eval_to_json(&dir.join("child.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
     let msg = format!("{:?}", r.unwrap_err());
     assert!(msg.contains("Cannot find property `b` in module"), "{msg}");
@@ -8449,7 +8449,7 @@ fn file_uri_base_rejects_undeclared_properties() {
     std::fs::write(dir.join("base.pkl"), "a = 1\n").unwrap();
     let uri = format!("file://{}", dir.join("base.pkl").display());
     std::fs::write(dir.join("child.pkl"), format!("amends \"{uri}\"\nb = 2\n")).unwrap();
-    let r = pklr::eval_to_json(&dir.join("child.pkl"));
+    let r = pkl::eval_to_json(&dir.join("child.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
     let msg = format!("{:?}", r.unwrap_err());
     assert!(
@@ -8523,7 +8523,7 @@ fn module_super_calls_late_bind_through_an_extends_chain() {
         "extends \"mid.pkl\"\nimport \"pkl:test\"\nprefix = \"c\"\nr1 = twice()\nr2 = super.say(\"z\")\nr3 = test.catch(() -> missing())\nfunction missing() = super.missing()\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["r1"], "cxcy");
     assert_eq!(json["r2"], "cz");
     assert_eq!(json["r3"], "Cannot find method `missing` in module `mid`.");
@@ -8586,7 +8586,7 @@ fn module_super_call_keeps_the_declaring_modules_locals() {
         "extends \"base.pkl\"\nprefix = \"child\"\nr = super.say()\n",
     )
     .unwrap();
-    let json = pklr::eval_to_json(&main).unwrap();
+    let json = pkl::eval_to_json(&main).unwrap();
     assert_eq!(json["r"], "local");
 }
 

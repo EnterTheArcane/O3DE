@@ -524,7 +524,7 @@ fn quoted_and_unquoted_types_match_pkl_across_every_use() {
             other => panic!("unknown shape {other}"),
         };
         let src = format!("{HEADER}{body}");
-        let mut evaluator = pklr::eval::Evaluator::new();
+        let mut evaluator = pkl::eval::Evaluator::new();
         let result = evaluator.eval_source(&src, std::path::Path::new("test.pkl"));
         let got = match result {
             Ok(value) => value.to_json()["r"].to_string(),
@@ -1339,7 +1339,7 @@ fn shadowed_built_ins_and_unresolved_quoted_names_match_pkl() {
             other => panic!("unknown shape {other}"),
         };
         let src = format!("{declarations}\n{body}");
-        let mut evaluator = pklr::eval::Evaluator::new();
+        let mut evaluator = pkl::eval::Evaluator::new();
         let got = match evaluator.eval_source(&src, std::path::Path::new("test.pkl")) {
             Ok(value) => value.to_json()["r"].to_string(),
             Err(_) => "ERR".to_string(),
@@ -2613,7 +2613,7 @@ fn a_type_resolves_through_its_import_whatever_shadows_the_value() {
             format!("import \"m.pkl\"\nimport \"o.pkl\"\nlocal inst = new m.C {{}}\n{body}\n"),
         )
         .unwrap();
-        let got = match pklr::eval_to_json(&main) {
+        let got = match pkl::eval_to_json(&main) {
             Ok(json) => json["r"].to_string(),
             Err(_) => "ERR".to_string(),
         };
@@ -2965,7 +2965,7 @@ fn a_pkl_base_qualified_type_is_not_the_callers_class_of_that_name() {
     let mut failures = Vec::new();
     for (declarations, ty, op, value, expected) in STDLIB_SHADOWED {
         let src = format!("import \"pkl:base\" as base\n{declarations}\nr = {value} {op} {ty}\n");
-        let mut evaluator = pklr::eval::Evaluator::new();
+        let mut evaluator = pkl::eval::Evaluator::new();
         let got = match evaluator.eval_source(&src, std::path::Path::new("test.pkl")) {
             Ok(value) => value.to_json()["r"].to_string(),
             Err(_) => "ERR".to_string(),
