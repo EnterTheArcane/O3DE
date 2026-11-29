@@ -266,6 +266,7 @@ impl AutoGen {
 }
 
 #[doc(hidden)]
+#[tracing::instrument(name = "autogen.generate", skip_all)]
 pub fn generate(manifest: &Path) -> Result<()> {
     let generation: Generation = serde_json::from_slice(&fs::read(manifest)?)
         .map_err(|error| format!("{}: {error}", manifest.display()))?;

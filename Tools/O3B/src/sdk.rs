@@ -11,6 +11,7 @@ use crate::model::{Kind, Target, Workspace, definition_arguments};
 use crate::ninja::{BuildDirectory, BuildPlan, Configuration, Operation, reparse_point};
 use crate::toolchain::Architecture;
 
+#[tracing::instrument(name = "sdk.stage", skip_all)]
 pub(crate) fn stage(
     workspace: &Workspace,
     plan: &BuildPlan,

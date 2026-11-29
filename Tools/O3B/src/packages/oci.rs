@@ -389,6 +389,7 @@ impl<'a> Registry<'a> {
         })
     }
 
+    #[tracing::instrument(name = "oci.fetch_manifest", skip_all)]
     fn manifest(&mut self, checksum: &str, size: Option<u64>) -> Result<Document> {
         if size.is_some_and(|size| size > MANIFEST_LIMIT) {
             return Err("OCI manifest exceeds the size limit".into());
@@ -421,6 +422,7 @@ impl<'a> Registry<'a> {
         }
     }
 
+    #[tracing::instrument(name = "oci.download_layer", skip_all, fields(bytes = layer.size))]
     fn download(&mut self, layer: &Descriptor, path: &Path) -> Result<()> {
         let checksum = layer.checksum()?;
         let mut response = self.request("blobs", checksum, "*/*")?;

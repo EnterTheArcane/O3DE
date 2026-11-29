@@ -158,12 +158,14 @@ pub struct Session {
 }
 
 impl Session {
+    #[tracing::instrument(name = "pkl.load", level = "debug", skip_all, fields(path = %path.display()))]
     pub fn load(
         &mut self,
         path: &Path,
         context: &BuildContext<'_>,
         cache: Option<&Path>,
     ) -> Result<Declarations> {
+        let read = tracing::trace_span!("pkl.read_source").entered();
         if fs::metadata(path)?.len() > MAX_DEFINITION_BYTES {
             return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
         }
@@ -174,6 +176,8 @@ impl Session {
         if bytes.len() as u64 > MAX_DEFINITION_BYTES {
             return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
         }
+        drop(read);
+        let lookup = tracing::trace_span!("pkl.cache_lookup").entered();
         let context_bytes = serde_json::to_vec(context)?;
         let cache_file = cache.map(|root| {
             let mut key = b"o3b-frontend-16\0pklr-6.1.0\0".to_vec();
@@ -188,18 +192,21 @@ impl Session {
             && let Ok(bytes) = fs::read(path)
             && let Ok(value) = serde_json::from_slice(&bytes)
         {
+            tracing::trace!("Pkl definition cache hit");
             return Ok(value);
         }
+        drop(lookup);
 
         let source = std::str::from_utf8(&bytes)?;
         if self.worker.is_none() {
             self.worker = Some(Worker::start()?);
         }
-        let evaluated = self
-            .worker
-            .as_ref()
-            .unwrap()
-            .evaluate(path, source, context);
+        let evaluated = tracing::debug_span!("pkl.evaluate_worker").in_scope(|| {
+            self.worker
+                .as_ref()
+                .unwrap()
+                .evaluate(path, source, context)
+        });
         if evaluated.is_err() {
             self.worker = None;
         }
@@ -231,6 +238,7 @@ struct Worker {
 }
 
 impl Worker {
+    #[tracing::instrument(name = "pkl.start_worker", skip_all)]
     fn start() -> Result<Self> {
         // Keep the evaluator on the running image if a rebuild replaces O3B on disk.
         #[cfg(target_os = "linux")]
@@ -496,6 +504,7 @@ fn build_context(context: &BuildContext<'_>) -> Result<String> {
     ))
 }
 
+#[tracing::instrument(name = "pkl.evaluate", skip_all, fields(path = %path.display()))]
 fn evaluate_with(
     evaluator: &mut Evaluator,
     path: &Path,
@@ -507,10 +516,12 @@ fn evaluate_with(
     validate_tokens(path, &tokens)?;
     let names = constructors(path, &tokens)?;
     let composed = format!("{source}\n{SCHEMA}\n{}", build_context(context)?);
-    let module = evaluator
-        .eval_source(&composed, &crate::ninja::native_path(path.into()))
-        .and_then(|value| value.try_to_json())
-        .map_err(|error| format!("{}: {error}", path.display()))?;
+    let module = tracing::debug_span!("pkl.interpret").in_scope(|| {
+        evaluator
+            .eval_source(&composed, &crate::ninja::native_path(path.into()))
+            .and_then(|value| value.try_to_json())
+            .map_err(|error| format!("{}: {error}", path.display()))
+    })?;
     let mut targets = BTreeMap::new();
     let mut libraries = BTreeSet::new();
     let mut gem = None;

@@ -55,6 +55,7 @@ pub(crate) fn launch_command(
     Ok(command)
 }
 
+#[tracing::instrument(name = "tests.run", skip_all)]
 pub fn run(
     plan: &BuildPlan,
     build: &Path,

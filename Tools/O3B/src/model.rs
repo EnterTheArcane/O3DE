@@ -668,6 +668,12 @@ impl Workspace {
         Ok(usage)
     }
 
+    #[tracing::instrument(
+        name = "graph.compile_usage",
+        level = "trace",
+        skip_all,
+        fields(target = %name, configuration = %configuration.name())
+    )]
     pub fn compile_usage_for(
         &self,
         name: &str,

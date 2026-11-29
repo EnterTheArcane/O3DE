@@ -195,6 +195,7 @@ fn asset_catalog_outputs(app_icon: &str) -> [PathBuf; 3] {
     ]
 }
 
+#[tracing::instrument(name = "macos.compile_asset_catalog", skip_all)]
 pub fn compile_asset_catalog(
     catalog: &Path,
     info_plist: &Path,
@@ -274,6 +275,7 @@ pub fn compile_asset_catalog(
     Ok(())
 }
 
+#[tracing::instrument(name = "macos.sign", skip_all)]
 pub fn sign(
     source: &Path,
     destination: &Path,

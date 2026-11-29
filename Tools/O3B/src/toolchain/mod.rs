@@ -105,6 +105,7 @@ impl Toolchain {
         Self::for_architecture(Architecture::host()?)
     }
 
+    #[tracing::instrument(name = "toolchain.discover", skip_all, fields(architecture = %architecture.name()))]
     pub fn for_architecture(architecture: Architecture) -> Result<Self> {
         #[cfg(windows)]
         return windows::discover(architecture);
@@ -128,6 +129,7 @@ impl Toolchain {
         }
     }
 
+    #[tracing::instrument(name = "toolchain.compiler_version", skip_all)]
     pub fn metadata(&self) -> ToolchainInfo {
         let option = match self.family {
             Family::Msvc => "/Bv",
@@ -178,6 +180,7 @@ impl Toolchain {
         }
     }
 
+    #[tracing::instrument(name = "toolchain.target_environment", skip_all)]
     pub fn linux_environment(&self) -> Option<String> {
         let output = self.command(&self.cpp).arg("-dumpmachine").output().ok()?;
         if !output.status.success() {

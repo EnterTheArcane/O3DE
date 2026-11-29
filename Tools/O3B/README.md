@@ -64,6 +64,19 @@ Platform traits include `desktop`, `mobile`, `console`, `unix`, `posix`, and `ap
 
 `generate` prints the path to a solution with `Debug`, `Profile`, and `Release`. Windows solutions expose `X64` and `A64` and pass the selected architecture and configuration to O3B. Cross-compilation requires the Visual Studio C++ tools and Windows SDK libraries for the selected target. O3B organizes project items by their paths relative to the declaring O3B file and puts generated files under `Generated`. The solution and per-configuration compilation databases are generated under `build/o3b`. `watch` updates the definition cache after edits. `watch build` also runs Ninja when changes settle. Ordinary builds validate the workspace independently of the watcher.
 
+## Tracing
+
+Pass `--trace <file>` to any command to record its wall-clock timeline in Chrome Trace Event format.
+
+```text
+O3B generate --trace generate.json
+O3B build --target AZ/Example --trace build.json
+```
+
+Open the file in [Perfetto](https://ui.perfetto.dev/). The trace distinguishes toolchain discovery, file scans, Pkl cache hits and evaluation, package preparation, Ninja planning and execution, and IDE rendering and publication. Solution generation labels each additional architecture and configuration. Spans around subprocesses include the time O3B waits for them. The trace is finalized when O3B returns from the command, including on reported errors.
+
+Use `--timings` to see major phases start and finish on stderr. It works with `--trace` and with long-running commands such as `watch`. Standard output keeps its usual command-specific format.
+
 Use `--project <path-or-registered-name>` from an engine workspace, or run from a project directory. O3B resolves the engine and Gem versions from the O3DE descriptors and manifest. A project's enabled Gems supply its launcher modules. Build-time targets from the engine's Gem directories remain available even when their modules are disabled.
 
 An MSBuild smoke test verified a generated Windows solution's aggregate build and no-op, plus direct project Clean and Rebuild.

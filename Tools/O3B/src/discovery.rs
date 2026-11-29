@@ -40,6 +40,7 @@ struct GemDescriptor {
     version: String,
 }
 
+#[tracing::instrument(name = "workspace.find_root", skip_all)]
 pub fn root(current: &Path, requested: Option<&Path>) -> Result<PathBuf> {
     let current = fs::canonicalize(requested.unwrap_or(current))?;
     if requested.is_some() {
@@ -60,6 +61,11 @@ pub fn source_roots(root: &Path, project: Option<&Path>) -> Result<BTreeSet<Path
     Ok(crate::project::resolve(root, project)?.roots)
 }
 
+#[tracing::instrument(
+    name = "workspace.load",
+    skip_all,
+    fields(platform = %build.target.platform, architecture = %build.target.architecture.name(), configuration = %build.configuration)
+)]
 pub fn load(
     root: &Path,
     project: Option<&Path>,
@@ -87,6 +93,8 @@ pub fn load(
     let mut visited = resolution.excluded.clone();
     let mut files = FileIndex::excluding(resolution.excluded.clone());
     for directory in roots {
+        let _scan = tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
+            .entered();
         walk(
             directory,
             directory,
@@ -120,6 +128,8 @@ pub fn load(
     let mut gem_loading = BTreeMap::new();
     let mut frontend = frontend::Session::default();
     for definition in packages {
+        let _definition =
+            tracing::debug_span!("workspace.definition", path = %definition.display()).entered();
         let base = definition.parent().unwrap();
         let Declarations {
             mut targets,
@@ -838,6 +848,7 @@ fn resolve_file_lists(
     Ok(())
 }
 
+#[tracing::instrument(name = "workspace.resolve_acquired_files", skip_all)]
 pub fn resolve_acquired_files(workspace: &mut Workspace, root: &Path) -> Result<()> {
     resolve_prepared_files(workspace, root, &mut FileIndex::default())
 }
@@ -983,6 +994,7 @@ fn resolve_installed(target: &mut Target, directory: &Path, files: &mut FileInde
     Ok(())
 }
 
+#[tracing::instrument(name = "workspace.validate_installed", skip_all, fields(target = target))]
 pub fn validate_installed(workspace: &Workspace, target: Option<&str>) -> Result<()> {
     let mut selected = BTreeMap::<&str, Vec<&PathBuf>>::new();
     for name in workspace.order_for(target)? {

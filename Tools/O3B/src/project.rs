@@ -580,6 +580,7 @@ fn build_version(engine: Option<&Descriptor>) -> Result<i64> {
         .map_err(|_| format!("invalid engine build number {value:?}"))?)
 }
 
+#[tracing::instrument(name = "project.resolve", skip_all)]
 pub fn resolve(root: &Path, requested: Option<&Path>) -> Result<Resolution> {
     let project = path(root, requested)?;
     let manifest = manifest()?;

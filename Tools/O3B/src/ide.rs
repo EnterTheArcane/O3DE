@@ -43,6 +43,7 @@ fn project_platform(architecture: Architecture) -> &'static str {
     }
 }
 
+#[tracing::instrument(name = "ide.render", skip_all, fields(variants = variants.len()))]
 pub fn generate(
     variants: &[Variant],
     executable: &Path,
@@ -88,6 +89,7 @@ pub fn generate(
         .collect();
     for selection in std::iter::once(None).chain(targets.into_iter().map(Some)) {
         let name = selection.unwrap_or("Build Workspace");
+        let _project = tracing::debug_span!("ide.render_project", target = %name).entered();
         let (namespace, short_name) = name.rsplit_once('/').unwrap_or(("", name));
         let project_file = if selection.is_some() {
             alias(name).with_extension("vcxproj")

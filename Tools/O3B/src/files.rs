@@ -277,6 +277,7 @@ impl FileIndex {
     ) -> Result<&[PathBuf]> {
         let key = (root.to_owned(), project, include_assets);
         if !self.trees.contains_key(&key) {
+            let _scan = tracing::debug_span!("files.scan_tree", root = %root.display()).entered();
             let mut files = Vec::new();
             self.collect(root, Path::new(""), project, include_assets, &mut files)?;
             files.sort();

@@ -287,6 +287,7 @@ fn load_set(path: &Path, name: &str, prefix: &str) -> Result<(String, Grammar)> 
     Ok((format!("SPV_EXT_INST_TYPE_{suffix}"), grammar))
 }
 
+#[tracing::instrument(name = "spirv.generate_tables", skip_all)]
 pub fn generate(tools: &Path, headers: &Path, output: &Path, revision: &str) -> Result<()> {
     if revision.len() != 40 || !revision.bytes().all(|ch| ch.is_ascii_hexdigit()) {
         return Err("SPIRV-Tools source revision must be a full Git commit".into());

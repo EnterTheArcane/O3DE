@@ -44,6 +44,7 @@ impl<'a> Destination<'a> {
     }
 }
 
+#[tracing::instrument(name = "install.runtime", skip_all)]
 pub fn runtime(
     workspace: &Workspace,
     plan: &BuildPlan,

@@ -3,12 +3,16 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use o3b::Result;
 use o3b::discovery;
 use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
 use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, native_path};
 use o3b::toolchain::{Architecture, Toolchain, find_program};
+use tracing_subscriber::Layer;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::fmt::format::FmtSpan;
+use tracing_subscriber::layer::SubscriberExt;
 
 #[derive(Parser)]
 #[command(name = env!("CARGO_BIN_NAME"), version, about = "O3DE build tool")]
@@ -48,6 +52,12 @@ struct Cli {
     jobs: Option<u32>,
     #[arg(short, long, global = true)]
     verbose: bool,
+    /// Write a wall-clock trace for Perfetto or Chrome's trace viewer.
+    #[arg(long, global = true, value_name = "FILE")]
+    trace: Option<PathBuf>,
+    /// Print phase timings to stderr as the command runs.
+    #[arg(long, global = true)]
+    timings: bool,
     #[command(subcommand)]
     command: Commands,
 }
@@ -159,8 +169,44 @@ enum WatchAction {
     Build,
 }
 
+fn start_tracing(path: Option<&Path>, timings: bool) -> Result<Option<tracing_chrome::FlushGuard>> {
+    if path.is_none() && !timings {
+        return Ok(None);
+    }
+    let (chrome, guard) = if let Some(path) = path {
+        let file = std::fs::File::create(path)
+            .map_err(|error| format!("cannot open trace {}: {error}", path.display()))?;
+        let (layer, guard) = tracing_chrome::ChromeLayerBuilder::new()
+            .writer(file)
+            .include_args(true)
+            .include_locations(false)
+            .build();
+        (Some(layer), Some(guard))
+    } else {
+        (None, None)
+    };
+    let console = timings.then(|| {
+        tracing_subscriber::fmt::layer()
+            .compact()
+            .with_writer(std::io::stderr)
+            .with_target(false)
+            .with_ansi(false)
+            .with_span_events(FmtSpan::ENTER | FmtSpan::CLOSE)
+            .with_filter(LevelFilter::INFO)
+    });
+    tracing::subscriber::set_global_default(
+        tracing_subscriber::registry().with(chrome).with(console),
+    )?;
+    Ok(guard)
+}
+
 fn run() -> Result<ExitCode> {
-    let cli = Cli::parse();
+    let matches = Cli::command().get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let _trace = start_tracing(cli.trace.as_deref(), cli.timings)?;
+    let invocation =
+        tracing::info_span!("o3b", command = %matches.subcommand_name().unwrap_or_default());
+    let _entered = invocation.enter();
     if let Commands::InternalSpirvTables {
         tools,
         headers,
@@ -231,6 +277,7 @@ fn run() -> Result<ExitCode> {
     execute(&cli, &cli.command)
 }
 
+#[tracing::instrument(name = "cli.execute", skip_all)]
 fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     let root = discovery::root(&std::env::current_dir()?, cli.workspace.as_deref())?;
     let configuration = Configuration::from(cli.config);
@@ -388,6 +435,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
     if checking {
         if matches!(command, Commands::Check) {
+            let _validation = tracing::info_span!("graph.validate").entered();
             for name in workspace.order_for(cli.target.as_deref())? {
                 workspace.compile_usage_for(name, configuration)?;
                 workspace.targets[name].resolve_source_options(name)?;
@@ -449,6 +497,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
     if matches!(command, Commands::Generate) {
+        let _generation = tracing::info_span!("cli.generate").entered();
         let mut arguments = vec![
             "--workspace".into(),
             native_path(root.clone())
@@ -497,6 +546,12 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 if architecture == context.target.architecture && config == configuration {
                     continue;
                 }
+                let _variant = tracing::info_span!(
+                    "ide.variant",
+                    architecture = %architecture.name(),
+                    configuration = %config.name()
+                )
+                .entered();
                 let load_variant = || -> Result<o3b::ide::Variant> {
                     let tools = Toolchain::for_architecture(architecture)?;
                     let variant_context = BuildContext {
@@ -550,11 +605,14 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 };
                 match load_variant() {
                     Ok(variant) => variants.push(variant),
-                    Err(error) => eprintln!(
-                        "o3b: IDE metadata for {} {} is unavailable: {error}",
-                        config.name(),
-                        architecture.name()
-                    ),
+                    Err(error) => {
+                        tracing::warn!("IDE variant unavailable");
+                        eprintln!(
+                            "o3b: IDE metadata for {} {} is unavailable: {error}",
+                            config.name(),
+                            architecture.name()
+                        );
+                    }
                 }
             }
         }

@@ -11,6 +11,7 @@ use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::Result;
 
+#[tracing::instrument(name = "watch.run", skip_all)]
 pub fn run(
     source_roots: impl Fn() -> Result<BTreeSet<PathBuf>>,
     mut refresh: impl FnMut() -> Result<()>,
@@ -84,9 +85,10 @@ pub fn run(
             result
         };
         update(&mut watcher, &mut subscribed, subscriptions);
-        if let Err(error) = refresh() {
+        if let Err(error) = tracing::info_span!("watch.refresh").in_scope(&mut refresh) {
             eprintln!("o3b: {error}");
         }
+        let _idle = tracing::debug_span!("watch.wait_for_changes").entered();
         match events.recv_timeout(Duration::from_secs(30)) {
             Ok(()) => {
                 let deadline = Instant::now() + Duration::from_millis(500);

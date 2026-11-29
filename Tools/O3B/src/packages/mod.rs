@@ -567,6 +567,7 @@ pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
     Ok(resolved)
 }
 
+#[tracing::instrument(name = "packages.prepare", skip_all, fields(target = target, offline = offline))]
 pub fn prepare(
     workspace: &Path,
     graph: &Workspace,
@@ -639,6 +640,7 @@ pub fn prepare(
     Ok(())
 }
 
+#[tracing::instrument(name = "packages.prepare_licenses", skip_all, fields(target = target, offline = offline))]
 pub fn prepare_licenses(
     workspace: &Path,
     graph: &Workspace,
@@ -660,11 +662,18 @@ pub fn prepare_licenses(
     Ok(())
 }
 
+#[tracing::instrument(
+    name = "packages.acquire",
+    level = "debug",
+    skip_all,
+    fields(package = pipeline.package.as_deref())
+)]
 fn acquire(workspace: &Path, pipeline: &PreparedSource, offline: bool) -> Result<()> {
     let cache = BuildDirectory::open_workspace(workspace, &pipeline.cache_key)
         .map_err(|error| format!("open package cache: {error}"))?;
     let installed = cache.checked(Path::new("source"))?;
     if installed.is_dir() {
+        tracing::trace!("Prepared package cache hit");
         return Ok(());
     }
     if installed.exists() {
@@ -681,9 +690,11 @@ fn acquire(workspace: &Path, pipeline: &PreparedSource, offline: bool) -> Result
         offline,
         package: pipeline.package.as_deref(),
     };
+    let preparation = tracing::info_span!("packages.prepare_source").entered();
     for step in &pipeline.steps {
         step.apply(&context)?;
     }
+    drop(preparation);
     publish_directory(&extracted, &installed).map_err(|error| {
         format!(
             "publish extracted archive to {}: {error}",
@@ -741,6 +752,7 @@ fn validate_patched_tree(directory: &Path) -> Result<()> {
     Ok(())
 }
 
+#[tracing::instrument(name = "packages.download_http", skip_all)]
 fn download_http(url: &str, download: &Path) -> Result<ExitStatus> {
     let curl = find_program("curl")?;
     let protocols = if url.starts_with("https://") {

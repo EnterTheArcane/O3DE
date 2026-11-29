@@ -180,6 +180,7 @@ pub fn write(workspace: &Workspace, target: Option<&str>, output: &Path) -> Resu
     write_for(workspace, target, workspace.order_for(target)?, output)
 }
 
+#[tracing::instrument(name = "licenses.write", skip_all)]
 pub(crate) fn write_for<'a>(
     workspace: &Workspace,
     target: Option<&str>,
