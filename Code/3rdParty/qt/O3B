@@ -794,9 +794,6 @@ entry_point = new ImportedLibrary {
         platforms {
             Platform.WINDOWS
         }
-        architectures {
-            Architecture.X64
-        }
     }
 
     source = sdk

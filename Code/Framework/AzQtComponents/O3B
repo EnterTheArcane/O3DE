@@ -309,19 +309,7 @@ widgets = new Library {
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-        Platform.MAC
-    }
-
-    architectures {
-        when (build.target.platform != Platform.MAC) {
-            Architecture.X64
-        }
-    }
-
+local host_tools = (widgets_compatibility) {
     monolithic = false
 
     requires {
