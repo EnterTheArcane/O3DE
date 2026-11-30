@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local runtime_compatibility: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
+    requires {
+        build.target.traits.desktop
     }
 }
 

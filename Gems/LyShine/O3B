@@ -2,20 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local runtime_compatibility: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
+    requires {
+        build.target.traits.desktop
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local host_tools: Compatibility = (runtime_compatibility) {
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -350,12 +346,7 @@ tests = new Library {
     name = "LyShine.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
+    compatibility = (runtime_compatibility) {
         monolithic = false
     }
 

@@ -5,6 +5,7 @@ local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 }
 local platform_include_directory = "Code/Include/Platform/\(build.target.platform)"
