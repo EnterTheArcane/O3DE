@@ -45,7 +45,13 @@ pyside = new ImportedLibrary {
 
     attribution = package_license
 
-    compatibility = supported
+    compatibility = (supported) {
+        architectures {
+            when (windows) {
+                Architecture.A64
+            }
+        }
+    }
 
     source {
         archive
