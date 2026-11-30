@@ -1,24 +1,29 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local widgets_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+    }
+
+    architectures {
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
+        when (build.target.platform == Platform.WINDOWS) {
+            Architecture.A64
+        }
+    }
+}
+
 widgets = new Library {
     name = "AzQtComponents"
     namespace = "AZ"
     linkage = Linkage.SHARED
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.MAC
-        }
-
-        architectures {
-            when (build.target.platform != Platform.MAC) {
-                Architecture.X64
-            }
-        }
-    }
+    compatibility = widgets_compatibility
 
     dependencies {
         private {
@@ -450,19 +455,7 @@ widgets_tests = new Library {
     name = "AzQtComponents.Tests"
     namespace = "AZ"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.MAC
-        }
-
-        architectures {
-            when (build.target.platform != Platform.MAC) {
-                Architecture.X64
-            }
-        }
-
+    compatibility = (widgets_compatibility) {
         monolithic = false
     }
 

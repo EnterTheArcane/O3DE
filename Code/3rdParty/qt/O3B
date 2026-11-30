@@ -5,6 +5,10 @@ local qt_version = "6.12.1"
 local windows = build.target.platform == "Windows"
 local linux = build.target.platform == "Linux"
 local mac = build.target.platform == "Mac"
+local separate_host_tools =
+    windows && build.host.platform == Platform.WINDOWS && build.host.architecture != build.target.architecture
+local host_architecture = if (build.host.architecture == Architecture.A64) "arm64" else "amd64"
+local qt_reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
 // Public headers under include on Mac forward to the framework headers.
 local headers = if (mac) "framework_headers" else "include"
 local mac_frameworks = List("Core", "Gui", "Widgets", "OpenGL", "OpenGLWidgets", "Svg", "SvgWidgets", "Xml", "Concurrent", "Test", "Network", "UiTools")
@@ -16,6 +20,9 @@ local desktop: Compatibility = new {
     }
     architectures {
         Architecture.X64
+        when (windows) {
+            Architecture.A64
+        }
     }
 }
 local desktop_with_mac = if (mac) new Compatibility {
@@ -25,7 +32,7 @@ local desktop_with_mac = if (mac) new Compatibility {
 } else desktop
 local sdk: Source = new {
     new Oci {
-        reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
+        reference = qt_reference
     }
 
     when (mac) {
@@ -56,6 +63,30 @@ local license_info = new Attribution {
     source_license_files {
         "licenses/qtbase/LGPL-3.0-only.txt"
     }
+}
+
+host_tools = new ImportedLibrary {
+    name = "HostTools"
+    namespace = "3rdParty/Qt"
+
+    attribution = (license_info) {
+        name = "Qt build tools"
+    }
+
+    compatibility {
+        requires {
+            separate_host_tools
+        }
+    }
+
+    source {
+        new Oci {
+            reference = qt_reference
+            platform = "windows/\(host_architecture)"
+        }
+    }
+
+    qt_tools_directory = "bin"
 }
 
 host_core = new ImportedLibrary {
@@ -182,10 +213,13 @@ core = new ImportedLibrary {
         }
     }
 
-    qt_tools_directory = if (windows) "bin" else "libexec"
+    qt_tools_directory = if (separate_host_tools) null else if (windows) "bin" else "libexec"
 
     dependencies {
         interface {
+            when (separate_host_tools) {
+                "3rdParty/Qt/HostTools"
+            }
             when (windows) {
                 system("mpr")
                 system("userenv")
