@@ -266,12 +266,20 @@ impl FileIndex {
             fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?
         {
             let entry = entry?;
-            let metadata = entry.metadata()?;
-            if !crate::ninja::reparse_point(&metadata) && (metadata.is_file() || metadata.is_dir())
-            {
+            #[cfg(windows)]
+            let kind = {
+                let metadata = entry.metadata()?;
+                if crate::ninja::reparse_point(&metadata) {
+                    continue;
+                }
+                metadata.file_type()
+            };
+            #[cfg(not(windows))]
+            let kind = entry.file_type()?;
+            if kind.is_file() || kind.is_dir() {
                 entries.push(Entry {
                     name: entry.file_name(),
-                    directory: metadata.is_dir(),
+                    directory: kind.is_dir(),
                 });
             }
         }

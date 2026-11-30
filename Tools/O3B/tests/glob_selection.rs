@@ -156,6 +156,18 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
     ] {
         write(root, excluded, "#error this file must never be compiled\n")?;
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink(
+            root.join("Source/Ignore"),
+            root.join("Source/link-directory"),
+        )?;
+        symlink(
+            root.join("Source/Ignore/unused.cpp"),
+            root.join("Source/link.cpp"),
+        )?;
+    }
 
     build(root)?;
     let probe = executable(root)?;
