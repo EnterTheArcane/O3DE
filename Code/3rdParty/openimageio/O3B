@@ -303,23 +303,68 @@ image_python = new ImportedLibrary {
     name = "PythonPlugins"
     namespace = "3rdParty/OpenImageIO/Tools"
 
-    attribution = (image_license) {
+    attribution = if (mac) new Attribution {
+        name = "OpenImageIO Python bindings"
+        version = wheel_version
+        license = "Apache-2.0"
+        source_license_files {
+            "\(wheel_metadata)/licenses/LICENSE.md"
+            "\(wheel_metadata)/licenses/THIRD-PARTY.md"
+        }
+    } else (image_license) {
         name = "OpenImageIO Python bindings"
     }
 
-    compatibility = legacy_python
+    compatibility = desktop
 
-    source = archive
+    local wheel_version = "3.2.2.0"
+    local wheel_metadata = "openimageio-\(wheel_version).dist-info"
+    local site_packages = "Resources/python/lib/python3.15/site-packages"
+    local python_wheel: Source = new {
+        new Archive {
+            url = if (apple_silicon)
+                "https://files.pythonhosted.org/packages/a1/3e/33b4a4e472084864cca07ce898e02139a5677848c3f2fde665585b1ac4dd/openimageio-3.2.2.0-cp315-cp315-macosx_11_0_arm64.whl"
+            else
+                "https://files.pythonhosted.org/packages/c0/47/b1d1ab7658831e8a407e8d76f2f8c37f8cb0e65ebf4bf3e47064d93852b0/openimageio-3.2.2.0-cp315-cp315-macosx_10_15_x86_64.whl"
+            sha256 = if (apple_silicon) "21e3e338ee7b049c335af5db41f10531eed7c8521ea04e829cea4078f277c4fa"
+                else "674dd4959ba0f36a0b63a1a9f8e5af1cc4d84d46f5e75f0a13b5bab7bdf4981d"
+            strip_top_directory = false
+        }
+    }
+    source = if (mac) python_wheel else archive
 
     dependencies {
         interface {
-            "3rdParty/OpenColorIO/Runtime"
+            when (!mac) {
+                "3rdParty/OpenColorIO/Runtime"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        when (mac) {
+            "3rdParty/Python.numpy"
         }
     }
 
     runtime_files {
-        "OpenImageIO/lib/python3.10/site-packages/\(image_plugin)"
+        when (!mac) {
+            "OpenImageIO/lib/python3.10/site-packages/\(image_plugin)"
+        }
     }
 
-    runtime_data = release_images
+    runtime_data {
+        when (mac) {
+            for (path in List("OpenImageIO", wheel_metadata)) {
+                new {
+                    input = path
+                    destination = "\(site_packages)/\(path)"
+                }
+            }
+        } else {
+            for (file in release_images) {
+                file
+            }
+        }
+    }
 }

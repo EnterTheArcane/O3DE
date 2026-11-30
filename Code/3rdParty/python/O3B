@@ -3,6 +3,7 @@
 
 local windows = build.target.platform == Platform.WINDOWS
 local mac = build.target.platform == Platform.MAC
+local apple_silicon = mac && build.target.architecture == Architecture.A64
 local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
@@ -176,6 +177,32 @@ local function wheel(
         }
     }
     runtime_data = files
+}
+
+numpy = new ImportedLibrary {
+    local package = (wheel(
+        "numpy",
+        "2.5.4",
+        "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+        "licenses/**/*{LICENSE*,COPYING*}",
+        if (apple_silicon)
+            "https://files.pythonhosted.org/packages/be/75/fee0b8c6d94b44b2fdfae74f6a4ad5a138739589a8aebaec28ce4e713ed5/numpy-2.5.4-cp315-cp315-macosx_11_0_arm64.whl"
+        else
+            "https://files.pythonhosted.org/packages/08/f4/3224deff3af2bef6bc0b175369698d8cb348f3d91d9bb0286cd5c9eae9e0/numpy-2.5.4-cp315-cp315-macosx_10_15_x86_64.whl",
+        if (apple_silicon) "81e3420b27048b65eb14c3acf0c174a8cb0e023277716110347d2dcb26026dad"
+        else "8dddfbee2e68d26d0d7d7d9cb247b1fd4409241cce32d815a11d97ec2cfde179"
+    )) {
+        compatibility {
+            platforms = new {
+                Platform.MAC
+            }
+        }
+    }
+    ...package
+
+    runtime_dependencies {
+        "3rdParty/Python.Runtime"
+    }
 }
 
 packaging = new ImportedLibrary {
