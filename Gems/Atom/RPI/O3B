@@ -11,6 +11,7 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     monolithic = false
@@ -19,6 +20,15 @@ local host_tools: Compatibility = new {
         build.host.platform == build.target.platform
     }
 }
+
+local editor_tools = (host_tools) {
+    architectures {
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
+    }
+}
+
 local platform_sources = "Code/Source/Platform/\(build.target.platform)"
 local masked_occlusion_culling = build.target.architecture == Architecture.X64 &&
     (build.target.platform == Platform.WINDOWS || build.target.platform == Platform.LINUX)
@@ -181,22 +191,7 @@ edit = new Library {
     name = "Atom_RPI.Edit"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_tools
 
     sources {
         glob("Code/Include/Atom/RPI.Edit/**/*.h")
@@ -238,22 +233,7 @@ editor = new Library {
     name = "Atom_RPI.Editor"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_tools
 
     sources {
         "Code/Source/RPI.Editor/EditorModule.cpp"
@@ -348,22 +328,7 @@ tests = new Library {
     name = "Atom_RPI.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_tools
 
     sources {
         glob("Code/Tests/{Buffer,Common,Image,Material,Model,Pass,Shader,ShaderResourceGroup,System,Utils}/*.{cpp,h}")
@@ -407,22 +372,7 @@ builders = new Library {
     name = "Atom_RPI.Builders"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_tools
 
     sources {
         "Code/Source/RPI.Builders/BuilderModule.cpp"
@@ -446,22 +396,7 @@ builders_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_tools
 
     sources {
         glob("Code/Include/Atom/RPI.Builders/**/*.h")
@@ -504,22 +439,7 @@ builder_tests = new Library {
     name = "Atom_RPI.Builders.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_tools
 
     sources {
         glob("Code/Tests.Builders/*.{cpp,h}")
