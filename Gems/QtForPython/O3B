@@ -10,6 +10,9 @@ local host_tools: Compatibility = new {
 
     architectures {
         if (build.target.platform == Platform.MAC) Architecture.A64 else Architecture.X64
+        when (build.target.platform == Platform.WINDOWS) {
+            Architecture.A64
+        }
     }
 
     monolithic = false

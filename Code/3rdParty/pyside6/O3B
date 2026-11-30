@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == Platform.WINDOWS
+local windows_arm64 = windows && build.target.architecture == Architecture.A64
 local mac = build.target.platform == Platform.MAC
 local abi = if (windows && build.configuration == Configuration.DEBUG) "_d" else ".abi3"
 local extension = if (windows) ".exe" else ""
@@ -24,6 +25,9 @@ local supported: Compatibility = new {
 
     architectures {
         if (mac) Architecture.A64 else Architecture.X64
+        when (windows) {
+            Architecture.A64
+        }
     }
 }
 // This PySide 6.12.0 build uses Qt 6.12.1's private ABI.
@@ -45,13 +49,7 @@ pyside = new ImportedLibrary {
 
     attribution = package_license
 
-    compatibility = (supported) {
-        architectures {
-            when (windows) {
-                Architecture.A64
-            }
-        }
-    }
+    compatibility = supported
 
     source {
         archive
@@ -158,10 +156,13 @@ tools = new ImportedLibrary {
         when (windows) {
             "3rdParty/Qt/HostCore"
         }
+        when (windows_arm64) {
+            "3rdParty/pyside6/X64Generator"
+        }
     }
 
     runtime_data {
-        for (tool in List("lupdate", "shiboken6")) {
+        for (tool in if (windows_arm64) List("lupdate") else List("lupdate", "shiboken6")) {
             new {
                 input = "bin/\(tool)\(extension)"
                 destination = "\(tool)\(extension)"
@@ -173,7 +174,7 @@ tools = new ImportedLibrary {
                 }
             }
         }
-        for (script in List("pyside_tool.py", "shiboken_tool.py")) {
+        for (script in if (windows_arm64) List("pyside_tool.py") else List("pyside_tool.py", "shiboken_tool.py")) {
             new {
                 input = "bin/\(script)"
                 destination = if (mac) "Resources/\(script)" else script
@@ -183,10 +184,47 @@ tools = new ImportedLibrary {
             input = "\(clang_location)/\(clang_lib)"
             destination = clang_lib
         }
-        when (windows) {
+        when (windows && !windows_arm64) {
             new {
                 input = "bin/shiboken6.pdb"
                 destination = "shiboken6.pdb"
+            }
+        }
+    }
+}
+
+x64_generator = new ImportedLibrary {
+    name = "X64Generator"
+    namespace = "3rdParty/pyside6"
+
+    attribution = tools.attribution
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+        architectures {
+            Architecture.A64
+        }
+        monolithic = false
+    }
+
+    source {
+        (archive) {
+            platform = "windows/amd64"
+        }
+    }
+
+    runtime_dependencies {
+        "3rdParty/Qt/X64ToolsRuntime"
+    }
+
+    // Keep the X64 generator and its DLLs together so it uses the matching Qt and clang.
+    runtime_data {
+        for (file in List("shiboken6.exe", "shiboken6.pdb", "shiboken_tool.py", "libclang.dll")) {
+            new {
+                input = "bin/\(file)"
+                destination = "Tools/X64/\(file)"
             }
         }
     }

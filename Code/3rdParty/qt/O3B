@@ -117,6 +117,39 @@ host_core = new ImportedLibrary {
     }
 }
 
+x64_tools_runtime = new ImportedLibrary {
+    name = "X64ToolsRuntime"
+    namespace = "3rdParty/Qt"
+
+    attribution = (license_info) {
+        name = "Qt Core"
+    }
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+        architectures {
+            Architecture.A64
+        }
+        monolithic = false
+    }
+
+    source {
+        new Oci {
+            reference = qt_reference
+            platform = "windows/amd64"
+        }
+    }
+
+    runtime_data {
+        new {
+            input = "bin/Qt6Core.dll"
+            destination = "Tools/X64/Qt6Core.dll"
+        }
+    }
+}
+
 lrelease = new ImportedLibrary {
     name = "lrelease"
     namespace = "3rdParty/Qt"
