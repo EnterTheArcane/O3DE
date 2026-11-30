@@ -352,17 +352,20 @@ builders = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
 
         requires {
             build.host.platform == build.target.platform
-            build.target.platform == Platform.LINUX || build.target.traits.direct3d12
+            build.target.platform != Platform.WINDOWS || build.target.traits.direct3d12
         }
     }
 

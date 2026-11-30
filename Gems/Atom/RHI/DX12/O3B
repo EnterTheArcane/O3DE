@@ -211,17 +211,20 @@ builders = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
 
         requires {
             build.host.platform == build.target.platform
-            build.target.traits.direct3d12 || build.target.platform == Platform.LINUX
+            build.target.platform != Platform.WINDOWS || build.target.traits.direct3d12
         }
     }
 
@@ -229,7 +232,7 @@ builders = new Library {
         when (dx12) {
             "Code/Source/RHI.Builders/BuilderModule.cpp"
         } else {
-            "Code/Source/Platform/Linux/RHI.Builders/BuilderModule_Linux.cpp"
+            "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
             reflect_sources
         }
     }
@@ -238,7 +241,9 @@ builders = new Library {
         private {
             platform_source
             when (!dx12) {
+                "Code/Include"
                 platform_include
+                "Code/Source"
             }
         }
     }
