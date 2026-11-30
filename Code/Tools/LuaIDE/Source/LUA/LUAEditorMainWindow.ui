@@ -1356,7 +1356,7 @@
 		<customwidget>
 			<class>LUAEditor::LUAEditorMainWindow</class>
 			<extends>QMainWindow</extends>
-			<header>LUAEditorMainWindow.hxx</header>
+			<header>LUA/LUAEditorMainWindow.hxx</header>
 		</customwidget>
 		<customwidget>
 			<class>AzToolsFramework::LogPanel::TracePrintFLogPanel</class>
@@ -1367,27 +1367,27 @@
 		<customwidget>
 			<class>DHBreakpointsWidget</class>
 			<extends>QTableWidget</extends>
-			<header>BreakpointPanel.hxx</header>
+			<header>LUA/BreakpointPanel.hxx</header>
 		</customwidget>
 		<customwidget>
 			<class>DHClassReferenceWidget</class>
 			<extends>QTreeView</extends>
-			<header>ClassReferencePanel.hxx</header>
+			<header>LUA/ClassReferencePanel.hxx</header>
 		</customwidget>
 		<customwidget>
 			<class>DHWatchesWidget</class>
 			<extends>QTreeView</extends>
-			<header>WatchesPanel.hxx</header>
+			<header>LUA/WatchesPanel.hxx</header>
 		</customwidget>
 		<customwidget>
 			<class>DHStackWidget</class>
 			<extends>QTableWidget</extends>
-			<header>StackPanel.hxx</header>
+			<header>LUA/StackPanel.hxx</header>
 		</customwidget>
 		<customwidget>
 			<class>LUAEditor::FindResults</class>
 			<extends>QWidget</extends>
-			<header>Source/LUA/LUAEditorFindResults.hxx</header>
+			<header>LUA/LUAEditorFindResults.hxx</header>
 			<container>1</container>
 		</customwidget>
 		<customwidget>

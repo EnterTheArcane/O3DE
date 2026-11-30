@@ -21,7 +21,7 @@
 #include "LUAEditorContextMessages.h"
 #include "LUAEditorBlockState.h"
 
-#include <Source/LUA/ui_LUAEditorSettingsDialog.h>
+#include <LUA/ui_LUAEditorSettingsDialog.h>
 
 #include <QPushButton>
 

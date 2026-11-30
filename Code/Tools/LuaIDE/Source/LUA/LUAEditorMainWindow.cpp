@@ -34,8 +34,8 @@
 #include <AzToolsFramework/UI/UICore/SaveChangesDialog.hxx>
 #include <AzToolsFramework/UI/UICore/TargetSelectorButton.hxx>
 #include <AzToolsFramework/UI/UICore/WidgetHelpers.h>
-#include <Source/LUA/LUAEditorDebuggerMessages.h>
-#include <Source/LUA/TargetContextButton.hxx>
+#include <LUA/LUAEditorDebuggerMessages.h>
+#include <LUA/TargetContextButton.hxx>
 
 #include "ClassReferenceFilter.hxx"
 #include "DebugAttachmentButton.hxx"
@@ -50,8 +50,8 @@
 #include <AzCore/Component/ComponentApplicationBus.h>
 #include <AzQtComponents/Components/FilteredSearchWidget.h>
 #include <AzQtComponents/Components/StyleManager.h>
-#include <Source/AssetDatabaseLocationListener.h>
-#include <Source/LUA/ui_LUAEditorMainWindow.h>
+#include <AssetDatabaseLocationListener.h>
+#include <LUA/ui_LUAEditorMainWindow.h>
 
 #include <QBoxLayout>
 #include <QDesktopServices>

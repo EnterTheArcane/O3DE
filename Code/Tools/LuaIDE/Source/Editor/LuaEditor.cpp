@@ -6,7 +6,7 @@
  *
  */
 
-#include <Source/LuaIDEApplication.h>
+#include <LuaIDEApplication.h>
 
 #include <AzQtComponents/Utilities/HandleDpiAwareness.h>
 

@@ -18,9 +18,9 @@
 #include <AzToolsFramework/ToolsComponents/EditorSelectionAccentSystemComponent.h>
 #include <AzToolsFramework/Thumbnails/ThumbnailerNullComponent.h>
 
-#include <Source/AssetDatabaseLocationListener.h>
-#include <Source/LUA/LUAEditorContext.h>
-#include <Source/LUA/LUADebuggerComponent.h>
+#include <AssetDatabaseLocationListener.h>
+#include <LUA/LUAEditorContext.h>
+#include <LUA/LUADebuggerComponent.h>
 #include <AzToolsFramework/UI/PropertyEditor/PropertyManagerComponent.h>
 
 

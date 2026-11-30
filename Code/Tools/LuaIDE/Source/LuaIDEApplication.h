@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <Source/StandaloneToolsApplication.h>
+#include <StandaloneToolsApplication.h>
 #include <AzToolsFramework/SourceControl/SourceControlAPI.h>
 
 namespace LUAEditor

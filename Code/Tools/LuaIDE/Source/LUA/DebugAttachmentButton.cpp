@@ -7,8 +7,8 @@
  */
 
 #include "DebugAttachmentButton.hxx"
-#include <Source/LUA/LUAContextControlMessages.h>
-#include <Source/LUA/LUAEditorContextMessages.h>
+#include <LUA/LUAContextControlMessages.h>
+#include <LUA/LUAEditorContextMessages.h>
 
 #include <QPainter>
 #include <QStyleOptionButton>

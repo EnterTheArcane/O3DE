@@ -18,7 +18,7 @@
 #include "LUAEditorSyntaxHighlighter.hxx"
 #include "LUAEditorStyleMessages.h"
 
-#include <Source/LUA/ui_LUAEditorView.h>
+#include <LUA/ui_LUAEditorView.h>
 #include <AzToolsFramework/SourceControl/SourceControlAPI.h>
 
 #include <QFileInfo>

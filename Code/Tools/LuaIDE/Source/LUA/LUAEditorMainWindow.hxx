@@ -18,7 +18,7 @@
 #include <AzToolsFramework/UI/LegacyFramework/MainWindowSavedState.h>
 #include <AzToolsFramework/UI/Logging/LogPanel_Panel.h>
 
-#include <Source/LUA/LUAEditorFindResults.hxx>
+#include <LUA/LUAEditorFindResults.hxx>
 
 #include "LUAEditorContextInterface.h"
 #include "LUAEditorViewMessages.h"

@@ -36,7 +36,7 @@
 #include <AzToolsFramework/UI/UICore/QTreeViewStateSaver.hxx>
 #include <AzToolsFramework/SourceControl/SourceControlAPI.h>
 
-#include <Source/LUA/LUALocalsTrackerMessages.h>
+#include <LUA/LUALocalsTrackerMessages.h>
 
 #include <QMessageBox>
 #include <regex>

@@ -73,13 +73,13 @@
   <customwidget>
    <class>LUAEditor::FoldingWidget</class>
    <extends>QWidget</extends>
-   <header>Source/LUA/LUAEditorFoldingWidget.hxx</header>
+   <header>LUA/LUAEditorFoldingWidget.hxx</header>
    <container>1</container>
   </customwidget>
   <customwidget>
    <class>LUAEditor::LUAEditorPlainTextEdit</class>
    <extends>QPlainTextEdit</extends>
-   <header>Source/LUA/LUAEditorPlainTextEdit.hxx</header>
+   <header>LUA/LUAEditorPlainTextEdit.hxx</header>
   </customwidget>
  </customwidgets>
  <resources/>

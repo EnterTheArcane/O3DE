@@ -11,7 +11,7 @@
 #include "LUAEditorBlockState.h"
 
 
-#include <Source/LUA/ui_LUAEditorFindResults.h>
+#include <LUA/ui_LUAEditorFindResults.h>
 
 #include <QRegularExpression>
 

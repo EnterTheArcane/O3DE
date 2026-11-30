@@ -16,7 +16,7 @@
 #include "LUAEditorContextMessages.h"
 #include "LUAEditorBlockState.h"
 
-#include <Source/LUA/ui_LUAEditorFindDialog.h>
+#include <LUA/ui_LUAEditorFindDialog.h>
 
 #include <QMessageBox>
 #include <QListWidgetItem>

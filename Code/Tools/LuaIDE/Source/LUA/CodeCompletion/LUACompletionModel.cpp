@@ -7,7 +7,7 @@
  */
 
 #include "LUACompletionModel.hxx"
-#include <Source/LUA/LUAEditorStyleMessages.h>
+#include <LUA/LUAEditorStyleMessages.h>
 
 
 namespace LUAEditor

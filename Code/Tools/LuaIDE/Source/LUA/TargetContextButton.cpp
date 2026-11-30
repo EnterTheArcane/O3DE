@@ -7,9 +7,9 @@
  */
 
 #include "TargetContextButton.hxx"
-#include <Source/LUA/LUAEditorContextMessages.h>
-#include <Source/LUA/LUAEditorDebuggerMessages.h>
-#include <Source/LUA/LUATargetContextTrackerMessages.h>
+#include <LUA/LUAEditorContextMessages.h>
+#include <LUA/LUAEditorDebuggerMessages.h>
+#include <LUA/LUATargetContextTrackerMessages.h>
 
 #include <QMenu>
 

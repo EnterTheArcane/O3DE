@@ -9,7 +9,7 @@
 
 #include <AzCore/Memory/SystemAllocator.h>
 #include <AzCore/base.h>
-#include <Source/LUA/LUAEditorPlainTextEdit.hxx>
+#include <LUA/LUAEditorPlainTextEdit.hxx>
 
 #include <QWidget>
 

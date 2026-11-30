@@ -10,7 +10,7 @@
 
 #include <AzCore/base.h>
 #include <AzCore/Memory/SystemAllocator.h>
-#include <Source/LUA/LUAContextControlMessages.h>
+#include <LUA/LUAContextControlMessages.h>
 
 #include <QPushButton>
 #include <QWidgetAction>

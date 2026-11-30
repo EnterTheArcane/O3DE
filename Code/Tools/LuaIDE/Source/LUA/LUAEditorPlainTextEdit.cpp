@@ -9,10 +9,10 @@
 #include "LUAEditorPlainTextEdit.hxx"
 #include "LUAEditorBlockState.h"
 #include "LUAEditorStyleMessages.h"
-#include <Source/LUA/CodeCompletion/LUACompletionModel.hxx>
-#include <Source/LUA/CodeCompletion/LUACompleter.hxx>
+#include <LUA/CodeCompletion/LUACompletionModel.hxx>
+#include <LUA/CodeCompletion/LUACompleter.hxx>
 
-#include <Source/LUA/LUAEditorView.hxx>
+#include <LUA/LUAEditorView.hxx>
 #include "LUAEditorContextMessages.h"
 
 #include <QPainter>

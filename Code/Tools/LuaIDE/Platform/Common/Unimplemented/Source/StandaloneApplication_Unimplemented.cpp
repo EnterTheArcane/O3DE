@@ -6,7 +6,7 @@
  *
  */
 
-#include <Source/StandaloneToolsApplication.h>
+#include <StandaloneToolsApplication.h>
 
 namespace StandaloneTools
 {

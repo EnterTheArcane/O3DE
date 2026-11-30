@@ -22,9 +22,7 @@ ly_add_target(
         ${pal_dir}/lua_ide_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
-            Source/Editor
-            Source/LUA
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             Legacy::CryCommon

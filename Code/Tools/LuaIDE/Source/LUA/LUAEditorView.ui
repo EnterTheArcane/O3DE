@@ -83,18 +83,18 @@
   <customwidget>
    <class>LUAEditor::LUAEditorBreakpointWidget</class>
    <extends>QWidget</extends>
-   <header>Source/LUA/LUAEditorBreakpointWidget.hxx</header>
+   <header>LUA/LUAEditorBreakpointWidget.hxx</header>
    <container>1</container>
   </customwidget>
   <customwidget>
    <class>LUAEditor::LUAEditorPlainTextEdit</class>
    <extends>QPlainTextEdit</extends>
-   <header>Source/LUA/LUAEditorPlainTextEdit.hxx</header>
+   <header>LUA/LUAEditorPlainTextEdit.hxx</header>
   </customwidget>
   <customwidget>
    <class>LUAEditor::FoldingWidget</class>
    <extends>QWidget</extends>
-   <header>LUAEditorFoldingWidget.hxx</header>
+   <header>LUA/LUAEditorFoldingWidget.hxx</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

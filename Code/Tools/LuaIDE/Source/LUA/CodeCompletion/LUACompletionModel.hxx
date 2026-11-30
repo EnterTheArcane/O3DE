@@ -9,7 +9,7 @@
 #pragma once
 
 #include <AzCore/base.h>
-#include <Source/LUA/LUAEditorStyleMessages.h>
+#include <LUA/LUAEditorStyleMessages.h>
 
 #include <QStringListModel>
 #include <QRegularExpression>

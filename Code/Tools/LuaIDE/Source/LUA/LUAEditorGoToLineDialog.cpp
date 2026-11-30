@@ -8,7 +8,7 @@
 
 #include "LUAEditorGoToLineDialog.hxx"
 
-#include <Source/LUA/ui_LUAEditorGoToLineDialog.h>
+#include <LUA/ui_LUAEditorGoToLineDialog.h>
 
 #include <QDialogButtonBox>
 #include <QLineEdit>
