@@ -4,6 +4,9 @@
 local qt_version = "6.12.1"
 local windows = build.target.platform == "Windows"
 local linux = build.target.platform == "Linux"
+local mac = build.target.platform == "Mac"
+local mac_frameworks = List("Core", "Gui", "Widgets", "Svg", "SvgWidgets", "Xml")
+local function framework_directory(component: String): String = "Qt\(component).framework/Versions/A"
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
@@ -13,6 +16,11 @@ local desktop: Compatibility = new {
         Architecture.X64
     }
 }
+local desktop_with_mac = if (mac) new Compatibility {
+    platforms {
+        Platform.MAC
+    }
+} else desktop
 local linked_libraries = List(
     "Core",
     "Gui",
@@ -33,10 +41,21 @@ local sdk: Source = new {
         reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
 
         subdirectories {
-            "include"
+            when (!mac) {
+                "include"
+            }
             "plugins"
             "translations"
             "licenses/qtbase/LGPL-3.0-only.txt"
+            when (mac) {
+                for (component in mac_frameworks) {
+                    "lib/\(framework_directory(component))"
+                }
+                for (tool in List("moc", "rcc", "uic")) {
+                    "libexec/\(tool)"
+                }
+            }
+
             when (windows) {
                 for (suffix in List("", "d")) {
                     for (component in linked_libraries) {
@@ -48,7 +67,9 @@ local sdk: Source = new {
                 for (tool in List("moc", "rcc", "uic", "lrelease")) {
                     "bin/\(tool).exe"
                 }
-            } else {
+            }
+
+            when (linux) {
                 for (component in linux_libraries) {
                     "lib/libQt6\(component).so.\(qt_version)"
                 }
@@ -69,13 +90,28 @@ local sdk: Source = new {
             }
         }
     }
+
+    when (mac) {
+        for (component in mac_frameworks) {
+            new Move {
+                from = "lib/\(framework_directory(component))/Headers"
+                to = "include/Qt\(component)"
+            }
+        }
+    }
 }
 local suffix = if (windows && build.configuration == Configuration.DEBUG) "d" else ""
 local lib_prefix = if (windows) "" else "lib"
 local link_suffix = if (windows) "\(suffix).lib" else ".so.6"
 local runtime_suffix = if (windows) "\(suffix).dll" else ".so.6"
 local runtime_dir = if (windows) "bin" else "lib"
-local plugin_suffix = if (windows) "\(suffix).dll" else ".so"
+local plugin_suffix = if (windows) "\(suffix).dll" else if (mac) ".dylib" else ".so"
+local function link_file(component: String): String =
+    if (mac) "lib/\(framework_directory(component))/Qt\(component)" else "lib/\(lib_prefix)Qt6\(component)\(link_suffix)"
+local function runtime_file(component: String): RuntimeFile = new RuntimeFile {
+    input = if (mac) "lib/\(framework_directory(component))" else "\(runtime_dir)/\(lib_prefix)Qt6\(component)\(runtime_suffix)"
+    destination = if (mac) framework_directory(component) else "\(lib_prefix)Qt6\(component)\(runtime_suffix)"
+}
 local license_info = new Attribution {
     name = "Qt"
     version = qt_version
@@ -164,7 +200,7 @@ core = new ImportedLibrary {
     name = "Core"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
@@ -172,7 +208,7 @@ core = new ImportedLibrary {
         name = "Qt Core"
     }
 
-    library_file = "lib/\(lib_prefix)Qt6Core\(link_suffix)"
+    library_file = link_file("Core")
 
     system_include_directories {
         interface {
@@ -210,10 +246,7 @@ core = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6Core\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6Core\(runtime_suffix)"
-        }
+        runtime_file("Core")
         for (locale in List(
             "ar",
             "bg",
@@ -294,7 +327,7 @@ gui = new ImportedLibrary {
     name = "Gui"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
@@ -302,7 +335,7 @@ gui = new ImportedLibrary {
         name = "Qt Gui"
     }
 
-    library_file = "lib/\(lib_prefix)Qt6Gui\(link_suffix)"
+    library_file = link_file("Gui")
 
     system_include_directories {
         interface {
@@ -338,24 +371,13 @@ gui = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6Gui\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6Gui\(runtime_suffix)"
-        }
+        runtime_file("Gui")
         for (dir, names in Map(
-            "iconengines", List("qsvgicon"),
-            "platforms", if (windows) List("qminimal", "qwindows") else List("qminimal", "qxcb", "qwayland"),
-            "imageformats", List(
-                "qgif",
-                "qicns",
-                "qico",
-                "qjpeg",
-                "qsvg",
-                "qtga",
-                "qtiff",
-                "qwbmp",
-                "qwebp"
-            )
+            "iconengines", if (mac) List() else List("qsvgicon"),
+            "platforms", if (windows) List("qminimal", "qwindows") else if (mac) List("qcocoa", "qminimal", "qoffscreen") else List("qminimal", "qxcb", "qwayland"),
+            "imageformats", List("qgif", "qicns", "qico", "qjpeg")
+                + (if (mac) List() else List("qsvg"))
+                + List("qtga", "qtiff", "qwbmp", "qwebp")
         )) {
             for (plugin in names) {
                 new {
@@ -495,7 +517,7 @@ widgets = new ImportedLibrary {
     name = "Widgets"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
@@ -503,7 +525,7 @@ widgets = new ImportedLibrary {
         name = "Qt Widgets"
     }
 
-    library_file = "lib/\(lib_prefix)Qt6Widgets\(link_suffix)"
+    library_file = link_file("Widgets")
 
     system_include_directories {
         interface {
@@ -526,14 +548,17 @@ widgets = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6Widgets\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6Widgets\(runtime_suffix)"
-        }
+        runtime_file("Widgets")
         when (windows) {
             new {
                 input = "plugins/styles/qmodernwindowsstyle\(suffix).dll"
                 destination = "styles/qmodernwindowsstyle\(suffix).dll"
+            }
+        }
+        when (mac) {
+            new {
+                input = "plugins/styles/libqmacstyle.dylib"
+                destination = "styles/libqmacstyle.dylib"
             }
         }
     }
@@ -627,7 +652,7 @@ svg = new ImportedLibrary {
     name = "Svg"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
@@ -635,7 +660,7 @@ svg = new ImportedLibrary {
         name = "Qt Svg"
     }
 
-    library_file = "lib/\(lib_prefix)Qt6Svg\(link_suffix)"
+    library_file = link_file("Svg")
 
     system_include_directories {
         interface {
@@ -658,9 +683,14 @@ svg = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6Svg\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6Svg\(runtime_suffix)"
+        runtime_file("Svg")
+        when (mac) {
+            for (plugin in List("iconengines/libqsvgicon", "imageformats/libqsvg")) {
+                new {
+                    input = "plugins/\(plugin).dylib"
+                    destination = "\(plugin).dylib"
+                }
+            }
         }
     }
 }
@@ -669,7 +699,7 @@ svg_widgets = new ImportedLibrary {
     name = "SvgWidgets"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
@@ -677,7 +707,7 @@ svg_widgets = new ImportedLibrary {
         name = "Qt SvgWidgets"
     }
 
-    library_file = "lib/\(lib_prefix)Qt6SvgWidgets\(link_suffix)"
+    library_file = link_file("SvgWidgets")
 
     system_include_directories {
         interface {
@@ -702,10 +732,7 @@ svg_widgets = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6SvgWidgets\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6SvgWidgets\(runtime_suffix)"
-        }
+        runtime_file("SvgWidgets")
     }
 }
 
@@ -713,7 +740,7 @@ xml = new ImportedLibrary {
     name = "Xml"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
@@ -721,7 +748,7 @@ xml = new ImportedLibrary {
         name = "Qt Xml"
     }
 
-    library_file = "lib/\(lib_prefix)Qt6Xml\(link_suffix)"
+    library_file = link_file("Xml")
 
     system_include_directories {
         interface {
@@ -743,10 +770,7 @@ xml = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6Xml\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6Xml\(runtime_suffix)"
-        }
+        runtime_file("Xml")
     }
 }
 

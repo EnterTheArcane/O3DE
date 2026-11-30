@@ -275,6 +275,7 @@ fn stage_qt_tools(directory: &Path, stage: &Path, index: usize) -> Result<PathBu
     let (tool_directory, runtime) = match std::env::consts::OS {
         "windows" => ("bin", "bin/Qt6Core.dll"),
         "linux" => ("libexec", "lib/libQt6Core.so.6"),
+        "macos" => ("libexec", "lib/QtCore.framework/Versions/A/QtCore"),
         other => return Err(format!("Qt SDK host tools are unavailable on {other}").into()),
     };
     let toolkit = fs::canonicalize(directory.parent().ok_or("missing Qt toolkit directory")?)?;
