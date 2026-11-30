@@ -11,7 +11,7 @@
 #include <native/connection/connection.h>
 
 
-#if !defined(APPLE) && !defined(LINUX)
+#if defined(AZ_PLATFORM_WINDOWS)
 #include <io.h>
 #endif
 

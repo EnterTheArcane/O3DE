@@ -1,15 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (!mac) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -73,6 +77,9 @@ support = new Library {
             "AZ/AzToolsFramework"
             "AZ/AssetBuilderSDK"
             "AZ/AssetBuilder.Static"
+            when (mac) {
+                framework("CoreServices")
+            }
         }
     }
 
@@ -129,6 +136,9 @@ gui = new Application {
         when (windows) {
             "Platform/Windows/AssetProcessor.rc"
         }
+        when (mac) {
+            glob("Platform/Mac/native/utilities/MacDockIconHandler.{h,mm}")
+        }
 
         new {
             files {
@@ -161,11 +171,25 @@ gui = new Application {
             when (windows) {
                 "3rdParty/Qt/EntryPoint"
             }
+            when (mac) {
+                framework("AppKit")
+            }
         }
     }
 
     runtime_dependencies {
         "AZ/AssetBuilder"
+    }
+
+    when (mac) {
+        apple_bundle = new AppleBundle {
+            info_plist = "Platform/Mac/gui_info.plist"
+            asset_catalog = new AssetCatalog {
+                directory = "Platform/Mac/Images.xcassets"
+                icon = "AssetProcessorAppIcon"
+            }
+            entitlements = "Platform/Mac/AssetProcessorEntitlements.plist"
+        }
     }
 
     link_options {
@@ -198,6 +222,9 @@ gui = new Application {
             "native/utilities/GUIApplicationServer.h"
             "native/utilities/GUIApplicationManager.h"
             "native/utilities/windowscreen.h"
+            when (mac) {
+                "Platform/Mac/native/utilities/MacDockIconHandler.h"
+            }
         }
         user_interfaces {
             glob("native/ui/*.ui")

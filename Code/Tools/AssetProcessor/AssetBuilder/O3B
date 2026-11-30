@@ -1,15 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (!mac) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -50,22 +54,7 @@ builder = new Application {
     name = "AssetBuilder"
     namespace = "AZ"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = desktop
 
     sources {
         glob("{AssetBuilderApplication,AssetBuilderComponent,AssetBuilderInfo,TraceMessageHook}.{cpp,h}")
@@ -74,7 +63,10 @@ builder = new Application {
             "AssetBuilder.rc"
             "Platform/Windows/AssetBuilderApplication_windows.cpp"
         } else {
-            "Platform/Linux/AssetBuilderApplication_linux.cpp"
+            if (mac)
+                "Platform/Mac/AssetBuilderApplication_mac.cpp"
+            else
+                "Platform/Linux/AssetBuilderApplication_linux.cpp"
         }
 
         new {
