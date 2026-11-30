@@ -9,26 +9,16 @@ local desktop: Compatibility = new {
     }
 }
 
-local test_build: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local test_build = (desktop) {
     monolithic = false
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local host_tools = (test_build) {
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
-
-    monolithic = false
 
     requires {
         build.host.platform == build.target.platform
