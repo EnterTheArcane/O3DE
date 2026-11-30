@@ -230,6 +230,100 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
 
 #[cfg(target_os = "macos")]
 #[test]
+fn relocates_a_prebuilt_tool_for_loose_and_bundled_use() -> Result<()> {
+    let root = fixture()?;
+    let workspace = root.path();
+    fs::create_dir_all(workspace.join("upstream/bin"))?;
+    fs::create_dir_all(workspace.join("upstream/lib"))?;
+    for args in [
+        &[
+            "-dynamiclib",
+            "-Wl,-install_name,@rpath/libUpstream.dylib",
+            "answer.c",
+            "-o",
+            "upstream/lib/libUpstream.dylib",
+        ][..],
+        &[
+            "main.c",
+            "-Lupstream/lib",
+            "-lUpstream",
+            "-Wl,-headerpad_max_install_names,-rpath,@loader_path/../lib",
+            "-o",
+            "upstream/bin/UpstreamTool",
+        ],
+    ] {
+        assert!(
+            Command::new("/usr/bin/clang")
+                .current_dir(workspace)
+                .args(args)
+                .status()?
+                .success()
+        );
+    }
+    let recipe = workspace.join("O3B");
+    let mut text = fs::read_to_string(&recipe)?.replace(
+        "        \"Helper\"\n",
+        "        \"Helper\"\n        \"UpstreamTool\"\n",
+    );
+    text.push_str(
+        r#"
+tool = new ImportedLibrary {
+    name = "UpstreamTool"
+    library_file = "upstream/lib/libUpstream.dylib"
+
+    runtime_data {
+        new {
+            input = "upstream/bin/UpstreamTool"
+            destination = "UpstreamTool"
+            relocate_apple_rpath = "@loader_path/../lib"
+        }
+        new {
+            input = "upstream/lib/libUpstream.dylib"
+            destination = "libUpstream.dylib"
+        }
+    }
+}
+"#,
+    );
+    fs::write(recipe, text)?;
+    let source = workspace.join("upstream/bin/UpstreamTool");
+    let original = fs::read(&source)?;
+    let build = || {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(workspace)
+            .args(["build", "--target", "Probe"])
+            .output()
+    };
+    let result = build()?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
+    let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
+    for tool in [
+        app.with_file_name("UpstreamTool"),
+        app.join("Contents/MacOS/UpstreamTool"),
+    ] {
+        assert!(Command::new(tool).status()?.success());
+    }
+    assert!(
+        Command::new("/usr/bin/codesign")
+            .args(["--verify", "--deep", "--strict"])
+            .arg(&app)
+            .status()?
+            .success()
+    );
+    assert_eq!(fs::read(source)?, original);
+    let incremental = build()?;
+    assert!(incremental.status.success());
+    assert!(String::from_utf8_lossy(&incremental.stdout).contains("no work to do"));
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn installs_and_archives_a_signed_versioned_framework() -> Result<()> {
     check_framework_install("ProbeFramework.framework/Versions/A", true)
 }

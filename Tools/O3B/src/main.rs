@@ -159,6 +159,12 @@ enum Commands {
         hardened_runtime: bool,
     },
     #[command(hide = true)]
+    InternalMacRelocateRpath {
+        source: PathBuf,
+        destination: PathBuf,
+        original: String,
+    },
+    #[command(hide = true)]
     InternalMacSign {
         source: PathBuf,
         destination: PathBuf,
@@ -249,6 +255,15 @@ fn run() -> Result<ExitCode> {
             cli.mac_sign_identity.as_deref().unwrap_or("-"),
             *hardened_runtime,
         )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacRelocateRpath {
+        source,
+        destination,
+        original,
+    } = &cli.command
+    {
+        o3b::apple_bundle::relocate_rpath(source, destination, original)?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalMacSign {

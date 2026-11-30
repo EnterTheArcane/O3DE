@@ -251,7 +251,7 @@ pub(crate) fn runtime_files(
             if let Some(previous) = files.get(&path) {
                 let same_deployment = previous == &path
                     && plan.actions.iter().any(|action| {
-                        matches!(action.operation, Operation::Copy | Operation::ElfRunpath)
+                        matches!(action.operation, Operation::Copy | Operation::Runpath)
                             && action.outputs.contains(&path)
                             && action.inputs.first() == Some(input)
                     });

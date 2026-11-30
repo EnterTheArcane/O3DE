@@ -11,6 +11,7 @@ use crate::model::{AppleBundle, Kind, Workspace};
 use crate::ninja::{Action, BuildPlan, Operation, path_text, validate_owned};
 
 const CODESIGN: &str = "/usr/bin/codesign";
+const INSTALL_NAME_TOOL: &str = "/usr/bin/install_name_tool";
 const PLUTIL: &str = "/usr/bin/plutil";
 const XCRUN: &str = "/usr/bin/xcrun";
 
@@ -79,19 +80,28 @@ impl AppleBundle {
                 nested_code.insert(contents.join("Frameworks").join(filename));
                 add("Frameworks", filename, dylib)?;
             }
-            for (input, destination) in target
+            for (input, destination, relocated) in target
                 .runtime_data
                 .iter()
-                .map(|r| (r.input.as_path(), r.destination.as_path()))
+                .map(|r| {
+                    (
+                        r.input.as_path(),
+                        r.destination.as_path(),
+                        r.relocate_apple_rpath.is_some(),
+                    )
+                })
                 .chain(
                     target
                         .runtime_files
                         .iter()
-                        .map(|p| (p.as_path(), Path::new(p.file_name().unwrap()))),
+                        .map(|p| (p.as_path(), Path::new(p.file_name().unwrap()), false)),
                 )
             {
                 validate_owned(destination)?;
-                if let Some((name, version, file)) = framework_runtime_path(destination) {
+                if relocated {
+                    nested_code.insert(contents.join("MacOS").join(destination));
+                    add("MacOS", destination, &bin.join(destination))?;
+                } else if let Some((name, version, file)) = framework_runtime_path(destination) {
                     let framework = contents.join("Frameworks").join(name);
                     let selected = frameworks
                         .entry(framework)
@@ -418,6 +428,68 @@ fn signing_command(identity: &str, hardened: bool) -> Command {
     command
 }
 
+pub(crate) fn relocate_rpath_action(
+    owner: &str,
+    o3b: &Path,
+    source: &Path,
+    output: PathBuf,
+    original: &str,
+) -> Result<Action> {
+    Ok(Action {
+        owner: owner.into(),
+        operation: Operation::Runpath,
+        description: path_text(&output)?.into(),
+        program: o3b.into(),
+        arguments: vec![
+            "internal-mac-relocate-rpath".into(),
+            path_text(source)?.into(),
+            path_text(&output)?.into(),
+            original.into(),
+        ],
+        inputs: vec![source.into()],
+        outputs: vec![output],
+        implicit: vec![o3b.into(), INSTALL_NAME_TOOL.into(), CODESIGN.into()],
+        order_only: vec![],
+    })
+}
+
+#[tracing::instrument(name = "macos.relocate_rpath", skip_all)]
+pub fn relocate_rpath(source: &Path, destination: &Path, original: &str) -> Result<()> {
+    if !cfg!(target_os = "macos") {
+        return Err("relocating an Apple rpath requires macOS".into());
+    }
+    validate_owned(destination)?;
+    let directory = destination
+        .parent()
+        .ok_or("missing runtime output directory")?;
+    let filename = destination
+        .file_name()
+        .ok_or("missing runtime output filename")?;
+    fs::create_dir_all(directory)?;
+    let stage = tempfile::tempdir_in(directory)?;
+    let staged = stage.path().join(filename);
+    fs::copy(source, &staged)?;
+    if !Command::new(INSTALL_NAME_TOOL)
+        .args([
+            "-rpath",
+            original,
+            "@loader_path",
+            "-add_rpath",
+            "@loader_path/../Frameworks",
+        ])
+        .arg(&staged)
+        .status()?
+        .success()
+    {
+        return Err(format!("could not relocate the rpath for {}", source.display()).into());
+    }
+    if !signing_command("-", false).arg(&staged).status()?.success() {
+        return Err(format!("could not sign the relocated {}", source.display()).into());
+    }
+    fs::rename(staged, destination)?;
+    Ok(())
+}
+
 #[tracing::instrument(name = "macos.sign_framework", skip_all)]
 pub fn sign_framework(
     source: &Path,
@@ -736,6 +808,7 @@ mod tests {
                 input: "qt/plugins/platforms/libqcocoa.dylib".into(),
                 destination: "platforms/libqcocoa.dylib".into(),
                 elf_runpath: None,
+                relocate_apple_rpath: None,
             });
         plan.targets.insert("Probe".into(), vec![]);
         let contents = Path::new("bin/Profile/Probe.app/Contents");
@@ -759,6 +832,7 @@ mod tests {
                 input: "logo".into(),
                 destination: "icons/logo".into(),
                 elf_runpath: None,
+                relocate_apple_rpath: None,
             }],
         };
         bundle.lower(

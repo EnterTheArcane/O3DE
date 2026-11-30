@@ -387,6 +387,8 @@ O3B --project Example --target AZ/Example.GameLauncher install --output build/ex
 
 On Linux, `elf_runpath` on a runtime directory applies to its `.so` files. The path is interpreted relative to each shared object when it uses `$ORIGIN`.
 
+On macOS, set `relocate_apple_rpath` to the existing loader-relative rpath of a prebuilt executable deployed next to the main binary. O3B repairs and ad hoc signs the staged executable for loose builds, and signs it with the bundle identity when embedded. Libraries can then load from beside the executable in a loose build or from the bundle's `Frameworks` directory.
+
 Add `--archive` and give `--output` a `.zip` or `.tar.gz` suffix to package the installation, including its SPDX manifest and notices. Extract the archive into a directory to use the runtime or SDK. Set `SOURCE_DATE_EPOCH` to fix the attribution timestamp when reproducing an archive from the same build outputs.
 
 `install --sdk` also exports public headers, link files, and an O3B catalog for a supported shared, static, or imported library. The catalog exposes public dependencies, preserves ordered archive groups and their private link dependencies, and records the runtime files each target needs. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Match the SDK's platform, architecture, configuration, modular or monolithic build mode, and C++ toolchain. The SDK preserves upstream provenance and license text so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.

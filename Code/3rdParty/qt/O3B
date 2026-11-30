@@ -101,9 +101,12 @@ lrelease = new ImportedLibrary {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
         monolithic = false
         requires {
@@ -123,7 +126,15 @@ lrelease = new ImportedLibrary {
                 input = "bin/lrelease.exe"
                 destination = "lrelease.exe"
             }
-        } else {
+        }
+        when (mac) {
+            new {
+                input = "bin/lrelease"
+                destination = "lrelease"
+                relocate_apple_rpath = "@loader_path/../lib"
+            }
+        }
+        when (linux) {
             new {
                 input = "bin/lrelease"
                 destination = "lrelease"

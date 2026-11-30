@@ -964,6 +964,9 @@ fn resolve_file_lists(
             target.runtime_data.push(entry);
             continue;
         }
+        if entry.relocate_apple_rpath.is_some() {
+            return Err("relocate_apple_rpath requires a single runtime file".into());
+        }
         for path in files.files(&entry.input, false, true)? {
             let elf_runpath = entry
                 .elf_runpath
@@ -973,6 +976,7 @@ fn resolve_file_lists(
                 input: entry.input.join(path),
                 destination: entry.destination.join(path),
                 elf_runpath: elf_runpath.cloned(),
+                relocate_apple_rpath: None,
             });
         }
     }
@@ -1360,6 +1364,7 @@ mod tests {
                 input: fixture.path().to_path_buf(),
                 destination: PathBuf::from("package"),
                 elf_runpath: Some("$ORIGIN/..".into()),
+                relocate_apple_rpath: None,
             }],
             ..Target::default()
         };

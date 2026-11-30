@@ -270,6 +270,7 @@ class RuntimeFile {
     input: String
     destination: String
     elf_runpath: String?
+    relocate_apple_rpath: String?
 }
 
 class AssetCatalog {

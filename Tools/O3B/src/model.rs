@@ -347,6 +347,7 @@ pub struct RuntimeFile {
     pub input: PathBuf,
     pub destination: PathBuf,
     pub elf_runpath: Option<String>,
+    pub relocate_apple_rpath: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

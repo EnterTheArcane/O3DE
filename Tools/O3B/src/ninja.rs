@@ -46,7 +46,7 @@ pub enum Operation {
     C,
     Copy,
     Cxx,
-    ElfRunpath,
+    Runpath,
     Ispc,
     Link,
     Moc,
@@ -70,7 +70,7 @@ impl Operation {
             Self::C => "C",
             Self::Copy => "COPY",
             Self::Cxx => "CXX",
-            Self::ElfRunpath => "RUNPATH",
+            Self::Runpath => "RUNPATH",
             Self::Ispc => "ISPC",
             Self::Link => "LINK",
             Self::Moc => "MOC",
@@ -1037,7 +1037,7 @@ impl BuildPlan {
             let mut runtime_files = Vec::new();
             for source in &target.runtime_files {
                 let filename = source.file_name().ok_or("runtime file has no filename")?;
-                runtime_files.push((source, bin.join(filename), None));
+                runtime_files.push((source, bin.join(filename), None, None));
             }
             for entry in &target.runtime_data {
                 validate_owned(&entry.destination)?;
@@ -1045,17 +1045,36 @@ impl BuildPlan {
                     &entry.input,
                     bin.join(&entry.destination),
                     entry.elf_runpath.as_deref(),
+                    entry.relocate_apple_rpath.as_deref(),
                 ));
             }
-            for (source, output, runpath) in runtime_files {
+            for (source, output, elf_runpath, apple_rpath) in runtime_files {
                 if let Some(previous) = deployment.get(&output) {
-                    if previous != &(source, runpath) {
+                    if previous != &(source, elf_runpath, apple_rpath) {
                         return Err(
                             format!("conflicting files deployed to {}", output.display()).into(),
                         );
                     }
                 } else {
-                    let action = if let Some(runpath) = runpath {
+                    let action = if let Some(rpath) = apple_rpath {
+                        if !cfg!(target_os = "macos")
+                            || elf_runpath.is_some()
+                            || !(rpath.starts_with("@loader_path/")
+                                || rpath.starts_with("@executable_path/"))
+                            || output.parent() != Some(bin.as_path())
+                        {
+                            return Err(format!(
+                                "{name}: relocate_apple_rpath requires an Apple runtime file at the root of the binary directory and an existing loader-relative rpath"
+                            ).into());
+                        }
+                        crate::apple_bundle::relocate_rpath_action(
+                            name,
+                            executable,
+                            source,
+                            output.clone(),
+                            rpath,
+                        )?
+                    } else if let Some(runpath) = elf_runpath {
                         if !cfg!(target_os = "linux")
                             || runpath.is_empty()
                             || runpath.starts_with('@')
@@ -1067,7 +1086,7 @@ impl BuildPlan {
                         }
                         Action {
                             owner: name.into(),
-                            operation: Operation::ElfRunpath,
+                            operation: Operation::Runpath,
                             description: output.display().to_string(),
                             program: patchelf.clone().unwrap_or_else(|| "patchelf".into()),
                             arguments: vec![
@@ -1086,7 +1105,7 @@ impl BuildPlan {
                         copy_action(name, executable, source, output.clone())?
                     };
                     plan.actions.push(action);
-                    deployment.insert(output.clone(), (source, runpath));
+                    deployment.insert(output.clone(), (source, elf_runpath, apple_rpath));
                 }
                 selected.push(output);
             }
@@ -1358,7 +1377,7 @@ impl BuildPlan {
                 Operation::Copy
                 | Operation::PrebuiltArchive
                 | Operation::PrebuiltModule
-                | Operation::ElfRunpath
+                | Operation::Runpath
                 | Operation::WindowsResource
                 | Operation::AutoGen
                 | Operation::Rcc
