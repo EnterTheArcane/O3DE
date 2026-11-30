@@ -23,6 +23,7 @@
 #include <AzCore/Serialization/Json/JsonSerializationResult.h>
 #include <AzCore/Serialization/Json/JsonImporter.h>
 #include <AzCore/Settings/SettingsRegistry.h>
+#include <AzCore/Settings/SettingsRegistryMergeUtils.h>
 
 #include <AzCore/Utils/Utils.h>
 #include <AzCore/std/string/regex.h>
@@ -346,8 +347,19 @@ namespace AZ
                 AZStd::string intermediatePathString = intermediatePath.Native();
                 AZStd::to_lower(intermediatePathString.begin(), intermediatePathString.end());
 
-                IO::Path intermediateMaterialTypePath = Utils::GetProjectPath().c_str();
-                intermediateMaterialTypePath /= "Cache";
+                IO::FixedMaxPathString cacheRoot;
+                IO::Path intermediateMaterialTypePath;
+                if (auto* registry = SettingsRegistry::Get();
+                    registry && registry->Get(cacheRoot, SettingsRegistryMergeUtils::FilePathKey_CacheProjectRootFolder)
+                    && !cacheRoot.empty())
+                {
+                    intermediateMaterialTypePath = cacheRoot.c_str();
+                }
+                else
+                {
+                    intermediateMaterialTypePath = Utils::GetProjectPath().c_str();
+                    intermediateMaterialTypePath /= "Cache";
+                }
                 intermediateMaterialTypePath /= "Intermediate Assets";
                 intermediateMaterialTypePath /= intermediatePathString;
                 return intermediateMaterialTypePath.LexicallyNormal().String();
