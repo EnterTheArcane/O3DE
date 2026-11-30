@@ -6,7 +6,7 @@
  *
  */
 
-#include "GameApplication.h"
+#include <AzGameFramework/Application/GameApplication.h>
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/Settings/SettingsRegistryMergeUtils.h>
 #include <AzCore/Utils/Utils.h>
