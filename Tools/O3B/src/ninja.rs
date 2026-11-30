@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -1391,11 +1391,15 @@ impl BuildPlan {
                 .variable(
                     "program",
                     escape(&command_argument(path_text(&action.program)?)).into_owned(),
-                )
-                .variable(
-                    "arguments",
-                    escape(&arguments(action, family)?).into_owned(),
                 );
+            let arguments = arguments(action, family)?;
+            // Argument validation rules out line breaks, leaving only dollars to escape.
+            let arguments = if arguments.contains('$') {
+                escape(&arguments).into_owned()
+            } else {
+                arguments
+            };
+            edge = edge.variable("arguments", arguments);
             if family == Family::Msvc
                 && action.operation == Operation::Link
                 && action.outputs.len() > 1
@@ -1863,7 +1867,8 @@ fn quote_windows(value: &str) -> String {
 }
 
 fn check_text(text: &str) -> Result<()> {
-    if text.contains(['\r', '\n', '\t', '\0']) {
+    // Single-byte searches avoid decoding every character in compiler arguments.
+    if text.contains('\r') || text.contains('\n') || text.contains('\t') || text.contains('\0') {
         return Err(format!("unsupported characters in Ninja input {text:?}").into());
     }
     Ok(())
@@ -2029,10 +2034,23 @@ impl BuildDirectory {
     }
 
     pub(crate) fn checked(&self, relative: &Path) -> Result<PathBuf> {
+        self.checked_with_directories(relative, None)
+    }
+
+    fn checked_with_directories(
+        &self,
+        relative: &Path,
+        mut directories: Option<&mut HashSet<PathBuf>>,
+    ) -> Result<PathBuf> {
         validate_owned(relative)?;
         let mut path = self.path.clone();
-        for component in relative.components() {
+        let mut components = relative.components().peekable();
+        while let Some(component) = components.next() {
             path.push(component);
+            let ancestor = components.peek().is_some();
+            if ancestor && directories.as_ref().is_some_and(|set| set.contains(&path)) {
+                continue;
+            }
             match fs::symlink_metadata(&path) {
                 Ok(metadata) if reparse_point(&metadata) => {
                     return Err(format!(
@@ -2041,7 +2059,14 @@ impl BuildDirectory {
                     )
                     .into());
                 }
-                Ok(_) => {}
+                Ok(metadata) => {
+                    if ancestor
+                        && metadata.is_dir()
+                        && let Some(set) = directories.as_mut()
+                    {
+                        set.insert(path.clone());
+                    }
+                }
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                 Err(error) => return Err(error.into()),
             }
@@ -2050,7 +2075,11 @@ impl BuildDirectory {
     }
 
     #[tracing::instrument(name = "ninja.read_output_ownership", skip_all)]
-    fn ownership(&self) -> Result<BTreeMap<String, BTreeSet<PathBuf>>> {
+    fn ownership(
+        &self,
+        mut directories: Option<&mut HashSet<PathBuf>>,
+        verified: &HashSet<&Path>,
+    ) -> Result<BTreeMap<String, BTreeSet<PathBuf>>> {
         let manifest = self.checked(Path::new("o3b-outputs.json"))?;
         match fs::read(&manifest) {
             Ok(bytes) => {
@@ -2058,7 +2087,9 @@ impl BuildDirectory {
                     serde_json::from_slice(&bytes)?;
                 for artifact in ownership.values().flatten() {
                     validate_artifact(artifact)?;
-                    self.checked(artifact)?;
+                    if !verified.contains(artifact.as_path()) {
+                        self.checked_with_directories(artifact, directories.as_deref_mut())?;
+                    }
                 }
                 Ok(ownership)
             }
@@ -2106,7 +2137,7 @@ impl BuildDirectory {
 
     #[tracing::instrument(name = "ninja.clean", skip_all, fields(target = target))]
     pub fn clean(&self, target: Option<&str>) -> Result<()> {
-        let ownership = self.ownership()?;
+        let ownership = self.ownership(None, &HashSet::new())?;
         if ownership.is_empty() {
             return Ok(());
         }
@@ -2129,10 +2160,16 @@ impl BuildDirectory {
     pub fn publish(&self, plan: &BuildPlan, family: Family) -> Result<()> {
         let manifest = plan.emit(family)?;
         let outputs = tracing::info_span!("ninja.prepare_outputs").entered();
+        let mut checked_directories = HashSet::new();
+        let mut created_directories = HashSet::new();
+        let mut checked_outputs = HashSet::new();
         for output in plan.actions.iter().flat_map(|edge| &edge.outputs) {
             validate_artifact(output)?;
-            let path = self.checked(output)?;
-            fs::create_dir_all(path.parent().unwrap())?;
+            let path = self.checked_with_directories(output, Some(&mut checked_directories))?;
+            checked_outputs.insert(output.as_path());
+            if created_directories.insert(output.parent().unwrap()) {
+                fs::create_dir_all(path.parent().unwrap())?;
+            }
         }
         drop(outputs);
         let files = tracing::info_span!("ninja.write_generated_files").entered();
@@ -2143,7 +2180,11 @@ impl BuildDirectory {
         }
         drop(files);
         let current: BTreeSet<_> = plan.artifacts.values().flatten().collect();
-        for output in self.ownership()?.values().flatten() {
+        for output in self
+            .ownership(Some(&mut checked_directories), &checked_outputs)?
+            .values()
+            .flatten()
+        {
             if !current.contains(output) {
                 self.remove(output)?;
             }
@@ -2164,11 +2205,11 @@ impl BuildDirectory {
     #[tracing::instrument(name = "ninja.render_compilation_database", skip_all)]
     fn compilation_database(&self, plan: &BuildPlan) -> Result<Vec<u8>> {
         #[derive(Serialize)]
-        struct Entry {
-            directory: PathBuf,
+        struct Entry<'a> {
+            directory: &'a Path,
             file: PathBuf,
             output: PathBuf,
-            arguments: Vec<String>,
+            arguments: Vec<&'a str>,
         }
         let directory = native_path(self.path.clone());
         let mut entries = Vec::new();
@@ -2176,10 +2217,11 @@ impl BuildDirectory {
             if !action.operation.is_compilation() {
                 continue;
             }
-            let mut arguments = vec![path_text(&action.program)?.into()];
-            arguments.extend(action.arguments.iter().cloned());
+            let mut arguments = Vec::with_capacity(action.arguments.len() + 1);
+            arguments.push(path_text(&action.program)?);
+            arguments.extend(action.arguments.iter().map(String::as_str));
             entries.push(Entry {
-                directory: directory.clone(),
+                directory: &directory,
                 file: directory.join(&action.inputs[0]),
                 output: directory.join(&action.outputs[0]),
                 arguments,
