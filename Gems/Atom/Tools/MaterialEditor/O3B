@@ -34,17 +34,7 @@ material_editor = new Application {
         when (build.target.platform == "Windows") {
             "\(platform_sources)/MaterialEditor.rc"
         }
-    }
 
-    include_directories {
-        private {
-            "Code"
-            "Code/Source"
-            platform_sources
-        }
-    }
-
-    source_options {
         new {
             files {
                 "Code/Source/MaterialEditorApplication.cpp"
@@ -52,6 +42,14 @@ material_editor = new Application {
             compile_definitions {
                 LY_CMAKE_TARGET = "MaterialEditor"
             }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_sources
         }
     }
 

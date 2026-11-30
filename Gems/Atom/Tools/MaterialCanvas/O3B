@@ -33,6 +33,15 @@ material_canvas = new Application {
         when (windows) {
             "\(platform_sources)/MaterialCanvas.rc"
         }
+
+        new {
+            files {
+                "Code/Source/MaterialCanvasApplication.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "MaterialCanvas"
+            }
+        }
     }
 
     include_directories {
@@ -57,17 +66,6 @@ material_canvas = new Application {
         "Gem/AtomToolsFramework.Editor"
         when (windows) {
             "Gem/QtForPython.Editor"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "Code/Source/MaterialCanvasApplication.cpp"
-            }
-            compile_definitions {
-                LY_CMAKE_TARGET = "MaterialCanvas"
-            }
         }
     }
 

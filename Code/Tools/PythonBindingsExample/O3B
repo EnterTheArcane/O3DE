@@ -112,8 +112,16 @@ tests = new Application {
     }
 
     sources {
-        "tests/ApplicationTests.cpp"
         "tests/TestMain.cpp"
+
+        new {
+            files {
+                "tests/ApplicationTests.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "PythonBindingsExample"
+            }
+        }
     }
 
     include_directories {
@@ -130,17 +138,6 @@ tests = new Application {
             "AZ/AzTest"
             "AZ/AzToolsFramework"
             "AZ/PythonBindingsExample.Static"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "tests/ApplicationTests.cpp"
-            }
-            compile_definitions {
-                LY_CMAKE_TARGET = "PythonBindingsExample"
-            }
         }
     }
 

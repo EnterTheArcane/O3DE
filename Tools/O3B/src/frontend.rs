@@ -20,7 +20,8 @@ use crate::Result;
 use crate::files::{FileList, FileSelection};
 use crate::launcher::GemLoading;
 use crate::model::{
-    Compatibility, CompileDefinition, GemProducts, Kind, Target, Visibility, definition_arguments,
+    Compatibility, CompileDefinition, GemProducts, Kind, SourceSet, Target, Visibility,
+    definition_arguments,
 };
 use crate::ninja::{Configuration, digest, write_changed};
 use crate::packages::Source;
@@ -750,7 +751,7 @@ fn evaluate_with(
             }
             continue;
         }
-        lower_target_settings(&mut value)
+        let source_sets = lower_target_settings(&mut value)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
         let fields = value
             .as_object_mut()
@@ -800,6 +801,7 @@ fn evaluate_with(
         };
         let mut target: Target = serde_json::from_value(value)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
+        target.source_sets = source_sets;
         for role in target.asset_scan_gems_by_role.keys() {
             validate_role(role)
                 .map_err(|error| format!("{}: {canonical}: {error}", path.display()))?;
@@ -887,7 +889,7 @@ struct DefinitionBinding {
     replacement: Value,
 }
 
-fn lower_target_settings(target: &mut Value) -> Result<()> {
+fn lower_target_settings(target: &mut Value) -> Result<Vec<SourceSet>> {
     let fields = target.as_object_mut().ok_or("expected target settings")?;
     let scopes: Visibility<DefinitionBinding> = serde_json::from_value(
         fields
@@ -905,23 +907,38 @@ fn lower_target_settings(target: &mut Value) -> Result<()> {
         "compile_definitions".into(),
         serde_json::to_value(definitions)?,
     );
-    if let Some(groups) = fields
-        .get_mut("source_options")
-        .and_then(Value::as_array_mut)
-    {
-        for group in groups {
-            let group = group
-                .as_object_mut()
-                .ok_or("expected a source_options group")?;
+    let mut sets: Vec<SourceSet> = Vec::new();
+    let entries: Vec<Value> =
+        serde_json::from_value(fields.remove("sources").ok_or("missing sources")?)?;
+    for mut entry in entries {
+        if let Some(group) = entry
+            .as_object_mut()
+            .filter(|group| group.contains_key("files"))
+        {
+            let files = serde_json::from_value(group.remove("files").unwrap())?;
             let members = group
                 .remove("compile_definition_members")
-                .ok_or("missing source_options definitions")?;
+                .ok_or("missing SourceSet definitions")?;
             let definitions = compile_definitions(serde_json::from_value(members)?)?;
             definition_arguments(&definitions)?;
             group.insert(
                 "compile_definitions".into(),
                 serde_json::to_value(definitions)?,
             );
+            sets.push(SourceSet {
+                files,
+                options: Some(serde_json::from_value(entry)?),
+            });
+        } else {
+            let file = serde_json::from_value(entry)?;
+            if let Some(set) = sets.last_mut().filter(|set| set.options.is_none()) {
+                set.files.push(file);
+            } else {
+                sets.push(SourceSet {
+                    files: vec![file],
+                    options: None,
+                });
+            }
         }
     }
     let mut selections = BTreeMap::new();
@@ -947,7 +964,7 @@ fn lower_target_settings(target: &mut Value) -> Result<()> {
     if !selections.is_empty() {
         fields.insert("file_selections".into(), serde_json::to_value(selections)?);
     }
-    Ok(())
+    Ok(sets)
 }
 
 fn compile_definitions(bindings: Vec<DefinitionBinding>) -> Result<Vec<CompileDefinition>> {

@@ -301,11 +301,13 @@ fn windows_resources(target: &mut Target, engine: &Path, project: Option<&Path>)
                 "Code/Framework/AzFramework/Platform/Windows/AzFramework/Windowing/Resources.h",
             ),
         );
-        target.source_options.push(SourceOptions {
-            files: vec![script.into()],
-            compile_definitions: definitions,
-            ..SourceOptions::default()
-        });
+        target.source_options.insert(
+            script,
+            SourceOptions {
+                compile_definitions: definitions,
+                ..SourceOptions::default()
+            },
+        );
     }
     Ok(())
 }

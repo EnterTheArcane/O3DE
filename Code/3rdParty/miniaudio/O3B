@@ -39,7 +39,17 @@ library = new Library {
         "extras/nodes/ma_vocoder_node/ma_vocoder_node.c"
         "extras/nodes/ma_vocoder_node/ma_vocoder_node.h"
         "extras/nodes/ma_vocoder_node/voclib.h"
-        "miniaudio.c"
+        new {
+            files {
+                "miniaudio.c"
+            }
+
+            when (build.target.platform == Platform.MAC) {
+                compile_options {
+                    "-xobjective-c"
+                }
+            }
+        }
         "miniaudio.h"
     }
 
@@ -60,19 +70,6 @@ library = new Library {
         compile_definitions {
             private {
                 MA_COINIT_VALUE = 2
-            }
-        }
-    }
-
-    when (build.target.platform == "Mac") {
-        source_options {
-            new SourceOptions {
-                files {
-                    "miniaudio.c"
-                }
-                compile_options {
-                    "-xobjective-c"
-                }
             }
         }
     }

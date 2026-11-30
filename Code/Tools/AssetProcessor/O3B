@@ -38,6 +38,15 @@ support = new Library {
             }
         }
         glob("Platform/\(build.target.platform)/native/FileWatcher/*.{cpp,h}")
+
+        new {
+            files {
+                "native/utilities/ApplicationManager.cpp"
+            }
+            compile_definitions {
+                LY_ASSET_BUILDERS = ""
+            }
+        }
     }
 
     include_directories {
@@ -70,17 +79,6 @@ support = new Library {
     unity {
         excluded_sources {
             "native/resourcecompiler/JobsModel.cpp"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "native/utilities/ApplicationManager.cpp"
-            }
-            compile_definitions {
-                LY_ASSET_BUILDERS = ""
-            }
         }
     }
 
@@ -122,7 +120,6 @@ gui = new Application {
     compatibility = desktop
 
     sources {
-        "native/AssetProcessorBuildTarget.cpp"
         glob("native/FileServer/fileServer.{cpp,h}")
         glob("native/ui/*.{cpp,h,ui}")
         glob("native/ui/style/*.{qrc,qss,ini}")
@@ -131,6 +128,15 @@ gui = new Application {
         "native/main_gui.cpp"
         when (windows) {
             "Platform/Windows/AssetProcessor.rc"
+        }
+
+        new {
+            files {
+                "native/AssetProcessorBuildTarget.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "AssetProcessor"
+            }
         }
     }
 
@@ -170,17 +176,6 @@ gui = new Application {
         }
     }
 
-    source_options {
-        new {
-            files {
-                "native/AssetProcessorBuildTarget.cpp"
-            }
-            compile_definitions {
-                LY_CMAKE_TARGET = "AssetProcessor"
-            }
-        }
-    }
-
     qt {
         standalone_moc = true
         ui_include_root = "."
@@ -213,7 +208,7 @@ gui = new Application {
     }
 }
 
-local batch_specialization = new SourceOptions {
+local batch_specialization = new SourceSet {
     files {
         "native/AssetProcessorBatchBuildTarget.cpp"
     }
@@ -230,8 +225,9 @@ batch_support = new Library {
     compatibility = desktop
 
     sources {
-        "native/AssetProcessorBatchBuildTarget.cpp"
         glob("native/utilities/BatchApplication*.{cpp,h}")
+
+        batch_specialization
     }
 
     include_directories {
@@ -247,10 +243,6 @@ batch_support = new Library {
         public {
             "AZ/AssetProcessor.Static"
         }
-    }
-
-    source_options {
-        batch_specialization
     }
 
     qt {
@@ -269,10 +261,11 @@ batch = new Application {
 
     sources {
         "native/main_batch.cpp"
-        "native/AssetProcessorBatchBuildTarget.cpp"
         when (windows) {
             "Platform/Windows/AssetProcessorBatch.rc"
         }
+
+        batch_specialization
     }
 
     windows_resource_inputs {
@@ -296,10 +289,6 @@ batch = new Application {
 
     runtime_dependencies {
         "AZ/AssetBuilder"
-    }
-
-    source_options {
-        batch_specialization
     }
 }
 
@@ -334,6 +323,15 @@ tests = new Library {
         for (fixture in test_fixtures) {
             fixture
         }
+
+        new {
+            files {
+                "native/unittests/UnitTestUtils.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "AssetProcessorBatch"
+            }
+        }
     }
 
     include_directories {
@@ -348,17 +346,6 @@ tests = new Library {
             "AZ/AzTest"
             "AZ/AssetProcessorBatch.Static"
             "AZ/AzToolsFrameworkTestCommon"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "native/unittests/UnitTestUtils.cpp"
-            }
-            compile_definitions {
-                LY_CMAKE_TARGET = "AssetProcessorBatch"
-            }
         }
     }
 

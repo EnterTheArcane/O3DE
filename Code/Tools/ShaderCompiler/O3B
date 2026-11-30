@@ -32,17 +32,13 @@ compiler = new Library {
                 "Source/Main.cpp"
             }
         }
-    }
 
-    source_options {
         new {
             files {
                 glob("Source/Grammar/*.cpp")
             }
             warnings_disabled = true
-            unity {
-                enabled = false
-            }
+            unity = false
         }
     }
 

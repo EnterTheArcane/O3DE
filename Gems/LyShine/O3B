@@ -83,18 +83,14 @@ implementation = new Library {
         } else {
             "Code/Source/Platform/Common/Unimplemented/UiClipboard_Unimplemented.cpp"
         }
-    }
 
-    source_options {
         new {
             files {
                 "Code/Source/UiImageSequenceComponent.cpp"
                 "Code/Source/UiTextComponent.cpp"
             }
 
-            unity {
-                enabled = false
-            }
+            unity = false
         }
     }
 

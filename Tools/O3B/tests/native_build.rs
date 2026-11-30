@@ -681,9 +681,7 @@ library = new Library {
     sources {
         "library.cpp"
         "internal.c"
-        "override.c"
-    }
-    source_options {
+
         new {
             files {
                 "override.c"
@@ -834,11 +832,13 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         &defined,
         "#if SPECIFIC != 19\n#error bad per-file flags\n#endif\n",
     )?;
-    target.source_options.push(SourceOptions {
-        files: vec![defined.clone().into()],
-        compile_definitions: vec![CompileDefinition::new("SPECIFIC", Some("19".into()))?],
-        ..SourceOptions::default()
-    });
+    target.source_options.insert(
+        defined.clone(),
+        SourceOptions {
+            compile_definitions: vec![CompileDefinition::new("SPECIFIC", Some("19".into()))?],
+            ..SourceOptions::default()
+        },
+    );
     target.sources.push(defined);
     let unicode = source.join("source æ–‡.cpp");
     fs::write(&unicode, "int unicode_path() { return 42; }\n")?;

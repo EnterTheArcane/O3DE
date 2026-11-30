@@ -336,8 +336,8 @@ framework = new Library {
         [Dependency::Target("AZ/Public".into())]
     );
     assert_eq!(
-        target.sources,
-        [Path::new("shared.cpp"), Path::new("windows.cpp")]
+        serde_json::to_value(&target.source_sets[0].files)?,
+        serde_json::json!(["shared.cpp", "windows.cpp"])
     );
     Ok(())
 }
@@ -350,7 +350,7 @@ library = new Library {
     linkage = Linkage.STATIC
     optimization = Optimization.SPEED
 
-    source_options {
+    sources {
         when (build.target.architecture == Architecture.X64 && build.configuration == Configuration.PROFILE) {
             new {
                 files {
@@ -386,10 +386,7 @@ gem = new Gem {
     let declarations = evaluate(Path::new("O3B"), source, &CONTEXT)?;
     assert!(!declarations.targets["Support"].automatic_linkage);
     assert_eq!(declarations.targets["Support"].target.kind, Kind::Static);
-    assert_eq!(
-        declarations.targets["Support"].target.source_options.len(),
-        1
-    );
+    assert_eq!(declarations.targets["Support"].target.source_sets.len(), 1);
     assert_eq!(declarations.targets.len(), 2);
     let descriptor = &serde_json::to_value(&declarations)?["gem"];
     assert_eq!(
@@ -1157,7 +1154,7 @@ application = new Application {
 }
 
 #[test]
-fn source_options_merge_without_leaking_into_unity_batches_or_precompiled_headers() -> Result<()> {
+fn source_sets_merge_without_leaking_into_unity_batches_or_precompiled_headers() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix("o3b source options ")
         .tempdir()?;
@@ -1175,24 +1172,10 @@ application = new Application {
         "main.cpp"
         "plain.cpp"
         "src/special.cpp"
-        "src/nested/other.cpp"
-    }
-    staged_sources {
-        "staged.c"
-    }
-    precompiled_header {
-        file = "common.h"
-    }
-    compile_definitions {
-        private {
-            VALUE = 1
-            INHERITED = 19
-        }
-    }
-    source_options {
+
         new {
             files {
-                "src/**/*.cpp"
+                glob("src/**/*.cpp")
                 "src/special.cpp"
             }
             compile_definitions {
@@ -1209,7 +1192,7 @@ application = new Application {
             }
         }
         when (build.configuration == "Debug") {
-            new {
+            new SourceSet {
                 files {
                     "src/special.cpp"
                 }
@@ -1226,9 +1209,7 @@ application = new Application {
             files {
                 "plain.cpp"
             }
-            unity {
-            enabled = build.configuration == "Debug"
-            }
+            unity = build.configuration == "Debug"
         }
         new {
             files {
@@ -1238,6 +1219,18 @@ application = new Application {
             precompiled_header {
                 disabled = true
             }
+        }
+    }
+    staged_sources {
+        "staged.c"
+    }
+    precompiled_header {
+        file = "common.h"
+    }
+    compile_definitions {
+        private {
+            VALUE = 1
+            INHERITED = 19
         }
     }
     tests {
@@ -1337,19 +1330,18 @@ application = new Application {
 }
 
 #[test]
-fn source_options_reject_a_file_outside_the_target_sources() -> Result<()> {
+fn source_sets_reject_missing_files() -> Result<()> {
     let root = tempfile::tempdir()?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"SourceSelection"}"#,
     )?;
-    fs::write(root.path().join("unlisted.cpp"), "")?;
     fs::write(
         root.path().join("O3B"),
         r#"
 application = new Application {
     name = "SourceSelection"
-    source_options {
+    sources {
         new {
             files {
                 "unlisted.cpp"
@@ -1366,10 +1358,7 @@ application = new Application {
         .output()?;
     let diagnostic = String::from_utf8(output.stderr)?;
     assert!(!output.status.success());
-    assert!(
-        diagnostic.contains("source_options selects a file outside the target sources"),
-        "{diagnostic}"
-    );
+    assert!(diagnostic.contains("unlisted.cpp"), "{diagnostic}");
     Ok(())
 }
 
@@ -1404,8 +1393,7 @@ fn cli_discovers_platform_extensions_and_rebuilds() -> Result<()> {
 fixture = new Application {
     name = "Fixture"
     namespace = "AZ"
-    sources { "main.cpp" }
-    source_options {
+    sources {
         new {
             files { "main.cpp" }
             compile_definitions {
@@ -1430,8 +1418,8 @@ fixture = new Application {
 extension = new TargetExtension {
     name = "Fixture"
     namespace = "AZ"
-    sources { "platform.cpp" }
-    source_options {
+    sources {
+        "platform.cpp"
         new {
             files { "../../main.cpp" }
             compile_definitions {

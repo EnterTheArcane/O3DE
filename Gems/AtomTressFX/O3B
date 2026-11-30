@@ -70,6 +70,17 @@ implementation = new Library {
                 "External/Code/src/Math/Matrix44.{cpp,h}"
             }
         }
+
+        when (host_tools) {
+            new {
+                files {
+                    "Code/Components/EditorHairComponent.cpp"
+                }
+                compile_definitions {
+                    "ATOMTRESSFX_EDITOR"
+                }
+            }
+        }
     }
 
     include_directories {
@@ -90,19 +101,6 @@ implementation = new Library {
             }
         }
     }
-
-    source_options {
-        when (host_tools) {
-            new {
-                files {
-                    "Code/Components/EditorHairComponent.cpp"
-                }
-                compile_definitions {
-                    "ATOMTRESSFX_EDITOR"
-                }
-            }
-        }
-    }
 }
 
 runtime = new Library {
@@ -118,6 +116,17 @@ runtime = new Library {
         "Code/Rendering/HairSharedBufferInterface.h"
         "Code/Components/HairBus.h"
         "Code/Components/HairSystemComponent.h"
+
+        when (host_tools) {
+            new {
+                files {
+                    "Code/HairModule.cpp"
+                }
+                compile_definitions {
+                    "ATOMTRESSFX_EDITOR"
+                }
+            }
+        }
     }
 
     include_directories {
@@ -132,19 +141,6 @@ runtime = new Library {
             "Gem/AtomTressFX.Static"
             when (host_tools) {
                 "AZ/AzToolsFramework"
-            }
-        }
-    }
-
-    source_options {
-        when (host_tools) {
-            new {
-                files {
-                    "Code/HairModule.cpp"
-                }
-                compile_definitions {
-                    "ATOMTRESSFX_EDITOR"
-                }
             }
         }
     }

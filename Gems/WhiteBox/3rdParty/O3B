@@ -90,9 +90,7 @@ tools = new Library {
 
     sources {
         glob("src/OpenMesh/Tools/**/*.cc")
-    }
 
-    source_options {
         when (windows && build.target.architecture == Architecture.A64) {
             new {
                 files {

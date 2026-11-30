@@ -17,16 +17,12 @@ recognizers = new Library {
     sources {
         glob("Code/Include/Gestures/*.{h,inl}")
         glob("Code/Source/*.{cpp,h}")
-    }
 
-    source_options {
         new {
             files {
                 "Code/Source/GesturesModule.cpp"
             }
-            unity {
-                enabled = false
-            }
+            unity = false
         }
     }
 

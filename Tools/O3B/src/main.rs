@@ -448,7 +448,6 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             let _validation = tracing::info_span!("graph.validate").entered();
             for name in workspace.order_for(cli.target.as_deref())? {
                 workspace.compile_usage_for(name, configuration)?;
-                workspace.targets[name].resolve_source_options(name)?;
             }
         }
         return Ok(ExitCode::SUCCESS);

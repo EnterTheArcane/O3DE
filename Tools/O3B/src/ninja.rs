@@ -182,7 +182,7 @@ impl BuildPlan {
         for name in order {
             let _target = tracing::debug_span!("ninja.lower_target", target = %name).entered();
             let target = &workspace.targets[name];
-            let source_options = target.resolve_source_options(name)?;
+            let source_options = &target.source_options;
             let inherited_options = SourceOptions::default();
             let stem = target
                 .output_name
@@ -521,7 +521,7 @@ impl BuildPlan {
                 else {
                     continue;
                 };
-                let unity_enabled = options.unity.enabled.unwrap_or_else(|| {
+                let unity_enabled = options.unity.unwrap_or_else(|| {
                     target.unity.enabled && !target.unity.excluded_sources.contains(source)
                 });
                 if unity

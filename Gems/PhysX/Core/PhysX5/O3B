@@ -661,7 +661,6 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Source/Module.cpp"
         "../Code/Tests/PhysXTestCommon.cpp"
         "../Code/Tests/PhysXTestCommon.h"
         "../Code/Tests/ColliderScalingTests.cpp"
@@ -688,9 +687,7 @@ editor_tests = new Library {
         "../Code/Tests/EditorCharacterControllerTests.cpp"
         "../Code/Tests/EditorGameplayControllerTests.cpp"
         "../Code/Tests/EditorCameraCollisionTests.cpp"
-    }
 
-    source_options {
         new {
             files {
                 "Source/Module.cpp"
@@ -699,9 +696,7 @@ editor_tests = new Library {
                 O3DE_GEM_NAME = raw_tokens("PhysX5")
                 O3DE_GEM_VERSION = raw_tokens("2.0.0")
             }
-            unity {
-                enabled = false
-            }
+            unity = false
         }
     }
 

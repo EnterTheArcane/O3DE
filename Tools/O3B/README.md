@@ -168,10 +168,13 @@ Pkl constructs the selectors. O3B matches the current files when checking or bui
 
 ## Per-file compilation settings
 
-Use `source_options` to apply one set of settings to several files already listed in `sources` or `staged_sources`. Use literal paths or selectors such as `glob("Source/**/*.cpp")`. An exact path must name a target source. A glob may match zero target sources. Paths are relative to the declaring O3B file or the prepared source tree for a source-backed target. Use `when` around groups or within a group.
+The `sources` listing accepts literal paths, `Glob` selectors, and `SourceSet` objects. Within this listing, `new { ... }` infers a `SourceSet`. Its `files` add sources and apply settings to them. Use `when` around sets or within a set. A file in multiple sets compiles once, and a file also listed in `staged_sources` compiles from its staged copy.
 
 ```pkl
-source_options {
+sources {
+    "Source/Main.cpp"
+    glob("Source/Math/**/*.{cpp,h}")
+
     new {
         files {
             "AzCore/Memory/OSAllocator.cpp"
@@ -186,13 +189,15 @@ source_options {
         when (build.configuration == Configuration.DEBUG) {
             optimization = Optimization.NONE
         }
+
+        unity = false
     }
 }
 ```
 
 Matching groups apply in declaration order, with platform extensions applied after the base definition. Later groups replace same-named definitions and explicitly set scalar settings. Compiler options and include directories append in order. Unspecified settings inherit the values already in effect. Per-file settings support the same macro values as target definitions, along with `compile_options`, `include_directories`, `system_include_directories`, `optimization` (`Optimization.NONE`, `Optimization.SIZE`, or `Optimization.SPEED`), `warnings_disabled`, and `compile_c_as_cpp`. An explicit `optimization` setting takes precedence over optimization flags in `compile_options`.
 
-Files with per-file compilation overrides compile individually. `unity { enabled = false }` also excludes files in a `source_options` group from unity batches. Set `precompiled_header { file = "Source/Pch.h" }` on a target or source group and use `disabled = true` in the block to opt out. O3B builds separate precompiled headers for different effective compiler settings and reuses each variant for compatible compilations.
+Files with per-file compilation overrides compile individually. `unity = false` also excludes files in a source set from unity batches. Set `precompiled_header { file = "Source/Pch.h" }` on a target or source group and use `disabled = true` in the block to opt out. O3B builds separate precompiled headers for different effective compiler settings and reuses each variant for compatible compilations.
 
 ## ISPC sources
 

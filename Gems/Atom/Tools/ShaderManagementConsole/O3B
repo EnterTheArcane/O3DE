@@ -39,17 +39,7 @@ shader_management_console = new Application {
         when (build.target.platform == "Windows") {
             "\(platform_sources)/ShaderManagementConsole.rc"
         }
-    }
 
-    include_directories {
-        private {
-            "Code"
-            "Code/Source"
-            platform_sources
-        }
-    }
-
-    source_options {
         new {
             files {
                 "Code/Source/ShaderManagementConsoleApplication.cpp"
@@ -57,6 +47,14 @@ shader_management_console = new Application {
             compile_definitions {
                 LY_CMAKE_TARGET = "ShaderManagementConsole"
             }
+        }
+    }
+
+    include_directories {
+        private {
+            "Code"
+            "Code/Source"
+            platform_sources
         }
     }
 

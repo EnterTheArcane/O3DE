@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::autogen::{AutoGen, AutogenFamily};
-use crate::files::{FileList, FileSelection, Glob};
+use crate::files::{FileList, FileSelection};
 use crate::generators::Qt;
 use crate::ispc::{self, Ispc};
 use crate::ninja::Configuration;
@@ -174,7 +174,10 @@ pub struct Target {
     pub system_header_directory: Option<String>,
     pub staged_sources: Vec<PathBuf>,
     pub windows_resource_inputs: Vec<PathBuf>,
-    pub source_options: Vec<SourceOptions>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_sets: Vec<SourceSet>,
+    #[serde(skip)]
+    pub source_options: BTreeMap<PathBuf, SourceOptions>,
     pub precompiled_header: PrecompiledHeader,
     pub optimization: Option<Optimization>,
     pub runtime_files: Vec<PathBuf>,
@@ -225,81 +228,11 @@ impl Target {
             .any(|path| ispc::is_source(path))
     }
 
-    pub fn resolve_source_options(&self, name: &str) -> Result<BTreeMap<PathBuf, SourceOptions>> {
-        if self.source_options.is_empty()
-            || self.file_selections.contains_key(&FileList::Sources)
-            || self.file_selections.contains_key(&FileList::StagedSources)
-        {
-            return Ok(BTreeMap::new());
-        }
-        let sources: BTreeSet<_> = self
-            .sources
-            .iter()
-            .chain(&self.staged_sources)
-            .map(PathBuf::as_path)
-            .collect();
-        let mut resolved = BTreeMap::<PathBuf, SourceOptions>::new();
-        for group in &self.source_options {
-            let mut matches = BTreeSet::new();
-            for selector in &group.files {
-                let legacy;
-                let glob = match selector {
-                    FileSelection::Glob(glob) => glob,
-                    FileSelection::Literal(path) => {
-                        if let Some(source) = sources.get(path.as_path()) {
-                            matches.insert(*source);
-                            continue;
-                        }
-                        if let Some(source) = sources.get(group.file_root.join(path).as_path()) {
-                            matches.insert(*source);
-                            continue;
-                        }
-                        let Some(pattern) = source_glob(path) else {
-                            return Err(format!(
-                                "{name}: source_options selects a file outside the target sources: {}",
-                                path.display()
-                            ).into());
-                        };
-                        let pattern = if cfg!(windows) {
-                            pattern.replace('\\', "/")
-                        } else {
-                            pattern.into()
-                        };
-                        legacy = Glob {
-                            include: vec![pattern],
-                            exclude: Vec::new(),
-                        };
-                        &legacy
-                    }
-                };
-                let matcher = glob
-                    .matcher()
-                    .map_err(|error| format!("{name}: source_options: {error}"))?;
-                matches.extend(sources.iter().copied().filter(|source| {
-                    source
-                        .strip_prefix(&group.file_root)
-                        .is_ok_and(|relative| matcher.matches(relative))
-                }));
-            }
-            for source in matches {
-                resolved
-                    .entry(source.to_path_buf())
-                    .or_default()
-                    .merge(group);
-            }
-        }
-        Ok(resolved)
-    }
-
     pub fn runtime_targets(&self) -> impl Iterator<Item = &String> {
         self.runtime_dependencies
             .iter()
             .chain(self.tests.values().filter_map(|test| test.runner.as_ref()))
     }
-}
-
-pub(crate) fn source_glob(path: &Path) -> Option<&str> {
-    path.to_str().filter(|path| path.contains(['*', '?', '[']))
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -335,16 +268,15 @@ impl PrecompiledHeader {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct SourceUnity {
-    pub enabled: Option<bool>,
+pub struct SourceSet {
+    pub files: Vec<FileSelection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub options: Option<SourceOptions>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SourceOptions {
-    pub files: Vec<FileSelection>,
-    #[serde(skip)]
-    pub file_root: PathBuf,
     pub compile_definitions: Vec<CompileDefinition>,
     pub compile_options: Vec<String>,
     pub include_directories: Vec<PathBuf>,
@@ -352,7 +284,7 @@ pub struct SourceOptions {
     pub optimization: Option<Optimization>,
     pub warnings_disabled: Option<bool>,
     pub compile_c_as_cpp: Option<bool>,
-    pub unity: SourceUnity,
+    pub unity: Option<bool>,
     pub precompiled_header: PrecompiledHeader,
 }
 
@@ -373,7 +305,7 @@ impl SourceOptions {
         Ok(definitions)
     }
 
-    fn merge(&mut self, group: &Self) {
+    pub(crate) fn merge(&mut self, group: &Self) {
         for definition in &group.compile_definitions {
             if let Some(previous) = self
                 .compile_definitions
@@ -394,7 +326,7 @@ impl SourceOptions {
         self.optimization = group.optimization.or(self.optimization);
         self.warnings_disabled = group.warnings_disabled.or(self.warnings_disabled);
         self.compile_c_as_cpp = group.compile_c_as_cpp.or(self.compile_c_as_cpp);
-        self.unity.enabled = group.unity.enabled.or(self.unity.enabled);
+        self.unity = group.unity.or(self.unity);
         self.precompiled_header.merge(&group.precompiled_header);
     }
 

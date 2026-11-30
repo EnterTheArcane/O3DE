@@ -31,7 +31,15 @@ batch_support = new Library {
         "source/utils/utils.cpp"
         "source/utils/applicationManager.h"
         "source/utils/applicationManager.cpp"
-        "source/utils/AssetBundlerBatchBuildTarget.cpp"
+
+        new {
+            files {
+                "source/utils/AssetBundlerBatchBuildTarget.cpp"
+            }
+            compile_definitions {
+                O3DE_CMAKE_TARGET = "AssetBundlerBatch"
+            }
+        }
     }
 
     include_directories {
@@ -47,17 +55,6 @@ batch_support = new Library {
             "3rdParty/Qt/Widgets"
             "AZ/AzToolsFramework"
             "Gem/Archive.Editor.API"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "source/utils/AssetBundlerBatchBuildTarget.cpp"
-            }
-            compile_definitions {
-                O3DE_CMAKE_TARGET = "AssetBundlerBatch"
-            }
         }
     }
 
@@ -119,7 +116,6 @@ gui = new Application {
         glob("source/ui/style/*.{qrc,qss}")
         "source/utils/GUIApplicationManager.h"
         "source/utils/GUIApplicationManager.cpp"
-        "source/utils/AssetBundlerBuildTarget.cpp"
         "source/main.cpp"
 
         when (windows) {
@@ -127,6 +123,15 @@ gui = new Application {
             "Platform/Windows/source/utils/GUIApplicationManager_Win.cpp"
         } else {
             "Platform/Linux/source/utils/GUIApplicationManager_Linux.cpp"
+        }
+
+        new {
+            files {
+                "source/utils/AssetBundlerBuildTarget.cpp"
+            }
+            compile_definitions {
+                O3DE_CMAKE_TARGET = "AssetBundler"
+            }
         }
     }
 
@@ -161,17 +166,6 @@ gui = new Application {
         private {
             when (windows) {
                 "/SUBSYSTEM:WINDOWS"
-            }
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "source/utils/AssetBundlerBuildTarget.cpp"
-            }
-            compile_definitions {
-                O3DE_CMAKE_TARGET = "AssetBundler"
             }
         }
     }

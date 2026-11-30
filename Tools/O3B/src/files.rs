@@ -57,7 +57,6 @@ pub(crate) fn is_asset_extension(extension: &str) -> bool {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FileList {
-    Sources,
     StagedSources,
     SystemHeaders,
     WindowsResourceInputs,
@@ -74,7 +73,6 @@ pub enum FileList {
 
 impl FileList {
     pub(crate) const FIELDS: &[(Self, &[&str])] = &[
-        (Self::Sources, &["sources"]),
         (Self::StagedSources, &["staged_sources"]),
         (Self::SystemHeaders, &["system_headers"]),
         (Self::WindowsResourceInputs, &["windows_resource_inputs"]),
@@ -91,7 +89,6 @@ impl FileList {
 
     pub(crate) fn paths(self, target: &mut Target) -> Result<&mut Vec<PathBuf>> {
         Ok(match self {
-            Self::Sources => &mut target.sources,
             Self::StagedSources => &mut target.staged_sources,
             Self::SystemHeaders => &mut target.system_headers,
             Self::WindowsResourceInputs => &mut target.windows_resource_inputs,

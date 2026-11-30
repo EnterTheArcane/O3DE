@@ -428,9 +428,9 @@ library = new Library {{
     }}
     staged_sources {{ "value.c"; "value.h" }}
     system_headers {{ "value.h" }}
-    source_options {{
+    sources {{
         new {{
-            files {{ "*.c" }}
+            files {{ glob("*.c") }}
             compile_definitions {{
                 FIXTURE_VALUE = 19
             }}

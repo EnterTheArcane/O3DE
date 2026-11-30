@@ -202,10 +202,6 @@ class UnitySettings {
     excluded_sources: Listing<FileSelection> = new {}
 }
 
-class SourceUnitySettings {
-    enabled: Boolean? = null
-}
-
 class PrecompiledHeaderSettings {
     file: String? = null
     disabled: Boolean? = null
@@ -219,7 +215,7 @@ local const Optimization = new {
     SPEED = "speed"
 }
 
-class SourceOptions {
+class SourceSet {
     files: Listing<FileSelection> = new {}
     hidden compile_definitions: Dynamic = new {}
     fixed compile_definition_members = normalize_compile_definitions(compile_definitions)
@@ -229,7 +225,7 @@ class SourceOptions {
     optimization: OptimizationValue? = null
     warnings_disabled: Boolean? = null
     compile_c_as_cpp: Boolean? = null
-    unity: SourceUnitySettings = new {}
+    unity: Boolean? = null
     precompiled_header: PrecompiledHeaderSettings = new {}
 }
 
@@ -294,7 +290,7 @@ open class TargetSettings {
     output_name: String? = null
     attribution: Attribution?
     attribution_manifest: String?
-    sources: Listing<FileSelection> = new {}
+    sources: Listing<String | Glob | *SourceSet> = new {}
     dependencies: DependenciesByVisibility = new {}
     include_directories: StringsByVisibility = new {}
     system_include_directories: StringsByVisibility = new {}
@@ -317,7 +313,6 @@ open class TargetSettings {
     staged_sources: Listing<FileSelection> = new {}
     // Local headers and file-backed resources read by Windows resource scripts.
     windows_resource_inputs: Listing<FileSelection> = new {}
-    source_options: Listing<SourceOptions> = new {}
     runtime_files: Listing<FileSelection> = new {}
     runtime_data: Listing<RuntimeFile> = new {}
     apple_bundle: AppleBundle?

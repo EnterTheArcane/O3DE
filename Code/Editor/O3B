@@ -303,6 +303,16 @@ editor_lib = new Library {
             "Platform/Common/Unimplemented/Util/Mailer_Unimplemented.cpp"
             "Util/Platform/Linux/FileUtil_Linux.cpp"
         }
+
+        new {
+            files {
+                "CryEdit.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "Editor"
+                O3DE_BUILD_VERSION = build.engine_build_version
+            }
+        }
     }
 
     windows_resource_inputs {
@@ -328,18 +338,6 @@ editor_lib = new Library {
         }
         interface {
             "SANDBOX_IMPORTS"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "CryEdit.cpp"
-            }
-            compile_definitions {
-                LY_CMAKE_TARGET = "Editor"
-                O3DE_BUILD_VERSION = build.engine_build_version
-            }
         }
     }
 

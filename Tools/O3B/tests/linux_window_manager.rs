@@ -47,7 +47,9 @@ fn linux_native_ui_selects_backends_independently() -> Result<()> {
             ),
         ] {
             assert_eq!(
-                ui.sources.iter().any(|path| path.ends_with(source)),
+                ui.source_sets.iter().flat_map(|set| &set.files).any(|file| {
+                    matches!(file, o3b::files::FileSelection::Literal(path) if path.ends_with(source))
+                }),
                 enabled
             );
             assert_eq!(

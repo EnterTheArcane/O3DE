@@ -72,9 +72,7 @@ public = new Library {
             "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingAVX2.cpp"
             "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingAVX512.cpp"
         }
-    }
 
-    source_options {
         when (masked_occlusion_culling && build.target.platform == Platform.WINDOWS) {
             new {
                 files {

@@ -554,6 +554,12 @@ pub fn prepare(
         if prepared.insert(&source.cache_key) {
             acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
         }
+        let options = target.source_options.values().chain(
+            target
+                .source_sets
+                .iter()
+                .filter_map(|set| set.options.as_ref()),
+        );
         for file in target
             .sources
             .iter()
@@ -567,9 +573,8 @@ pub fn prepare(
             .chain(target.generated_headers.iter().map(|entry| &entry.input))
             .chain(&target.precompiled_header.file)
             .chain(
-                target
-                    .source_options
-                    .iter()
+                options
+                    .clone()
                     .filter_map(|options| options.precompiled_header.file.as_ref()),
             )
         {
@@ -592,7 +597,7 @@ pub fn prepare(
             .include_directories
             .all()
             .chain(target.system_include_directories.all())
-            .chain(target.source_options.iter().flat_map(|options| {
+            .chain(options.flat_map(|options| {
                 options
                     .include_directories
                     .iter()

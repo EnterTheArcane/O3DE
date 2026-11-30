@@ -71,16 +71,7 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
     sources {
         "main.cpp"
         "Source/one.cpp"
-        new Glob {
-            include {
-                "Source/**/*.{cpp,cxx}"
-                "Extras/entry?[12].cpp"
-            }
-            exclude {
-                "Source/Ignore/**"
-                "Source/**/omit*.cpp"
-            }
-        }
+        glob("Extras/entry?[12].cpp")
         glob("Source/one.cpp")
         glob("**/global.cpp")
         glob("./Assets/Rendering/**/*.cpp")
@@ -91,12 +82,17 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
         when (build.target.platform != build.host.platform) {
             glob("Unavailable/*.cpp")
         }
-    }
-
-    source_options {
         new {
             files {
-                glob("Source/**/*.{cpp,cxx}")
+                new Glob {
+                    include {
+                        "Source/**/*.{cpp,cxx}"
+                    }
+                    exclude {
+                        "Source/Ignore/**"
+                        "Source/**/omit*.cpp"
+                    }
+                }
             }
             compile_definitions {
                 MARKED = 1

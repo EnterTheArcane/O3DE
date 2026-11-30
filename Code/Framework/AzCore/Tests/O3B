@@ -203,7 +203,6 @@ tests = new Library {
         "Date/DateFormatTests.cpp"
         "Debug/PerformanceCollectorTests.cpp"
         "Debug/Trace.cpp"
-        "Debug.cpp"
         "DLL.cpp"
         "DOM/DomFixtures.cpp"
         "DOM/DomFixtures.h"
@@ -397,6 +396,16 @@ tests = new Library {
         "Utils/ScopedValueTests.cpp"
         "UUIDTests.cpp"
         "XML.cpp"
+
+        new {
+            files {
+                "Debug.cpp"
+            }
+
+            compile_definitions {
+                AZCORETEST_DLL_NAME = module_file
+            }
+        }
     }
 
     unity {
@@ -415,18 +424,6 @@ tests = new Library {
     compile_definitions {
         private {
             "AZ_NUMERICCAST_ENABLED"
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "Debug.cpp"
-            }
-
-            compile_definitions {
-                AZCORETEST_DLL_NAME = module_file
-            }
         }
     }
 

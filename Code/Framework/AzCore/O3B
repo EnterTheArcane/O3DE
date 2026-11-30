@@ -370,12 +370,9 @@ library = new Library {
         "AzCore/Memory/MimallocAllocator.cpp"
         "AzCore/Memory/MimallocAllocator.h"
         "AzCore/Memory/NewAndDelete.inl"
-        "AzCore/Memory/OSAllocator.cpp"
         "AzCore/Memory/OSAllocator.h"
-        "AzCore/Memory/PoolAllocator.cpp"
         "AzCore/Memory/PoolAllocator.h"
         "AzCore/Memory/SimpleSchemaAllocator.h"
-        "AzCore/Memory/SystemAllocator.cpp"
         "AzCore/Memory/SystemAllocator.h"
         "AzCore/Metrics/EventLoggerFactoryImpl.h"
         "AzCore/Metrics/EventLoggerFactoryImpl.cpp"
@@ -935,6 +932,18 @@ library = new Library {
         "AzCore/std/utility/to_underlying.h"
         "AzCore/std/utility/tuple_concepts.h"
         "AzCore/std/utility/tuple_fwd.h"
+
+        new {
+            files {
+                "AzCore/Memory/OSAllocator.cpp"
+                "AzCore/Memory/PoolAllocator.cpp"
+                "AzCore/Memory/SystemAllocator.cpp"
+            }
+
+            compile_definitions {
+                O3DE_STACK_CAPTURE_DEPTH = 3
+            }
+        }
     }
 
     include_directories {
@@ -984,20 +993,6 @@ library = new Library {
                 "RELEASE"
                 "AZ_RELEASE_BUILD"
                 "NDEBUG"
-            }
-        }
-    }
-
-    source_options {
-        new {
-            files {
-                "AzCore/Memory/OSAllocator.cpp"
-                "AzCore/Memory/PoolAllocator.cpp"
-                "AzCore/Memory/SystemAllocator.cpp"
-            }
-
-            compile_definitions {
-                O3DE_STACK_CAPTURE_DEPTH = 3
             }
         }
     }

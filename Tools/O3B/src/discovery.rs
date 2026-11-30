@@ -14,8 +14,8 @@ use crate::Result;
 use crate::files::{FileIndex, FileList, FileSelection};
 use crate::frontend::{self, BuildContext, Declaration, Declarations};
 use crate::model::{
-    Compatibility, CompileDefinition, GemProducts, Kind, RuntimeFile, Target, Visibility,
-    Workspace, source_glob,
+    Compatibility, CompileDefinition, GemProducts, Kind, RuntimeFile, SourceOptions, Target,
+    Visibility, Workspace,
 };
 use crate::packages::PreparedSource;
 
@@ -311,6 +311,9 @@ pub fn load_with_session(
                 resolve_path_fields(&mut target.target, &source_path, |path| {
                     crate::packages::relative_path(path, &source_path)
                 })?;
+                resolve_source_sets(&mut target.target, files, &source_path, false, |path| {
+                    crate::packages::relative_path(path, &source_path)
+                })?;
                 for library in target
                     .target
                     .library_file
@@ -326,7 +329,7 @@ pub fn load_with_session(
                     .remove(&FileList::LicenseFiles)
                 {
                     *FileList::LicenseFiles.paths(&mut target.target)? =
-                        select_files(&selectors, files, base, true, resolve)?;
+                        select_files(&selectors, files, base, true, true, resolve)?;
                 }
                 target.target.source = Some(Arc::new(source));
             } else if let Some(package) = &target.target.installed_package {
@@ -811,19 +814,11 @@ fn resolve_path_fields(
             *input = resolve(input)?;
         }
     }
-    for group in &mut target.source_options {
-        group.file_root = crate::ninja::native_path(base.to_owned());
-        for selector in &mut group.files {
-            if let FileSelection::Literal(path) = selector {
-                if source_glob(path).is_none() {
-                    *path = resolve(path)?;
-                } else if let Ok(resolved) = resolve(path)
-                    && resolved.is_file()
-                {
-                    *path = resolved;
-                }
-            }
-        }
+    for group in target
+        .source_sets
+        .iter_mut()
+        .filter_map(|set| set.options.as_mut())
+    {
         for path in group
             .include_directories
             .iter_mut()
@@ -841,6 +836,7 @@ fn select_files(
     files: &mut FileIndex,
     root: &Path,
     project: bool,
+    require_file: bool,
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
     let mut seen = BTreeSet::new();
@@ -848,7 +844,7 @@ fn select_files(
     for selection in selections {
         for path in selection.select(files, root, project)? {
             let path = resolve(&path)?;
-            if !files.is_file(&path) {
+            if require_file && !files.is_file(&path) {
                 return Err(format!(
                     "selected file is missing or is not a file: {}",
                     path.display()
@@ -863,6 +859,58 @@ fn select_files(
     Ok(selected)
 }
 
+// Defer glob expansion until an acquired package exists. Literal-only recipes can
+// still expose their source paths to IDE generation before the first fetch.
+fn resolve_source_sets(
+    target: &mut Target,
+    files: &mut FileIndex,
+    root: &Path,
+    project: bool,
+    resolve: impl Fn(&Path) -> Result<PathBuf>,
+) -> Result<()> {
+    if target.source_sets.is_empty() {
+        return Ok(());
+    }
+    let available = project || root.is_dir();
+    if !available
+        && target
+            .source_sets
+            .iter()
+            .flat_map(|set| &set.files)
+            .any(|file| matches!(file, FileSelection::Glob(_)))
+    {
+        return Ok(());
+    }
+    let mut sources = Vec::new();
+    let mut options = BTreeMap::<PathBuf, SourceOptions>::new();
+    for set in std::mem::take(&mut target.source_sets) {
+        let paths = select_files(&set.files, files, root, project, available, &resolve)?;
+        if let Some(settings) = &set.options {
+            for path in &paths {
+                options.entry(path.clone()).or_default().merge(settings);
+            }
+        }
+        sources.extend(paths);
+    }
+    // A deferred base recipe precedes already-resolved platform extensions.
+    sources.append(&mut target.sources);
+    target.sources = sources;
+    for (path, overlay) in std::mem::take(&mut target.source_options) {
+        options.entry(path).or_default().merge(&overlay);
+    }
+    target.source_options = options;
+    deduplicate_sources(target);
+    Ok(())
+}
+
+fn deduplicate_sources(target: &mut Target) {
+    let mut seen = BTreeSet::new();
+    target
+        .staged_sources
+        .retain(|path| seen.insert(path.clone()));
+    target.sources.retain(|path| seen.insert(path.clone()));
+}
+
 fn resolve_file_lists(
     target: &mut Target,
     files: &mut FileIndex,
@@ -871,12 +919,16 @@ fn resolve_file_lists(
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<()> {
     for (list, selections) in std::mem::take(&mut target.file_selections) {
-        let mut selected = select_files(&selections, files, root, project, &resolve)?;
+        let mut selected = select_files(&selections, files, root, project, true, &resolve)?;
         let paths = list.paths(target)?;
         selected.append(paths);
         let mut seen = BTreeSet::new();
         selected.retain(|path| seen.insert(path.clone()));
         *paths = selected;
+    }
+    resolve_source_sets(target, files, root, project, &resolve)?;
+    if !target.staged_sources.is_empty() {
+        deduplicate_sources(target);
     }
     for entry in std::mem::take(&mut target.runtime_data) {
         if !entry.input.is_dir() {
@@ -919,7 +971,8 @@ fn resolve_prepared_files(
         if has_source_licenses && target.source.is_none() {
             return Err(format!("{name}: source_license_files requires a source").into());
         }
-        if target.file_selections.is_empty()
+        if target.source_sets.is_empty()
+            && target.file_selections.is_empty()
             && target.runtime_data.is_empty()
             && !has_source_licenses
         {
@@ -938,6 +991,7 @@ fn resolve_prepared_files(
                         files,
                         &directory,
                         false,
+                        true,
                         |path| crate::packages::relative_path(path, &directory),
                     )
                     .map_err(|error| format!("{name}: source_license_files: {error}"))?;
@@ -1041,6 +1095,8 @@ fn resolve_installed(target: &mut Target, directory: &Path, files: &mut FileInde
     if directory.is_dir() {
         let root = fs::canonicalize(directory)?;
         resolve_file_lists(target, files, &root, false, resolve)?;
+    } else {
+        resolve_source_sets(target, files, directory, false, resolve)?;
     }
     Ok(())
 }
@@ -1164,17 +1220,7 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     if extension.attribution.is_some() {
         base.attribution = extension.attribution;
     }
-    for source in extension.sources {
-        if base.sources.contains(&source) {
-            return Err(format!(
-                "{}: {name} repeats source {}",
-                path.display(),
-                source.display()
-            )
-            .into());
-        }
-        base.sources.push(source);
-    }
+    base.sources.extend(extension.sources);
     fn append<T>(base: &mut Visibility<T>, extension: Visibility<T>) {
         base.private.extend(extension.private);
         base.public.extend(extension.public);
@@ -1259,7 +1305,13 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
         .excluded_sources
         .extend(extension.unity.excluded_sources);
     base.unity.enabled &= extension.unity.enabled;
-    base.source_options.extend(extension.source_options);
+    deduplicate_sources(base);
+    for (path, settings) in extension.source_options {
+        base.source_options
+            .entry(path)
+            .or_default()
+            .merge(&settings);
+    }
     base.precompiled_header.merge(&extension.precompiled_header);
     base.optimization = extension.optimization.or(base.optimization);
     Ok(())

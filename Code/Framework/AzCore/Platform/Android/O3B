@@ -87,15 +87,7 @@ extension = new TargetExtension {
         "AzCore/Android/JNI/Internal/Signature_impl.h"
         "AzCore/Debug/Profiler_Platform.inl"
         "AzCore/Debug/Profiler_Android.inl"
-    }
 
-    include_directories {
-        public {
-            "."
-        }
-    }
-
-    source_options {
         new {
             files {
                 "../../AzCore/Math/IntersectSegment.cpp"
@@ -105,6 +97,12 @@ extension = new TargetExtension {
                 "-fno-fast-math"
                 "-Wno-overriding-t-option"
             }
+        }
+    }
+
+    include_directories {
+        public {
+            "."
         }
     }
 }

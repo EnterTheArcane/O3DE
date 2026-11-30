@@ -76,6 +76,23 @@ builder = new Application {
         } else {
             "Platform/Linux/AssetBuilderApplication_linux.cpp"
         }
+
+        new {
+            files {
+                "AssetBuilderComponent.cpp"
+            }
+            compile_definitions {
+                LY_ASSET_BUILDERS = ""
+            }
+        }
+        new {
+            files {
+                "AssetBuilderApplication.cpp"
+            }
+            compile_definitions {
+                LY_CMAKE_TARGET = "AssetBuilder"
+            }
+        }
     }
 
     windows_resource_inputs {
@@ -104,25 +121,6 @@ builder = new Application {
 
     runtime_dependencies {
         "AZ/SceneBuilder"
-    }
-
-    source_options {
-        new {
-            files {
-                "AssetBuilderComponent.cpp"
-            }
-            compile_definitions {
-                LY_ASSET_BUILDERS = ""
-            }
-        }
-        new {
-            files {
-                "AssetBuilderApplication.cpp"
-            }
-            compile_definitions {
-                LY_CMAKE_TARGET = "AssetBuilder"
-            }
-        }
     }
 }
 
