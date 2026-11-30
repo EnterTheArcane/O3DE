@@ -7,10 +7,10 @@
 #
 
 set(FILES
-    ProjectBuilderWorker_linux.cpp
-    ProjectExportWorker_linux.cpp
-    ProjectUtils_linux.cpp
-    ProjectManagerDefs_linux.cpp
-    ProjectManager_Traits_Platform.h
-    ProjectManager_Traits_Linux.h
+    Source/ProjectBuilderWorker_linux.cpp
+    Source/ProjectExportWorker_linux.cpp
+    Source/ProjectUtils_linux.cpp
+    Source/ProjectManagerDefs_linux.cpp
+    Source/ProjectManager_Traits_Platform.h
+    Source/ProjectManager_Traits_Linux.h
 )

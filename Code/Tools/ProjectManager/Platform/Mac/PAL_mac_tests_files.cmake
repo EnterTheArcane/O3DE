@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    ProjectManager_Test_Traits_Platform.h
-    ProjectManager_Test_Traits_Mac.h
+    Source/ProjectManager_Test_Traits_Platform.h
+    Source/ProjectManager_Test_Traits_Mac.h
 )

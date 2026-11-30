@@ -7,10 +7,10 @@
 #
 
 set(FILES
-    ProjectBuilderWorker_mac.cpp
-    ProjectExportWorker_mac.cpp
-    ProjectUtils_mac.cpp
-    ProjectManagerDefs_mac.cpp
-    ProjectManager_Traits_Platform.h
-    ProjectManager_Traits_Mac.h
+    Source/ProjectBuilderWorker_mac.cpp
+    Source/ProjectExportWorker_mac.cpp
+    Source/ProjectUtils_mac.cpp
+    Source/ProjectManagerDefs_mac.cpp
+    Source/ProjectManager_Traits_Platform.h
+    Source/ProjectManager_Traits_Mac.h
 )

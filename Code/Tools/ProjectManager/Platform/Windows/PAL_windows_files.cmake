@@ -7,10 +7,10 @@
 #
 
 set(FILES
-    ProjectBuilderWorker_windows.cpp
-    ProjectExportWorker_windows.cpp
-    ProjectUtils_windows.cpp
-    ProjectManagerDefs_windows.cpp
-    ProjectManager_Traits_Platform.h
-    ProjectManager_Traits_Windows.h
+    Source/ProjectBuilderWorker_windows.cpp
+    Source/ProjectExportWorker_windows.cpp
+    Source/ProjectUtils_windows.cpp
+    Source/ProjectManagerDefs_windows.cpp
+    Source/ProjectManager_Traits_Platform.h
+    Source/ProjectManager_Traits_Windows.h
 )
