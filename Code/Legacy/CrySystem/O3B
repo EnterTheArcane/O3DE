@@ -5,6 +5,7 @@ local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 }
 

@@ -3,6 +3,7 @@
 
 local windows = build.target.platform == "Windows"
 local linux = build.target.platform == "Linux"
+local mac = build.target.platform == Platform.MAC
 
 library = new Library {
     name = "expat"
@@ -22,6 +23,7 @@ library = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
     }
 
@@ -49,6 +51,9 @@ library = new Library {
             "expat/lib/random_getrandom.c"
             "expat/lib/random_linux.c"
         }
+        when (mac) {
+            "expat/lib/random_arc4random_buf.c"
+        }
     }
 
     system_headers {
@@ -58,6 +63,13 @@ library = new Library {
     }
 
     compile_definitions {
+        private {
+            when (mac) {
+                "HAVE_ARC4RANDOM_BUF"
+                "HAVE_STRINGS_H"
+                "HAVE_UNISTD_H"
+            }
+        }
         public {
             "XML_STATIC"
         }

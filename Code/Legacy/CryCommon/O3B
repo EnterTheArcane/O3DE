@@ -105,6 +105,15 @@ cry_common = new Library {
         }
     }
 
+    compile_definitions {
+        public {
+            when (build.target.platform == Platform.MAC) {
+                "APPLE"
+                "MAC"
+            }
+        }
+    }
+
     dependencies {
         public {
             "AZ/AzCore"

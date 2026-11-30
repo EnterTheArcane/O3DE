@@ -1,6 +1,8 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local mac = build.target.platform == Platform.MAC
+
 headers = new Library {
     name = "Editor.Headers"
     namespace = "Legacy"
@@ -38,10 +40,13 @@ editor_core = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
     }
 
@@ -93,7 +98,7 @@ editor_core = new Library {
         "QtUI/ColorButton.h"
         "QtUtil.h"
         "QtUtilWin.h"
-        when (build.target.platform == "Mac") {
+        when (mac) {
             "QtUI/ColorButton_mac.mm"
         }
     }
@@ -149,10 +154,13 @@ editor_core_tests = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
