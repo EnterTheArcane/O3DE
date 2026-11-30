@@ -13,15 +13,15 @@
 #include <AzToolsFramework/Asset/AssetBundler.h>
 #include <AzFramework/Platform/PlatformDefaults.h>
 
-#include <source/utils/utils.h>
+#include <utils/utils.h>
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/std/smart_ptr/make_shared.h>
 #include <AzCore/UnitTest/TestTypes.h>
 #include <AzCore/Settings/SettingsRegistryImpl.h>
 #include <AzCore/Settings/SettingsRegistryMergeUtils.h>
 #include <AzCore/UserSettings/UserSettingsComponent.h>
-#include <tests/main.h>
-#include <source/utils/applicationManager.h>
+#include "main.h"
+#include <utils/applicationManager.h>
 
 #include <QApplication>
 

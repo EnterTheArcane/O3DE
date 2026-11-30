@@ -7,9 +7,9 @@
 #
 
 set(FILES
-    source/utils/utils.h
-    source/utils/utils.cpp
-    source/utils/applicationManager.h
-    source/utils/applicationManager.cpp
-    source/utils/AssetBundlerBatchBuildTarget.cpp
+    Source/utils/utils.h
+    Source/utils/utils.cpp
+    Source/utils/applicationManager.h
+    Source/utils/applicationManager.cpp
+    Source/utils/AssetBundlerBatchBuildTarget.cpp
 )

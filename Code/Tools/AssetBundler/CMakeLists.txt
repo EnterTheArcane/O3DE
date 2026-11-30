@@ -21,7 +21,7 @@ ly_add_target(
         assetbundlerbatch_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
+            Source
     BUILD_DEPENDENCIES
         PUBLIC
             3rdParty::Qt::Core
@@ -41,7 +41,7 @@ ly_add_target(
             AB_BATCH_MODE
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AssetBundlerBatch.Static
@@ -53,7 +53,7 @@ if(TARGET AssetBundlerBatch)
     ly_set_gem_variant_to_load(TARGETS AssetBundlerBatch VARIANTS Builders)
 
     set_source_files_properties(
-        source/utils/AssetBundlerBatchBuildTarget.cpp
+        Source/utils/AssetBundlerBatchBuildTarget.cpp
         PROPERTIES
             COMPILE_DEFINITIONS
                 O3DE_CMAKE_TARGET="AssetBundlerBatch"
@@ -76,10 +76,8 @@ ly_add_target(
         assetbundler_exe_files.cmake
         Platform/${PAL_PLATFORM_NAME}/assetbundlergui_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            Platform/${PAL_PLATFORM_NAME}
         PRIVATE
-            .
+            Source
     BUILD_DEPENDENCIES
         PUBLIC
             3rdParty::Qt::Core
@@ -100,7 +98,7 @@ if(TARGET AssetBundler)
     ly_set_gem_variant_to_load(TARGETS AssetBundler VARIANTS Builders)
 
     set_source_files_properties(
-        source/utils/AssetBundlerBuildTarget.cpp
+        Source/utils/AssetBundlerBuildTarget.cpp
         PROPERTIES
             COMPILE_DEFINITIONS
                 O3DE_CMAKE_TARGET="AssetBundler"
@@ -120,7 +118,7 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
             assetbundlerbatch_test_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                .
+                Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzTest

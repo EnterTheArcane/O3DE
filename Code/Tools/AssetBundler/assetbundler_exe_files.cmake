@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    source/main.cpp
-    source/AssetBundler.rc
+    Source/main.cpp
+    Source/AssetBundler.rc
 )

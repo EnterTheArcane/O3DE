@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    source/utils/GUIApplicationManager_OSX.cpp
+    Source/utils/GUIApplicationManager_OSX.cpp
 )

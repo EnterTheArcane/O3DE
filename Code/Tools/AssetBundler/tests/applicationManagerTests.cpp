@@ -18,10 +18,10 @@
 #include <AzCore/UserSettings/UserSettingsComponent.h>
 #include <AzCore/Utils/Utils.h>
 
-#include <source/utils/utils.h>
-#include <source/utils/applicationManager.h>
+#include <utils/utils.h>
+#include <utils/applicationManager.h>
 #include <AzCore/UnitTest/TestTypes.h>
-#include <tests/main.h>
+#include "main.h"
 
 namespace AssetBundler
 {

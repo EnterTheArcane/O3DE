@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    source/utils/GUIApplicationManager_Win.cpp
+    Source/utils/GUIApplicationManager_Win.cpp
 )
