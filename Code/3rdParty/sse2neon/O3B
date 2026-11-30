@@ -25,4 +25,12 @@ headers = new Library {
     system_headers {
         "sse2neon.h"
     }
+
+    compile_options {
+        interface {
+            when (build.toolchain.compiler == Compiler.MSVC && build.target.architecture == Architecture.A64) {
+                "/Zc:preprocessor"
+            }
+        }
+    }
 }

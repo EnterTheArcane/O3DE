@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == Platform.WINDOWS
+local windows_arm64 = windows && build.target.architecture == Architecture.A64
 local mac = build.target.platform == Platform.MAC
 local apple_silicon = mac && build.target.architecture == Architecture.A64
+local debug = build.configuration == Configuration.DEBUG
+local include_root = if (windows_arm64) "include" else "OpenEXR/include"
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
@@ -12,7 +15,7 @@ local desktop: Compatibility = new {
     }
     architectures {
         Architecture.X64
-        when (mac) {
+        when (mac || windows) {
             Architecture.A64
         }
     }
@@ -27,43 +30,69 @@ local function library_abi(component: String): String =
     else if (component == "Imath") "3_2"
     else "3_4"
 local function library_path(component: String): String =
-    if (windows)
-        if (build.configuration == Configuration.DEBUG) "OpenEXR/lib/\(component)-3_1_d.lib" else "OpenEXR/lib/\(component)-3_1.lib"
+    if (windows_arm64)
+        if (debug) "lib/\(component)_d.lib" else "lib/\(component).lib"
+    else if (windows)
+        if (debug) "OpenEXR/lib/\(component)-3_1_d.lib" else "OpenEXR/lib/\(component)-3_1.lib"
     else
         "OpenEXR/lib/lib\(component)-\(library_abi(component)).a"
 local archive: Source = new {
-    new Archive {
-        url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
-        sha256 = if (windows)
-            "bff6dc78412bb1b04ded243753bee36e9229fdaf9a9e1fa85b1059238fba4c9b"
-        else if (apple_silicon)
-            "4a093f5ca03836631dc66166b8f493925d0445467219efcbca3a5a0ee2ccbf4b"
-        else if (mac)
-            "927b8ca6cc5815fa8ee4efe6ea2845487cba2540f7958d537692e7c9481a68fc"
-        else
-            "fcbac68cfb4e3b694580bc3741443e111aced5f08fde21a92e0c768e8803c7af"
-        strip_top_directory = false
+    when (windows_arm64) {
+        new Oci {
+            reference = "ghcr.io/enterthearcane/3rdparty/openexr@sha256:b139cf35dff9dbac99a1cd3deba69ca83b0a0417fc5fecc6a60b112388624016"
+        }
+    } else {
+        new Archive {
+            url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
+            sha256 = if (windows)
+                "bff6dc78412bb1b04ded243753bee36e9229fdaf9a9e1fa85b1059238fba4c9b"
+            else if (apple_silicon)
+                "4a093f5ca03836631dc66166b8f493925d0445467219efcbca3a5a0ee2cccf4b"
+            else if (mac)
+                "927b8ca6cc5815fa8ee4efe6ea2845487cba2540f7958d537692e7c9481a68fc"
+            else
+                "fcbac68cfb4e3b694580bc3741443e111aced5f08fde21a92e0c768e8803c7af"
+            strip_top_directory = false
+        }
+    }
+}
+local imath_archive: Source = new {
+    when (windows_arm64) {
+        new Oci {
+            reference = "ghcr.io/enterthearcane/3rdparty/imath@sha256:d511d1754cfdbba07c29274b9f43ff137570b17952cef7d3905c325b9e5b5f7b"
+        }
+    } else {
+        ...archive
     }
 }
 local license_info = new Attribution {
     name = "OpenEXR"
-    version = if (apple_silicon) "3.4.4" else "3.1.3"
+    version = if (windows_arm64) "3.5.4" else if (apple_silicon) "3.4.4" else "3.1.3"
     license = "BSD-3-Clause"
     license_files {
-        "LICENSE.md"
+        when (!windows_arm64) {
+            "LICENSE.md"
+        }
+    }
+    source_license_files {
+        when (windows_arm64) {
+            "licenses/LICENSE.md"
+        }
     }
 }
 local imath_license = (license_info) {
     name = "Imath"
-    version = if (apple_silicon) "3.2.2" else "3.1.3"
+    version = if (windows_arm64) "3.2.3" else if (apple_silicon) "3.2.2" else "3.1.3"
     license_files = new {
-        "LICENSE.Imath.md"
+        when (!windows_arm64) {
+            "LICENSE.Imath.md"
+        }
     }
 }
 local function config_includes(directory: String): StringsByVisibility = new StringsByVisibility {
     interface {
-        "OpenEXR/include"
-        "OpenEXR/include/\(directory)"
+        include_root
+        "\(include_root)/\(directory)"
     }
 }
 local compiler_options = new StringsByVisibility {
@@ -84,7 +113,7 @@ imath_config = new ImportedLibrary {
 
     compatibility = desktop
 
-    source = archive
+    source = imath_archive
 
     system_include_directories = config_includes("Imath")
 }
@@ -142,7 +171,7 @@ imath = new ImportedLibrary {
 
     compatibility = desktop
 
-    source = archive
+    source = imath_archive
     library_file = library_path("Imath")
     compile_options = compiler_options
 
@@ -207,24 +236,72 @@ openjph = new ImportedLibrary {
 
     attribution {
         name = "OpenJPH"
-        version = "0.24.5"
+        version = if (windows_arm64) "0.33.0" else "0.24.5"
         license = "BSD-2-Clause"
         license_files {
-            "LICENSE.OpenJPH.txt"
+            when (!windows_arm64) {
+                "LICENSE.OpenJPH.txt"
+            }
+        }
+        source_license_files {
+            when (windows_arm64) {
+                "licenses/LICENSE"
+            }
         }
     }
 
     compatibility {
         platforms {
             Platform.MAC
+            Platform.WINDOWS
         }
         architectures {
             Architecture.A64
         }
     }
 
-    source = archive
-    library_file = "OpenEXR/lib/libopenjph.a"
+    source {
+        when (windows_arm64) {
+            new Oci {
+                reference = "ghcr.io/enterthearcane/3rdparty/openjph@sha256:96a08573391c66e032918a21c568ad6bb9945e50e3982b3801c3b1a7b54bfcee"
+            }
+        } else {
+            ...archive
+        }
+    }
+    library_file = if (windows_arm64)
+        if (debug) "lib/openjphd.lib" else "lib/openjph.lib"
+    else "OpenEXR/lib/libopenjph.a"
+}
+
+libdeflate = new ImportedLibrary {
+    name = "libdeflate"
+    namespace = "3rdParty/OpenEXR"
+
+    attribution {
+        name = "libdeflate"
+        version = "1.26"
+        license = "MIT"
+        source_license_files {
+            "licenses/COPYING"
+        }
+    }
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+        architectures {
+            Architecture.A64
+        }
+    }
+
+    source {
+        new Oci {
+            reference = "ghcr.io/enterthearcane/3rdparty/libdeflate@sha256:b16989ae18e42705ebc79687a86346387449423e1723f0b413465dc5ca8c1e61"
+        }
+    }
+    library_file = "lib/deflatestatic.lib"
 }
 
 core = new ImportedLibrary {
@@ -251,10 +328,17 @@ core = new ImportedLibrary {
     dependencies {
         interface {
             "3rdParty/IlmThreadConfig"
+            when (windows_arm64) {
+                "3rdParty/OpenEXR/libdeflate"
+                "3rdParty/OpenEXR/openjph"
+                "3rdParty/zlib"
+                "3rdParty/zstd"
+            }
             when (apple_silicon) {
                 "3rdParty/Imath"
                 "3rdParty/OpenEXR/openjph"
-            } else {
+            }
+            when (!windows_arm64 && !apple_silicon) {
                 "3rdParty/zlib"
             }
             when (!windows && !apple_silicon) {
@@ -285,7 +369,7 @@ openexr = new ImportedLibrary {
             "3rdParty/Imath"
             "3rdParty/Iex"
             "3rdParty/IlmThread"
-            if (apple_silicon) "3rdParty/OpenEXRCore" else "3rdParty/zlib"
+            if (apple_silicon || windows_arm64) "3rdParty/OpenEXRCore" else "3rdParty/zlib"
         }
     }
 }
