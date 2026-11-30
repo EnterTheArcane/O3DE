@@ -1,21 +1,27 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+    }
+
+    architectures {
+        Architecture.X64
+        when (build.target.platform == Platform.MAC) {
+            Architecture.A64
+        }
+    }
+}
+
 runtime = new Library {
     name = "PhysX5Debug"
     namespace = "Gem"
     output_name = "PhysX5Debug.Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-    }
+    compatibility = supported
 
     sources {
         "Source/Module.cpp"
@@ -60,16 +66,7 @@ editor = new Library {
     namespace = "Gem"
     output_name = "PhysX5Debug.Editor.Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
+    compatibility = (supported) {
         monolithic = false
 
         requires {

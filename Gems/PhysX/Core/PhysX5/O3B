@@ -5,23 +5,18 @@ local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
         Architecture.X64
+        when (build.target.platform == Platform.MAC) {
+            Architecture.A64
+        }
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
-    architectures {
-        Architecture.X64
-    }
-
+local host_tools: Compatibility = (supported) {
     monolithic = false
 
     requires {
@@ -563,16 +558,7 @@ tests = new Library {
     output_name = "PhysX5.Tests.Gem"
     linkage = Linkage.MODULE
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
+    compatibility = (supported) {
         monolithic = false
     }
 

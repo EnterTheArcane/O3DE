@@ -1,8 +1,13 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
-local platform = if (windows) "windows" else "linux"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
+local mac_arm64 = mac && build.target.architecture == Architecture.A64
+local platform = if (windows) "windows"
+    else if (mac_arm64) "mac-arm64"
+    else if (mac) "mac"
+    else "linux"
 local package = "PhysX-5.1.1-rev4-\(platform)"
 local sdk = "PhysX/physx"
 local mode = build.configuration.toLowerCase()
@@ -32,10 +37,14 @@ library = new ImportedLibrary {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
             Architecture.X64
+            when (mac) {
+                Architecture.A64
+            }
         }
     }
 
@@ -43,6 +52,8 @@ library = new ImportedLibrary {
         new Archive {
             url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
             sha256 = if (windows) "79fdc7ae61e3f9beba05b2d5384c90fdf85130b7dc791d306439eda8af5f9336"
+                else if (mac_arm64) "ac9cb2916df87a9d3f4d4ad85795bba0e03b3dadc70b8a817076356084594fa7"
+                else if (mac) "f37c82c38fd309b2441cf0ac895ddd8fe883fcb43a894c7666982f2630066b3b"
                 else "be2dee89394450f3227034c263c10599100decb9d1c24f5d1e5fab1945b2bfce"
             strip_top_directory = false
         }
@@ -79,8 +90,10 @@ library = new ImportedLibrary {
     }
 
     runtime_files {
-        for (file in runtime) {
-            "\(sdk)/bin/static/\(mode)/\(file)"
+        when (!mac) {
+            for (file in runtime) {
+                "\(sdk)/bin/static/\(mode)/\(file)"
+            }
         }
     }
 }
