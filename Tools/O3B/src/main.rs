@@ -526,33 +526,6 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
     discovery::resolve_acquired_files(&mut workspace, &root)?;
     let tools = tools?;
-    let plan = BuildPlan::lower(
-        &workspace,
-        &tools,
-        configuration,
-        !cli.no_unity,
-        &std::env::current_exe()?,
-        cli.mac_sign_identity.as_deref(),
-    )?;
-    if matches!(command, Commands::Rebuild) {
-        output.clean(cli.target.as_deref())?;
-    }
-    output.publish(&plan, tools.family)?;
-    if let Commands::Test { suite, arguments } = command {
-        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
-        let ninja = find_program("ninja")?;
-        let status = output.build(
-            &ninja,
-            &tools,
-            tests.iter().map(|(name, _)| *name),
-            cli.jobs.map(|jobs| jobs as usize),
-            cli.verbose,
-        )?;
-        if status.success() && o3b::testing::run(&plan, output.path(), &tests, suite, arguments)? {
-            return Ok(ExitCode::SUCCESS);
-        }
-        return Ok(ExitCode::FAILURE);
-    }
     if matches!(command, Commands::Generate) {
         let _generation = tracing::info_span!("cli.generate").entered();
         let mut discovery_session = discovery_session.unwrap();
@@ -597,23 +570,23 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             arguments.push(format!("--mac-sign-identity={identity}"));
         }
         let executable = std::env::current_exe()?;
-        let mut variants = vec![o3b::ide::Variant::new(
-            context.target.architecture,
-            configuration,
-            workspace,
-            plan,
-            output.path().to_owned(),
-        )];
-        drop(output);
+        let primary = (context.target.architecture, configuration);
+        let mut primary_input = Some((workspace, tools, tuple.clone(), Some(output)));
+        let secondary = o3b::ide::architectures()?
+            .into_iter()
+            .flat_map(|architecture| Configuration::ALL.map(|config| (architecture, config)))
+            .filter(|variant| *variant != primary);
+        let mut variants = Vec::new();
         std::thread::scope(|scope| -> Result<()> {
             let mut pending = std::collections::VecDeque::<(
                 Architecture,
                 Configuration,
                 std::thread::ScopedJoinHandle<'_, Result<o3b::ide::Variant>>,
             )>::new();
-            let mut finish =
-                |architecture: Architecture, config: Configuration, result| match result {
+            let mut finish = |architecture: Architecture, config: Configuration, result| {
+                match result {
                     Ok(variant) => variants.push(variant),
+                    Err(error) if (architecture, config) == primary => return Err(error),
                     Err(error) => {
                         tracing::warn!("IDE variant unavailable");
                         eprintln!(
@@ -622,20 +595,21 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             architecture.name()
                         );
                     }
-                };
+                }
+                Ok(())
+            };
             let publishers =
                 std::thread::available_parallelism().map_or(1, |count| count.get().min(2));
-            for architecture in o3b::ide::architectures()? {
-                for config in Configuration::ALL {
-                    if architecture == context.target.architecture && config == configuration {
-                        continue;
-                    }
-                    let variant = tracing::info_span!(
-                        "ide.variant",
-                        architecture = %architecture.name(),
-                        configuration = %config.name()
-                    );
-                    let input = variant.in_scope(|| -> Result<_> {
+            for (architecture, config) in std::iter::once(primary).chain(secondary) {
+                let variant = tracing::info_span!(
+                    "ide.variant",
+                    architecture = %architecture.name(),
+                    configuration = %config.name()
+                );
+                let input = if let Some(input) = primary_input.take() {
+                    Ok(input)
+                } else {
+                    variant.in_scope(|| -> Result<_> {
                         let tools = Toolchain::for_architecture(architecture)?;
                         let variant_context = BuildContext {
                             target: PlatformInfo {
@@ -668,58 +642,60 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                         discovery::resolve_acquired_files(&mut workspace, &root)?;
                         let directory =
                             tuple_directory(&path, label, &variant_context, cli.no_unity);
-                        Ok((workspace, tools, directory))
-                    });
-                    let (workspace, tools, directory) = match input {
-                        Ok(input) => input,
-                        Err(error) => {
-                            finish(architecture, config, Err(error));
-                            continue;
-                        }
-                    };
-                    if pending.len() == publishers {
-                        let (architecture, config, task) = pending.pop_front().unwrap();
-                        finish(
+                        Ok((workspace, tools, directory, None))
+                    })
+                };
+                let (workspace, tools, directory, output) = match input {
+                    Ok(input) => input,
+                    Err(error) => {
+                        finish(architecture, config, Err(error))?;
+                        continue;
+                    }
+                };
+                if pending.len() == publishers {
+                    let (architecture, config, task) = pending.pop_front().unwrap();
+                    finish(
+                        architecture,
+                        config,
+                        task.join().expect("IDE publisher panicked"),
+                    )?;
+                }
+                let root = &root;
+                let executable = &executable;
+                let task = scope.spawn(move || {
+                    variant.in_scope(|| {
+                        let plan = BuildPlan::lower(
+                            &workspace,
+                            &tools,
+                            config,
+                            !cli.no_unity,
+                            executable,
+                            cli.mac_sign_identity.as_deref(),
+                        )?;
+                        let output = match output {
+                            Some(output) => output,
+                            None => {
+                                BuildDirectory::open_workspace(root, directory.strip_prefix(root)?)?
+                            }
+                        };
+                        output.publish(&plan, tools.family)?;
+                        Ok(o3b::ide::Variant::new(
                             architecture,
                             config,
-                            task.join().expect("IDE publisher panicked"),
-                        );
-                    }
-                    let root = &root;
-                    let executable = &executable;
-                    let task = scope.spawn(move || {
-                        variant.in_scope(|| {
-                            let plan = BuildPlan::lower(
-                                &workspace,
-                                &tools,
-                                config,
-                                !cli.no_unity,
-                                executable,
-                                cli.mac_sign_identity.as_deref(),
-                            )?;
-                            let output = BuildDirectory::open_workspace(
-                                root,
-                                directory.strip_prefix(root)?,
-                            )?;
-                            output.publish(&plan, tools.family)?;
-                            Ok(o3b::ide::Variant::new(
-                                architecture,
-                                config,
-                                workspace,
-                                plan,
-                                output.path().to_owned(),
-                            ))
-                        })
-                    });
-                    pending.push_back((architecture, config, task));
-                }
+                            workspace,
+                            plan,
+                            output.path().to_owned(),
+                        ))
+                    })
+                });
+                pending.push_back((architecture, config, task));
             }
             for (architecture, config, task) in pending {
                 finish(
                     architecture,
                     config,
                     task.join().expect("IDE publisher panicked"),
-                );
+                )?;
             }
             Ok(())
         })?;
@@ -728,6 +704,33 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
         println!("{}", native_path(output.write_ide(files)?).display());
         return Ok(ExitCode::SUCCESS);
+    }
+    let plan = BuildPlan::lower(
+        &workspace,
+        &tools,
+        configuration,
+        !cli.no_unity,
+        &std::env::current_exe()?,
+        cli.mac_sign_identity.as_deref(),
+    )?;
+    if matches!(command, Commands::Rebuild) {
+        output.clean(cli.target.as_deref())?;
+    }
+    output.publish(&plan, tools.family)?;
+    if let Commands::Test { suite, arguments } = command {
+        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        let ninja = find_program("ninja")?;
+        let status = output.build(
+            &ninja,
+            &tools,
+            tests.iter().map(|(name, _)| *name),
+            cli.jobs.map(|jobs| jobs as usize),
+            cli.verbose,
+        )?;
+        if status.success() && o3b::testing::run(&plan, output.path(), &tests, suite, arguments)? {
+            return Ok(ExitCode::SUCCESS);
+        }
+        return Ok(ExitCode::FAILURE);
     }
     if matches!(
         command,
