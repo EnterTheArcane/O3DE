@@ -10,10 +10,13 @@ test_framework = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -60,18 +63,7 @@ tests = new Library {
     name = "AzManipulatorTestFramework.Tests"
     namespace = "AZ"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
+    compatibility = (test_framework.compatibility) {
         requires {
             build.host.platform == build.target.platform
         }
