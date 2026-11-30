@@ -48,7 +48,7 @@ class TestPython(ConanFile):
             framework = original / "Python.framework"
             for binary in (framework / "Python", framework / "bin/python3"):
                 self.run(
-                    f"xcrun lipo -verify_arch x86_64 {shlex.quote(str(binary))}",
+                    f"xcrun lipo {shlex.quote(str(binary))} -verify_arch x86_64",
                     env=None,
                 )
         if self.settings.os == "iOS":
