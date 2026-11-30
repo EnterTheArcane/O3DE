@@ -155,7 +155,8 @@ fn visit_archive(
         }
         let path = relative.join(name);
         let metadata = fs::symlink_metadata(&source)?;
-        if reparse_point(&metadata) || !(metadata.is_file() || metadata.is_dir()) {
+        let regular = !reparse_point(&metadata) && (metadata.is_file() || metadata.is_dir());
+        if !regular && !crate::apple_bundle::is_framework_alias(&source) {
             return Err(format!("expected a regular archive input: {}", source.display()).into());
         }
         append(&source, &path, &metadata)?;
@@ -190,7 +191,10 @@ fn zip_install(stage: &Path, output: &mut fs::File) -> Result<()> {
         let options = zip::write::SimpleFileOptions::default()
             .last_modified_time(zip::DateTime::default())
             .unix_permissions(permissions);
-        if metadata.is_dir() {
+        if metadata.file_type().is_symlink() {
+            let target = fs::read_link(source)?;
+            archive.add_symlink(name, crate::ninja::path_text(&target)?, options)?;
+        } else if metadata.is_dir() {
             archive.add_directory(name, options)?;
         } else {
             archive.start_file(
@@ -403,11 +407,13 @@ pub(crate) fn copy_into(source: &Path, stage: &Path, relative: &Path) -> Result<
     validate_owned(relative)?;
     let metadata = fs::symlink_metadata(source)
         .map_err(|error| format!("inspect install source {}: {error}", source.display()))?;
-    if !metadata.is_file() || reparse_point(&metadata) {
+    let framework_alias =
+        metadata.file_type().is_symlink() && crate::apple_bundle::is_framework_alias(source);
+    if (!metadata.is_file() || reparse_point(&metadata)) && !framework_alias {
         return Err(format!("expected a regular install file: {}", source.display()).into());
     }
     let destination = stage.join(relative);
-    if destination.exists() {
+    if destination.symlink_metadata().is_ok() {
         return Err(format!("conflicting install files for {}", relative.display()).into());
     }
     fs::create_dir_all(destination.parent().unwrap()).map_err(|error| {
@@ -416,6 +422,19 @@ pub(crate) fn copy_into(source: &Path, stage: &Path, relative: &Path) -> Result<
             destination.display()
         )
     })?;
+    #[cfg(target_os = "macos")]
+    if framework_alias {
+        let target = fs::read_link(source)?;
+        if !crate::apple_bundle::matches_framework_alias(relative, &target) {
+            return Err(format!(
+                "invalid install location for framework alias {}",
+                relative.display()
+            )
+            .into());
+        }
+        std::os::unix::fs::symlink(target, &destination)?;
+        return Ok(());
+    }
     fs::copy(source, &destination).map_err(|error| {
         format!(
             "copy {} to {}: {error}",

@@ -230,6 +230,165 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
 
 #[cfg(target_os = "macos")]
 #[test]
+fn installs_and_archives_a_signed_versioned_framework() -> Result<()> {
+    let root = fixture()?;
+    let workspace = root.path();
+    let framework = workspace.join("ProbeFramework.framework/Versions/A");
+    fs::create_dir_all(framework.join("Resources"))?;
+    fs::write(
+        framework.join("Resources/Info.plist"),
+        r#"<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>org.o3de.frameworkfixture</string>
+<key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleExecutable</key><string>ProbeFramework</string>
+<key>CFBundleVersion</key><string>1</string>
+</dict></plist>"#,
+    )?;
+    fs::write(
+        workspace.join("framework.c"),
+        "__attribute__((visibility(\"default\"))) int framework_answer(void) { return 42; }\n",
+    )?;
+    fs::write(
+        workspace.join("framework-license.txt"),
+        "MIT test fixture\n",
+    )?;
+    assert!(
+        Command::new("/usr/bin/clang")
+            .current_dir(workspace)
+            .args([
+                "-dynamiclib",
+                "-Wl,-install_name,@rpath/ProbeFramework.framework/Versions/A/ProbeFramework",
+                "framework.c",
+                "-o",
+            ])
+            .arg(framework.join("ProbeFramework"))
+            .status()?
+            .success()
+    );
+    let recipe = workspace.join("O3B");
+    let mut source = fs::read_to_string(&recipe)?.replace(
+        r#"private { "Answer" }"#,
+        r#"private {
+            "Answer"
+            "3rdParty/Qt/ProbeFramework"
+        }"#,
+    );
+    source.push_str(
+        r#"
+imported_framework = new ImportedLibrary {
+    name = "ProbeFramework"
+    namespace = "3rdParty/Qt"
+    attribution {
+        name = "Test framework"
+        license = "MIT"
+        license_files {
+            "framework-license.txt"
+        }
+    }
+    library_file = "ProbeFramework.framework/Versions/A/ProbeFramework"
+    runtime_data {
+        new {
+            input = "ProbeFramework.framework/Versions/A"
+            destination = "ProbeFramework.framework/Versions/A"
+        }
+    }
+}
+"#,
+    );
+    fs::write(recipe, source)?;
+    fs::write(
+        workspace.join("main.c"),
+        "extern int framework_answer(void); int main(void) { return framework_answer() != 42; }\n",
+    )?;
+    let run = |args: &[&str]| -> Result<String> {
+        let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(workspace)
+            .args(["--offline", "--target", "Probe"])
+            .args(args)
+            .output()?;
+        assert!(output.status.success(), "{output:?}");
+        Ok(String::from_utf8(output.stdout)?)
+    };
+    let verify = |app: &Path| -> Result<()> {
+        let framework = app.join("Contents/Frameworks/ProbeFramework.framework");
+        assert!(app.join("Contents/Resources/qt.conf").is_file());
+        assert_eq!(
+            fs::read_link(framework.join("Versions/Current"))?,
+            Path::new("A")
+        );
+        assert_eq!(
+            fs::read_link(framework.join("Resources"))?,
+            Path::new("Versions/Current/Resources")
+        );
+        assert!(
+            Command::new("/usr/bin/codesign")
+                .args(["--verify", "--deep", "--strict"])
+                .arg(app)
+                .status()?
+                .success()
+        );
+        for name in ["Probe", "Helper"] {
+            assert!(
+                Command::new(app.join("Contents/MacOS").join(name))
+                    .status()?
+                    .success()
+            );
+        }
+        Ok(())
+    };
+    run(&["build"])?;
+    let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
+    let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
+    verify(&app)?;
+    assert!(run(&["build"])?.contains("no work to do"));
+    let added = framework.join("Resources/added.txt");
+    let bundled =
+        app.join("Contents/Frameworks/ProbeFramework.framework/Versions/A/Resources/added.txt");
+    fs::write(&added, b"framework resource")?;
+    let rebuild = run(&["build"])?;
+    assert!(
+        rebuild.contains("SIGN") && rebuild.contains("ProbeFramework.framework"),
+        "{rebuild}"
+    );
+    assert_eq!(fs::read(&bundled)?, b"framework resource");
+    verify(&app)?;
+    fs::remove_file(added)?;
+    let rebuild = run(&["build"])?;
+    assert!(
+        rebuild.contains("SIGN") && rebuild.contains("ProbeFramework.framework"),
+        "{rebuild}"
+    );
+    assert!(!bundled.exists());
+    verify(&app)?;
+    assert!(run(&["build"])?.contains("no work to do"));
+    run(&["install", "--output", "installed"])?;
+    verify(&workspace.join("installed/bin/Profile/Probe.app"))?;
+    for (filename, directory) in [
+        ("installed.tar.gz", "from-tar"),
+        ("installed.zip", "from-zip"),
+    ] {
+        run(&["install", "--archive", "--output", filename])?;
+        let destination = workspace.join(directory);
+        fs::create_dir(&destination)?;
+        let mut unpack = if filename.ends_with(".zip") {
+            let mut unpack = Command::new("/usr/bin/ditto");
+            unpack.args(["-x", "-k", filename]).arg(&destination);
+            unpack
+        } else {
+            let mut unpack = Command::new("/usr/bin/tar");
+            unpack.args(["-xf", filename, "-C"]).arg(&destination);
+            unpack
+        };
+        assert!(unpack.current_dir(workspace).status()?.success());
+        verify(&destination.join("bin/Profile/Probe.app"))?;
+    }
+    run(&["clean"])?;
+    assert!(!app.exists());
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn builds_and_installs_the_generated_project_launcher_as_a_signed_app() -> Result<()> {
     let root = tempfile::tempdir()?;
     let engine = root.path().join("Engine");

@@ -151,6 +151,14 @@ enum Commands {
         app_icon: String,
     },
     #[command(hide = true)]
+    InternalMacSignFramework {
+        source: PathBuf,
+        framework: PathBuf,
+        version: PathBuf,
+        #[arg(long)]
+        hardened_runtime: bool,
+    },
+    #[command(hide = true)]
     InternalMacSign {
         source: PathBuf,
         destination: PathBuf,
@@ -225,6 +233,22 @@ fn run() -> Result<ExitCode> {
     } = &cli.command
     {
         o3b::apple_bundle::compile_asset_catalog(catalog, info_plist, contents, app_icon)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacSignFramework {
+        source,
+        framework,
+        version,
+        hardened_runtime,
+    } = &cli.command
+    {
+        o3b::apple_bundle::sign_framework(
+            source,
+            framework,
+            version,
+            cli.mac_sign_identity.as_deref().unwrap_or("-"),
+            *hardened_runtime,
+        )?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalMacSign {

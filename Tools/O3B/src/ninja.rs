@@ -2072,6 +2072,10 @@ impl BuildDirectory {
                 continue;
             }
             match fs::symlink_metadata(&path) {
+                Ok(metadata)
+                    if !ancestor
+                        && reparse_point(&metadata)
+                        && crate::apple_bundle::is_framework_alias(&path) => {}
                 Ok(metadata) if reparse_point(&metadata) => {
                     return Err(format!(
                         "build output crosses a link or junction: {}",
@@ -2120,7 +2124,7 @@ impl BuildDirectory {
 
     fn remove(&self, input: &Path) -> Result<()> {
         let path = self.checked(input)?;
-        let result = if path.is_dir() {
+        let result = if path.is_dir() && !path.is_symlink() {
             // Old manifests can claim a directory whose children have independent ownership.
             match fs::remove_dir(&path) {
                 Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => return Ok(()),

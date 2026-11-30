@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::Result;
@@ -29,10 +29,13 @@ impl AppleBundle {
             .ok_or("bundle has no executable")?
             .to_owned();
         let name = raw.file_name().ok_or("missing application name")?;
+        let intermediate = raw.parent().ok_or("missing application build directory")?;
         let app = bin.join(format!("{}.app", path_text(Path::new(name))?));
         let contents = app.join("Contents");
         let mut files = BTreeMap::new();
         let mut nested_code = BTreeSet::new();
+        let mut frameworks = BTreeMap::new();
+        let mut uses_qt = false;
         let mut add = |directory: &str, destination: &Path, input: &Path| -> Result<()> {
             validate_owned(destination)?;
             let output = contents.join(directory).join(destination);
@@ -56,6 +59,8 @@ impl AppleBundle {
 
         for dependency in workspace.runtime_closure(owner) {
             let target = &workspace.targets[dependency];
+            let qt = dependency.starts_with("3rdParty/Qt/");
+            uses_qt |= qt;
             if dependency != owner
                 && target.kind == Kind::Executable
                 && let Some(executable) = plan.linked_output(dependency)
@@ -70,7 +75,9 @@ impl AppleBundle {
                 _ => None,
             };
             if let Some(dylib) = dylib {
-                add("Frameworks", Path::new(dylib.file_name().unwrap()), dylib)?;
+                let filename = Path::new(dylib.file_name().unwrap());
+                nested_code.insert(contents.join("Frameworks").join(filename));
+                add("Frameworks", filename, dylib)?;
             }
             for (input, destination) in target
                 .runtime_data
@@ -84,20 +91,51 @@ impl AppleBundle {
                 )
             {
                 validate_owned(destination)?;
-                if is_dylib(input) {
+                if let Some((name, version, file)) = framework_runtime_path(destination) {
+                    let framework = contents.join("Frameworks").join(name);
+                    let selected = frameworks
+                        .entry(framework)
+                        .or_insert_with(|| version.to_owned());
+                    if selected.as_path() != version {
+                        return Err(format!(
+                            "{owner}: multiple versions of {} in the bundle",
+                            name.display()
+                        )
+                        .into());
+                    }
+                    if !file.starts_with("_CodeSignature") {
+                        add("Frameworks", destination, input)?;
+                    }
+                } else if is_dylib(input) {
                     let directory = if destination.components().count() == 1 {
                         "Frameworks"
+                    } else if qt {
+                        "PlugIns"
                     } else {
                         "MacOS"
                     };
                     nested_code.insert(contents.join(directory).join(destination));
                     add(directory, destination, input)?;
+                } else if qt && destination.starts_with("translations") {
+                    add("Resources", destination, input)?;
                 } else {
                     add("MacOS", destination, input)?;
                 }
             }
         }
 
+        if uses_qt {
+            let config = contents.join("Resources/qt.conf");
+            if !files.contains_key(&config) {
+                plan.files.entry(config.clone()).or_insert_with(|| {
+                    b"[Paths]\nPrefix = .\nPlugins = PlugIns\nTranslations = Resources/translations\n".to_vec()
+                });
+                plan.artifacts
+                    .entry(owner.into())
+                    .or_default()
+                    .insert(config);
+            }
+        }
         let mut seal_inputs = vec![raw.clone()];
         seal_inputs.extend(
             plan.files
@@ -131,9 +169,55 @@ impl AppleBundle {
                 order_only: vec![],
             });
         }
+        for (framework, version) in frameworks {
+            // codesign rewrites the bundled binary.
+            let binary = framework_binary(&framework, &version)?;
+            let source = files.remove(&binary).ok_or_else(|| {
+                format!("{owner}: missing runtime input for {}", binary.display())
+            })?;
+            let mut inputs = vec![source.clone()];
+            inputs.extend(
+                files
+                    .range(framework.clone()..)
+                    .take_while(|(path, _)| path.starts_with(&framework))
+                    .map(|(path, _)| path.clone()),
+            );
+            let manifest = intermediate
+                .join("framework-signing-inputs")
+                .join(framework.file_name().unwrap())
+                .with_extension("txt");
+            let inputs = track_signing_inputs(plan, owner, manifest, inputs)?;
+            let mut outputs: Vec<_> = framework_aliases(&framework, &version)?
+                .into_iter()
+                .map(|(alias, _)| alias)
+                .collect();
+            outputs.push(binary);
+            outputs.push(framework_signature(&framework, &version));
+            seal_inputs.extend(outputs.iter().cloned());
+            let mut arguments = vec![
+                "internal-mac-sign-framework".into(),
+                path_text(&source)?.into(),
+                path_text(&framework)?.into(),
+                path_text(&version)?.into(),
+                format!("--mac-sign-identity={identity}"),
+            ];
+            if self.hardened_runtime {
+                arguments.push("--hardened-runtime".into());
+            }
+            plan.actions.push(Action {
+                owner: owner.into(),
+                operation: Operation::Sign,
+                program: o3b.into(),
+                arguments,
+                description: path_text(&framework)?.into(),
+                outputs,
+                inputs,
+                implicit: vec![o3b.into(), CODESIGN.into()],
+                order_only: vec![],
+            });
+        }
         for (output, input) in files {
-            let sign =
-                output.starts_with(contents.join("Frameworks")) || nested_code.contains(&output);
+            let sign = nested_code.contains(&output);
             seal_inputs.push(output.clone());
             let mut arguments = vec![path_text(&input)?.into(), path_text(&output)?.into()];
             let (operation, program, implicit) = if sign {
@@ -177,6 +261,12 @@ impl AppleBundle {
             seal_inputs.push(path.clone());
             arguments.extend(["--entitlements".into(), path_text(path)?.into()]);
         }
+        let seal_inputs = track_signing_inputs(
+            plan,
+            owner,
+            intermediate.join("bundle-signing-inputs.txt"),
+            seal_inputs,
+        )?;
         let outputs = vec![main, contents.join("_CodeSignature/CodeResources")];
         plan.targets.get_mut(owner).unwrap().extend(outputs.clone());
         plan.actions.push(Action {
@@ -194,9 +284,193 @@ impl AppleBundle {
     }
 }
 
+// Ninja sees content changes to this input even when another input disappears.
+fn track_signing_inputs(
+    plan: &mut BuildPlan,
+    owner: &str,
+    manifest: PathBuf,
+    mut inputs: Vec<PathBuf>,
+) -> Result<Vec<PathBuf>> {
+    let mut content = Vec::new();
+    for path in &inputs {
+        content.extend_from_slice(path_text(path)?.as_bytes());
+        content.push(b'\n');
+    }
+    plan.files.insert(manifest.clone(), content);
+    plan.artifacts
+        .entry(owner.into())
+        .or_default()
+        .insert(manifest.clone());
+    inputs.push(manifest);
+    Ok(inputs)
+}
+
 fn is_dylib(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension == "dylib")
+}
+
+fn framework_runtime_path(path: &Path) -> Option<(&Path, &Path, &Path)> {
+    let mut parts = path.components();
+    let name = Path::new(parts.next()?.as_os_str());
+    if name.extension()? != "framework" || parts.next()?.as_os_str() != "Versions" {
+        return None;
+    }
+    let version = Path::new(parts.next()?.as_os_str());
+    let file = parts.as_path();
+    (is_framework_version(version) && !file.as_os_str().is_empty()).then_some((name, version, file))
+}
+
+fn embedded_framework_name(framework: &Path) -> Option<&std::ffi::OsStr> {
+    let frameworks = framework.parent()?;
+    let contents = frameworks.parent()?;
+    let app = contents.parent()?;
+    if framework.extension()? != "framework"
+        || frameworks.file_name()? != "Frameworks"
+        || contents.file_name()? != "Contents"
+        || app.extension()? != "app"
+    {
+        return None;
+    }
+    framework.file_stem()
+}
+
+fn framework_signature(framework: &Path, version: &Path) -> PathBuf {
+    framework
+        .join("Versions")
+        .join(version)
+        .join("_CodeSignature/CodeResources")
+}
+
+fn framework_binary(framework: &Path, version: &Path) -> Result<PathBuf> {
+    let name = embedded_framework_name(framework).ok_or("invalid embedded framework path")?;
+    Ok(framework.join("Versions").join(version).join(name))
+}
+
+fn is_framework_version(version: &Path) -> bool {
+    let mut parts = version.components();
+    matches!(parts.next(), Some(Component::Normal(name)) if !name.eq_ignore_ascii_case("Current"))
+        && parts.next().is_none()
+}
+
+fn framework_aliases(framework: &Path, version: &Path) -> Result<[(PathBuf, PathBuf); 3]> {
+    let name = embedded_framework_name(framework).ok_or("invalid embedded framework path")?;
+    if !is_framework_version(version) {
+        return Err("expected a version directory name for the embedded framework".into());
+    }
+    let current = Path::new("Versions/Current");
+    Ok([
+        (framework.join(current), version.into()),
+        (framework.join(name), current.join(name)),
+        (framework.join("Resources"), current.join("Resources")),
+    ])
+}
+
+pub(crate) fn is_framework_alias(path: &Path) -> bool {
+    cfg!(target_os = "macos")
+        && fs::read_link(path).is_ok_and(|target| matches_framework_alias(path, &target))
+}
+
+pub(crate) fn matches_framework_alias(path: &Path, target: &Path) -> bool {
+    let Some(framework) = path
+        .ancestors()
+        .skip(1)
+        .find(|p| embedded_framework_name(p).is_some())
+    else {
+        return false;
+    };
+    let relative = path.strip_prefix(framework).unwrap();
+    let current = Path::new("Versions/Current");
+    if relative == current {
+        return is_framework_version(target);
+    }
+    let name = embedded_framework_name(framework).unwrap();
+    (relative == Path::new(name) || relative == Path::new("Resources"))
+        && target == current.join(relative)
+}
+
+fn signing_command(identity: &str, hardened: bool) -> Command {
+    let mut command = Command::new(CODESIGN);
+    command.args(["--force", "--sign", identity]);
+    if identity == "-" {
+        command.arg("--timestamp=none");
+    } else {
+        command.arg("--timestamp");
+    }
+    if hardened {
+        command.args(["--options", "runtime"]);
+    }
+    command
+}
+
+#[tracing::instrument(name = "macos.sign_framework", skip_all)]
+pub fn sign_framework(
+    source: &Path,
+    framework: &Path,
+    version: &Path,
+    identity: &str,
+    hardened: bool,
+) -> Result<()> {
+    if !cfg!(target_os = "macos") {
+        return Err("framework signing requires macOS".into());
+    }
+    validate_owned(framework)?;
+    let aliases = framework_aliases(framework, version)?;
+    let versions = framework.join("Versions");
+    let payload = versions.join(version);
+    for directory in [framework, &versions, &payload, &payload.join("Resources")] {
+        if !fs::symlink_metadata(directory)?.is_dir() {
+            return Err(format!("invalid framework directory {}", directory.display()).into());
+        }
+    }
+    let binary = framework_binary(framework, version)?;
+    if !fs::symlink_metadata(source)?.is_file()
+        || fs::symlink_metadata(&binary).is_ok_and(|metadata| !metadata.is_file())
+    {
+        return Err(format!("invalid framework binary {}", binary.display()).into());
+    }
+    let signature = framework_signature(framework, version);
+    match fs::symlink_metadata(signature.parent().unwrap()) {
+        Ok(metadata) if !metadata.is_dir() => {
+            return Err("invalid framework signature directory".into());
+        }
+        Ok(_) => fs::remove_file(&signature).or_else(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        })?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    let bundle_parent = framework
+        .ancestors()
+        .nth(4)
+        .ok_or("missing bundle directory")?;
+    let staged = tempfile::NamedTempFile::new_in(bundle_parent)?;
+    fs::copy(source, staged.path())?;
+    staged.persist(&binary)?;
+    #[cfg(unix)]
+    for (alias, target) in aliases {
+        match fs::read_link(&alias) {
+            Ok(existing) if existing == target => continue,
+            Ok(_) if is_framework_alias(&alias) => fs::remove_file(&alias)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return Err(format!("unexpected framework alias {}", alias.display()).into()),
+        }
+        std::os::unix::fs::symlink(target, alias)?;
+    }
+    #[cfg(not(unix))]
+    let _ = aliases;
+    if !signing_command(identity, hardened)
+        .arg(framework)
+        .status()?
+        .success()
+    {
+        return Err(format!("codesign failed for {}", framework.display()).into());
+    }
+    Ok(())
 }
 
 fn asset_catalog_outputs(app_icon: &str) -> [PathBuf; 3] {
@@ -316,7 +590,10 @@ pub fn sign(
     let app = contents.parent().unwrap();
     let relative = directory.strip_prefix(contents)?;
     if (bundle && relative != Path::new("MacOS"))
-        || (!bundle && !relative.starts_with("MacOS") && !relative.starts_with("Frameworks"))
+        || (!bundle
+            && !["MacOS", "Frameworks", "PlugIns"]
+                .iter()
+                .any(|dir| relative.starts_with(dir)))
     {
         return Err(format!("invalid bundle signing output: {}", destination.display()).into());
     }
@@ -324,16 +601,7 @@ pub fn sign(
     let stage = tempfile::tempdir_in(app.parent().ok_or("missing bundle directory")?)?;
     let staged = stage.path().join(filename);
     fs::copy(source, &staged)?;
-    let mut command = Command::new(CODESIGN);
-    command.args(["--force", "--sign", identity]);
-    if identity == "-" {
-        command.arg("--timestamp=none");
-    } else {
-        command.arg("--timestamp");
-    }
-    if hardened {
-        command.args(["--options", "runtime"]);
-    }
+    let mut command = signing_command(identity, hardened);
     if let Some(file) = entitlements {
         command.arg("--entitlements").arg(file);
     }
@@ -377,6 +645,24 @@ pub fn sign(
 mod tests {
     use super::*;
     use crate::model::{MacOSAssetCatalog, RuntimeFile, Target};
+
+    #[test]
+    fn framework_aliases_accept_only_standard_relative_targets() {
+        let root = Path::new("bin/Profile/Probe.app/Contents/Frameworks/Probe.framework");
+        let current = root.join("Versions/Current");
+        assert!(matches_framework_alias(&current, Path::new("A")));
+        for target in ["Current", "current", "../A", "/tmp/A", "A/Foo"] {
+            assert!(!matches_framework_alias(&current, Path::new(target)));
+        }
+        assert!(matches_framework_alias(
+            &root.join("Probe"),
+            Path::new("Versions/Current/Probe")
+        ));
+        assert!(!matches_framework_alias(
+            &root.join("Probe"),
+            Path::new("Versions/Current/Resources")
+        ));
+    }
 
     #[test]
     fn bundle_seals_runtime_and_link_dependencies_after_signing_nested_code() -> Result<()> {
