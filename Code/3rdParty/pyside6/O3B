@@ -63,17 +63,24 @@ pyside = new ImportedLibrary {
         interface {
             "include"
             "include/PySide6"
+            "include/shiboken6"
             for (component in modules) {
                 "include/PySide6/Qt\(component)"
             }
         }
     }
 
+    dependencies {
+        public {
+            "3rdParty/Python"
+            for (component in modules) {
+                "3rdParty/Qt/\(component)"
+            }
+        }
+    }
+
     runtime_dependencies {
         "3rdParty/Python.Runtime"
-        for (component in modules) {
-            "3rdParty/Qt/\(component)"
-        }
         "3rdParty/Qt/Test"
     }
 
