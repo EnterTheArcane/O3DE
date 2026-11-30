@@ -308,10 +308,13 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -325,12 +328,14 @@ local application_link_options: Listing<String> = new {
         "/SUBSYSTEM:WINDOWS"
     }
 }
+local application_bundle = if (build.target.platform == Platform.MAC) new AppleBundle {} else null
 
 gallery = new Application {
     name = "O3DEQtControlGallery"
     namespace = "AZ"
 
     compatibility = host_tools
+    apple_bundle = application_bundle
 
     sources {
         glob("AzQtComponents/Gallery/*.{cpp,qss}")
@@ -390,6 +395,7 @@ reflected_property_editor = new Application {
     namespace = "AZ"
 
     compatibility = host_tools
+    apple_bundle = application_bundle
 
     sources {
         "AzQtComponents/PropertyEditorStandalone/main.cpp"
@@ -415,6 +421,7 @@ dpe_debug_view = new Application {
     namespace = "AZ"
 
     compatibility = host_tools
+    apple_bundle = application_bundle
 
     sources {
         "AzQtComponents/DPEDebugViewStandalone/main.cpp"
