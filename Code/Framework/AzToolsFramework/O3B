@@ -82,6 +82,9 @@ framework = new Library {
         private {
             "3rdParty/sqlite"
             "AZ/AzCore"
+            when (build.target.platform == Platform.MAC) {
+                "3rdParty/Qt/Concurrent"
+            }
         }
         public {
             "3rdParty/Qt/Core"
@@ -1207,16 +1210,7 @@ test_common = new Library {
     namespace = "AZ"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
+    compatibility = (desktop) {
         monolithic = false
     }
 
