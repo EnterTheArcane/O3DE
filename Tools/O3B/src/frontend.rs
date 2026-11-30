@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{LazyLock, OnceLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::{Duration, Instant};
 
 use pkl::lexer::{StringPart, Token, TokenKind, lex_named};
-use pkl::{EvalCapabilities, Evaluator};
+use pkl::value::{ObjectMap, Value as PklValue};
+use pkl::{EvalCapabilities, Evaluator, PreparedModule};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -21,11 +22,12 @@ use crate::launcher::GemLoading;
 use crate::model::{
     Compatibility, CompileDefinition, GemProducts, Kind, Target, Visibility, definition_arguments,
 };
-use crate::ninja::{digest, write_changed};
+use crate::ninja::{Configuration, digest, write_changed};
 use crate::packages::Source;
 use crate::toolchain::{Architecture, ToolchainInfo};
 
 const SCHEMA: &str = include_str!("schema.pkl");
+const BUILD_INPUT: &str = "__o3b_build_input";
 const MAX_DEFINITION_BYTES: u64 = 1024 * 1024;
 const WORKER_MEMORY_BYTES: usize = 512 * 1024 * 1024;
 const EVALUATION_TIMEOUT: Duration = Duration::from_secs(10);
@@ -156,9 +158,17 @@ pub struct Declaration {
 #[derive(Default)]
 pub struct Session {
     worker: Option<Worker>,
+    sources: Option<BTreeMap<PathBuf, RecipeSource>>,
 }
 
 impl Session {
+    pub fn for_variants() -> Self {
+        Self {
+            worker: None,
+            sources: Some(BTreeMap::new()),
+        }
+    }
+
     #[tracing::instrument(name = "pkl.load", level = "debug", skip_all, fields(path = %path.display()))]
     pub fn load(
         &mut self,
@@ -166,29 +176,30 @@ impl Session {
         context: &BuildContext<'_>,
         cache: Option<&Path>,
     ) -> Result<Declarations> {
-        let read = tracing::trace_span!("pkl.read_source").entered();
-        if fs::metadata(path)?.len() > MAX_DEFINITION_BYTES {
-            return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
-        }
-        let mut bytes = Vec::new();
-        fs::File::open(path)?
-            .take(MAX_DEFINITION_BYTES + 1)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_DEFINITION_BYTES {
-            return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
-        }
-        drop(read);
+        let retain_prepared = self.sources.is_some();
+        let transient;
+        let source = if let Some(sources) = &mut self.sources {
+            match sources.entry(path.to_owned()) {
+                Entry::Occupied(entry) => entry.into_mut(),
+                Entry::Vacant(entry) => entry.insert(read_definition(path)?),
+            }
+        } else {
+            transient = read_definition(path)?;
+            &transient
+        };
         let lookup = tracing::trace_span!("pkl.cache_lookup").entered();
-        let context_bytes = serde_json::to_vec(context)?;
-        let cache_file = cache.map(|root| {
-            let mut key = b"o3b-frontend-17\0pkl-a04dce9c\0".to_vec();
-            key.extend_from_slice(SCHEMA.as_bytes());
-            key.extend_from_slice(&context_bytes);
-            key.extend_from_slice(path.as_os_str().as_encoded_bytes());
-            key.push(0);
-            key.extend_from_slice(&bytes);
-            root.join(format!("{}.json", digest(&key)))
-        });
+        let cache_file = cache
+            .map(|root| {
+                let context = source.axes.cache_context(context);
+                let mut key = b"o3b-frontend-19\0pkl-a04dce9c\0".to_vec();
+                key.extend_from_slice(SCHEMA.as_bytes());
+                serde_json::to_writer(&mut key, &context)?;
+                key.extend_from_slice(path.as_os_str().as_encoded_bytes());
+                key.push(0);
+                key.extend_from_slice(source.contents.as_bytes());
+                Ok::<_, serde_json::Error>(root.join(format!("{}.json", digest(&key))))
+            })
+            .transpose()?;
         if let Some(path) = &cache_file
             && let Ok(bytes) = fs::read(path)
             && let Ok(value) = serde_json::from_slice(&bytes)
@@ -198,7 +209,6 @@ impl Session {
         }
         drop(lookup);
 
-        let source = std::str::from_utf8(&bytes)?;
         if self.worker.is_none() {
             self.worker = Some(Worker::start()?);
         }
@@ -206,7 +216,7 @@ impl Session {
             self.worker
                 .as_ref()
                 .unwrap()
-                .evaluate(path, source, context)
+                .evaluate(path, &source.contents, context, retain_prepared)
         });
         if evaluated.is_err() {
             self.worker = None;
@@ -222,12 +232,127 @@ impl Session {
     }
 }
 
+struct RecipeSource {
+    contents: String,
+    axes: ContextAxes,
+}
+
+#[derive(Default)]
+struct ContextAxes {
+    configuration: bool,
+    architecture: bool,
+}
+
+impl ContextAxes {
+    const ALL: Self = Self {
+        configuration: true,
+        architecture: true,
+    };
+
+    fn for_source(source: &str, path: &Path) -> Self {
+        let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+        let mut axes = Self::default();
+        if let Ok(tokens) = lex_named(source, &path.display().to_string())
+            && axes.observe(&tokens).is_some()
+        {
+            return axes;
+        }
+        Self::ALL
+    }
+
+    // Only direct reads from the lexical build binding can omit a variant axis.
+    fn observe(&mut self, tokens: &[Token]) -> Option<()> {
+        for (index, token) in tokens.iter().enumerate() {
+            match &token.kind {
+                TokenKind::KwThis | TokenKind::KwSuper | TokenKind::KwModule => return None,
+                TokenKind::Ident(name)
+                    if matches!(
+                        name.as_str(),
+                        "this"
+                            | "super"
+                            | "module"
+                            | "outer"
+                            | "getProperty"
+                            | "getPropertyOrNull"
+                            | "hasProperty"
+                    ) =>
+                {
+                    return None;
+                }
+                TokenKind::InterpolatedString(parts) => {
+                    for part in parts {
+                        if let StringPart::Tokens(tokens) = part {
+                            self.observe(tokens)?;
+                        }
+                    }
+                }
+                TokenKind::Ident(name) if name == "build" => {
+                    let member = |offset: usize| match (
+                        &tokens.get(index + offset)?.kind,
+                        &tokens.get(index + offset + 1)?.kind,
+                    ) {
+                        (TokenKind::Dot, TokenKind::Ident(name)) => Some(name.as_str()),
+                        _ => None,
+                    };
+                    match member(1)? {
+                        "configuration" => self.configuration = true,
+                        "cross_compiling" => self.architecture = true,
+                        "target" => {
+                            if !matches!(member(3), Some("platform" | "traits")) {
+                                self.architecture = true;
+                            }
+                        }
+                        "host" | "toolchain" | "monolithic" | "engine_build_version" => {}
+                        _ => return None,
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(())
+    }
+
+    fn cache_context<'a>(&self, context: &BuildContext<'a>) -> BuildContext<'a> {
+        let mut key = context.clone();
+        if !self.configuration
+            && Configuration::ALL
+                .iter()
+                .any(|configuration| configuration.name() == key.configuration)
+        {
+            key.configuration = Configuration::Profile.name();
+        }
+        if !self.architecture {
+            key.target.architecture = Architecture::X64;
+        }
+        key
+    }
+}
+
+#[tracing::instrument(name = "pkl.read_source", level = "trace", skip_all)]
+fn read_definition(path: &Path) -> Result<RecipeSource> {
+    if fs::metadata(path)?.len() > MAX_DEFINITION_BYTES {
+        return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(MAX_DEFINITION_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_DEFINITION_BYTES {
+        return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
+    }
+    let contents = String::from_utf8(bytes)?;
+    let axes = ContextAxes::for_source(&contents, path);
+    Ok(RecipeSource { contents, axes })
+}
+
 #[derive(Serialize, Deserialize)]
 struct Evaluation<'a> {
     path: PathBuf,
     #[serde(borrow)]
     context: BuildContext<'a>,
     source: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    retain_prepared: bool,
 }
 
 type EvaluationResult = std::result::Result<Declarations, String>;
@@ -313,11 +438,13 @@ impl Worker {
         path: &Path,
         source: &str,
         context: &BuildContext<'_>,
+        retain_prepared: bool,
     ) -> Result<Declarations> {
         let request = serde_json::to_vec(&Evaluation {
             path: path.into(),
             context: context.clone(),
             source: source.into(),
+            retain_prepared,
         })?;
         self.requests.as_ref().unwrap().send(request)?;
         let response = self
@@ -407,6 +534,7 @@ pub fn worker() -> Result<()> {
     let mut output = std::io::stdout().lock();
     let mut buffer = Vec::new();
     let mut evaluator = configured_evaluator();
+    let mut recipes = BTreeMap::<PathBuf, (String, PreparedRecipe)>::new();
     loop {
         buffer.clear();
         if input
@@ -421,9 +549,24 @@ pub fn worker() -> Result<()> {
             return Err("evaluator request exceeds its size limit".into());
         }
         let entry: Evaluation<'_> = serde_json::from_slice(&buffer)?;
-        let result: EvaluationResult =
-            evaluate_with(&mut evaluator, &entry.path, &entry.source, &entry.context)
-                .map_err(|error| error.to_string());
+        let result: EvaluationResult = (|| -> Result<Declarations> {
+            let transient;
+            let recipe = if entry.retain_prepared {
+                if recipes
+                    .get(&entry.path)
+                    .is_none_or(|(source, _)| source != entry.source.as_ref())
+                {
+                    let recipe = PreparedRecipe::parse(&entry.path, &entry.source)?;
+                    recipes.insert(entry.path.clone(), (entry.source.into_owned(), recipe));
+                }
+                &recipes[&entry.path].1
+            } else {
+                transient = PreparedRecipe::parse(&entry.path, &entry.source)?;
+                &transient
+            };
+            evaluate_with(&mut evaluator, &entry.path, recipe, &entry.context)
+        })()
+        .map_err(|error| error.to_string());
         serde_json::to_writer(&mut output, &result)?;
         output.write_all(b"\n")?;
         output.flush()?;
@@ -478,7 +621,8 @@ fn limit_worker() -> Result<()> {
 }
 
 pub fn evaluate(path: &Path, source: &str, context: &BuildContext<'_>) -> Result<Declarations> {
-    evaluate_with(&mut configured_evaluator(), path, source, context)
+    let recipe = PreparedRecipe::parse(path, source)?;
+    evaluate_with(&mut configured_evaluator(), path, &recipe, context)
 }
 
 fn configured_evaluator() -> Evaluator {
@@ -491,18 +635,25 @@ fn configured_evaluator() -> Evaluator {
     evaluator
 }
 
-fn build_context(context: &BuildContext<'_>) -> Result<String> {
-    let platform = |info: &PlatformInfo<'_>| -> Result<String> {
-        let traits: String = info
-            .traits()
-            .into_iter()
-            .map(|(name, value)| format!("native_{name} = {value}; "))
-            .collect();
-        Ok(format!(
-            "new PlatformInfo {{ platform = {}; architecture = {}; traits = new PlatformTraits {{ {traits} }} }}",
-            pkl_string(info.platform)?,
-            pkl_string(info.architecture.name())?,
-        ))
+fn pkl_map(members: impl IntoIterator<Item = (&'static str, PklValue)>) -> PklValue {
+    let members = members
+        .into_iter()
+        .map(|(key, value)| (key.into(), value))
+        .collect();
+    PklValue::Object(Arc::new(members), None)
+}
+
+fn build_inputs(context: &BuildContext<'_>) -> Result<ObjectMap> {
+    let platform = |info: &PlatformInfo<'_>| -> Result<PklValue> {
+        let traits = pkl_map(
+            info.traits()
+                .map(|(name, value)| (name, PklValue::Bool(value))),
+        );
+        Ok(pkl_map([
+            ("platform", pkl_string(info.platform)?),
+            ("architecture", pkl_string(info.architecture.name())?),
+            ("traits", traits),
+        ]))
     };
     let version = context
         .toolchain
@@ -510,46 +661,63 @@ fn build_context(context: &BuildContext<'_>) -> Result<String> {
         .as_deref()
         .map(pkl_string)
         .transpose()?
-        .unwrap_or_else(|| "null".into());
-    Ok(format!(
-        r#"local const build = new BuildContext {{
-    host = {}
-    target = {}
-    toolchain {{
-        compiler = {}
-        compiler_version = {version}
-    }}
-    configuration = {}
-    monolithic = {}
-    cross_compiling = {}
-    engine_build_version = {}
-}}
-"#,
-        platform(&context.host)?,
-        platform(&context.target)?,
-        pkl_string(context.toolchain.compiler.name())?,
-        pkl_string(context.configuration)?,
-        context.monolithic,
-        context.cross_compiling(),
-        context.engine_build_version,
-    ))
+        .unwrap_or(PklValue::Null);
+    let input = pkl_map([
+        ("host", platform(&context.host)?),
+        ("target", platform(&context.target)?),
+        (
+            "toolchain",
+            pkl_map([
+                ("compiler", pkl_string(context.toolchain.compiler.name())?),
+                ("compiler_version", version),
+            ]),
+        ),
+        ("configuration", pkl_string(context.configuration)?),
+        ("monolithic", PklValue::Bool(context.monolithic)),
+        ("cross_compiling", PklValue::Bool(context.cross_compiling())),
+        (
+            "engine_build_version",
+            PklValue::Int(context.engine_build_version),
+        ),
+    ]);
+    Ok([(BUILD_INPUT.into(), input)].into_iter().collect())
+}
+
+struct PreparedRecipe {
+    constructors: BTreeMap<String, String>,
+    module: PreparedModule,
+}
+
+impl PreparedRecipe {
+    fn parse(path: &Path, source: &str) -> Result<Self> {
+        let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+        let name = path.display().to_string();
+        let tokens = lex_named(source, &name)?;
+        validate_tokens(path, &tokens)?;
+        let constructors = constructors(path, &tokens)?;
+        let module = PreparedModule::parse(&format!("{source}\n{SCHEMA}"), &name)?;
+        Ok(Self {
+            constructors,
+            module,
+        })
+    }
 }
 
 #[tracing::instrument(name = "pkl.evaluate", skip_all, fields(path = %path.display()))]
 fn evaluate_with(
     evaluator: &mut Evaluator,
     path: &Path,
-    source: &str,
+    recipe: &PreparedRecipe,
     context: &BuildContext<'_>,
 ) -> Result<Declarations> {
-    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let tokens = lex_named(source, &path.display().to_string())?;
-    validate_tokens(path, &tokens)?;
-    let names = constructors(path, &tokens)?;
-    let composed = format!("{source}\n{SCHEMA}\n{}", build_context(context)?);
+    let inputs = build_inputs(context)?;
     let module = tracing::debug_span!("pkl.interpret").in_scope(|| {
         evaluator
-            .eval_source(&composed, &crate::ninja::native_path(path.into()))
+            .eval_prepared(
+                &recipe.module,
+                &crate::ninja::native_path(path.into()),
+                &inputs,
+            )
             .and_then(|value| value.try_to_json())
             .map_err(|error| format!("{}: {error}", path.display()))
     })?;
@@ -557,9 +725,9 @@ fn evaluate_with(
     let mut libraries = BTreeSet::new();
     let mut gem = None;
     let mut bindings = BTreeMap::new();
-    for (name, constructor) in names {
+    for (name, constructor) in &recipe.constructors {
         let mut value = module
-            .get(&name)
+            .get(name)
             .cloned()
             .ok_or_else(|| format!("{}: {name} did not evaluate", path.display()))?;
         if constructor == "Gem" {
@@ -913,19 +1081,28 @@ fn validate_role(role: &str) -> Result<()> {
     Ok(())
 }
 
-fn pkl_string(value: &str) -> Result<String> {
+fn pkl_string(value: &str) -> Result<PklValue> {
     if !value
         .chars()
         .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
     {
         return Err(format!("invalid build context value {value:?}").into());
     }
-    Ok(serde_json::to_string(value)?)
+    Ok(PklValue::String(value.into()))
 }
 
 fn validate_tokens(path: &Path, tokens: &[Token]) -> Result<()> {
     for token in tokens {
         match &token.kind {
+            TokenKind::Ident(name) if name == BUILD_INPUT => {
+                return Err(format!(
+                    "{}:{}:{}: {name} is reserved",
+                    path.display(),
+                    token.line,
+                    token.col
+                )
+                .into());
+            }
             TokenKind::KwImport
             | TokenKind::KwImportStar
             | TokenKind::KwAmends

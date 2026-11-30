@@ -80,6 +80,38 @@ class BuildContext {
     engine_build_version: Int
 }
 
+local const function __o3b_platform(input: Map<String, Any>): PlatformInfo = new PlatformInfo {
+    platform = input["platform"]
+    architecture = input["architecture"]
+
+    traits = new PlatformTraits {
+        native_desktop = input["traits"]["desktop"]
+        native_mobile = input["traits"]["mobile"]
+        native_console = input["traits"]["console"]
+        native_unix = input["traits"]["unix"]
+        native_posix = input["traits"]["posix"]
+        native_apple = input["traits"]["apple"]
+        native_direct3d12 = input["traits"]["direct3d12"]
+        native_xcb = input["traits"]["xcb"]
+        native_wayland = input["traits"]["wayland"]
+    }
+}
+
+local const build = new BuildContext {
+    host = __o3b_platform(__o3b_build_input["host"])
+    target = __o3b_platform(__o3b_build_input["target"])
+
+    toolchain {
+        compiler = __o3b_build_input["toolchain"]["compiler"]
+        compiler_version = __o3b_build_input["toolchain"]["compiler_version"]
+    }
+
+    configuration = __o3b_build_input["configuration"]
+    monolithic = __o3b_build_input["monolithic"]
+    cross_compiling = __o3b_build_input["cross_compiling"]
+    engine_build_version = __o3b_build_input["engine_build_version"]
+}
+
 class Compatibility {
     platforms: Listing<PlatformValue> = new {}
     architectures: Listing<ArchitectureValue> = new {}
