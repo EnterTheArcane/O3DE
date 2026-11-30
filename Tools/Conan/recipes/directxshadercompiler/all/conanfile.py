@@ -89,7 +89,9 @@ class Recipe(ConanFile):
         if cross_building(self):
             tools = Path(self.dependencies.build[self.name].package_folder) / "bin"
             suffix = ".exe" if self.settings_build.os == "Windows" else ""
-            tc.variables["CMAKE_SYSTEM_NAME"] = str(self.settings.os)
+            tc.variables["CMAKE_SYSTEM_NAME"] = (
+                "Darwin" if self.settings.os == "Macos" else str(self.settings.os)
+            )
             tc.variables["LLVM_TABLEGEN"] = (tools / f"llvm-tblgen{suffix}").as_posix()
             tc.variables["CLANG_TABLEGEN"] = (
                 tools / f"clang-tblgen{suffix}"
