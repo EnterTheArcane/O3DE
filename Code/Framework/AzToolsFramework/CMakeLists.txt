@@ -45,7 +45,6 @@ ly_add_target(
     INCLUDE_DIRECTORIES
         PRIVATE
             Source
-            Source/AzToolsFramework
             ${pal_dir}/Source
             Platform/Common/Source
         PUBLIC
