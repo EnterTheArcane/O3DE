@@ -51,7 +51,7 @@ suite = new Library {
             runner = "AZ/AzTestRunner"
             arguments {
                 "AzRunUnitTests"
-                "literal $(Configuration) %3B @(ClCompile) & argument"
+                "literal $(Configuration) %3B @(ClCompile) & 文;*? argument"
             }
         }
     }
@@ -193,7 +193,7 @@ suite = new Library {
     assert_eq!(
         property(suite, "LocalDebuggerCommandArguments"),
         format!(
-            "{quote}{suite_library}{quote} {quote}AzRunUnitTests{quote} {quote}literal %24(Configuration) %253B %40(ClCompile) & argument{quote}{platform_arguments}"
+            "{quote}{suite_library}{quote} {quote}AzRunUnitTests{quote} {quote}literal %24(Configuration) %253B %40(ClCompile) & 文%3B%2A%3F argument{quote}{platform_arguments}"
         )
     );
     assert_eq!(

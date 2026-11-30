@@ -128,6 +128,7 @@ pub struct BuildPlan {
     pub targets: BTreeMap<String, Vec<PathBuf>>,
     pub artifacts: BTreeMap<String, BTreeSet<PathBuf>>,
     pub includes: BTreeMap<String, Vec<PathBuf>>,
+    pub compile_definitions: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Default)]
@@ -1137,6 +1138,8 @@ impl BuildPlan {
                 includes.extend(system_includes);
             }
             plan.includes.insert(name.into(), includes);
+            plan.compile_definitions
+                .insert(name.into(), usage.definitions);
             plan.targets.insert(name.into(), selected);
             plan.artifacts.entry(name.into()).or_default();
             products.insert(name, product);

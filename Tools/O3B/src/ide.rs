@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -206,7 +207,7 @@ pub fn generate(
                     writeln!(
                         project,
                         "    <NMake{property}CommandLine>{}</NMake{property}CommandLine>",
-                        escape(msbuild_literal(&command))
+                        escape(msbuild_literal(command))
                     )?;
                 }
                 if let Some(target) = selection
@@ -220,17 +221,13 @@ pub fn generate(
                         directory,
                         ..
                     } = variant;
-                    let usage = workspace.compile_usage_for(target, configuration)?;
                     let include_dirs = plan.includes[target]
                         .iter()
-                        .map(|path| {
-                            display_path(&directory.join(path)).map(|value| msbuild_literal(&value))
-                        })
+                        .map(|path| display_path(&directory.join(path)).map(msbuild_literal))
                         .collect::<Result<Vec<_>>>()?;
-                    let definitions: Vec<_> = usage
-                        .definitions
+                    let definitions: Vec<_> = plan.compile_definitions[target]
                         .iter()
-                        .map(|value| msbuild_literal(value))
+                        .map(msbuild_literal)
                         .collect();
                     writeln!(
                         project,
@@ -252,7 +249,7 @@ pub fn generate(
                         writeln!(
                             project,
                             "    <NMakeOutput>{}</NMakeOutput>",
-                            escape(msbuild_literal(&display_path(&path)?))
+                            escape(msbuild_literal(display_path(&path)?))
                         )?;
                         let test = declaration.tests.get("main");
                         if declaration.kind == Kind::Executable || test.is_some() {
@@ -330,7 +327,7 @@ pub fn generate(
             writeln!(
                 filters,
                 "\n    <Filter Include=\"{}\" />",
-                escape(msbuild_literal(&filter_path(directory)?))
+                escape(msbuild_literal(filter_path(directory)?))
             )?;
         }
         writeln!(filters, "\n  </ItemGroup>")?;
@@ -361,15 +358,15 @@ pub fn generate(
                     _ if resources.contains(source) => "None",
                     _ => "ClInclude",
                 };
-                let path = escape(msbuild_literal(&display_path(source)?));
+                let path = escape(msbuild_literal(display_path(source)?));
                 let link = &links[source];
-                let linked = escape(msbuild_literal(&filter_path(link)?));
+                let linked = escape(msbuild_literal(filter_path(link)?));
                 writeln!(
                     project,
                     "    <{kind} Include=\"{path}\"><Link>{linked}</Link></{kind}>"
                 )?;
                 if let Some(folder) = link.parent().filter(|path| !path.as_os_str().is_empty()) {
-                    let filter = escape(msbuild_literal(&filter_path(folder)?));
+                    let filter = escape(msbuild_literal(filter_path(folder)?));
                     writeln!(
                         filters,
                         "    <{kind} Include=\"{path}\"><Filter>{filter}</Filter></{kind}>"
@@ -438,14 +435,36 @@ fn filter_path(path: &Path) -> Result<String> {
 }
 
 // MSBuild expands references, wildcards and item separators before passing literals to consumers.
-fn msbuild_literal(value: &str) -> String {
-    value
-        .replace('%', "%25")
-        .replace('$', "%24")
-        .replace('@', "%40")
-        .replace(';', "%3B")
-        .replace('*', "%2A")
-        .replace('?', "%3F")
+fn msbuild_literal<'a>(value: impl Into<Cow<'a, str>>) -> Cow<'a, str> {
+    let value = value.into();
+    let mut replacements = value
+        .bytes()
+        .enumerate()
+        .filter_map(|(index, byte)| {
+            let escaped = match byte {
+                b'%' => "%25",
+                b'$' => "%24",
+                b'@' => "%40",
+                b';' => "%3B",
+                b'*' => "%2A",
+                b'?' => "%3F",
+                _ => return None,
+            };
+            Some((index, escaped))
+        })
+        .peekable();
+    if replacements.peek().is_none() {
+        return value;
+    }
+    let mut escaped = String::with_capacity(value.len());
+    let mut start = 0;
+    for (index, replacement) in replacements {
+        escaped.push_str(&value[start..index]);
+        escaped.push_str(replacement);
+        start = index + 1;
+    }
+    escaped.push_str(&value[start..]);
+    Cow::Owned(escaped)
 }
 
 fn write_debugger(project: &mut String, command: &Command) -> Result<()> {
@@ -455,10 +474,10 @@ fn write_debugger(project: &mut String, command: &Command) -> Result<()> {
     writeln!(
         project,
         "    <LocalDebuggerCommand>{}</LocalDebuggerCommand>\n    <LocalDebuggerWorkingDirectory>{}</LocalDebuggerWorkingDirectory>",
-        escape(msbuild_literal(&display_path(Path::new(
+        escape(msbuild_literal(display_path(Path::new(
             command.get_program()
         ))?)),
-        escape(msbuild_literal(&display_path(directory)?))
+        escape(msbuild_literal(display_path(directory)?))
     )?;
     let mut arguments = Vec::new();
     for argument in command.get_args() {
@@ -469,7 +488,7 @@ fn write_debugger(project: &mut String, command: &Command) -> Result<()> {
         writeln!(
             project,
             "    <LocalDebuggerCommandArguments>{}</LocalDebuggerCommandArguments>",
-            escape(msbuild_literal(&arguments.join(" ")))
+            escape(msbuild_literal(arguments.join(" ")))
         )?;
     }
     Ok(())
