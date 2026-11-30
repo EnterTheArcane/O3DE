@@ -10,10 +10,13 @@ widgets = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
     }
 
@@ -444,10 +447,13 @@ widgets_tests = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
