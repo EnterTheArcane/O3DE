@@ -16,10 +16,10 @@ ly_add_target(
     FILES_CMAKE
         pythonbindingsexample_files.cmake
     PLATFORM_INCLUDE_FILES
-        source/Platform/Common/${PAL_TRAIT_COMPILER_ID}/pythonbindingsexample_${PAL_TRAIT_COMPILER_ID_LOWERCASE}.cmake
+        Platform/Common/${PAL_TRAIT_COMPILER_ID}/pythonbindingsexample_${PAL_TRAIT_COMPILER_ID_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
@@ -34,7 +34,7 @@ ly_add_target(
         pythonbindingsexample_app_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
@@ -60,7 +60,7 @@ ly_add_target_dependencies(
 # specified for the target
 if(TARGET PythonBindingsExample)
     set_source_files_properties(
-        source/main.cpp
+        Source/PythonBindingsExample/main.cpp
         PROPERTIES
             COMPILE_DEFINITIONS
                 LY_CMAKE_TARGET="PythonBindingsExample"
@@ -78,7 +78,7 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
             pythonbindingsexample_tests_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                .
+                Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzCore

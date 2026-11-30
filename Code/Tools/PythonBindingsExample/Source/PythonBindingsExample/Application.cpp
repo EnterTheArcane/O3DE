@@ -6,8 +6,8 @@
  *
  */
 
-#include <source/Application.h>
-#include <source/ApplicationParameters.h>
+#include <PythonBindingsExample/Application.h>
+#include <PythonBindingsExample/ApplicationParameters.h>
 
 #include <AzCore/IO/FileIO.h>
 #include <AzCore/StringFunc/StringFunc.h>

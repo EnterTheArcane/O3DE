@@ -7,9 +7,9 @@
 #
 
 set(FILES
-    source/Application.h
-    source/Application.cpp
-    source/ApplicationParameters.h
-    source/ApplicationParameters.cpp
+    Source/PythonBindingsExample/Application.h
+    Source/PythonBindingsExample/Application.cpp
+    Source/PythonBindingsExample/ApplicationParameters.h
+    Source/PythonBindingsExample/ApplicationParameters.cpp
     tool_dependencies.cmake
 )

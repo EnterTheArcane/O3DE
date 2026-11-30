@@ -7,7 +7,7 @@
  */
 
 #include <AzCore/Settings/SettingsRegistryMergeUtils.h>
-#include <source/Application.h>
+#include <PythonBindingsExample/Application.h>
 
 namespace PythonBindingsExample
 {

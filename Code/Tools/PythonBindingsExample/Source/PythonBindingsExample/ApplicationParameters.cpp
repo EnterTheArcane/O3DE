@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  *
  */
-#include <source/ApplicationParameters.h>
+#include <PythonBindingsExample/ApplicationParameters.h>
 #include <AzCore/Settings/CommandLine.h>
 #include <AzToolsFramework/Application/ToolsApplication.h>
 
