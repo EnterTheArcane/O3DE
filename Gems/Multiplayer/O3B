@@ -5,23 +5,17 @@ local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
-    architectures {
-        Architecture.X64
-    }
-
+local host_tools: Compatibility = (supported) {
     monolithic = false
 
     requires {
@@ -466,16 +460,7 @@ tests = new Library {
     name = "Multiplayer.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
+    compatibility = (supported) {
         monolithic = false
     }
 
@@ -543,22 +528,7 @@ builder_tests = new Library {
     name = "Multiplayer.Builders.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = host_tools
 
     sources {
         "Code/Tests/MainTools.cpp"
