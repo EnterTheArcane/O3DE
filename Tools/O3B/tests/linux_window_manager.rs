@@ -118,7 +118,7 @@ client = new Application {
     assert!(build()?.contains("no work to do"));
     let outputs = root
         .path()
-        .join("build/o3b/*/*/generated/*/wayland/xdg-shell-client-protocol.h");
+        .join("build/native/*/*/generated/*/wayland/xdg-shell-client-protocol.h");
     let header = glob::glob(outputs.to_str().unwrap())?.next().unwrap()?;
     std::fs::remove_file(header)?;
     assert_eq!(build()?.matches("WAYLAND ").count(), 1);

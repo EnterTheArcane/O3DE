@@ -345,7 +345,7 @@ fn default_info_plist(owner: &str, name: &str) -> Vec<u8> {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <plist version=\"1.0\"><dict>\n\
          <key>CFBundlePackageType</key><string>APPL</string>\n\
-         <key>CFBundleIdentifier</key><string>org.o3de.{identifier}</string>\n\
+         <key>CFBundleIdentifier</key><string>local.build.{identifier}</string>\n\
          <key>CFBundleExecutable</key><string>{name}</string>\n\
          <key>CFBundleName</key><string>{name}</string>\n\
          <key>CFBundleVersion</key><string>1</string>\n\

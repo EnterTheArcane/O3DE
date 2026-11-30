@@ -321,6 +321,7 @@ impl FileIndex {
             && entries.iter().any(|entry| {
                 !entry.directory
                     && (entry.name == "O3B"
+                        || entry.name == crate::sdk::TARGETS_FILE
                         || entry.name == "project.json"
                         || entry.name == "engine.json")
             })

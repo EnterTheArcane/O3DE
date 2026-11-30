@@ -75,9 +75,9 @@ application = new Application {
         );
         let events: Vec<Value> = serde_json::from_reader(File::open(&trace)?)?;
         assert!(
-            events
-                .iter()
-                .any(|event| { event["name"] == "o3b" && event["args"]["command"] == command }),
+            events.iter().any(|event| {
+                event["name"] == "cli.invocation" && event["args"]["command"] == command
+            }),
             "{command} did not include the top-level command span"
         );
         assert!(

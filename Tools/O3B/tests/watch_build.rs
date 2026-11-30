@@ -70,7 +70,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         .stderr(output.try_clone()?)
         .stdout(output)
         .spawn()?;
-    let cache = root.join("build/o3b/definitions");
+    let cache = root.join("build/native/definitions");
     let evaluated = |name: &str| -> Result<()> {
         if wait_for(Duration::from_secs(8), || {
             fs::read_dir(&cache)
@@ -179,7 +179,7 @@ extern "C" EXPORT int version() {{ return {value}; }}
     let result = (|| -> Result<()> {
         let name = format!("WatchProbe{}", std::env::consts::EXE_SUFFIX);
         let executable = || {
-            fs::read_dir(root.join("build/o3b"))
+            fs::read_dir(root.join("build/native"))
                 .ok()?
                 .flatten()
                 .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())

@@ -7,7 +7,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use o3b::Result;
 use o3b::discovery;
 use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
-use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, native_path};
+use o3b::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, native_path};
 use o3b::toolchain::{Architecture, Toolchain, find_program};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::LevelFilter;
@@ -221,8 +221,7 @@ fn run() -> Result<ExitCode> {
     let matches = Cli::command().get_matches();
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     let _trace = start_tracing(cli.trace.as_deref(), cli.timings)?;
-    let invocation =
-        tracing::info_span!("o3b", command = %matches.subcommand_name().unwrap_or_default());
+    let invocation = tracing::info_span!("cli.invocation", command = %matches.subcommand_name().unwrap_or_default());
     let _entered = invocation.enter();
     if let Commands::InternalSpirvTables {
         tools,
@@ -375,7 +374,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         features: cli.features.iter().cloned().collect(),
         engine_build_version: 0,
     };
-    let path = root.join("build/o3b");
+    let path = root.join(BUILD_ROOT);
     if let Commands::Watch { action } = command {
         let followup = match action {
             Some(WatchAction::Build) => Commands::Build,
@@ -421,8 +420,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
 
     // Definition entries are content-addressed and published atomically.
-    let cache_path =
-        BuildDirectory::prepare_workspace_directory(&root, Path::new("build/o3b/definitions"))?;
+    let cache_path = BuildDirectory::prepare_workspace_directory(
+        &root,
+        &Path::new(BUILD_ROOT).join("definitions"),
+    )?;
     let mut discovery_session = matches!(command, Commands::Generate)
         .then(|| discovery::Session::for_variants(&root, project.as_deref()))
         .transpose()?;

@@ -18,7 +18,7 @@ fn run(root: &Path, arguments: &[&str]) -> Result<()> {
 
 fn product(root: &Path, pattern: &str) -> Result<PathBuf> {
     let pattern = format!(
-        "{}/build/o3b/{pattern}",
+        "{}/build/native/{pattern}",
         glob::Pattern::escape(root.to_str().unwrap())
     );
     Ok(glob::glob(&pattern)?
@@ -176,7 +176,7 @@ int main()
         deployed
             .parent()
             .unwrap()
-            .join("Registry/o3b_dependencies.demo_gamelauncher.setreg"),
+            .join("Registry/module_dependencies.demo_gamelauncher.setreg"),
     )?)?;
     assert_eq!(
         registry["O3DE"]["Gems"]["Supplied"]["Targets"]["Supplied"]["Modules"][0],

@@ -253,7 +253,7 @@ second = new Library { name = "Second"; linkage = Linkage.STATIC; sources { "bri
         } else {
             format!("lib{name}.a")
         };
-        let file = glob::glob(&format!("{root}/build/o3b/*/*/obj/{name}-*/{filename}"))?
+        let file = glob::glob(&format!("{root}/build/native/*/*/obj/{name}-*/{filename}"))?
             .next()
             .ok_or("missing fixture archive")??;
         fs::copy(file, consumer.join(&filename))?;
@@ -301,7 +301,7 @@ probe = new Application {{
     let passed = run(&consumer, &["test", "--target", "Probe"])?;
     assert!(passed.status.success(), "{passed:?}");
     let root = glob::Pattern::escape(&consumer.to_string_lossy().replace('\\', "/"));
-    let manifest = glob::glob(&format!("{root}/build/o3b/*/*/build.ninja"))?
+    let manifest = glob::glob(&format!("{root}/build/native/*/*/build.ninja"))?
         .next()
         .ok_or("missing consumer manifest")??;
     let manifest = fs::read_to_string(manifest)?;
@@ -331,7 +331,7 @@ probe = new Application {{
         ],
     )?;
     assert!(installed.status.success(), "{installed:?}");
-    let catalog = fs::read_to_string(exported.join("O3B"))?;
+    let catalog = fs::read_to_string(exported.join("sdk-targets.pkl"))?;
     let system = if cfg!(windows) {
         r#"system("version")"#
     } else {
@@ -731,7 +731,7 @@ application = new Application {
         String::from_utf8_lossy(&output.stderr)
     );
     let configurations =
-        fs::read_dir(workspace.join("build/o3b"))?.collect::<std::io::Result<Vec<_>>>()?;
+        fs::read_dir(workspace.join("build/native"))?.collect::<std::io::Result<Vec<_>>>()?;
     for configuration in configurations {
         if !configuration.file_type()?.is_dir() {
             continue;

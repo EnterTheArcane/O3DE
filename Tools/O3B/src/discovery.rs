@@ -203,10 +203,13 @@ pub fn load_with_session(
             )
             .into());
         }
-        if files
-            .entries(base)?
-            .iter()
-            .any(|entry| !entry.directory && entry.name == crate::spdx::SDK_ATTRIBUTION_FILE)
+        if definition
+            .file_name()
+            .is_some_and(|name| name == crate::sdk::TARGETS_FILE)
+            && files
+                .entries(base)?
+                .iter()
+                .any(|entry| !entry.directory && entry.name == crate::spdx::SDK_ATTRIBUTION_FILE)
         {
             let path = base.join(crate::spdx::SDK_ATTRIBUTION_FILE);
             let data = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -668,6 +671,8 @@ fn walk(
             } else {
                 packages.insert(path);
             }
+        } else if entry.name == crate::sdk::TARGETS_FILE && !entry.directory {
+            packages.insert(path);
         } else if entry.directory {
             if ignored_directory_name(Path::new(&entry.name), false) {
                 continue;

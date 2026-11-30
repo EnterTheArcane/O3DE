@@ -110,7 +110,7 @@ pub(crate) fn add_launchers(
         let marker = project.join("project.json");
         serde_json::from_slice::<Project>(&fs::read(&marker)?)?.project_name
     } else {
-        "O3DE".to_owned()
+        "Engine".to_owned()
     };
     if project.is_empty()
         || !project
@@ -285,7 +285,10 @@ fn windows_resources(target: &mut Target, engine: &Path, project: Option<&Path>)
         "Gem/Resources/LegacyLogoLauncher.bmp",
     ]);
     let mut definitions = Vec::new();
-    for (name, path) in [("O3B_LAUNCHER_ICON", icon), ("O3B_LAUNCHER_SPLASH", splash)] {
+    for (name, path) in [
+        ("LAUNCHER_ICON_PATH", icon),
+        ("LAUNCHER_SPLASH_PATH", splash),
+    ] {
         if let Some(path) = path {
             let tokens =
                 serde_json::to_string(&crate::ninja::path_text(&path)?.replace('\\', "/"))?;
@@ -445,7 +448,7 @@ impl Modules {
 
     pub(crate) fn registry_path(&self) -> PathBuf {
         Path::new("Registry").join(format!(
-            "o3b_dependencies.{}.setreg",
+            "module_dependencies.{}.setreg",
             self.specialization.to_ascii_lowercase()
         ))
     }

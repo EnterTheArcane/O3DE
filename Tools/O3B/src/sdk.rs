@@ -11,6 +11,8 @@ use crate::model::{Dependency, Kind, Target, Workspace, definition_arguments};
 use crate::ninja::{BuildDirectory, BuildPlan, Configuration, Operation, reparse_point};
 use crate::toolchain::Architecture;
 
+pub(crate) const TARGETS_FILE: &str = "sdk-targets.pkl";
+
 #[tracing::instrument(name = "sdk.stage", skip_all)]
 pub(crate) fn stage(
     workspace: &Workspace,
@@ -249,7 +251,7 @@ pub(crate) fn stage(
         }
         writeln!(catalog, "}}")?;
     }
-    fs::write(stage.join("O3B"), catalog)?;
+    fs::write(stage.join(TARGETS_FILE), catalog)?;
     Ok(())
 }
 

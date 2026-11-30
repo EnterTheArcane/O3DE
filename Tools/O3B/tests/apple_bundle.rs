@@ -167,13 +167,13 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
                 .status()?
                 .success()
         );
-        let registry = app.join("Contents/Resources/Registry/o3b_dependencies.helper.setreg");
+        let registry = app.join("Contents/Resources/Registry/module_dependencies.helper.setreg");
         let document: serde_json::Value = serde_json::from_slice(&fs::read(registry)?)?;
         assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
         Ok(())
     };
     assert!(check()?.contains("SIGN"));
-    let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
+    let pattern = workspace.join("build/native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
     let module = Command::new("/usr/bin/otool")
         .arg("-hv")
@@ -181,7 +181,7 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
         .output()?;
     assert!(module.status.success(), "{module:?}");
     assert!(String::from_utf8_lossy(&module.stdout).contains("BUNDLE"));
-    let registry = app.join("Contents/Resources/Registry/o3b_dependencies.probe.setreg");
+    let registry = app.join("Contents/Resources/Registry/module_dependencies.probe.setreg");
     let original_registry = fs::read(&registry)?;
     let document: serde_json::Value = serde_json::from_slice(&original_registry)?;
     assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
@@ -279,7 +279,7 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
     fs::write(resources.join("owned.txt"), "built")?;
     fs::write(resources.join("local.txt"), "unowned")?;
     fs::write(
-        root.path().join("o3b-outputs.json"),
+        root.path().join("build-outputs.json"),
         r#"{"Probe":["bin/Profile/Probe.app/Contents/Resources/owned.txt"]}"#,
     )?;
     build.clean(Some("Probe"))?;
@@ -361,7 +361,10 @@ fn installs_companion_bundles_beside_the_application() -> Result<()> {
         .arg(child.join("Contents/Info.plist"))
         .output()?;
     assert!(result.status.success(), "{result:?}");
-    assert_eq!(String::from_utf8(result.stdout)?.trim(), "org.o3de.helper");
+    assert_eq!(
+        String::from_utf8(result.stdout)?.trim(),
+        "local.build.helper"
+    );
     Ok(())
 }
 
@@ -437,7 +440,7 @@ tool = new ImportedLibrary {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
+    let pattern = workspace.join("build/native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
     for tool in [
         app.with_file_name("UpstreamTool"),
@@ -596,7 +599,7 @@ imported_framework = new ImportedLibrary {
         Ok(())
     };
     run(&["build"])?;
-    let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
+    let pattern = workspace.join("build/native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
     verify(&app)?;
     assert!(run(&["build"])?.contains("no work to do"));
@@ -714,8 +717,10 @@ cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.
             .success()
     );
     assert!(
-        app.join("Contents/Resources/Registry/o3b_dependencies.bundleproject_gamelauncher.setreg")
-            .is_file()
+        app.join(
+            "Contents/Resources/Registry/module_dependencies.bundleproject_gamelauncher.setreg"
+        )
+        .is_file()
     );
     Ok(())
 }

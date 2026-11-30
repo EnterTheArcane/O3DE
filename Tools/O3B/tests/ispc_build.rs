@@ -22,7 +22,7 @@ fn build(root: &Path) -> Result<String> {
 
 fn artifact(root: &Path, pattern: &str) -> Result<PathBuf> {
     let root = glob::Pattern::escape(root.to_str().unwrap());
-    let paths = glob::glob(&format!("{root}/build/o3b/{pattern}"))?
+    let paths = glob::glob(&format!("{root}/build/native/{pattern}"))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     assert_eq!(paths.len(), 1, "expected one {pattern}, found {paths:?}");
     Ok(paths.into_iter().next().unwrap())

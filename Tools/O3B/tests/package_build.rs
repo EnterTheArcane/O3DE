@@ -36,7 +36,7 @@ fn built_executable(workspace: &Path, name: &str) -> Result<Option<PathBuf>> {
     } else {
         name.into()
     };
-    Ok(fs::read_dir(workspace.join("build/o3b"))?
+    Ok(fs::read_dir(workspace.join("build/native"))?
         .filter_map(std::result::Result::ok)
         .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())
         .map(|entry| entry.path().join("bin/Profile").join(&name))
@@ -195,7 +195,7 @@ example = new ImportedLibrary {{
     )?);
     let source = workspace
         .path()
-        .join(format!("build/o3b/packages/zip-v1-{digest}-flat/source"));
+        .join(format!("build/native/packages/zip-v1-{digest}-flat/source"));
     for (name, contents) in files {
         assert_eq!(fs::read_to_string(source.join(name))?, contents);
     }
@@ -260,7 +260,7 @@ tools = new ImportedLibrary {{
         &["fetch", "--target", "Archive"],
     )?);
     let extracted = workspace.path().join(format!(
-        "build/o3b/packages/tar-bz2-v1-{digest}/source/LICENSE.txt"
+        "build/native/packages/tar-bz2-v1-{digest}/source/LICENSE.txt"
     ));
     assert_eq!(fs::read(extracted)?, contents);
 
@@ -375,7 +375,7 @@ consumer = new Application {{
 
     let executable = built_executable(workspace.path(), "RuntimeConsumer")?.unwrap();
     let output_bin = executable.parent().unwrap();
-    let manifest = output_bin.join("../../o3b-outputs.json");
+    let manifest = output_bin.join("../../build-outputs.json");
     let mut ownership: BTreeMap<String, BTreeSet<PathBuf>> =
         serde_json::from_slice(&fs::read(&manifest)?)?;
     ownership.entry(String::new()).or_default().extend([
@@ -461,7 +461,7 @@ unrelated = new Library { name = "Unrelated"; namespace = "AZ"; linkage = "inter
     let archive_path = legacy
         .join("fixture")
         .join(format!("{digest}-fixture.tar.gz"));
-    let cache = workspace.join(format!("build/o3b/packages/tar-gz-v1-{digest}/source"));
+    let cache = workspace.join(format!("build/native/packages/tar-gz-v1-{digest}/source"));
     Ok((archive_path, cache))
 }
 
@@ -592,7 +592,7 @@ library = new Library {{
     successful(&fetch?);
     server.join().expect("HTTP fixture server panicked")?;
     let source = root.join(format!(
-        "build/o3b/packages/tar-gz-v1-{sha256}/source/value.c"
+        "build/native/packages/tar-gz-v1-{sha256}/source/value.c"
     ));
     assert!(source.is_file());
     successful(&command(root, root, &["fetch", "--target", "Archive"])?);
@@ -881,7 +881,7 @@ package = new ImportedLibrary {{
     )?);
     let notices = fs::read_to_string(root.join("notices/THIRD-PARTY-NOTICES.txt"))?;
     assert!(notices.contains("Nested upstream notice"));
-    let source_roots: Vec<_> = fs::read_dir(root.join("build/o3b/packages"))?
+    let source_roots: Vec<_> = fs::read_dir(root.join("build/native/packages"))?
         .map(|entry| entry.unwrap().path().join("source"))
         .filter(|path| path.is_dir())
         .collect();
@@ -1064,7 +1064,7 @@ application = new Application {{
         .args(["fetch", "--target", "AZ/GitConsumer"])
         .output()?;
     successful(&first);
-    let staged = fs::read_dir(root.join("build/o3b/packages"))?
+    let staged = fs::read_dir(root.join("build/native/packages"))?
         .next()
         .expect("materialized package")?
         .path()
@@ -1126,7 +1126,7 @@ library = new Library {{
     let fetch = || command(root, &legacy, &["fetch", "--target", "3rdParty/fixture"]);
     let prepared_headers = || -> Result<Vec<String>> {
         let mut headers = Vec::new();
-        for entry in fs::read_dir(root.join("build/o3b/packages"))? {
+        for entry in fs::read_dir(root.join("build/native/packages"))? {
             let source = entry?.path().join("source");
             if source.is_dir() {
                 assert!(source.join("moved/value.c").is_file());
@@ -1161,14 +1161,15 @@ fn stages_notices_and_spdx_for_the_selected_dependencies_without_fetching() -> R
     let temporary = tempfile::tempdir()?;
     let root = temporary.path();
     let (_, source) = fixture(root, &root.join("downloads"), &archive(false)?)?;
-    let generate = |target| {
+    let generate = |target: Option<&str>| {
         Command::new(env!("CARGO_BIN_EXE_O3B"))
             .current_dir(root)
             .env("SOURCE_DATE_EPOCH", "1700000000")
-            .args(["licenses", "--target", target, "--output", "stage"])
+            .args(["licenses", "--output", "stage"])
+            .args(target.into_iter().flat_map(|name| ["--target", name]))
             .output()
     };
-    successful(&generate("AZ/Consumer")?);
+    successful(&generate(Some("AZ/Consumer"))?);
     let manifest = root.join("stage/licenses.spdx.json");
     let bytes = fs::read(&manifest)?;
     let document: serde_json::Value = serde_json::from_slice(&bytes)?;
@@ -1180,12 +1181,25 @@ fn stages_notices_and_spdx_for_the_selected_dependencies_without_fetching() -> R
         "https://example.invalid/fixture.tar.gz"
     );
     assert_eq!(document["creationInfo"]["created"], "2023-11-14T22:13:20Z");
+    assert_eq!(
+        document["creationInfo"]["creators"],
+        serde_json::json!([concat!("Tool: Build generator-", env!("CARGO_PKG_VERSION"))])
+    );
+    assert!(
+        document["documentNamespace"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://spdx.org/spdxdocs/third-party-licenses-")
+    );
     let notices = root.join("stage/THIRD-PARTY-NOTICES.txt");
     assert!(fs::read_to_string(&notices)?.contains("Fixture notice"));
     assert!(!source.exists());
-    successful(&generate("AZ/Consumer")?);
+    successful(&generate(Some("AZ/Consumer"))?);
     assert_eq!(fs::read(&manifest)?, bytes);
-    successful(&generate("AZ/Unrelated")?);
+    successful(&generate(None)?);
+    let all: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
+    assert_eq!(all["name"], "Third-party licenses");
+    successful(&generate(Some("AZ/Unrelated"))?);
     assert!(fs::read(&notices)?.is_empty());
 
     let definition = root.join("O3B");
@@ -1204,13 +1218,13 @@ facade = new Library {
 }
 "#;
     fs::write(&definition, format!("{base}\n{facade}"))?;
-    successful(&generate("3rdParty/Facade")?);
+    successful(&generate(Some("3rdParty/Facade"))?);
     let through_facade: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
     assert_eq!(through_facade["packages"], document["packages"]);
 
     let system_interface = facade.replace(r#""3rdParty/fixture""#, r#"system("GL")"#);
     fs::write(&definition, format!("{base}\n{system_interface}"))?;
-    successful(&generate("3rdParty/Facade")?);
+    successful(&generate(Some("3rdParty/Facade"))?);
     let system_document: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
     assert_eq!(system_document["packages"], serde_json::json!([]));
     assert!(fs::read(&notices)?.is_empty());
@@ -1221,7 +1235,7 @@ facade = new Library {
             "    namespace = \"3rdParty\"\n    includes { interface { \".\" } }",
         );
         fs::write(&definition, format!("{base}\n{owning_interface}"))?;
-        let failed = generate("3rdParty/Facade")?;
+        let failed = generate(Some("3rdParty/Facade"))?;
         assert!(!failed.status.success());
         assert!(
             String::from_utf8_lossy(&failed.stderr)
@@ -1341,8 +1355,9 @@ int sdk_value(void) { return value(); }
     )?);
     let sdk = root.join("relocated");
     fs::rename(root.join("published"), &sdk)?;
-    assert!(sdk.join("O3B.sdk-attribution.json").is_file());
-    assert!(!fs::read_to_string(sdk.join("O3B"))?.contains("attribution"));
+    assert!(sdk.join("sdk-attribution.json").is_file());
+    assert!(!sdk.join("O3B").exists());
+    assert!(!fs::read_to_string(sdk.join("sdk-targets.pkl"))?.contains("attribution"));
     fs::rename(producer, root.join("original-now-unavailable"))?;
     fs::write(
         consumer.join("project.json"),

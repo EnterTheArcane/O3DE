@@ -241,7 +241,7 @@ surface = new Library {
     fs::rename(&original, &moved)?;
     fs::rename(&numbers, temporary.path().join("relocated numbers"))?;
     fs::rename(&producer, temporary.path().join("hidden producer"))?;
-    let catalog = fs::read_to_string(moved.join("O3B"))?;
+    let catalog = fs::read_to_string(moved.join("sdk-targets.pkl"))?;
     assert!(catalog.contains(r#"["SDK_MAJOR"] = raw_tokens("7")"#));
     assert!(!catalog.contains("SURFACE_EXPORTS"));
     assert!(!catalog.contains(r#"name = "Support""#));

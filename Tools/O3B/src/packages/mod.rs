@@ -16,7 +16,7 @@ use crate::Result;
 use crate::files::{FileIndex, FileSelection, publish_directory};
 use crate::frontend::BuildContext;
 use crate::model::Workspace;
-use crate::ninja::{BuildDirectory, digest, native_path};
+use crate::ninja::{BUILD_ROOT, BuildDirectory, digest, native_path};
 use crate::toolchain::find_program;
 
 mod oci;
@@ -92,7 +92,7 @@ impl PreparedSource {
 
         Ok(Self {
             steps,
-            cache_key: PathBuf::from("build/o3b/packages").join(directory),
+            cache_key: Path::new(BUILD_ROOT).join("packages").join(directory),
             package: package.map(str::to_owned),
         })
     }

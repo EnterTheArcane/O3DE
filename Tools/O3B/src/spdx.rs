@@ -15,7 +15,7 @@ use crate::model::{Dependency, Kind, Target, Workspace};
 use crate::ninja::{digest, write_changed};
 
 const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
-pub(crate) const SDK_ATTRIBUTION_FILE: &str = "O3B.sdk-attribution.json";
+pub(crate) const SDK_ATTRIBUTION_FILE: &str = "sdk-attribution.json";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -244,10 +244,10 @@ pub(crate) fn write_for<'a>(
         "SPDXID": "SPDXRef-DOCUMENT",
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
-        "name": target.map_or_else(|| "O3DE third-party licenses".to_owned(), |name| format!("{name} third-party licenses")),
+        "name": target.map_or_else(|| "Third-party licenses".to_owned(), |name| format!("{name} third-party licenses")),
         "creationInfo": {
             "created": created,
-            "creators": [concat!("Tool: o3b-", env!("CARGO_PKG_VERSION"))],
+            "creators": [concat!("Tool: Build generator-", env!("CARGO_PKG_VERSION"))],
         },
         "documentDescribes": document_describes,
         "packages": packages,
@@ -264,7 +264,9 @@ pub(crate) fn write_for<'a>(
         &document,
         digest(notices.as_bytes()),
     ))?);
-    document["documentNamespace"] = json!(format!("urn:o3b:spdx:{namespace}"));
+    document["documentNamespace"] = json!(format!(
+        "https://spdx.org/spdxdocs/third-party-licenses-{namespace}"
+    ));
     fs::create_dir_all(output)?;
     write_changed(&output.join(NOTICES), notices.as_bytes())?;
     let mut manifest = serde_json::to_vec_pretty(&document)?;

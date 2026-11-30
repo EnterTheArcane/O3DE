@@ -36,7 +36,7 @@ fn build(root: &Path) -> Result<String> {
 
 fn definition_cache(root: &Path) -> Result<BTreeMap<OsString, SystemTime>> {
     let mut entries = BTreeMap::new();
-    for entry in fs::read_dir(root.join("build/o3b/definitions"))? {
+    for entry in fs::read_dir(root.join("build/native/definitions"))? {
         let entry = entry?;
         if entry.path().extension().is_some_and(|ext| ext == "json") {
             entries.insert(entry.file_name(), entry.metadata()?.modified()?);
@@ -48,7 +48,7 @@ fn definition_cache(root: &Path) -> Result<BTreeMap<OsString, SystemTime>> {
 
 fn executable(root: &Path) -> Result<PathBuf> {
     let pattern = format!(
-        "{}/build/o3b/*/*/bin/Profile/GlobProbe{}",
+        "{}/build/native/*/*/bin/Profile/GlobProbe{}",
         glob::Pattern::escape(root.to_str().unwrap()),
         std::env::consts::EXE_SUFFIX
     );

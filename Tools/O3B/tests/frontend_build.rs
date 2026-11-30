@@ -1291,7 +1291,7 @@ application = new Application {
             "{output}"
         );
         let architecture = Architecture::host()?.name().to_ascii_uppercase();
-        let directory = fs::read_dir(root.path().join("build/o3b"))?
+        let directory = fs::read_dir(root.path().join("build/native"))?
             .filter_map(std::result::Result::ok)
             .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())
             .map(|entry| entry.path())
@@ -1543,7 +1543,7 @@ standalone = new Application {
 fn packet_manifest(workspace: &Path) -> Result<std::path::PathBuf> {
     let path = glob::Pattern::escape(&workspace.to_string_lossy().replace('\\', "/"));
     let mut matches = glob::glob(&format!(
-        "{path}/build/o3b/*/*/generated/*/packet_inputs.json"
+        "{path}/build/native/*/*/generated/*/packet_inputs.json"
     ))?;
     let manifest = matches
         .next()
@@ -2063,7 +2063,7 @@ library = new Library {
 "#,
     )?;
     run(root.path(), &["configure", "--offline"]);
-    let project_dir = fs::read_dir(root.path().join("build/o3b"))?
+    let project_dir = fs::read_dir(root.path().join("build/native"))?
         .collect::<std::io::Result<Vec<_>>>()?
         .into_iter()
         .find(|entry| entry.file_name() != "definitions")
@@ -2072,7 +2072,8 @@ library = new Library {
         .next()
         .ok_or("missing native build directory")??;
     let lock = o3b::ninja::BuildDirectory::open(&build_dir.path())?;
-    let cache_lock = o3b::ninja::BuildDirectory::open(&root.path().join("build/o3b/definitions"))?;
+    let cache_lock =
+        o3b::ninja::BuildDirectory::open(&root.path().join("build/native/definitions"))?;
 
     let (done, result) = std::sync::mpsc::channel();
     std::thread::scope(|scope| -> Result<()> {
@@ -2111,7 +2112,7 @@ fn configure_reuses_evaluated_definitions_when_a_cache_file_is_locked() -> Resul
         r#"library = new Library { name = "Headers"; linkage = Linkage.INTERFACE }"#,
     )?;
     run(root.path(), &["configure", "--offline"]);
-    let entry = fs::read_dir(root.path().join("build/o3b/definitions"))?
+    let entry = fs::read_dir(root.path().join("build/native/definitions"))?
         .next()
         .ok_or("missing cached definition")??;
     let _locked = fs::OpenOptions::new()
@@ -2145,7 +2146,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
         .current_dir(root.path())
         .arg("watch")
         .spawn()?;
-    let cache = root.path().join("build/o3b/definitions");
+    let cache = root.path().join("build/native/definitions");
     let count = || {
         fs::read_dir(&cache)
             .ok()
@@ -2178,7 +2179,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
         if !wait_for(2) {
             return Err("watch did not index the atomically replaced definition".into());
         }
-        for tuple in fs::read_dir(root.path().join("build/o3b"))? {
+        for tuple in fs::read_dir(root.path().join("build/native"))? {
             let tuple = tuple?;
             if tuple.file_name() != "definitions" {
                 assert!(
@@ -2239,7 +2240,7 @@ components = new Library {
     run(root, &["configure", "--offline"]);
     let path = glob::Pattern::escape(&root.to_string_lossy().replace('\\', "/"));
     let manifest = glob::glob(&format!(
-        "{path}/build/o3b/*/*/generated/*/component_inputs.json"
+        "{path}/build/native/*/*/generated/*/component_inputs.json"
     ))?
     .next()
     .expect("generated AutoComponents manifest")?;
