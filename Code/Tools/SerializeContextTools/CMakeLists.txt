@@ -16,8 +16,8 @@ ly_add_target(
     FILES_CMAKE
         serializecontexttools_object_files.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            .
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
@@ -31,8 +31,8 @@ ly_add_target(
     FILES_CMAKE
         serializecontexttools_files.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            .
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
@@ -49,7 +49,7 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
             serializecontexttools_tests_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                .
+                Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzCore

@@ -7,17 +7,17 @@
 #
 
 set(FILES
-    Application.h
-    Application.cpp
-    Converter.h
-    Converter.cpp
-    Dumper.h
-    Dumper.cpp
-    SliceConverterEditorEntityContextComponent.h
-    SliceConverter.h
-    SliceConverter.cpp
-    Runner.h
-    Runner.cpp
-    Utilities.h
-    Utilities.cpp
+    Source/Application.h
+    Source/Application.cpp
+    Source/Converter.h
+    Source/Converter.cpp
+    Source/Dumper.h
+    Source/Dumper.cpp
+    Source/SliceConverterEditorEntityContextComponent.h
+    Source/SliceConverter.h
+    Source/SliceConverter.cpp
+    Source/Runner.h
+    Source/Runner.cpp
+    Source/Utilities.h
+    Source/Utilities.cpp
 )

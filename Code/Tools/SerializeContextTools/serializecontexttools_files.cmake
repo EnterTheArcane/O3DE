@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    main.cpp
+    Source/main.cpp
 )
