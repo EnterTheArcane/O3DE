@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::Result;
 use crate::model::{
-    CompileDefinition, Dependency, Kind, MacOSAssetCatalog, MacOSBundle, SourceOptions, Target,
+    AppleBundle, CompileDefinition, Dependency, Kind, MacOSAssetCatalog, SourceOptions, Target,
     Workspace,
 };
 use crate::project::Resolution;
@@ -196,7 +196,7 @@ pub(crate) fn add_launchers(
             target.link_options.private.push(subsystem.into());
             windows_resources(&mut target, &engine, resolution.project.as_deref())?;
         } else if platform == "Mac" && role == "client" {
-            target.macos_bundle = resolution
+            target.apple_bundle = resolution
                 .project
                 .as_deref()
                 .and_then(|root| macos_resources(root, &project));
@@ -242,7 +242,7 @@ impl Workspace {
     }
 }
 
-fn macos_resources(project: &Path, name: &str) -> Option<MacOSBundle> {
+fn macos_resources(project: &Path, name: &str) -> Option<AppleBundle> {
     let info_plist = [
         "Resources/Platform/Mac/Info.plist",
         "Gem/Resources/Platform/Mac/Info.plist",
@@ -257,7 +257,7 @@ fn macos_resources(project: &Path, name: &str) -> Option<MacOSBundle> {
         .join(format!("{icon}.appiconset"))
         .is_dir()
         .then_some(MacOSAssetCatalog { directory, icon });
-    Some(MacOSBundle {
+    Some(AppleBundle {
         info_plist,
         asset_catalog,
         resources: Vec::new(),

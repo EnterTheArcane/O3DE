@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+pub mod apple_bundle;
 pub mod autogen;
 pub mod discovery;
 pub mod files;
@@ -9,7 +10,6 @@ pub mod ide;
 pub mod install;
 mod ispc;
 mod launcher;
-pub mod macos_bundle;
 pub mod model;
 pub mod ninja;
 pub mod packages;

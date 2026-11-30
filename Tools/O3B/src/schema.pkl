@@ -276,7 +276,7 @@ class RuntimeFile {
     elf_runpath: String?
 }
 
-class MacOSBundle {
+class AppleBundle {
     info_plist: String
     resources: Listing<RuntimeFile> = new {}
     entitlements: String? = null
@@ -320,7 +320,7 @@ open class TargetSettings {
     source_options: Listing<SourceOptions> = new {}
     runtime_files: Listing<FileSelection> = new {}
     runtime_data: Listing<RuntimeFile> = new {}
-    macos_bundle: MacOSBundle?
+    apple_bundle: AppleBundle?
     runtime_dependencies: Listing<String> = new {}
     tests: Mapping<String, TestInvocation> = new {}
     warnings_disabled: Boolean = false

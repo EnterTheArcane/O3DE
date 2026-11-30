@@ -26,7 +26,7 @@ app = new Application {
     name = "Probe"
     sources { "main.c" }
     dependencies { private { "Answer" } }
-    macos_bundle = new MacOSBundle {
+    apple_bundle = new AppleBundle {
         info_plist = "Info.plist"
         resources { new { input = "message.txt"; destination = "copy/message.txt" } }
     }

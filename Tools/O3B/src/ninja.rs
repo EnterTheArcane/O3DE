@@ -821,7 +821,7 @@ impl BuildPlan {
                         )
                     }
                     _ => {
-                        let bundled = cfg!(target_os = "macos") && target.macos_bundle.is_some();
+                        let bundled = cfg!(target_os = "macos") && target.apple_bundle.is_some();
                         let mut output_dir = if bundled {
                             intermediate.clone()
                         } else {
@@ -967,7 +967,7 @@ impl BuildPlan {
                         .as_deref()
                         .unwrap_or(Path::new("")),
                 );
-                if cfg!(target_os = "macos") && target.macos_bundle.is_some() {
+                if cfg!(target_os = "macos") && target.apple_bundle.is_some() {
                     directory.push(format!("{stem}.app"));
                     directory.push("Contents/Resources");
                 }
@@ -1105,7 +1105,7 @@ impl BuildPlan {
 
         if cfg!(target_os = "macos") {
             for (name, target) in workspace.compatible_targets() {
-                if let Some(bundle) = &target.macos_bundle {
+                if let Some(bundle) = &target.apple_bundle {
                     bundle.lower(
                         &mut plan,
                         workspace,

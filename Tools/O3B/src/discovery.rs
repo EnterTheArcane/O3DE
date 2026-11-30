@@ -800,7 +800,7 @@ fn resolve_path_fields(
     if let Some(header) = &mut target.precompiled_header.file {
         *header = resolve(header)?;
     }
-    if let Some(bundle) = &mut target.macos_bundle {
+    if let Some(bundle) = &mut target.apple_bundle {
         bundle.info_plist = resolve(&bundle.info_plist)?;
         for input in bundle
             .resources
@@ -1192,10 +1192,10 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     base.compile_c_as_cpp |= extension.compile_c_as_cpp;
     base.runtime_files.extend(extension.runtime_files);
     base.runtime_data.extend(extension.runtime_data);
-    if let Some(bundle) = extension.macos_bundle {
-        if base.macos_bundle.replace(bundle).is_some() {
+    if let Some(bundle) = extension.apple_bundle {
+        if base.apple_bundle.replace(bundle).is_some() {
             return Err(format!(
-                "{}: {name} has two macos_bundle declarations",
+                "{}: {name} has two apple_bundle declarations",
                 path.display()
             )
             .into());

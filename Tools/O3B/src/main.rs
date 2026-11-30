@@ -224,7 +224,7 @@ fn run() -> Result<ExitCode> {
         app_icon,
     } = &cli.command
     {
-        o3b::macos_bundle::compile_asset_catalog(catalog, info_plist, contents, app_icon)?;
+        o3b::apple_bundle::compile_asset_catalog(catalog, info_plist, contents, app_icon)?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalMacSign {
@@ -235,7 +235,7 @@ fn run() -> Result<ExitCode> {
         entitlements,
     } = &cli.command
     {
-        o3b::macos_bundle::sign(
+        o3b::apple_bundle::sign(
             source,
             destination,
             *bundle,

@@ -7,14 +7,14 @@ use std::process::Command;
 
 use crate::Result;
 use crate::files::FileIndex;
-use crate::model::{Kind, MacOSBundle, Workspace};
+use crate::model::{AppleBundle, Kind, Workspace};
 use crate::ninja::{Action, BuildPlan, Operation, path_text, validate_owned};
 
 const CODESIGN: &str = "/usr/bin/codesign";
 const PLUTIL: &str = "/usr/bin/plutil";
 const XCRUN: &str = "/usr/bin/xcrun";
 
-impl MacOSBundle {
+impl AppleBundle {
     pub(crate) fn lower(
         &self,
         plan: &mut BuildPlan,
@@ -412,7 +412,7 @@ mod tests {
         fs::create_dir_all(&icon_set)?;
         let image = icon_set.join("probe.png");
         fs::write(&image, [])?;
-        let mut bundle = MacOSBundle {
+        let mut bundle = AppleBundle {
             info_plist: "Info.plist".into(),
             asset_catalog: Some(MacOSAssetCatalog {
                 directory: catalog.clone(),

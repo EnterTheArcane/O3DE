@@ -215,12 +215,12 @@ ispc {
 
 `3rdParty/ISPCTexComp` builds the pinned texture compressor fork from source. Its public header is `<ISPC/ispc_texcomp.h>`. Run the native integration test with `cargo test --locked --test ispc_build -- --ignored`.
 
-## macOS application bundles
+## Apple application bundles
 
-An application or its Mac target extension can declare a bundle. Supply an Info.plist with `CFBundlePackageType` set to `APPL` and `CFBundleExecutable` matching the target output name. Generated Mac project GameLaunchers use `Resources/Platform/Mac/Info.plist` when present and also recognize the legacy Gem resource locations. When the resource directory contains `Images.xcassets` with a matching `<ProjectName>AppIcon` set, O3B compiles the catalog and adds its icon metadata before signing the bundle.
+An application or its platform extension can declare an Apple bundle. O3B currently packages macOS applications. Supply an Info.plist with `CFBundlePackageType` set to `APPL` and `CFBundleExecutable` matching the target output name. Generated Mac project GameLaunchers use `Resources/Platform/Mac/Info.plist` when present and also recognize the legacy Gem resource locations. When the resource directory contains `Images.xcassets` with a matching `<ProjectName>AppIcon` set, O3B compiles the catalog and adds its icon metadata before signing the bundle.
 
 ```pkl
-macos_bundle = new MacOSBundle {
+apple_bundle = new AppleBundle {
     info_plist = "Info.plist"
     resources {
         new { input = "Icon.icns"; destination = "Icon.icns" }

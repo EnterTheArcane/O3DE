@@ -179,7 +179,7 @@ pub struct Target {
     pub optimization: Option<Optimization>,
     pub runtime_files: Vec<PathBuf>,
     pub runtime_data: Vec<RuntimeFile>,
-    pub macos_bundle: Option<MacOSBundle>,
+    pub apple_bundle: Option<AppleBundle>,
     pub runtime_dependencies: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub asset_scan_gems: Vec<String>,
@@ -421,7 +421,7 @@ pub struct RuntimeFile {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MacOSBundle {
+pub struct AppleBundle {
     pub info_plist: PathBuf,
     #[serde(skip)]
     pub asset_catalog: Option<MacOSAssetCatalog>,
@@ -628,8 +628,8 @@ impl Workspace {
             )
             .into());
         }
-        if target.macos_bundle.is_some() && target.kind != Kind::Executable {
-            return Err(format!("{name}: macos_bundle requires an application").into());
+        if target.apple_bundle.is_some() && target.kind != Kind::Executable {
+            return Err(format!("{name}: apple_bundle requires an application").into());
         }
         if target.export_file.is_some()
             && !matches!(target.kind, Kind::Shared | Kind::Module | Kind::Executable)
