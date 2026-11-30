@@ -186,8 +186,32 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
     verify(&app)?;
     assert!(check()?.contains("no work to do"));
+
+    let recipe = workspace.join("O3B");
+    let source = fs::read_to_string(&recipe)?.replace(
+        r#"resources { new { input = "message.txt"; destination = "copy/message.txt" } }"#,
+        r#"resources {
+            new { input = "message.txt"; destination = "copy/message.txt" }
+            new { input = "message.txt"; destination = "added/message.txt" }
+        }"#,
+    );
+    fs::write(recipe, source)?;
+    let generation = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(workspace)
+        .arg("generate")
+        .output()?;
+    assert!(
+        generation.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generation.stderr)
+    );
+    let added = app.join("Contents/Resources/added");
+    assert!(!added.exists(), "generation modified the signed bundle");
+    verify(&app)?;
+
     fs::write(workspace.join("message.txt"), "second")?;
     assert!(check()?.contains("SIGN"));
+    assert_eq!(fs::read_to_string(added.join("message.txt"))?, "second");
     assert_eq!(
         fs::read_to_string(app.join("Contents/Resources/copy/message.txt"))?,
         "second"

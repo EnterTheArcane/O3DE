@@ -2156,7 +2156,10 @@ impl BuildDirectory {
                         set.insert(path.clone());
                     }
                 }
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    path.extend(components);
+                    break;
+                }
                 Err(error) => return Err(error.into()),
             }
         }
@@ -2248,17 +2251,13 @@ impl BuildDirectory {
     #[tracing::instrument(name = "ninja.publish", skip_all, fields(actions = plan.actions.len()))]
     pub fn publish(&self, plan: &BuildPlan, family: Family) -> Result<()> {
         let manifest = plan.emit(family)?;
-        let outputs = tracing::info_span!("ninja.prepare_outputs").entered();
+        let outputs = tracing::info_span!("ninja.validate_outputs").entered();
         let mut checked_directories = HashSet::new();
-        let mut created_directories = HashSet::new();
         let mut checked_outputs = HashSet::new();
         for output in plan.actions.iter().flat_map(|edge| &edge.outputs) {
             validate_artifact(output)?;
-            let path = self.checked_with_directories(output, Some(&mut checked_directories))?;
+            self.checked_with_directories(output, Some(&mut checked_directories))?;
             checked_outputs.insert(output.as_path());
-            if created_directories.insert(output.parent().unwrap()) {
-                fs::create_dir_all(path.parent().unwrap())?;
-            }
         }
         drop(outputs);
         let files = tracing::info_span!("ninja.write_generated_files").entered();
