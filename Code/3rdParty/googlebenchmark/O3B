@@ -5,6 +5,15 @@ library = new Library {
     name = "GoogleBenchmark"
     namespace = "3rdParty"
 
+    attribution {
+        name = "Google Benchmark"
+        version = "1.10.0"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "google/benchmark"
@@ -87,13 +96,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "Google Benchmark"
-        version = "1.10.0"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

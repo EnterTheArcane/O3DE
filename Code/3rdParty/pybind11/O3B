@@ -6,6 +6,15 @@ headers = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
+    attribution {
+        name = "pybind11"
+        version = "3.1.0"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "pybind/pybind11"
@@ -24,15 +33,6 @@ headers = new Library {
             when (build.target.platform == "Linux" || build.target.platform == "Mac") {
                 "-fsized-deallocation"
             }
-        }
-    }
-
-    attribution {
-        name = "pybind11"
-        version = "3.1.0"
-        license = "BSD-3-Clause"
-        license_files {
-            "LICENSE.txt"
         }
     }
 }

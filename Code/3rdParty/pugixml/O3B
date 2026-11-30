@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "pugixml"
+        version = "1.16"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "zeux/pugixml"
@@ -33,13 +42,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "pugixml"
-        version = "1.16"
-        license = "MIT"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "DirectX-Headers"
+        version = "1.620.2"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     compatibility {
         // The upstream non-Windows ABI stubs define pointer-sized integers as 64-bit.
         requires {
@@ -35,13 +44,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "DirectX-Headers"
-        version = "1.620.2"
-        license = "MIT"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

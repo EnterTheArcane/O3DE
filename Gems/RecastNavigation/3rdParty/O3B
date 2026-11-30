@@ -21,8 +21,10 @@ recast = new Library {
     name = "Recast"
     namespace = "3rdParty/RecastNavigation"
     linkage = Linkage.STATIC
-    source = upstream
+
     attribution = upstream_license
+
+    source = upstream
 
     sources {
         glob("Recast/Source/*.cpp")
@@ -46,11 +48,12 @@ detour = new Library {
     name = "Detour"
     namespace = "3rdParty/RecastNavigation"
     linkage = Linkage.STATIC
-    source = upstream
 
     attribution = (upstream_license) {
         name = "Recast Navigation Detour"
     }
+
+    source = upstream
 
     sources {
         glob("Detour/Source/*.cpp")
@@ -80,11 +83,12 @@ detour_crowd = new Library {
     name = "DetourCrowd"
     namespace = "3rdParty/RecastNavigation"
     linkage = Linkage.STATIC
-    source = upstream
 
     attribution = (upstream_license) {
         name = "Recast Navigation DetourCrowd"
     }
+
+    source = upstream
 
     sources {
         glob("DetourCrowd/Source/*.cpp")
@@ -114,11 +118,12 @@ detour_tile_cache = new Library {
     name = "DetourTileCache"
     namespace = "3rdParty/RecastNavigation"
     linkage = Linkage.STATIC
-    source = upstream
 
     attribution = (upstream_license) {
         name = "Recast Navigation DetourTileCache"
     }
+
+    source = upstream
 
     sources {
         glob("DetourTileCache/Source/*.cpp")
@@ -148,11 +153,12 @@ debug_utils = new Library {
     name = "DebugUtils"
     namespace = "3rdParty/RecastNavigation"
     linkage = Linkage.STATIC
-    source = upstream
 
     attribution = (upstream_license) {
         name = "Recast Navigation DebugUtils"
     }
+
+    source = upstream
 
     sources {
         glob("DebugUtils/Source/*.cpp")

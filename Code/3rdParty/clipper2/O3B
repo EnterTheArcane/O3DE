@@ -7,6 +7,17 @@ library = new Library {
     name = "clipper2"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
+
+    attribution {
+        name = "Clipper2"
+        version = "2.0.1"
+        license = "BSL-1.0"
+
+        source_license_files {
+            "LICENSE"
+        }
+    }
+
     warnings_disabled = true
 
     unity {
@@ -42,16 +53,6 @@ library = new Library {
         }
         public {
             if (windows) "/EHsc" else "-fexceptions"
-        }
-    }
-
-    attribution {
-        name = "Clipper2"
-        version = "2.0.1"
-        license = "BSL-1.0"
-
-        source_license_files {
-            "LICENSE"
         }
     }
 }

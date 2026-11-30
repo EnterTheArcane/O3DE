@@ -11,6 +11,16 @@ library = new Library {
     name = "ImGui.imguilib"
     namespace = "Gem"
 
+    attribution = new Attribution {
+        name = "Dear ImGui"
+        version = "1.82"
+        license = "MIT"
+        source_url = "https://github.com/ocornut/imgui"
+        license_files {
+            "External/ImGui/v1.82/imgui/LICENSE.txt"
+        }
+    }
+
     sources {
         "External/ImGui/v1.82/imgui/imconfig.h"
         "External/ImGui/v1.82/imgui/imgui.cpp"
@@ -56,16 +66,6 @@ library = new Library {
     dependencies {
         private {
             "AZ/AzCore"
-        }
-    }
-
-    attribution = new Attribution {
-        name = "Dear ImGui"
-        version = "1.82"
-        license = "MIT"
-        source_url = "https://github.com/ocornut/imgui"
-        license_files {
-            "External/ImGui/v1.82/imgui/LICENSE.txt"
         }
     }
 }

@@ -5,7 +5,6 @@ library = new Library {
     name = "png"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
-    output_name = "png16"
 
     attribution {
         name = "libpng"
@@ -15,6 +14,8 @@ library = new Library {
             "LICENSE.txt"
         }
     }
+
+    output_name = "png16"
 
     source {
         new GitHub {

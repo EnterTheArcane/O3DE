@@ -8,6 +8,16 @@ library = new Library {
     name = "ISPCTexComp"
     namespace = "3rdParty"
     linkage = Linkage.SHARED
+
+    attribution {
+        name = "ISPC Texture Compressor"
+        version = "81961fc6496dae85581fda0c509273c211300842"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     output_name = "ispc_texcomp"
 
     compatibility {
@@ -19,16 +29,6 @@ library = new Library {
         architectures {
             Architecture.X64
             Architecture.A64
-        }
-    }
-
-
-    attribution {
-        name = "ISPC Texture Compressor"
-        version = "81961fc6496dae85581fda0c509273c211300842"
-        license = "MIT"
-        license_files {
-            "LICENSE.txt"
         }
     }
 

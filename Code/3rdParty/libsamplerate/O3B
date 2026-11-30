@@ -5,6 +5,16 @@ library = new Library {
     name = "libsamplerate"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
+
+    attribution {
+        name = "libsamplerate"
+        version = "0.2.2"
+        license = "BSD-2-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     output_name = "samplerate"
 
     source {
@@ -63,13 +73,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "libsamplerate"
-        version = "0.2.2"
-        license = "BSD-2-Clause"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

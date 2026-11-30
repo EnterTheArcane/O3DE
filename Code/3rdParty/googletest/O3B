@@ -20,6 +20,16 @@ local upstream_compile_options: StringsByVisibility = new {
 test_library = new Library {
     name = "GoogleTest"
     namespace = "3rdParty"
+
+    attribution {
+        name = "GoogleTest"
+        version = "1.18.0"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source = upstream
     output_name = "gtest"
 
@@ -62,20 +72,21 @@ test_library = new Library {
     }
 
     warnings_disabled = true
+}
+
+mock_library = new Library {
+    name = "GoogleMock"
+    namespace = "3rdParty"
 
     attribution {
-        name = "GoogleTest"
+        name = "GoogleMock"
         version = "1.18.0"
         license = "BSD-3-Clause"
         license_files {
             "LICENSE.txt"
         }
     }
-}
 
-mock_library = new Library {
-    name = "GoogleMock"
-    namespace = "3rdParty"
     source = upstream
     output_name = "gmock"
 
@@ -116,13 +127,4 @@ mock_library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "GoogleMock"
-        version = "1.18.0"
-        license = "BSD-3-Clause"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

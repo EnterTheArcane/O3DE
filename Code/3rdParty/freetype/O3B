@@ -8,6 +8,16 @@ library = new Library {
     name = "Freetype"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
+
+    attribution {
+        name = "FreeType"
+        version = "2.15.0"
+        license = "FTL"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     output_name = "freetype"
 
     source {
@@ -119,13 +129,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "FreeType"
-        version = "2.15.0"
-        license = "FTL"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "JsonCpp"
+        version = "1.9.8"
+        license = "Public Domain OR MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "open-source-parsers/jsoncpp"
@@ -30,15 +39,6 @@ library = new Library {
     compile_options {
         private {
             if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
-        }
-    }
-
-    attribution {
-        name = "JsonCpp"
-        version = "1.9.8"
-        license = "Public Domain OR MIT"
-        license_files {
-            "LICENSE.txt"
         }
     }
 }

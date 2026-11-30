@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "D3D12 Memory Allocator"
+        version = "3.3.0"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -48,13 +57,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "D3D12 Memory Allocator"
-        version = "3.3.0"
-        license = "MIT"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

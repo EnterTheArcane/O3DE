@@ -9,6 +9,15 @@ sdk = new ImportedLibrary {
     name = "NvCloth"
     namespace = "3rdParty"
 
+    attribution {
+        name = "NVIDIA NvCloth and PxShared"
+        version = "1.1.6-4-gd243404-pr58"
+        license = "LicenseRef-NVIDIA-Source-Code-License-1-Way-Commercial"
+        source_license_files {
+            "NvCloth/NvCloth/license.txt"
+        }
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -48,15 +57,6 @@ sdk = new ImportedLibrary {
         interface {
             NV_CLOTH_IMPORT = raw_tokens("")
             PX_CALL_CONV = raw_tokens("")
-        }
-    }
-
-    attribution {
-        name = "NVIDIA NvCloth and PxShared"
-        version = "1.1.6-4-gd243404-pr58"
-        license = "LicenseRef-NVIDIA-Source-Code-License-1-Way-Commercial"
-        source_license_files {
-            "NvCloth/NvCloth/license.txt"
         }
     }
 }

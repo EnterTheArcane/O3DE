@@ -78,10 +78,11 @@ color = new ImportedLibrary {
     name = "OpenColorIO"
     namespace = "3rdParty"
 
+    attribution = color_license
+
     compatibility = desktop
 
     source = archive
-    attribution = color_license
     library_file = if (windows) "OpenColorIO/lib/OpenColorIO\(color_suffix).lib" else "OpenColorIO/lib/libOpenColorIO.so.2.1.1"
 
     system_include_directories {
@@ -103,13 +104,13 @@ color_runtime = new ImportedLibrary {
     name = "Runtime"
     namespace = "3rdParty/OpenColorIO"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (color_license) {
         name = "OpenColorIO runtime"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     dependencies {
         interface {
@@ -128,13 +129,13 @@ color_binaries = new ImportedLibrary {
     name = "Binaries"
     namespace = "3rdParty/OpenColorIO/Tools"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (color_license) {
         name = "OpenColorIO tools"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     dependencies {
         interface {
@@ -153,13 +154,13 @@ color_python = new ImportedLibrary {
     name = "PythonPlugins"
     namespace = "3rdParty/OpenColorIO/Tools"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (color_license) {
         name = "OpenColorIO Python bindings"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     dependencies {
         interface {
@@ -176,13 +177,13 @@ utilities = new ImportedLibrary {
     name = "OpenImageIO_Util"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (image_license) {
         name = "OpenImageIO utilities"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     library_file = if (windows) "OpenImageIO/lib/OpenImageIO_Util\(image_suffix).lib" else "OpenImageIO/lib/libOpenImageIO_Util.so.2.3.17"
     runtime_data = shared_files("OpenImageIO", "OpenImageIO_Util", "OpenImageIO_Util\(image_suffix)", "2.3", "2.3.17")
@@ -192,10 +193,11 @@ library = new ImportedLibrary {
     name = "OpenImageIO"
     namespace = "3rdParty"
 
+    attribution = image_license
+
     compatibility = desktop
 
     source = archive
-    attribution = image_license
     library_file = if (windows) "OpenImageIO/lib/OpenImageIO\(image_suffix).lib" else "OpenImageIO/lib/libOpenImageIO.so.2.3.17"
 
     system_include_directories {
@@ -221,13 +223,13 @@ image_binaries = new ImportedLibrary {
     name = "Binaries"
     namespace = "3rdParty/OpenImageIO/Tools"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (image_license) {
         name = "OpenImageIO tools"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     dependencies {
         interface {
@@ -248,13 +250,13 @@ image_python = new ImportedLibrary {
     name = "PythonPlugins"
     namespace = "3rdParty/OpenImageIO/Tools"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (image_license) {
         name = "OpenImageIO Python bindings"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     dependencies {
         interface {

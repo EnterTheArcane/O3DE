@@ -24,6 +24,16 @@ glad = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
+    attribution {
+        name = "glad_vulkan"
+        version = "2.0.0-beta"
+        license = "(WTFPL OR CC0-1.0) AND Apache-2.0"
+        source_url = "https://github.com/Dav1dde/glad"
+        license_files {
+            "External/glad/2.0.0-beta/include/glad/license.txt"
+        }
+    }
+
     sources {
         "External/glad/2.0.0-beta/include/glad/vulkan.h"
     }
@@ -50,16 +60,6 @@ glad = new Library {
                 "VK_USE_PLATFORM_MACOS_MVK"
                 "GLAD_PLATFORM_APPLE"
             }
-        }
-    }
-
-    attribution {
-        name = "glad_vulkan"
-        version = "2.0.0-beta"
-        license = "(WTFPL OR CC0-1.0) AND Apache-2.0"
-        source_url = "https://github.com/Dav1dde/glad"
-        license_files {
-            "External/glad/2.0.0-beta/include/glad/license.txt"
         }
     }
 }

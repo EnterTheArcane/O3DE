@@ -8,6 +8,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "ANTLR4 C++ Runtime"
+        version = "4.13.2"
+        license = "BSD-3-Clause"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "antlr/antlr4"
@@ -51,15 +60,6 @@ library = new Library {
             when (build.target.platform == "Mac") {
                 framework("CoreFoundation")
             }
-        }
-    }
-
-    attribution {
-        name = "ANTLR4 C++ Runtime"
-        version = "4.13.2"
-        license = "BSD-3-Clause"
-        license_files {
-            "LICENSE.txt"
         }
     }
 }

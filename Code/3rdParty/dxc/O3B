@@ -11,6 +11,15 @@ compiler = new ImportedLibrary {
     name = "DirectXShaderCompilerDxc"
     namespace = "3rdParty"
 
+    attribution {
+        name = "DirectX Shader Compiler"
+        version = "1.8.2505.1-o3de-rev3"
+        license = "NCSA"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -56,15 +65,6 @@ compiler = new ImportedLibrary {
                 input = "\(package_files)/lib/libdxcompiler.so"
                 destination = "\(tool_directory)/lib/libdxcompiler.so"
             }
-        }
-    }
-
-    attribution {
-        name = "DirectX Shader Compiler"
-        version = "1.8.2505.1-o3de-rev3"
-        license = "NCSA"
-        license_files {
-            "LICENSE.txt"
         }
     }
 }

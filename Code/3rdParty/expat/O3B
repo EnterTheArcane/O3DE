@@ -9,19 +9,19 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-    }
-
     attribution {
         name = "expat"
         version = "2.10.0"
         license = "MIT"
         license_files {
             "LICENSE.txt"
+        }
+    }
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
         }
     }
 

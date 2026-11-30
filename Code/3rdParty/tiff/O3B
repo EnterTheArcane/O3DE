@@ -24,6 +24,16 @@ library = new Library {
     name = "TIFF"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
+
+    attribution {
+        name = "libtiff"
+        version = "4.7.2"
+        license = "libtiff"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     output_name = "tiff"
 
     compatibility = supported
@@ -136,15 +146,6 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "libtiff"
-        version = "4.7.2"
-        license = "libtiff"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }
 
 lowercase = new Library {

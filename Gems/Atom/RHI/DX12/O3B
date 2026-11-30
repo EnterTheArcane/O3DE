@@ -30,6 +30,15 @@ library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "Solar Designer MD5"
+        license = "LicenseRef-Solar-Designer-MD5"
+        license_files {
+            "External/md5/LICENSE.txt"
+        }
+        source_url = "https://openwall.info/wiki/people/solar/software/public-domain-source-code/md5"
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -38,15 +47,6 @@ library = new Library {
         requires {
             build.target.traits.direct3d12
         }
-    }
-
-    attribution {
-        name = "Solar Designer MD5"
-        license = "LicenseRef-Solar-Designer-MD5"
-        license_files {
-            "External/md5/LICENSE.txt"
-        }
-        source_url = "https://openwall.info/wiki/people/solar/software/public-domain-source-code/md5"
     }
 
     sources {

@@ -133,6 +133,15 @@ public = new Library {
     name = "Atom_Feature_Common.Public"
     namespace = "Gem"
 
+    attribution {
+        name = "ACES"
+        license = "LicenseRef-ACES"
+        license_files {
+            "Code/3rdParty/ACES/LICENSE.txt"
+        }
+        source_url = "https://developer.nvidia.com/high-dynamic-range-display-development"
+    }
+
     compatibility = desktop
 
     sources {
@@ -181,15 +190,6 @@ public = new Library {
             "Gem/Atom_RPI.Public"
             "Gem/Atom_Utils.Static"
         }
-    }
-
-    attribution {
-        name = "ACES"
-        license = "LicenseRef-ACES"
-        license_files {
-            "Code/3rdParty/ACES/LICENSE.txt"
-        }
-        source_url = "https://developer.nvidia.com/high-dynamic-range-display-development"
     }
 }
 

@@ -23,6 +23,9 @@ library = new Library {
     namespace = "3rdParty"
     output_name = "OpenMeshCore"
     linkage = Linkage.STATIC
+
+    attribution = notice
+
     source = upstream
     warnings_disabled = true
 
@@ -69,14 +72,15 @@ library = new Library {
             if (windows) "/EHsc" else "-fexceptions"
         }
     }
-
-    attribution = notice
 }
 
 tools = new Library {
     name = "OpenMeshTools"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
+
+    attribution = notice
+
     source = upstream
     warnings_disabled = true
 
@@ -128,6 +132,4 @@ tools = new Library {
             }
         }
     }
-
-    attribution = notice
 }

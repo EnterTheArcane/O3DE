@@ -8,6 +8,16 @@ library = new Library {
     name = "vulkan-validationlayers"
     namespace = "3rdParty"
     linkage = Linkage.MODULE
+
+    attribution {
+        name = "vulkan-validationlayers"
+        version = "1.4.363.1"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     output_name = "VkLayer_khronos_validation"
 
     compatibility {
@@ -114,14 +124,5 @@ library = new Library {
 
     unity {
         enabled = false
-    }
-
-    attribution {
-        name = "vulkan-validationlayers"
-        version = "1.4.363.1"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE.txt"
-        }
     }
 }

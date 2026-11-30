@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "minizip"
+        version = "4.2.2"
+        license = "Zlib"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "zlib-ng/minizip-ng"
@@ -85,14 +94,5 @@ library = new Library {
 
     unity {
         enabled = false
-    }
-
-    attribution {
-        name = "minizip"
-        version = "4.2.2"
-        license = "Zlib"
-        license_files {
-            "LICENSE.txt"
-        }
     }
 }

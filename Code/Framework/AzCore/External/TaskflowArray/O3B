@@ -6,10 +6,6 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
-    sources {
-        "Array.h"
-    }
-
     attribution {
         name = "Taskflow work-stealing queue array"
         license = "MIT"
@@ -17,5 +13,9 @@ library = new Library {
             "LICENSE"
         }
         source_url = "https://github.com/taskflow/taskflow/blob/master/taskflow/core/wsq.hpp"
+    }
+
+    sources {
+        "Array.h"
     }
 }

@@ -9,7 +9,6 @@ library = new Library {
     name = "sqlite"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
-    output_name = "sqlite3"
 
     attribution {
         name = "SQLite"
@@ -19,6 +18,8 @@ library = new Library {
             "LICENSE.txt"
         }
     }
+
+    output_name = "sqlite3"
 
     source {
         new Archive {

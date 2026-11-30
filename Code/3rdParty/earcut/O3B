@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
+    attribution {
+        name = "earcut"
+        version = "3.2.4"
+        license = "ISC"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "mapbox/earcut.hpp"
@@ -18,13 +27,4 @@ library = new Library {
     }
 
     system_header_directory = "mapbox"
-
-    attribution {
-        name = "earcut"
-        version = "3.2.4"
-        license = "ISC"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

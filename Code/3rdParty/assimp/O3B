@@ -6,6 +6,18 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "assimp"
+        version = "6.0.6"
+        // The non-BSD test models in the upstream notice are outside the selected source directories.
+        license = "BSD-3-Clause AND BSL-1.0 AND MIT"
+        license_files {
+            "LICENSE.txt"
+            "licenses/clipper.txt"
+            "licenses/open3dgc.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "assimp/assimp"
@@ -159,17 +171,5 @@ library = new Library {
 
     unity {
         enabled = false
-    }
-
-    attribution {
-        name = "assimp"
-        version = "6.0.6"
-        // The non-BSD test models in the upstream notice are outside the selected source directories.
-        license = "BSD-3-Clause AND BSL-1.0 AND MIT"
-        license_files {
-            "LICENSE.txt"
-            "licenses/clipper.txt"
-            "licenses/open3dgc.txt"
-        }
     }
 }

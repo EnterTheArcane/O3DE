@@ -7,6 +7,17 @@ library = new Library {
     name = "manifold"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
+
+    attribution {
+        name = "Manifold"
+        version = "3.5.5"
+        license = "Apache-2.0"
+
+        source_license_files {
+            "LICENSE"
+        }
+    }
+
     warnings_disabled = true
 
     unity {
@@ -65,16 +76,6 @@ library = new Library {
         }
         public {
             if (windows) "/EHsc" else "-fexceptions"
-        }
-    }
-
-    attribution {
-        name = "Manifold"
-        version = "3.5.5"
-        license = "Apache-2.0"
-
-        source_license_files {
-            "LICENSE"
         }
     }
 }

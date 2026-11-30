@@ -6,6 +6,19 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "tinyusdz"
+        version = "6050eef932f7"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+            "NOTICES.txt"
+        }
+        source_license_files {
+            glob("src/**/*{LICENSE,COPYING}*")
+        }
+    }
+
     source {
         new GitHub {
             repository = "lighttransport/tinyusdz"
@@ -76,18 +89,5 @@ library = new Library {
 
     unity {
         enabled = false
-    }
-
-    attribution {
-        name = "tinyusdz"
-        version = "6050eef932f7"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE.txt"
-            "NOTICES.txt"
-        }
-        source_license_files {
-            glob("src/**/*{LICENSE,COPYING}*")
-        }
     }
 }

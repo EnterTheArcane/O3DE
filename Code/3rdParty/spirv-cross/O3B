@@ -4,6 +4,16 @@
 compiler = new Application {
     name = "spirv-cross"
     namespace = "3rdParty"
+
+    attribution {
+        name = "SPIRV-Cross"
+        version = "1.4.363.0"
+        license = "Apache-2.0 OR MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     output_subdirectory = "Builders/SPIRVCross"
 
     source {
@@ -51,15 +61,6 @@ compiler = new Application {
     compile_options {
         private {
             if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
-        }
-    }
-
-    attribution {
-        name = "SPIRV-Cross"
-        version = "1.4.363.0"
-        license = "Apache-2.0 OR MIT"
-        license_files {
-            "LICENSE.txt"
         }
     }
 }

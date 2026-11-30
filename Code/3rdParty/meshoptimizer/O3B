@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "meshoptimizer"
+        version = "1.3"
+        license = "MIT"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "zeux/meshoptimizer"
@@ -45,13 +54,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "meshoptimizer"
-        version = "1.3"
-        license = "MIT"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

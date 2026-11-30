@@ -44,6 +44,8 @@ cachetools = new ImportedLibrary {
     name = "cachetools"
     namespace = "3rdParty/DccScriptingInterface"
 
+    attribution = notice("cachetools", "4.2.1", "MIT", "cachetools-4.2.1.dist-info/LICENSE")
+
     compatibility = host_tools
 
     source {
@@ -54,12 +56,13 @@ cachetools = new ImportedLibrary {
     }
 
     runtime_data = package_files("cachetools", "cachetools-4.2.1.dist-info")
-    attribution = notice("cachetools", "4.2.1", "MIT", "cachetools-4.2.1.dist-info/LICENSE")
 }
 
 certifi = new ImportedLibrary {
     name = "certifi"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("certifi", "2024.7.4", "MPL-2.0", "certifi-2024.7.4.dist-info/LICENSE")
 
     compatibility = host_tools
 
@@ -71,12 +74,13 @@ certifi = new ImportedLibrary {
     }
 
     runtime_data = package_files("certifi", "certifi-2024.7.4.dist-info")
-    attribution = notice("certifi", "2024.7.4", "MPL-2.0", "certifi-2024.7.4.dist-info/LICENSE")
 }
 
 click = new ImportedLibrary {
     name = "click"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("click", "7.1.2", "BSD-3-Clause", "click-7.1.2.dist-info/LICENSE.rst")
 
     compatibility = host_tools
 
@@ -88,12 +92,13 @@ click = new ImportedLibrary {
     }
 
     runtime_data = package_files("click", "click-7.1.2.dist-info")
-    attribution = notice("click", "7.1.2", "BSD-3-Clause", "click-7.1.2.dist-info/LICENSE.rst")
 }
 
 dynaconf = new ImportedLibrary {
     name = "dynaconf"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("dynaconf", "3.1.4", "MIT", "dynaconf-3.1.4.dist-info/LICENSE")
 
     compatibility = host_tools
 
@@ -108,12 +113,13 @@ dynaconf = new ImportedLibrary {
     }
 
     runtime_data = package_files("dynaconf", "dynaconf-3.1.4.dist-info")
-    attribution = notice("dynaconf", "3.1.4", "MIT", "dynaconf-3.1.4.dist-info/LICENSE")
 }
 
 hashids = new ImportedLibrary {
     name = "hashids"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("hashids", "1.3.1", "MIT", "hashids-1.3.1.dist-info/LICENSE")
 
     compatibility = host_tools
 
@@ -125,12 +131,13 @@ hashids = new ImportedLibrary {
     }
 
     runtime_data = package_files("hashids.py", "hashids-1.3.1.dist-info")
-    attribution = notice("hashids", "1.3.1", "MIT", "hashids-1.3.1.dist-info/LICENSE")
 }
 
 python_box = new ImportedLibrary {
     name = "python-box"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("python-box", "5.3.0", "MIT", "python_box-5.3.0.dist-info/LICENSE")
 
     compatibility = host_tools
 
@@ -142,12 +149,13 @@ python_box = new ImportedLibrary {
     }
 
     runtime_data = package_files("box", "python_box-5.3.0.dist-info")
-    attribution = notice("python-box", "5.3.0", "MIT", "python_box-5.3.0.dist-info/LICENSE")
 }
 
 unipath = new ImportedLibrary {
     name = "unipath"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("unipath", "1.1", "MIT", "README.rst")
 
     compatibility = host_tools
 
@@ -159,12 +167,13 @@ unipath = new ImportedLibrary {
     }
 
     runtime_data = package_files("unipath", "Unipath.egg-info")
-    attribution = notice("unipath", "1.1", "MIT", "README.rst")
 }
 
 wincertstore = new ImportedLibrary {
     name = "wincertstore"
     namespace = "3rdParty/DccScriptingInterface"
+
+    attribution = notice("wincertstore", "0.2", "PSF-2.0", "LICENSE")
 
     compatibility = host_tools
 
@@ -176,5 +185,4 @@ wincertstore = new ImportedLibrary {
     }
 
     runtime_data = package_files("wincertstore.py", "wincertstore.egg-info")
-    attribution = notice("wincertstore", "0.2", "PSF-2.0", "LICENSE")
 }

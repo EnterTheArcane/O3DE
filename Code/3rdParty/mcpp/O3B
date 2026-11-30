@@ -6,6 +6,17 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "mcpp"
+        version = "2.7.2"
+        license = "BSD-2-Clause AND (Apache-2.0 OR MIT)"
+        license_files {
+            "LICENSE.txt"
+            "LICENSE_APACHE2.txt"
+            "LICENSE_MIT.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "o3de/mcpp"
@@ -38,17 +49,6 @@ library = new Library {
     system_include_directories {
         public {
             "include"
-        }
-    }
-
-    attribution {
-        name = "mcpp"
-        version = "2.7.2"
-        license = "BSD-2-Clause AND (Apache-2.0 OR MIT)"
-        license_files {
-            "LICENSE.txt"
-            "LICENSE_APACHE2.txt"
-            "LICENSE_MIT.txt"
         }
     }
 }

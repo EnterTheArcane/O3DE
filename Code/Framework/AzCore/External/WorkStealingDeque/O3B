@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
+    attribution {
+        name = "Google Filament work-stealing deque"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE"
+        }
+        source_url = "https://github.com/google/filament/blob/main/libs/utils/include/utils/WorkStealingDequeue.h"
+    }
+
     sources {
         "WorkStealingDeque.h"
     }
@@ -14,14 +23,5 @@ library = new Library {
         interface {
             "3rdParty/TaskflowArray"
         }
-    }
-
-    attribution {
-        name = "Google Filament work-stealing deque"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE"
-        }
-        source_url = "https://github.com/google/filament/blob/main/libs/utils/include/utils/WorkStealingDequeue.h"
     }
 }

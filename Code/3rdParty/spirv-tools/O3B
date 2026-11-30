@@ -6,6 +6,15 @@ tools = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "SPIRV-Tools"
+        version = "2026.4"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "KhronosGroup/SPIRV-Tools"
@@ -53,13 +62,4 @@ tools = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "SPIRV-Tools"
-        version = "2026.4"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

@@ -39,6 +39,16 @@ implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "AMD TressFX"
+        version = "4.1"
+        license = "MIT"
+        source_url = "https://github.com/GPUOpen-Effects/TressFX"
+        license_files {
+            "External/LICENSE-TressFX.txt"
+        }
+    }
+
     compatibility = desktop_compatibility
 
     sources {
@@ -91,16 +101,6 @@ implementation = new Library {
                     "ATOMTRESSFX_EDITOR"
                 }
             }
-        }
-    }
-
-    attribution {
-        name = "AMD TressFX"
-        version = "4.1"
-        license = "MIT"
-        source_url = "https://github.com/GPUOpen-Effects/TressFX"
-        license_files {
-            "External/LICENSE-TressFX.txt"
         }
     }
 }

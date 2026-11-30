@@ -40,6 +40,16 @@ editor_library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "CubeMapGen"
+        version = "1.4"
+        license = "BSD-3-Clause"
+        source_url = "https://gpuopen.com/archive/gamescgi/cubemapgen/"
+        license_files {
+            "External/CubeMapGen/license.txt"
+        }
+    }
+
     compatibility = host_tools
 
     sources {
@@ -111,16 +121,6 @@ editor_library = new Library {
         }
         resources {
             glob("Code/Source/**/*.qrc")
-        }
-    }
-
-    attribution {
-        name = "CubeMapGen"
-        version = "1.4"
-        license = "BSD-3-Clause"
-        source_url = "https://gpuopen.com/archive/gamescgi/cubemapgen/"
-        license_files {
-            "External/CubeMapGen/license.txt"
         }
     }
 }

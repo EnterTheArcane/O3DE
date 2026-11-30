@@ -62,6 +62,10 @@ host_core = new ImportedLibrary {
     name = "HostCore"
     namespace = "3rdParty/Qt"
 
+    attribution = (license_info) {
+        name = "Qt Core"
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -77,10 +81,6 @@ host_core = new ImportedLibrary {
 
     source = sdk
 
-    attribution = (license_info) {
-        name = "Qt Core"
-    }
-
     runtime_data {
         new {
             input = "bin/Qt6Core.dll"
@@ -92,6 +92,10 @@ host_core = new ImportedLibrary {
 lrelease = new ImportedLibrary {
     name = "lrelease"
     namespace = "3rdParty/Qt"
+
+    attribution = (license_info) {
+        name = "Qt lrelease"
+    }
 
     compatibility {
         platforms {
@@ -108,10 +112,6 @@ lrelease = new ImportedLibrary {
     }
 
     source = sdk
-
-    attribution = (license_info) {
-        name = "Qt lrelease"
-    }
 
     runtime_dependencies {
         if (windows) "3rdParty/Qt/HostCore" else "3rdParty/Qt/Core"
@@ -137,13 +137,13 @@ core = new ImportedLibrary {
     name = "Core"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop_with_mac
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Core"
     }
+
+    compatibility = desktop_with_mac
+
+    source = sdk
 
     library_file = link_file("Core")
 
@@ -264,13 +264,13 @@ gui = new ImportedLibrary {
     name = "Gui"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop_with_mac
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Gui"
     }
+
+    compatibility = desktop_with_mac
+
+    source = sdk
 
     library_file = link_file("Gui")
 
@@ -355,6 +355,10 @@ gui_private = new ImportedLibrary {
     name = "GuiPrivate"
     namespace = "3rdParty/Qt"
 
+    attribution = (license_info) {
+        name = "Qt Gui private headers"
+    }
+
     compatibility {
         platforms {
             Platform.LINUX
@@ -365,10 +369,6 @@ gui_private = new ImportedLibrary {
     }
 
     source = sdk
-
-    attribution = (license_info) {
-        name = "Qt Gui private headers"
-    }
 
     system_include_directories {
         interface {
@@ -391,6 +391,10 @@ wayland_client = new ImportedLibrary {
     name = "WaylandClient"
     namespace = "3rdParty/Qt"
 
+    attribution = (license_info) {
+        name = "Qt Wayland Client"
+    }
+
     compatibility {
         platforms {
             Platform.LINUX
@@ -401,10 +405,6 @@ wayland_client = new ImportedLibrary {
     }
 
     source = sdk
-
-    attribution = (license_info) {
-        name = "Qt Wayland Client"
-    }
 
     library_file = "lib/libQt6WaylandClient.so.6"
 
@@ -443,13 +443,13 @@ widgets = new ImportedLibrary {
     name = "Widgets"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop_with_mac
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Widgets"
     }
+
+    compatibility = desktop_with_mac
+
+    source = sdk
 
     library_file = link_file("Widgets")
 
@@ -494,13 +494,13 @@ opengl = new ImportedLibrary {
     name = "OpenGL"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt OpenGL"
     }
+
+    compatibility = desktop
+
+    source = sdk
 
     library_file = "lib/\(lib_prefix)Qt6OpenGL\(link_suffix)"
 
@@ -536,13 +536,13 @@ opengl_widgets = new ImportedLibrary {
     name = "OpenGLWidgets"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt OpenGLWidgets"
     }
+
+    compatibility = desktop
+
+    source = sdk
 
     library_file = "lib/\(lib_prefix)Qt6OpenGLWidgets\(link_suffix)"
 
@@ -578,13 +578,13 @@ svg = new ImportedLibrary {
     name = "Svg"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop_with_mac
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Svg"
     }
+
+    compatibility = desktop_with_mac
+
+    source = sdk
 
     library_file = link_file("Svg")
 
@@ -625,13 +625,13 @@ svg_widgets = new ImportedLibrary {
     name = "SvgWidgets"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop_with_mac
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt SvgWidgets"
     }
+
+    compatibility = desktop_with_mac
+
+    source = sdk
 
     library_file = link_file("SvgWidgets")
 
@@ -666,13 +666,13 @@ xml = new ImportedLibrary {
     name = "Xml"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop_with_mac
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Xml"
     }
+
+    compatibility = desktop_with_mac
+
+    source = sdk
 
     library_file = link_file("Xml")
 
@@ -704,13 +704,13 @@ concurrent = new ImportedLibrary {
     name = "Concurrent"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Concurrent"
     }
+
+    compatibility = desktop
+
+    source = sdk
 
     library_file = "lib/\(lib_prefix)Qt6Concurrent\(link_suffix)"
 
@@ -745,6 +745,10 @@ entry_point = new ImportedLibrary {
     name = "EntryPoint"
     namespace = "3rdParty/Qt"
 
+    attribution = (license_info) {
+        name = "Qt EntryPoint"
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -755,10 +759,6 @@ entry_point = new ImportedLibrary {
     }
 
     source = sdk
-
-    attribution = (license_info) {
-        name = "Qt EntryPoint"
-    }
 
     library_file = "lib/Qt6EntryPoint\(suffix).lib"
 
@@ -773,13 +773,13 @@ network = new ImportedLibrary {
     name = "Network"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Network"
     }
+
+    compatibility = desktop
+
+    source = sdk
 
     library_file = "lib/\(lib_prefix)Qt6Network\(link_suffix)"
 
@@ -819,13 +819,13 @@ test = new ImportedLibrary {
     name = "Test"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt Test"
     }
+
+    compatibility = desktop
+
+    source = sdk
 
     library_file = "lib/\(lib_prefix)Qt6Test\(link_suffix)"
 
@@ -860,13 +860,13 @@ uitools = new ImportedLibrary {
     name = "UiTools"
     namespace = "3rdParty/Qt"
 
-    compatibility = desktop
-
-    source = sdk
-
     attribution = (license_info) {
         name = "Qt UiTools"
     }
+
+    compatibility = desktop
+
+    source = sdk
 
     library_file = "lib/\(lib_prefix)Qt6UiTools\(link_suffix)"
 

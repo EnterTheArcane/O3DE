@@ -53,13 +53,13 @@ imath_config = new ImportedLibrary {
     name = "ImathConfig"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "ImathConfig headers"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     system_include_directories = config_includes("Imath")
 }
@@ -68,13 +68,13 @@ openexr_config = new ImportedLibrary {
     name = "OpenEXRConfig"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "OpenEXRConfig headers"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     system_include_directories = config_includes("OpenEXR")
 }
@@ -83,13 +83,13 @@ iex_config = new ImportedLibrary {
     name = "IexConfig"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "IexConfig headers"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     system_include_directories = config_includes("OpenEXR")
 }
@@ -98,13 +98,13 @@ thread_config = new ImportedLibrary {
     name = "IlmThreadConfig"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "IlmThreadConfig headers"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     system_include_directories = config_includes("OpenEXR")
 }
@@ -113,10 +113,11 @@ imath = new ImportedLibrary {
     name = "Imath"
     namespace = "3rdParty"
 
+    attribution = license_info
+
     compatibility = desktop
 
     source = archive
-    attribution = license_info
     library_file = library_path("Imath")
     compile_options = compiler_options
 
@@ -131,13 +132,13 @@ iex = new ImportedLibrary {
     name = "Iex"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "Iex"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     library_file = library_path("Iex")
     compile_options = compiler_options
@@ -153,13 +154,13 @@ thread = new ImportedLibrary {
     name = "IlmThread"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "IlmThread"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     library_file = library_path("IlmThread")
     compile_options = compiler_options
@@ -179,13 +180,13 @@ core = new ImportedLibrary {
     name = "OpenEXRCore"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "OpenEXRCore"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     library_file = library_path("OpenEXRCore")
     compile_options = compiler_options
@@ -205,13 +206,13 @@ openexr = new ImportedLibrary {
     name = "OpenEXR"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "OpenEXR"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     library_file = library_path("OpenEXR")
     compile_options = compiler_options
@@ -231,13 +232,13 @@ utilities = new ImportedLibrary {
     name = "OpenEXRUtil"
     namespace = "3rdParty"
 
-    compatibility = desktop
-
-    source = archive
-
     attribution = (license_info) {
         name = "OpenEXRUtil"
     }
+
+    compatibility = desktop
+
+    source = archive
 
     library_file = library_path("OpenEXRUtil")
     compile_options = compiler_options

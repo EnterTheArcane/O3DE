@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "astc-encoder"
+        version = "5.7.1"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "ARM-software/astc-encoder"
@@ -54,13 +63,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "astc-encoder"
-        version = "5.7.1"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

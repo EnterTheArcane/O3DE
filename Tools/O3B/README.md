@@ -295,6 +295,15 @@ library = new Library {
     name = "mikktspace"
     namespace = "3rdParty"
 
+    attribution {
+        name = "MikkTSpace"
+        version = "1.0"
+        license = "Zlib"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "mmikk/MikkTSpace"
@@ -304,15 +313,6 @@ library = new Library {
         new Move {
             from = "mikktspace.h"
             to = "include/mikktspace.h"
-        }
-    }
-
-    attribution {
-        name = "MikkTSpace"
-        version = "1.0"
-        license = "Zlib"
-        license_files {
-            "LICENSE.txt"
         }
     }
 
@@ -366,7 +366,7 @@ Run `O3B fetch --target 3rdParty/mikktspace` to prepare sources without compilin
 
 ## Third-party attribution
 
-Give each third-party library an `attribution` block with an SPDX license expression and repository-relative `license_files`. The files should contain the license terms and copyright notices that must accompany redistribution. Vendored libraries can declare a `source_url` for provenance. Source-backed libraries derive their upstream provenance from the acquisition step. A compatibility interface that only forwards an attributed library uses the provider's package record.
+Give each third-party library an `attribution` block with an SPDX license expression and repository-relative `license_files`. Place attribution immediately after the target's name, namespace, and linkage, with a blank line between the two groups. The files should contain the license terms and copyright notices that must accompany redistribution. Vendored libraries can declare a `source_url` for provenance. Source-backed libraries derive their upstream provenance from the acquisition step. A compatibility interface that only forwards an attributed library uses the provider's package record.
 
 Run `O3B licenses --target <product> --output <installation-staging-directory>` to generate `licenses.spdx.json` and `THIRD-PARTY-NOTICES.txt` for the selected product's dependencies. Run it without `--target` for all targets in the selected configuration. To include notices from a prepared source tree, list paths or globs in `attribution.source_license_files`. The command acquires those packages if needed and accepts `--offline` to use cached sources. Set `SOURCE_DATE_EPOCH` for reproducible creation timestamps.
 

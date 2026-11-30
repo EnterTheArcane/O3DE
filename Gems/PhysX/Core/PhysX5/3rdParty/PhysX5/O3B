@@ -19,6 +19,15 @@ library = new ImportedLibrary {
     name = "PhysX5"
     namespace = "3rdParty"
 
+    attribution {
+        name = "NVIDIA PhysX"
+        version = "5.1.1"
+        license = "BSD-3-Clause"
+        source_license_files {
+            "PhysX/LICENSE.md"
+        }
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -72,15 +81,6 @@ library = new ImportedLibrary {
     runtime_files {
         for (file in runtime) {
             "\(sdk)/bin/static/\(mode)/\(file)"
-        }
-    }
-
-    attribution {
-        name = "NVIDIA PhysX"
-        version = "5.1.1"
-        license = "BSD-3-Clause"
-        source_license_files {
-            "PhysX/LICENSE.md"
         }
     }
 }

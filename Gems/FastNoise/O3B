@@ -34,6 +34,15 @@ components = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "FastNoise"
+        version = "0.4.1"
+        license = "MIT"
+        license_files {
+            "Code/External/FastNoise/LICENSE"
+        }
+    }
+
     compatibility = desktop
 
     sources {
@@ -58,15 +67,6 @@ components = new Library {
         public {
             "Gem/GradientSignal"
             "AZ/AzCore"
-        }
-    }
-
-    attribution {
-        name = "FastNoise"
-        version = "0.4.1"
-        license = "MIT"
-        license_files {
-            "Code/External/FastNoise/LICENSE"
         }
     }
 }

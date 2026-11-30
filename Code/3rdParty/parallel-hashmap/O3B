@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
+    attribution {
+        name = "parallel-hashmap"
+        version = "2.1.0"
+        license = "Apache-2.0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "greg7mdp/parallel-hashmap"
@@ -16,15 +25,6 @@ library = new Library {
     system_include_directories {
         interface {
             "."
-        }
-    }
-
-    attribution {
-        name = "parallel-hashmap"
-        version = "2.1.0"
-        license = "Apache-2.0"
-        license_files {
-            "LICENSE.txt"
         }
     }
 }

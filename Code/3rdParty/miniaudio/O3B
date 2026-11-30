@@ -6,6 +6,15 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.STATIC
 
+    attribution {
+        name = "miniaudio"
+        version = "0.11.26"
+        license = "MIT-0"
+        license_files {
+            "LICENSE.txt"
+        }
+    }
+
     source {
         new GitHub {
             repository = "mackron/miniaudio"
@@ -80,13 +89,4 @@ library = new Library {
     }
 
     warnings_disabled = true
-
-    attribution {
-        name = "miniaudio"
-        version = "0.11.26"
-        license = "MIT-0"
-        license_files {
-            "LICENSE.txt"
-        }
-    }
 }

@@ -35,6 +35,8 @@ python = new ImportedLibrary {
     name = "Python"
     namespace = "3rdParty"
 
+    attribution = python_attribution
+
     compatibility = supported
 
     source {
@@ -81,13 +83,15 @@ python = new ImportedLibrary {
             }
         }
     }
-
-    attribution = python_attribution
 }
 
 standard_library_files = new ImportedLibrary {
     name = "Python.Runtime"
     namespace = "3rdParty"
+
+    attribution = (python_attribution) {
+        name = "CPython standard library"
+    }
 
     compatibility = supported
 
@@ -110,9 +114,5 @@ standard_library_files = new ImportedLibrary {
                 destination = "python/DLLs"
             }
         }
-    }
-
-    attribution = (python_attribution) {
-        name = "CPython standard library"
     }
 }
