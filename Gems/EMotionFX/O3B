@@ -5,20 +5,20 @@ local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
-    architectures {
-        Architecture.X64
-    }
-
+local test_build = (desktop) {
     monolithic = false
+}
+
+local host_tools = (test_build) {
+    architectures {
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
+    }
 
     requires {
         build.host.platform == build.target.platform
@@ -137,14 +137,7 @@ test_support = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        monolithic = false
-    }
+    compatibility = test_build
 
     sources = shared_test_sources
 
@@ -442,14 +435,7 @@ tests = new Library {
     name = "EMotionFX.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        monolithic = false
-    }
+    compatibility = test_build
 
     sources {
         new Glob {

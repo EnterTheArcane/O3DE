@@ -1,10 +1,12 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local supported_runtime: Compatibility = new {
+local mac = build.target.platform == Platform.MAC
+local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 }
 
@@ -23,9 +25,13 @@ local function runtime_modules(headless: Boolean): Listing<String> = new {
     "Gem/AtomViewportDisplayInfo"
 
     when (!headless) {
-        "Gem/Atom_RHI_Vulkan.Private"
-        when (build.target.platform == "Windows") {
-            "Gem/Atom_RHI_DX12.Private"
+        when (mac) {
+            "Gem/Atom_RHI_Metal.Private"
+        } else {
+            "Gem/Atom_RHI_Vulkan.Private"
+            when (build.target.platform == Platform.WINDOWS) {
+                "Gem/Atom_RHI_DX12.Private"
+            }
         }
     }
 }
@@ -35,13 +41,7 @@ static = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.MAC
-        }
-    }
+    compatibility = desktop
 
     sources {
         "Code/Include/AtomBridge/AtomBridgeBus.h"
@@ -86,7 +86,7 @@ runtime = new Library {
     name = "Atom_AtomBridge"
     namespace = "Gem"
 
-    compatibility = supported_runtime
+    compatibility = desktop
 
     sources {
         "Code/Source/AtomBridgeModule.cpp"
@@ -111,14 +111,11 @@ editor = new Library {
     name = "Atom_AtomBridge.Editor"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
+    compatibility = (desktop) {
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -171,7 +168,9 @@ editor = new Library {
         "Gem/AtomToolsFramework.Editor"
         "Gem/AtomViewportDisplayInfo"
         "Gem/AtomViewportDisplayIcons.Editor"
-        "Gem/Atom_RHI_Vulkan.Private"
+        when (!mac) {
+            "Gem/Atom_RHI_Vulkan.Private"
+        }
         "Gem/Atom_RHI_DX12.Private"
         "Gem/Atom_RHI_Metal.Private"
         "Gem/Atom_RHI_Vulkan.Builders"
@@ -191,7 +190,7 @@ headless = new Library {
     name = "Atom_AtomBridge.Headless"
     namespace = "Gem"
 
-    compatibility = supported_runtime
+    compatibility = desktop
 
     sources {
         "Code/Source/AtomBridgeModule.cpp"
