@@ -33,6 +33,26 @@ impl AppleBundle {
         let intermediate = raw.parent().ok_or("missing application build directory")?;
         let app = bin.join(format!("{}.app", path_text(Path::new(name))?));
         let contents = app.join("Contents");
+        let info_plist = match &self.info_plist {
+            Some(path) => path.clone(),
+            None => {
+                let directory = if self.asset_catalog.is_some() {
+                    intermediate
+                } else {
+                    &contents
+                };
+                let path = directory.join("Info.plist");
+                plan.files.insert(
+                    path.clone(),
+                    default_info_plist(owner, path_text(Path::new(name))?),
+                );
+                plan.artifacts
+                    .entry(owner.into())
+                    .or_default()
+                    .insert(path.clone());
+                path
+            }
+        };
         let mut files = BTreeMap::new();
         let mut nested_code = BTreeSet::new();
         let mut frameworks = BTreeMap::new();
@@ -51,15 +71,18 @@ impl AppleBundle {
             }
             Ok(())
         };
-        if self.asset_catalog.is_none() {
-            add("", Path::new("Info.plist"), &self.info_plist)?;
+        if self.asset_catalog.is_none() && self.info_plist.is_some() {
+            add("", Path::new("Info.plist"), &info_plist)?;
         }
         for resource in &self.resources {
             add("Resources", &resource.destination, &resource.input)?;
         }
 
-        for dependency in workspace.runtime_closure(owner) {
+        for dependency in workspace.bundle_closure(owner) {
             let target = &workspace.targets[dependency];
+            if dependency != owner && target.apple_bundle.is_some() {
+                continue;
+            }
             let qt = dependency.starts_with("3rdParty/Qt/");
             uses_qt |= qt;
             if dependency != owner
@@ -159,7 +182,7 @@ impl AppleBundle {
         );
         if let Some(catalog) = &self.asset_catalog {
             let outputs = asset_catalog_outputs(&catalog.icon).map(|path| contents.join(path));
-            let mut inputs = BTreeSet::from([self.info_plist.clone(), catalog.directory.clone()]);
+            let mut inputs = BTreeSet::from([info_plist.clone(), catalog.directory.clone()]);
             for file in FileIndex::default().files(&catalog.directory, false, true)? {
                 // Directory timestamps catch membership changes as well as edits to existing files.
                 inputs.extend(file.ancestors().map(|path| catalog.directory.join(path)));
@@ -172,7 +195,7 @@ impl AppleBundle {
                 arguments: vec![
                     "internal-mac-asset-catalog".into(),
                     path_text(&catalog.directory)?.into(),
-                    path_text(&self.info_plist)?.into(),
+                    path_text(&info_plist)?.into(),
                     path_text(&contents)?.into(),
                     format!("--app-icon={}", catalog.icon),
                 ],
@@ -298,6 +321,29 @@ impl AppleBundle {
         });
         Ok(())
     }
+}
+
+fn default_info_plist(owner: &str, name: &str) -> Vec<u8> {
+    let identifier: String = owner
+        .chars()
+        .map(|part| match part {
+            '/' => '.',
+            'a'..='z' | 'A'..='Z' | '0'..='9' | '.' | '-' => part.to_ascii_lowercase(),
+            _ => '-',
+        })
+        .collect();
+    let name = quick_xml::escape::escape(name);
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <plist version=\"1.0\"><dict>\n\
+         <key>CFBundlePackageType</key><string>APPL</string>\n\
+         <key>CFBundleIdentifier</key><string>org.o3de.{identifier}</string>\n\
+         <key>CFBundleExecutable</key><string>{name}</string>\n\
+         <key>CFBundleName</key><string>{name}</string>\n\
+         <key>CFBundleVersion</key><string>1</string>\n\
+         </dict></plist>\n"
+    )
+    .into_bytes()
 }
 
 // Ninja sees content changes to this input even when another input disappears.
@@ -821,7 +867,7 @@ mod tests {
         let image = icon_set.join("probe.png");
         fs::write(&image, [])?;
         let mut bundle = AppleBundle {
-            info_plist: "Info.plist".into(),
+            info_plist: Some("Info.plist".into()),
             asset_catalog: Some(MacOSAssetCatalog {
                 directory: catalog.clone(),
                 icon: "ProbeAppIcon".into(),

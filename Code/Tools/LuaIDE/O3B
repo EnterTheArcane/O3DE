@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == "Windows"
+local mac = build.target.platform == Platform.MAC
 
 lua_ide = new Application {
     name = "LuaIDE"
@@ -11,10 +12,13 @@ lua_ide = new Application {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -71,6 +75,10 @@ lua_ide = new Application {
         when (windows) {
             "Source/Editor/hex_lua.ico"
         }
+    }
+
+    when (mac) {
+        apple_bundle = new AppleBundle {}
     }
 
     qt {

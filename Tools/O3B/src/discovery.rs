@@ -817,7 +817,9 @@ fn resolve_path_fields(
         *header = resolve(header)?;
     }
     if let Some(bundle) = &mut target.apple_bundle {
-        bundle.info_plist = resolve(&bundle.info_plist)?;
+        if let Some(plist) = &mut bundle.info_plist {
+            *plist = resolve(plist)?;
+        }
         if let Some(catalog) = &mut bundle.asset_catalog {
             catalog.directory = resolve(&catalog.directory)?;
             let icon = Path::new(&catalog.icon);

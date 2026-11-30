@@ -218,16 +218,26 @@ pub(crate) fn runtime_files(
     closure: &BTreeSet<&str>,
     bin: &Path,
 ) -> Result<BTreeMap<PathBuf, PathBuf>> {
-    if let Some(bundle) = plan.linked_output(target).and_then(|output| {
-        output
-            .ancestors()
-            .find(|path| path.extension().is_some_and(|ext| ext == "app"))
-    }) {
-        return Ok(plan.artifacts[target]
-            .iter()
-            .filter(|path| path.starts_with(bundle))
-            .map(|path| (path.clone(), path.clone()))
-            .collect());
+    let bundle_path = |name| {
+        plan.linked_output(name).and_then(|output| {
+            output
+                .ancestors()
+                .find(|path| path.extension().is_some_and(|ext| ext == "app"))
+        })
+    };
+    if bundle_path(target).is_some() {
+        let mut files = BTreeMap::new();
+        for name in closure {
+            if let Some(bundle) = bundle_path(name) {
+                files.extend(
+                    plan.artifacts[*name]
+                        .iter()
+                        .filter(|path| path.starts_with(bundle))
+                        .map(|path| (path.clone(), path.clone())),
+                );
+            }
+        }
+        return Ok(files);
     }
     let deployed = &plan.artifacts[""];
     let mut files = BTreeMap::new();

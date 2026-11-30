@@ -222,7 +222,7 @@ ispc {
 
 ## Apple application bundles
 
-An application or its platform extension can declare an Apple bundle. O3B currently packages macOS applications. Supply an Info.plist with `CFBundlePackageType` set to `APPL` and `CFBundleExecutable` matching the target output name. Generated Mac project GameLaunchers use `Resources/Platform/Mac/Info.plist` when present and also recognize the legacy Gem resource locations. When the resource directory contains `Images.xcassets` with a matching `<ProjectName>AppIcon` set, O3B compiles the catalog and adds its icon metadata before signing the bundle.
+An application or its platform extension can declare an Apple bundle. O3B currently packages macOS applications. Use `apple_bundle = new AppleBundle {}` to generate an Info.plist from the target identity and output name. A supplied Info.plist must set `CFBundlePackageType` to `APPL` and match the output name in `CFBundleExecutable`. Generated Mac project GameLaunchers use `Resources/Platform/Mac/Info.plist` when present and also recognize the legacy Gem resource locations. When the resource directory contains `Images.xcassets` with a matching `<ProjectName>AppIcon` set, O3B compiles the catalog and adds its icon metadata before signing the bundle.
 
 ```pkl
 apple_bundle = new AppleBundle {
@@ -235,7 +235,7 @@ apple_bundle = new AppleBundle {
 }
 ```
 
-O3B places `resources` and runtime data with `Resources/` destinations in `Contents/Resources`. It puts the generated Gem registry in `Contents/Resources/Registry` and embeds linked dylibs and Apple frameworks in `Contents/Frameworks`. Runtime executables go beside the main executable in `Contents/MacOS`. Qt plugins go in `Contents/PlugIns` and translations in `Contents/Resources/translations`. O3B signs nested code before sealing the app and preserves versioned framework aliases in installed directories and archives. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
+O3B places `resources` and runtime data with `Resources/` destinations in `Contents/Resources`. It puts the generated Gem registry in `Contents/Resources/Registry` and embeds linked dylibs and Apple frameworks in `Contents/Frameworks`. Loose runtime executables go beside the main executable in `Contents/MacOS`. Bundled runtime dependencies build and install as sibling applications. Qt plugins go in `Contents/PlugIns` and translations in `Contents/Resources/translations`. O3B signs nested code before sealing the app and preserves versioned framework aliases in installed directories and archives. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
 
 ## Tests
 

@@ -353,7 +353,7 @@ pub struct RuntimeFile {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AppleBundle {
-    pub info_plist: PathBuf,
+    pub info_plist: Option<PathBuf>,
     pub asset_catalog: Option<MacOSAssetCatalog>,
     #[serde(default)]
     pub resources: Vec<RuntimeFile>,
@@ -476,6 +476,19 @@ impl Workspace {
         owner: &'a str,
         include_owner_interface: bool,
     ) -> BTreeSet<&'a str> {
+        self.deployment_targets(owner, include_owner_interface, false)
+    }
+
+    pub(crate) fn bundle_closure<'a>(&'a self, owner: &'a str) -> BTreeSet<&'a str> {
+        self.deployment_targets(owner, false, true)
+    }
+
+    fn deployment_targets<'a>(
+        &'a self,
+        owner: &'a str,
+        include_owner_interface: bool,
+        stop_at_bundles: bool,
+    ) -> BTreeSet<&'a str> {
         let mut closure = BTreeSet::new();
         let mut pending = vec![owner];
         while let Some(name) = pending.pop() {
@@ -483,6 +496,9 @@ impl Workspace {
                 continue;
             }
             let target = &self.targets[name];
+            if stop_at_bundles && name != owner && target.apple_bundle.is_some() {
+                continue;
+            }
             pending.extend(
                 target
                     .dependencies

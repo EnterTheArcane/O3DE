@@ -258,7 +258,7 @@ fn macos_resources(project: &Path, name: &str) -> Option<AppleBundle> {
         .is_dir()
         .then_some(MacOSAssetCatalog { directory, icon });
     Some(AppleBundle {
-        info_plist,
+        info_plist: Some(info_plist),
         asset_catalog,
         resources: Vec::new(),
         entitlements: None,

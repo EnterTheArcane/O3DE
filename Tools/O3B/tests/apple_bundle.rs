@@ -230,6 +230,79 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
 
 #[cfg(target_os = "macos")]
 #[test]
+fn installs_companion_bundles_beside_the_application() -> Result<()> {
+    let root = fixture()?;
+    let workspace = root.path();
+    let recipe = workspace.join("O3B");
+    let source = fs::read_to_string(&recipe)?.replace(
+        r#"name = "Helper"
+    sources { "main.c" }
+    dependencies { private { "Answer" } }"#,
+        r#"name = "Helper"
+    sources { "main.c" }
+    dependencies { private { "Answer"; "HelperOnly" } }
+    apple_bundle = new AppleBundle {}"#,
+    );
+    fs::write(
+        recipe,
+        format!(
+            "{source}\n{}",
+            r#"child_library = new Library {
+    name = "HelperOnly"
+    linkage = "shared"
+    sources { "answer.c" }
+}"#
+        ),
+    )?;
+    let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(workspace)
+        .args(["install", "--target", "Probe", "--output", "staged"])
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bin = workspace.join("staged/bin/Profile");
+    let parent = bin.join("Probe.app");
+    let child = bin.join("Helper.app");
+    assert!(!parent.join("Contents/MacOS/Helper").exists());
+    assert!(
+        !parent
+            .join("Contents/Frameworks/libHelperOnly.dylib")
+            .exists()
+    );
+    assert!(
+        child
+            .join("Contents/Frameworks/libHelperOnly.dylib")
+            .is_file()
+    );
+    for (app, name) in [(&parent, "Probe"), (&child, "Helper")] {
+        assert!(
+            Command::new("/usr/bin/codesign")
+                .args(["--verify", "--deep", "--strict"])
+                .arg(app)
+                .status()?
+                .success()
+        );
+        assert!(
+            Command::new(app.join("Contents/MacOS").join(name))
+                .status()?
+                .success()
+        );
+    }
+    let result = Command::new("/usr/bin/plutil")
+        .args(["-extract", "CFBundleIdentifier", "raw", "-o", "-"])
+        .arg(child.join("Contents/Info.plist"))
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    assert_eq!(String::from_utf8(result.stdout)?.trim(), "org.o3de.helper");
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn relocates_a_prebuilt_tool_for_loose_and_bundled_use() -> Result<()> {
     let root = fixture()?;
     let workspace = root.path();

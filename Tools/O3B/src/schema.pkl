@@ -279,7 +279,7 @@ class AssetCatalog {
 }
 
 class AppleBundle {
-    info_plist: String
+    info_plist: String?
     asset_catalog: AssetCatalog?
     resources: Listing<RuntimeFile> = new {}
     entitlements: String? = null
