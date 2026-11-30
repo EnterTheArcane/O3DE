@@ -1,15 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (!mac) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -121,7 +125,13 @@ gui = new Application {
         when (windows) {
             "source/AssetBundler.rc"
             "Platform/Windows/source/utils/GUIApplicationManager_Win.cpp"
-        } else {
+        }
+
+        when (mac) {
+            "Platform/Mac/source/utils/GUIApplicationManager_OSX.cpp"
+        }
+
+        when (build.target.platform == Platform.LINUX) {
             "Platform/Linux/source/utils/GUIApplicationManager_Linux.cpp"
         }
 
@@ -168,6 +178,10 @@ gui = new Application {
                 "/SUBSYSTEM:WINDOWS"
             }
         }
+    }
+
+    when (mac) {
+        apple_bundle = new AppleBundle {}
     }
 
     qt {
