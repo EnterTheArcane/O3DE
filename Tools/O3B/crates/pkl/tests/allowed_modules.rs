@@ -26,11 +26,10 @@ impl Drop for TestTempDir {
 
 /// The `file:` URI of `path`, as pklr spells it.
 fn uri(path: &std::path::Path) -> String {
-    let path = path
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .replace(' ', "%20");
+    let path = path.to_string_lossy();
+    #[cfg(windows)]
+    let path = path.strip_prefix(r"\\?\").unwrap_or(&path);
+    let path = path.replace('\\', "/").replace(' ', "%20");
     if path.starts_with('/') {
         format!("file://{path}")
     } else {

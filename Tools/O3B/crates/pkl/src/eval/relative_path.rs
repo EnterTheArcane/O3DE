@@ -33,7 +33,7 @@ impl Evaluator {
             if identity.contains("://") || identity.starts_with("pkl:") {
                 identity
             } else {
-                format!("file://{identity}")
+                file_uri(Path::new(&identity))
             },
         )
     }
@@ -60,11 +60,18 @@ impl Evaluator {
                 .strip_prefix(&from_dir)
                 .and_then(|rest| rest.strip_prefix('/'))
         };
+        let local = from.starts_with("file:") && to.starts_with("file:");
         Some(match rest {
             Some(rest) => Ok(Value::List(ListValue::from(
                 rest.split('/')
                     .filter(|segment| !segment.is_empty())
-                    .map(|segment| Value::String(segment.into()))
+                    .map(|segment| {
+                        if local {
+                            Value::String(resource::percent_decode(segment).into())
+                        } else {
+                            Value::String(segment.into())
+                        }
+                    })
                     .collect::<Vec<_>>(),
             ))),
             None => Err(Error::Eval(format!(

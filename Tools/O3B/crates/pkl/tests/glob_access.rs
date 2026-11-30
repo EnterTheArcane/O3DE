@@ -169,7 +169,7 @@ impl Project {
         for (file, body) in [
             ("a.pkl", "x = 1\n"),
             ("b.txt", "b\n"),
-            ("B.txt", "B\n"),
+            ("Caps.txt", "Caps\n"),
             (".hidden.pkl", "x = 7\n"),
             ("sub/c.pkl", "x = 3\n"),
             ("sub/d.txt", "d\n"),
@@ -257,7 +257,7 @@ const CASES: &[(&str, &[&str])] = &[
 /// only `read*` is compared.
 const READ_ONLY_CASES: &[(&str, &[&str])] = &[
     ("{a,b}.*", &["tree/a.pkl", "tree/b.txt"]),
-    ("**.txt", &["tree/B.txt", "tree/b.txt", "tree/sub/d.txt"]),
+    ("**.txt", &["tree/Caps.txt", "tree/b.txt", "tree/sub/d.txt"]),
 ];
 
 #[test]

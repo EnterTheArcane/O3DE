@@ -11,13 +11,7 @@ impl Evaluator {
     /// Snapshots are keyed by the path the module was loaded with, which need
     /// not be canonical.
     pub(super) fn module_type_scope(&mut self, identity: &str) -> Option<Scope> {
-        let key = if self.module_scopes.contains_key(Path::new(identity)) {
-            PathBuf::from(identity)
-        } else {
-            let keys: Vec<PathBuf> = self.module_scopes.keys().cloned().collect();
-            keys.into_iter()
-                .find(|key| self.module_type_namespace(key) == identity)?
-        };
+        let key = self.module_scope_key(identity)?;
         let snapshot = self.module_scopes.get(&key)?;
         let mut scope = Scope {
             type_namespace: Some(identity.to_string()),
@@ -552,28 +546,8 @@ impl Evaluator {
     }
 
     /// The key of the final scope of the module with the given identity.
-    fn module_scope_key(&mut self, identity: &str) -> Option<PathBuf> {
-        if let Some(key) = self.scope_keys.get(identity)
-            && self.module_scopes.contains_key(key)
-        {
-            return Some(key.clone());
-        }
-        let keys: Vec<PathBuf> = self.module_scopes.keys().cloned().collect();
-        let found = keys.into_iter().find(|key| {
-            let key_identity = if key.to_string_lossy().contains("://") {
-                key.display().to_string()
-            } else {
-                self.canonicalize_io(key)
-                    .unwrap_or_else(|_| key.clone())
-                    .display()
-                    .to_string()
-            };
-            key_identity == identity
-        });
-        if let Some(key) = &found {
-            self.scope_keys.insert(identity.to_string(), key.clone());
-        }
-        found
+    fn module_scope_key(&self, identity: &str) -> Option<PathBuf> {
+        self.scope_keys.get(identity).cloned()
     }
 
     /// The type alias `module.member` of an imported module, with the scope

@@ -4673,7 +4673,7 @@ fn import_glob_keys_keep_the_prefix_for_hidden_files() {
 #[test]
 fn relative_path_to_gives_the_descendent_directories() {
     let temp = TestTempDir::new("pklr_test_relative_path_to");
-    let dir = temp.path().join("a").join("b");
+    let dir = temp.path().join("a").join("b with spaces");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("leaf.pkl"), "x = 1\n").unwrap();
     std::fs::write(temp.path().join("sibling.pkl"), "x = 1\n").unwrap();
@@ -4681,21 +4681,21 @@ fn relative_path_to_gives_the_descendent_directories() {
     std::fs::write(
         &root,
         r#"
-import "a/b/leaf.pkl" as leaf
+import "a/b with spaces/leaf.pkl" as leaf
 import "sibling.pkl"
 
 down = module.relativePathTo(leaf)
 sideways = module.relativePathTo(sibling)
 self = module.relativePathTo(module)
-viaImport = module.relativePathTo(import("a/b/leaf.pkl"))
+viaImport = module.relativePathTo(import("a/b with spaces/leaf.pkl"))
 "#,
     )
     .unwrap();
     let json = pkl::eval_to_json(&root).unwrap();
-    assert_eq!(json["down"], serde_json::json!(["a", "b"]));
+    assert_eq!(json["down"], serde_json::json!(["a", "b with spaces"]));
     assert_eq!(json["sideways"], serde_json::json!([]));
     assert_eq!(json["self"], serde_json::json!([]));
-    assert_eq!(json["viaImport"], serde_json::json!(["a", "b"]));
+    assert_eq!(json["viaImport"], serde_json::json!(["a", "b with spaces"]));
 }
 
 #[test]

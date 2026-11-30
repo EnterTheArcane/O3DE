@@ -2916,12 +2916,8 @@ fn read_file_uri() {
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     ev.set_base_path(&base);
     let file_path = base.join("readme.txt");
-    let src = format!(
-        r#"
-x = read("file://{}")
-"#,
-        file_path.display()
-    );
+    let uri = url::Url::from_file_path(file_path).unwrap();
+    let src = format!(r#"x = read("{uri}")"#);
     let path = base.join("test_read_file.pkl");
     let val = ev.eval_source(&src, &path).unwrap();
     let json = val.to_json();
@@ -2998,14 +2994,14 @@ fn resource_read_question_only_suppresses_missing_resources() {
 #[test]
 fn resource_allowlist_normalizes_paths_before_io() {
     let temp = TestTempDir::new("pklr_test_resources_allowlist");
-    let dir = temp.path();
+    let dir = temp.path().canonicalize().unwrap();
     std::fs::create_dir_all(dir.join("allowed")).unwrap();
     std::fs::write(dir.join("secret.txt"), "nope").unwrap();
     let path = dir.join("allowed/main.pkl");
     std::fs::write(&path, "x = read(\"../secret.txt\")\n").unwrap();
-    let allowed = format!("file://{}/allowed/", dir.display());
+    let allowed = url::Url::from_directory_path(dir.join("allowed")).unwrap();
     let error = pkl::EvaluatorBuilder::new()
-        .allowed_resources(vec![allowed])
+        .allowed_resources(vec![allowed.to_string()])
         .eval_to_json(&path)
         .unwrap_err()
         .to_string();
@@ -3016,7 +3012,7 @@ fn resource_allowlist_normalizes_paths_before_io() {
     std::fs::write(dir.join("allowed/config-current.txt"), "prefix").unwrap();
     let path = dir.join("allowed/main.pkl");
     std::fs::write(&path, "value = read(\"config-current.txt\")\n").unwrap();
-    let allowed = format!("file:{}/allowed/config-", dir.display());
+    let allowed = short_file_uri(dir.join("allowed/config-"));
     let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
@@ -3085,11 +3081,11 @@ fn resource_glob_keys_stay_module_relative_and_braces_do_not_expand() {
 #[test]
 fn resource_file_allowlist_accepts_equivalent_uri_spellings() {
     let temp = TestTempDir::new("pklr_test_resources_uri_spellings");
-    let dir = temp.path();
+    let dir = temp.path().canonicalize().unwrap();
     std::fs::write(dir.join("data.txt"), "allowed").unwrap();
     let path = dir.join("main.pkl");
     std::fs::write(&path, "value = read(\"data.txt\")\n").unwrap();
-    let allowed = format!("file:{}", dir.display());
+    let allowed = short_file_uri(&dir);
     let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
@@ -3101,7 +3097,7 @@ fn resource_file_allowlist_accepts_equivalent_uri_spellings() {
     std::fs::write(dir.join("allowed-sibling/secret.txt"), "secret").unwrap();
     let path = dir.join("allowed/main.pkl");
     std::fs::write(&path, "value = read(\"../allowed-sibling/secret.txt\")\n").unwrap();
-    let allowed = format!("file:{}/allowed/", dir.display());
+    let allowed = short_file_uri(dir.join("allowed")) + "/";
     let error = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
@@ -3115,9 +3111,10 @@ fn narrow_native_allowlist_keeps_missing_relative_resources_nullable() {
     let temp = TestTempDir::new("pklr_test_resources_missing_narrow");
     let dir = temp.path().join("safe");
     std::fs::create_dir_all(&dir).unwrap();
+    let dir = dir.canonicalize().unwrap();
     let path = dir.join("main.pkl");
     std::fs::write(&path, "value = read?(\"missing.txt\")\n").unwrap();
-    let allowed = format!("file:{}/", dir.display());
+    let allowed = short_file_uri(&dir) + "/";
     let value = pkl::EvaluatorBuilder::new()
         .allowed_resources(vec![allowed])
         .eval_to_json(&path)
@@ -3127,7 +3124,7 @@ fn narrow_native_allowlist_keeps_missing_relative_resources_nullable() {
     // The module itself need not exist for eval_source. Its existing relative
     // parent still establishes the native allowlist base.
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let allowed = format!("file:{}/", fixture.display());
+    let allowed = short_file_uri(fixture.canonicalize().unwrap()) + "/";
     let mut evaluator = pkl::eval::Evaluator::new();
     evaluator.set_allowed_resources(vec![allowed]);
     let value = evaluator
@@ -3140,7 +3137,7 @@ fn narrow_native_allowlist_keeps_missing_relative_resources_nullable() {
     assert!(value["value"].is_null());
 
     let cwd = std::env::current_dir().unwrap();
-    let allowed = format!("file:{}/", cwd.display());
+    let allowed = short_file_uri(cwd.canonicalize().unwrap()) + "/";
     let mut evaluator = pkl::eval::Evaluator::new();
     evaluator.set_allowed_resources(vec![allowed]);
     let value = evaluator
@@ -8481,7 +8478,7 @@ fn file_uri_base_rejects_undeclared_properties() {
     let dir = std::env::temp_dir().join(format!("pklr_amend_fileuri_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("base.pkl"), "a = 1\n").unwrap();
-    let uri = format!("file://{}", dir.join("base.pkl").display());
+    let uri = url::Url::from_file_path(dir.join("base.pkl")).unwrap();
     std::fs::write(dir.join("child.pkl"), format!("amends \"{uri}\"\nb = 2\n")).unwrap();
     let r = pkl::eval_to_json(&dir.join("child.pkl"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -8490,6 +8487,10 @@ fn file_uri_base_rejects_undeclared_properties() {
         msg.contains("Cannot find property `b` in module `base`"),
         "{msg}"
     );
+}
+
+fn short_file_uri(path: impl AsRef<std::path::Path>) -> String {
+    format!("file:{}", url::Url::from_file_path(path).unwrap().path())
 }
 
 // ============================================================

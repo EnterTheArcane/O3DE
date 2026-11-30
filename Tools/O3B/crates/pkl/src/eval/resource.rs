@@ -423,7 +423,23 @@ pub(crate) fn file_uri_path(uri: &str) -> Result<PathBuf> {
 }
 
 pub(super) fn file_uri(path: &Path) -> String {
-    let path = percent_encode(&normalize_pkl_path(&path.to_string_lossy()));
+    let normalized = normalize_pkl_path(&path.to_string_lossy());
+    #[cfg(windows)]
+    let normalized = {
+        use std::path::{Component, Prefix};
+
+        let prefix = match path.components().next() {
+            Some(Component::Prefix(prefix)) => match prefix.kind() {
+                Prefix::VerbatimDisk(_) => "//?/",
+                Prefix::VerbatimUNC(..) => "//?/UNC/",
+                Prefix::UNC(..) => "//",
+                _ => "",
+            },
+            _ => "",
+        };
+        normalized.strip_prefix(prefix).unwrap_or(&normalized)
+    };
+    let path = percent_encode(&normalized);
     if path.len() >= 2 && path.as_bytes()[0].is_ascii_alphabetic() && path.as_bytes()[1] == b':' {
         format!("file:///{path}")
     } else {
@@ -605,5 +621,24 @@ mod tests {
             path,
             std::path::PathBuf::from(r"\\server\share\Config One.pkl")
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn file_uri_uses_standard_windows_names() {
+        for (path, uri) in [
+            (r"C:\Config One.pkl", "file:///C:/Config%20One.pkl"),
+            (r"\\?\C:\Config One.pkl", "file:///C:/Config%20One.pkl"),
+            (
+                r"\\server\share\Config One.pkl",
+                "file://server/share/Config%20One.pkl",
+            ),
+            (
+                r"\\?\UNC\server\share\Config One.pkl",
+                "file://server/share/Config%20One.pkl",
+            ),
+        ] {
+            assert_eq!(super::file_uri(std::path::Path::new(path)), uri);
+        }
     }
 }

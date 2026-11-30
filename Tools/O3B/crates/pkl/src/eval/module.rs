@@ -292,6 +292,10 @@ impl Evaluator {
     }
 
     pub(super) fn layer_evaluated_module_scope(&self, path: &Path, scope: &mut Scope) {
+        let path = path
+            .to_str()
+            .and_then(|identity| self.scope_keys.get(identity))
+            .map_or(path, PathBuf::as_path);
         self.layer_module_scope(path, scope, false);
     }
 
@@ -1473,6 +1477,9 @@ impl Evaluator {
         let exported_types = self.exported_types(module, path);
         let local_names = module_local_names(module);
         self.layered_scopes.remove(path);
+        if let Some(identity) = &scope.type_namespace {
+            self.scope_keys.insert(identity.clone(), path.to_path_buf());
+        }
         self.module_scopes.insert(
             path.to_path_buf(),
             ModuleScopeSnapshot {
