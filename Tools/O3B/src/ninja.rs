@@ -1840,6 +1840,9 @@ fn quote_unix_response(value: &str) -> String {
 }
 
 fn quote_windows(value: &str) -> String {
+    if !value.contains('"') && !value.ends_with('\\') {
+        return format!("\"{value}\"");
+    }
     let mut output = String::from("\"");
     let mut backslashes = 0;
     for character in value.chars() {
