@@ -9,6 +9,7 @@ runtime = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
     }
 
@@ -68,6 +69,7 @@ tests = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         monolithic = false
