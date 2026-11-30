@@ -6360,6 +6360,40 @@ b = new Listing<T> { new {}; super.last; new {} }
 }
 
 #[test]
+fn typed_listing_infers_the_marked_class_of_a_union() {
+    let result = eval(
+        r#"
+class Pattern { pattern: String }
+class Files { paths: Listing<String> = new {}; enabled: Boolean = true }
+typealias Input = String | Pattern | *Files
+class Target { inputs: Listing<Input> = new {} }
+t = new Target {
+    inputs {
+        "a"
+        new Pattern { pattern = "*.b" }
+        new { paths { "c" } }
+        new Files { paths { "d" }; enabled = false }
+    }
+}
+direct = new Listing<String | *Files> { new {} }
+"#,
+    );
+    assert_eq!(
+        result["t"]["inputs"],
+        serde_json::json!(["a", {"pattern": "*.b"}, {"paths": ["c"], "enabled": true}, {"paths": ["d"], "enabled": false}])
+    );
+    assert_eq!(
+        result["direct"],
+        serde_json::json!([{"paths": [], "enabled": true}])
+    );
+    let error = eval_fails(
+        r#"class Files { enabled: Boolean = true }
+items: Listing<String | *Files> = new { new { enabled = "no" } }"#,
+    );
+    assert!(error.contains("Boolean"), "{error}");
+}
+
+#[test]
 fn typed_listing_abstract_element_class_error_names_the_class() {
     let error = eval_fails(
         r#"

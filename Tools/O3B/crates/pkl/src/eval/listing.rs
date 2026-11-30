@@ -755,8 +755,7 @@ fn resolve_alias_chain<'a>(
 }
 
 /// The class an untyped `new { ... }` element of a `Listing<T>` constructs:
-/// `T` when it is a single class (an alias or nullable `T?` included). A
-/// union, a built-in or an unresolved name leaves such an element untyped.
+/// A single class or the marked alternative of a union supplies its type.
 pub(super) fn listing_elem_class(type_args: &[String], scope: &Scope) -> Option<Arc<Value>> {
     // `Listing<Listing<T>>`, or `Listing<L>` with `L` an alias of a listing
     // type: the argument is itself a listing type, read structurally.
@@ -767,8 +766,9 @@ pub(super) fn listing_elem_class(type_args: &[String], scope: &Scope) -> Option<
         return type_elem_class(&ty, scope);
     }
     let names = expand_type_alias_names(type_args, scope);
-    let [name] = names.as_slice() else {
-        return None;
+    let name = match names.as_slice() {
+        [name] => name,
+        alternatives => alternatives.iter().find(|name| name.starts_with('*'))?,
     };
     let name = mapping_value_type_base(name).trim_end_matches('?');
     match resolve_dotted(scope, name) {
@@ -819,6 +819,10 @@ fn type_elem_class_in(
             Vec::new(),
         )))),
         TypeExpr::Named(name) => listing_elem_class(std::slice::from_ref(name), scope),
+        TypeExpr::Union(alternatives) => {
+            let selected = alternatives.iter().find(|ty| is_default_type(ty))?;
+            type_elem_class_in(selected, scope, seen, nesting + 1)
+        }
         // `T(x > 0)`: the element is a `T`, whatever the predicate says.
         TypeExpr::Constrained(base, _, _) => {
             if nesting >= MAX_LISTING_NESTING {
