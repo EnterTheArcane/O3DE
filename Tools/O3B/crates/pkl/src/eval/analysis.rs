@@ -2134,29 +2134,31 @@ pub(super) fn module_evaluation_plan(entries: &[Entry]) -> EvaluationPlan {
             deps
         })
         .collect();
-    // 0 = unvisited, 1 = in progress, 2 = done.
-    fn visit(i: usize, deps: &[Vec<usize>], state: &mut [u8], order: &mut Vec<usize>) {
-        if state[i] != 0 {
-            return;
-        }
-        state[i] = 1;
-        for &j in &deps[i] {
-            visit(j, deps, state, order);
-        }
-        state[i] = 2;
-        order.push(i);
-    }
-    let mut state = vec![0u8; entries.len()];
+    let mut visited = vec![false; entries.len()];
     let mut order = Vec::with_capacity(entries.len());
+    let mut stack = Vec::new();
     // Locals, classes and type aliases come first unless they read a
     // property: objects built from them capture the scope they were
     // evaluated in, which stays small before the properties join it.
     let is_property = |entry: &Entry| matches!(entry, Entry::Property(prop) if !has_modifier(&prop.modifiers, Modifier::Local));
-    for i in (0..entries.len()).filter(|&i| !is_property(&entries[i])) {
-        visit(i, &deps, &mut state, &mut order);
-    }
-    for i in 0..entries.len() {
-        visit(i, &deps, &mut state, &mut order);
+    let roots = (0..entries.len())
+        .filter(|&i| !is_property(&entries[i]))
+        .chain(0..entries.len());
+    for root in roots {
+        if std::mem::replace(&mut visited[root], true) {
+            continue;
+        }
+        stack.push((root, deps[root].iter()));
+        while let Some((member, dependencies)) = stack.last_mut() {
+            if let Some(&dependency) = dependencies.next() {
+                if !std::mem::replace(&mut visited[dependency], true) {
+                    stack.push((dependency, deps[dependency].iter()));
+                }
+            } else {
+                order.push(*member);
+                stack.pop();
+            }
+        }
     }
     let mut dependents = vec![Vec::new(); entries.len()];
     for (index, deps) in deps.iter().enumerate() {
