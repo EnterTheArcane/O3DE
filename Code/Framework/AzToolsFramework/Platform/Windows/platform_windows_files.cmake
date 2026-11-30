@@ -7,8 +7,8 @@
 #
 
 set(FILES
-    AzToolsFramework/API/EditorAssetSystemAPI_Windows.cpp
-    AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp
-    AzToolsFramework/AzToolsFramework_Traits_Platform.h
-    AzToolsFramework/AzToolsFramework_Traits_Windows.h
+    Source/AzToolsFramework/API/EditorAssetSystemAPI_Windows.cpp
+    Source/AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp
+    Include/AzToolsFramework/AzToolsFramework_Traits_Platform.h
+    Include/AzToolsFramework/AzToolsFramework_Traits_Windows.h
 )

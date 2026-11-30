@@ -14,7 +14,7 @@
 			<string>Lua Editor</string>
 		</property>
 		<property name="windowIcon">
-			<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+			<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 				<normaloff>:/general/hex_lua_icon</normaloff>:/general/hex_lua_icon
 			</iconset>
 		</property>
@@ -820,7 +820,7 @@
 		</widget>
 		<action name="actionSave">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/document_save</normaloff>:/general/document_save
 				</iconset>
 			</property>
@@ -884,7 +884,7 @@
 		</action>
 		<action name="actionSaveAll">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/document_save_all</normaloff>:/general/document_save_all
 				</iconset>
 			</property>
@@ -902,7 +902,7 @@
 		</action>
 		<action name="actionUndo">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_undo</normaloff>:/general/edit_undo
 				</iconset>
 			</property>
@@ -915,7 +915,7 @@
 		</action>
 		<action name="actionRedo">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_redo</normaloff>:/general/edit_redo
 				</iconset>
 			</property>
@@ -928,7 +928,7 @@
 		</action>
 		<action name="actionCut">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_cut</normaloff>:/general/edit_cut
 				</iconset>
 			</property>
@@ -944,7 +944,7 @@
 		</action>
 		<action name="actionCopy">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_copy</normaloff>:/general/edit_copy
 				</iconset>
 			</property>
@@ -957,7 +957,7 @@
 		</action>
 		<action name="actionPaste">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_paste</normaloff>:/general/edit_paste
 				</iconset>
 			</property>
@@ -970,7 +970,7 @@
 		</action>
 		<action name="actionCheckOut">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_checkout</normaloff>:/general/edit_checkout
 				</iconset>
 			</property>
@@ -983,7 +983,7 @@
 		</action>
 		<action name="actionFind">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_find</normaloff>:/general/edit_find
 				</iconset>
 			</property>
@@ -996,7 +996,7 @@
 		</action>
 		<action name="actionFindNext">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/toolbar/Find next.png</normaloff>:/toolbar/Find next.png
 				</iconset>
 			</property>
@@ -1009,7 +1009,7 @@
 		</action>
 		<action name="actionFindInAllOpen">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_find</normaloff>:/general/edit_find
 				</iconset>
 			</property>
@@ -1022,7 +1022,7 @@
 		</action>
 		<action name="actionReplace">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/edit_replace</normaloff>:/general/edit_replace
 				</iconset>
 			</property>
@@ -1035,7 +1035,7 @@
 		</action>
 		<action name="actionReplaceInAllOpen">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/toolbar/Replace in open.png</normaloff>:/toolbar/Replace in open.png
 				</iconset>
 			</property>
@@ -1048,7 +1048,7 @@
 		</action>
 		<action name="actionFindLocal">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/toolbar/Find local.png</normaloff>:/toolbar/Find local.png
 				</iconset>
 			</property>
@@ -1061,7 +1061,7 @@
 		</action>
 		<action name="actionFindLocalReverse">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/toolbar/Find local reverse.png</normaloff>:/toolbar/Find local reverse.png
 				</iconset>
 			</property>
@@ -1074,7 +1074,7 @@
 		</action>
 		<action name="actionNew">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/document_new</normaloff>:/general/document_new
 				</iconset>
 			</property>
@@ -1084,7 +1084,7 @@
 		</action>
 		<action name="actionSaveAs">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/document_save_as</normaloff>:/general/document_save_as
 				</iconset>
 			</property>
@@ -1094,7 +1094,7 @@
 		</action>
 		<action name="action_execute">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/control_play_editor</normaloff>:/general/control_play_editor
 				</iconset>
 			</property>
@@ -1110,7 +1110,7 @@
 		</action>
 		<action name="action_ExecuteOnTarget">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/control_play_remote</normaloff>:/general/control_play_remote
 				</iconset>
 			</property>
@@ -1126,7 +1126,7 @@
 		</action>
 		<action name="action_togglebreak">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/toolbar/breakpoints toggle.png</normaloff>:/toolbar/breakpoints toggle.png
 				</iconset>
 			</property>
@@ -1139,7 +1139,7 @@
 		</action>
 		<action name="action_continue">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/general/control_play</normaloff>:/general/control_play
 				</iconset>
 			</property>
@@ -1152,7 +1152,7 @@
 		</action>
 		<action name="action_stepover">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/debug/arrow-curve-270</normaloff>:/debug/arrow-curve-270
 				</iconset>
 			</property>
@@ -1165,7 +1165,7 @@
 		</action>
 		<action name="action_stepin">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/debug/arrow-curve</normaloff>:/debug/arrow-curve
 				</iconset>
 			</property>
@@ -1181,7 +1181,7 @@
 		</action>
 		<action name="action_stepout">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/debug/arrow-curve-180</normaloff>:/debug/arrow-curve-180
 				</iconset>
 			</property>
@@ -1194,7 +1194,7 @@
 		</action>
 		<action name="actionOpen">
 			<property name="icon">
-				<iconset resource="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
+				<iconset resource="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc">
 					<normaloff>:/toolbar/AssetBrowserIcon.png</normaloff>:/toolbar/AssetBrowserIcon.png
 				</iconset>
 			</property>
@@ -1421,7 +1421,7 @@
 		</customwidget>
 	</customwidgets>
 	<resources>
-		<include location="../../../../Framework/AzToolsFramework/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc"/>
+		<include location="../../../../Framework/AzToolsFramework/Source/AzToolsFramework/UI/LegacyFramework/Resources/sharedResources.qrc"/>
 	</resources>
 	<connections>
 		<connection>

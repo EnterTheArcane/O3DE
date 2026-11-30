@@ -7,8 +7,8 @@
 #
 
 set(FILES
-    ../Common/LinuxLike/AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp
-    AzToolsFramework/API/EditorAssetSystemAPI_Mac.cpp
-    AzToolsFramework/AzToolsFramework_Traits_Platform.h
-    AzToolsFramework/AzToolsFramework_Traits_Mac.h
+    ../Common/Source/LinuxLike/AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp
+    Source/AzToolsFramework/API/EditorAssetSystemAPI_Mac.cpp
+    Include/AzToolsFramework/AzToolsFramework_Traits_Platform.h
+    Include/AzToolsFramework/AzToolsFramework_Traits_Mac.h
 )

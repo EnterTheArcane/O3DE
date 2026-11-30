@@ -7,7 +7,7 @@
  */
 
 #include <AzFramework/Entity/SliceEntityOwnershipService.h>
-#include "EntityOwnershipServiceTestFixture.h"
+#include <EntityOwnershipService/EntityOwnershipServiceTestFixture.h>
 #include <AzToolsFramework/Slice/SliceMetadataEntityContextBus.h>
 
 namespace UnitTest

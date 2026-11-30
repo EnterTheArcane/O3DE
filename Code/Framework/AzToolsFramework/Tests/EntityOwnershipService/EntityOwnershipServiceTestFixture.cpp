@@ -6,7 +6,7 @@
  *
  */
 
-#include "EntityOwnershipServiceTestFixture.h"
+#include <EntityOwnershipService/EntityOwnershipServiceTestFixture.h>
 #include <AzCore/UserSettings/UserSettingsComponent.h>
 #include <AzFramework/Components/AzFrameworkConfigurationSystemComponent.h>
 

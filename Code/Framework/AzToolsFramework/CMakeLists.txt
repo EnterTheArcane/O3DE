@@ -18,11 +18,13 @@ ly_add_target(
     AUTOMOC
     AUTORCC
     FILES_CMAKE
-        AzToolsFramework/aztoolsframework_static_files.cmake
+        aztoolsframework_static_files.cmake
     INCLUDE_DIRECTORIES
+        PRIVATE
+            Source
         PUBLIC
-            .
-            AzToolsFramework
+            Include
+            Include/AzToolsFramework
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::AzCore
@@ -36,14 +38,20 @@ ly_add_target(
     AUTOUIC
     AUTORCC
     FILES_CMAKE
-        AzToolsFramework/aztoolsframework_files.cmake
-        Platform/${PAL_PLATFORM_NAME}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
+        aztoolsframework_files.cmake
+        ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     PLATFORM_INCLUDE_FILES
         ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
+        PRIVATE
+            Source
+            Source/AzToolsFramework
+            ${pal_dir}/Source
+            Platform/Common/Source
         PUBLIC
-            .
-            AzToolsFramework
+            Include
+            Include/AzToolsFramework
+            ${pal_dir}/Include
     COMPILE_DEFINITIONS
         PRIVATE
             AZTF_EXPORTS
@@ -73,10 +81,10 @@ if(PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
         NAMESPACE AZ
         AUTOMOC
         FILES_CMAKE
-            AzToolsFramework/aztoolsframeworktestcommon_files.cmake
+            aztoolsframeworktestcommon_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                .
+                Source
         BUILD_DEPENDENCIES
             PUBLIC
                 AZ::AzTestShared
@@ -96,7 +104,7 @@ if(PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
                 Tests/aztoolsframeworktests_files.cmake
             INCLUDE_DIRECTORIES
                 PRIVATE
-                    Tests
+                    Include/Tests
             COMPILE_DEFINITIONS
                 PRIVATE
                     O3DE_PYTHON_SITE_PACKAGE_SUBPATH="${LY_PYTHON_VENV_SITE_PACKAGES}"

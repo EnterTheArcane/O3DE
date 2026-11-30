@@ -9,7 +9,7 @@
 set(FILES
     Main.cpp
     ActionManager/ActionManagerFixture.cpp
-    ActionManager/ActionManagerFixture.h
+    ../Include/Tests/ActionManager/ActionManagerFixture.h
     ActionManager/ActionManagerTests.cpp
     ActionManager/HotKeyManagerTests.cpp
     ActionManager/MenuManagerTests.cpp
@@ -17,20 +17,20 @@ set(FILES
     ArchiveTests.cpp
     AssetFileInfoListComparison.cpp
     AssetSeedManager.cpp
-    AssetSystemMocks.h
+    ../Include/Tests/AssetSystemMocks.h
     AzToolsFrameworkTestHelpersTest.cpp
     BoundsTestComponent.cpp
-    BoundsTestComponent.h
+    ../Include/Tests/BoundsTestComponent.h
     ComponentAdapterTests.cpp
     ComponentAddRemove.cpp
     ComponentModeTestDoubles.cpp
-    ComponentModeTestDoubles.h
+    ../Include/Tests/ComponentModeTestDoubles.h
     ComponentModeTestFixture.cpp
-    ComponentModeTestFixture.h
+    ../Include/Tests/ComponentModeTestFixture.h
     ComponentModeTests.cpp
     ComponentModeSwitcherTests.cpp
     CustomSerializeContextTestFixture.cpp
-    CustomSerializeContextTestFixture.h
+    ../Include/Tests/CustomSerializeContextTestFixture.h
     EditorTransformComponentSelectionTests.cpp
     EditorVertexSelectionTests.cpp
     EditorViewportIconTests.cpp
@@ -41,21 +41,21 @@ set(FILES
     Entity/EditorEntitySelectionTests.cpp
     Entity/EntityUtilityComponentTests.cpp
     Entity/ReadOnly/ReadOnlyEntityFixture.cpp
-    Entity/ReadOnly/ReadOnlyEntityFixture.h
+    ../Include/Tests/Entity/ReadOnly/ReadOnlyEntityFixture.h
     Entity/ReadOnly/ReadOnlyEntityTests.cpp
     EntityIdQLabelTests.cpp
     EntityInspectorTests.cpp
     EntityOwnershipService/EntityOwnershipServiceTestFixture.cpp
-    EntityOwnershipService/EntityOwnershipServiceTestFixture.h
+    ../Include/Tests/EntityOwnershipService/EntityOwnershipServiceTestFixture.h
     EntityOwnershipService/SliceEntityOwnershipTests.cpp
-    EntityTestbed.h
+    ../Include/Tests/EntityTestbed.h
     FileFunc.cpp
     FingerprintingTests.cpp
     FocusMode/ContainerEntitySelectionTests.cpp
     FocusMode/ContainerEntityTests.cpp
     FocusMode/EditorFocusModeFixture.cpp
-    FocusMode/EditorFocusModeFixture.h
-    FocusMode/EditorFocusModeSelectionFixture.h
+    ../Include/Tests/FocusMode/EditorFocusModeFixture.h
+    ../Include/Tests/FocusMode/EditorFocusModeSelectionFixture.h
     FocusMode/EditorFocusModeSelectionTests.cpp
     FocusMode/EditorFocusModeTests.cpp
     GenericComponentWrapperTest.cpp
@@ -63,7 +63,7 @@ set(FILES
     LineEditRevertHandlerTests.cpp
     Input/QtEventToAzInputMapperTests.cpp
     InstanceDataHierarchy.cpp
-    IntegerPrimtitiveTestConfig.h
+    ../Include/Tests/IntegerPrimtitiveTestConfig.h
     LogLines.cpp
     ManipulatorBoundsTests.cpp
     ManipulatorCoreTests.cpp
@@ -73,40 +73,40 @@ set(FILES
     PerforceComponentTests.cpp
     PlatformAddressedAssetCatalogTests.cpp
     Prefab/Benchmark/Link/SingleInstanceMultiplePatchesBenchmarks.cpp
-    Prefab/Benchmark/Link/SingleInstanceMultiplePatchesBenchmarks.h
+    ../Include/Tests/Prefab/Benchmark/Link/SingleInstanceMultiplePatchesBenchmarks.h
     Prefab/Benchmark/PrefabBenchmarkFixture.cpp
-    Prefab/Benchmark/PrefabBenchmarkFixture.h
+    ../Include/Tests/Prefab/Benchmark/PrefabBenchmarkFixture.h
     Prefab/Benchmark/PrefabCreateBenchmarks.cpp
     Prefab/Benchmark/PrefabInstantiateBenchmarks.cpp
     Prefab/Benchmark/PrefabLoadBenchmarks.cpp
     Prefab/Benchmark/PrefabUpdateInstancesBenchmarks.cpp
     Prefab/Benchmark/Propagation/PropagationBenchmarkFixture.cpp
-    Prefab/Benchmark/Propagation/PropagationBenchmarkFixture.h
+    ../Include/Tests/Prefab/Benchmark/Propagation/PropagationBenchmarkFixture.h
     Prefab/Benchmark/Propagation/SingleInstanceMultipleNestedInstancesBenchmarks.cpp
-    Prefab/Benchmark/Propagation/SingleInstanceMultipleNestedInstancesBenchmarks.h
+    ../Include/Tests/Prefab/Benchmark/Propagation/SingleInstanceMultipleNestedInstancesBenchmarks.h
     Prefab/Benchmark/Propagation/SingleInstanceMultipleEntityBenchmarks.cpp
-    Prefab/Benchmark/Propagation/SingleInstanceMultipleEntityBenchmarks.h
+    ../Include/Tests/Prefab/Benchmark/Propagation/SingleInstanceMultipleEntityBenchmarks.h
     Prefab/Benchmark/Propagation/SingleInstanceOverrideBenchmarks.cpp
-    Prefab/Benchmark/Propagation/SingleInstanceOverrideBenchmarks.h
+    ../Include/Tests/Prefab/Benchmark/Propagation/SingleInstanceOverrideBenchmarks.h
     Prefab/Benchmark/SpawnableCreateBenchmarks.cpp
-    Prefab/Benchmark/Spawnable/SpawnableBenchmarkFixture.h
+    ../Include/Tests/Prefab/Benchmark/Spawnable/SpawnableBenchmarkFixture.h
     Prefab/Benchmark/Spawnable/SpawnableBenchmarkFixture.cpp
     Prefab/Benchmark/Spawnable/SpawnAllEntitiesBenchmarks.cpp
     Prefab/Instance/InstanceDeserializationTests.cpp
     Prefab/Link/PrefabLinkDomTestFixture.cpp
-    Prefab/Link/PrefabLinkDomTestFixture.h
+    ../Include/Tests/Prefab/Link/PrefabLinkDomTestFixture.h
     Prefab/Link/PrefabLinkDomTests.cpp
     Prefab/PrefabFocus/PrefabFocusTests.cpp
     Prefab/MockPrefabFileIOActionValidator.cpp
-    Prefab/MockPrefabFileIOActionValidator.h
+    ../Include/Tests/Prefab/MockPrefabFileIOActionValidator.h
     Prefab/Overrides/PrefabInspectorOverrideTestFixture.cpp
-    Prefab/Overrides/PrefabInspectorOverrideTestFixture.h
+    ../Include/Tests/Prefab/Overrides/PrefabInspectorOverrideTestFixture.h
     Prefab/Overrides/PrefabInspectorOverrideTests.cpp
     Prefab/Overrides/PrefabOverridePublicInterfaceTests.cpp
     Prefab/Overrides/PrefabOverrideTestFixture.cpp
-    Prefab/Overrides/PrefabOverrideTestFixture.h
+    ../Include/Tests/Prefab/Overrides/PrefabOverrideTestFixture.h
     Prefab/PrefabAssetPathChangeTestFixture.cpp
-    Prefab/PrefabAssetPathChangeTestFixture.h
+    ../Include/Tests/Prefab/PrefabAssetPathChangeTestFixture.h
     Prefab/PrefabAssetPathChangeTests.cpp
     Prefab/PrefabCreateTests.cpp
     Prefab/PrefabDeleteTests.cpp
@@ -117,7 +117,7 @@ set(FILES
     Prefab/PrefabEntityAliasTests.cpp
     Prefab/PrefabEditorEntityNotificationTests.cpp
     Prefab/PrefabInstanceDomGeneratorTestFixture.cpp
-    Prefab/PrefabInstanceDomGeneratorTestFixture.h
+    ../Include/Tests/Prefab/PrefabInstanceDomGeneratorTestFixture.h
     Prefab/PrefabInstanceDomGeneratorTests.cpp
     Prefab/PrefabInstanceToTemplatePropagatorTests.cpp
     Prefab/PrefabInstantiateTests.cpp
@@ -126,24 +126,24 @@ set(FILES
     Prefab/PrefabProcessorRemoveComponentPerPlatformTests.cpp
     Prefab/PrefabTemplateFileHandlerTests.cpp
     Prefab/PrefabTestComponent.cpp
-    Prefab/PrefabTestComponent.h
+    ../Include/Tests/Prefab/PrefabTestComponent.h
     Prefab/PrefabTestData.cpp
-    Prefab/PrefabTestData.h
+    ../Include/Tests/Prefab/PrefabTestData.h
     Prefab/PrefabTestDataUtils.cpp
-    Prefab/PrefabTestDataUtils.h
+    ../Include/Tests/Prefab/PrefabTestDataUtils.h
     Prefab/PrefabTestDomUtils.cpp
-    Prefab/PrefabTestDomUtils.h
+    ../Include/Tests/Prefab/PrefabTestDomUtils.h
     Prefab/PrefabTestFixture.cpp
-    Prefab/PrefabTestFixture.h
+    ../Include/Tests/Prefab/PrefabTestFixture.h
     Prefab/PrefabTestUndoFixture.cpp
-    Prefab/PrefabTestUndoFixture.h
-    Prefab/PrefabTestUtils.h
+    ../Include/Tests/Prefab/PrefabTestUndoFixture.h
+    ../Include/Tests/Prefab/PrefabTestUtils.h
     Prefab/PrefabUndoAddEntityTestFixture.cpp
-    Prefab/PrefabUndoAddEntityTestFixture.h
+    ../Include/Tests/Prefab/PrefabUndoAddEntityTestFixture.h
     Prefab/PrefabUndoAddEntityTests.cpp
     Prefab/PrefabUndoComponentPropertyOverrideTests.cpp
     Prefab/PrefabUndoComponentPropertyTestFixture.cpp
-    Prefab/PrefabUndoComponentPropertyTestFixture.h
+    ../Include/Tests/Prefab/PrefabUndoComponentPropertyTestFixture.h
     Prefab/PrefabUndoDeleteTests.cpp
     Prefab/PrefabUndoEditEntityTests.cpp
     Prefab/PrefabUndoLinkTests.cpp
@@ -153,21 +153,21 @@ set(FILES
     Prefab/PrefabUpdateWithPatchesTests.cpp
     Prefab/Serialization/PrefabComponentAliasTests.cpp
     Prefab/Spawnable/SpawnableMetaDataTests.cpp
-    Prefab/Spawnable/SpawnableTestFixture.h
+    ../Include/Tests/Prefab/Spawnable/SpawnableTestFixture.h
     Prefab/Spawnable/SpawnableTestFixture.cpp
     Prefab/Spawnable/SpawnableTicketTests.cpp
     Prefab/SpawnableCreateTests.cpp
     Prefab/SpawnableRemoveEditorInfoTestFixture.cpp
-    Prefab/SpawnableRemoveEditorInfoTestFixture.h
+    ../Include/Tests/Prefab/SpawnableRemoveEditorInfoTestFixture.h
     Prefab/SpawnableRemoveEditorInfoTests.cpp
     Prefab/SpawnableSortEntitiesTestFixture.cpp
-    Prefab/SpawnableSortEntitiesTestFixture.h
+    ../Include/Tests/Prefab/SpawnableSortEntitiesTestFixture.h
     Prefab/SpawnableSortEntitiesTests.cpp
     Prefab/PrefabScriptingTests.cpp
     Prefab/ProceduralPrefabAssetTests.cpp
     Prefab/ProceduralPrefabSystemComponentTests.cpp
     PropertyIntCtrlCommonTests.cpp
-    PropertyIntCtrlCommonTests.h
+    ../Include/Tests/PropertyIntCtrlCommonTests.h
     PropertyIntSliderCtrlTests.cpp
     PropertyIntSpinCtrlTests.cpp
     PropertyTreeEditorTests.cpp
@@ -178,7 +178,7 @@ set(FILES
     Script/ScriptComponentTests.cpp
     Script/ScriptEntityTests.cpp
     SliceUpgradeTests.cpp
-    SliceUpgradeTestsData.h
+    ../Include/Tests/SliceUpgradeTestsData.h
     SpinBoxTests.cpp
     SQLiteConnectionTests.cpp
     ThumbnailerTests.cpp
