@@ -193,6 +193,17 @@ public = new Library {
     }
 }
 
+local graphics_modules: Listing<String> = new {
+    when (mac) {
+        "Gem/Atom_RHI_Metal.Private"
+    } else {
+        "Gem/Atom_RHI_Vulkan.Private"
+    }
+    when (build.target.platform == Platform.WINDOWS) {
+        "Gem/Atom_RHI_DX12.Private"
+    }
+}
+
 runtime = new Library {
     name = "Atom_Feature_Common"
     namespace = "Gem"
@@ -216,14 +227,8 @@ runtime = new Library {
         }
     }
 
-    runtime_dependencies {
-        when (mac) {
-            "Gem/Atom_RHI_Metal.Private"
-        } else {
-            "Gem/Atom_RHI_Vulkan.Private"
-        }
-        when (build.target.platform == "Windows") {
-            "Gem/Atom_RHI_DX12.Private"
+    runtime_dependencies = (graphics_modules) {
+        when (build.target.platform == Platform.WINDOWS) {
             "Gem/Atom_RHI_Null.Private"
         }
     }
@@ -269,10 +274,13 @@ editor = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -333,11 +341,7 @@ editor = new Library {
         }
     }
 
-    runtime_dependencies {
-        "Gem/Atom_RHI_Vulkan.Private"
-        "Gem/Atom_RHI_DX12.Private"
-        "Gem/Atom_RHI_Metal.Private"
-    }
+    runtime_dependencies = graphics_modules
 }
 
 builders = new Library {
