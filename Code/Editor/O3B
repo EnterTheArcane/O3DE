@@ -44,7 +44,7 @@ editor_core = new Library {
         }
 
         architectures {
-            when (!mac) {
+            when (build.target.platform == Platform.LINUX) {
                 Architecture.X64
             }
         }
@@ -158,7 +158,7 @@ editor_core_tests = new Library {
         }
 
         architectures {
-            when (!mac) {
+            when (build.target.platform == Platform.LINUX) {
                 Architecture.X64
             }
         }
