@@ -7,9 +7,9 @@
 #
 
 set(FILES
-    Launcher_Linux.cpp
-    Launcher_Traits_Linux.h
-    Launcher_Traits_Platform.h
-    ../Common/UnixLike/Launcher_UnixLike.cpp
-    ../Common/UnixLike/Launcher_UnixLike.h
+    Source/LauncherUnified/Launcher_Linux.cpp
+    Include/LauncherUnified/Launcher_Traits_Linux.h
+    Include/LauncherUnified/Launcher_Traits_Platform.h
+    ../Common/Source/UnixLike/Launcher_UnixLike.cpp
+    ../Common/Include/UnixLike/Launcher_UnixLike.h
 )

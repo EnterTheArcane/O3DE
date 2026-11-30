@@ -6,7 +6,7 @@
  *
  */
 #include <Launcher.h>
-#include <../Common/UnixLike/Launcher_UnixLike.h>
+#include <UnixLike/Launcher_UnixLike.h>
 
 #include <AzCore/Debug/StackTracer.h>
 #include <AzCore/IO/SystemFile.h> // for AZ_MAX_PATH_LEN

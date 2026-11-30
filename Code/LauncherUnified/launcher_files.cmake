@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    Launcher.cpp
-    Launcher.h
+    Source/LauncherUnified/Launcher.cpp
+    Include/LauncherUnified/Launcher.h
 )

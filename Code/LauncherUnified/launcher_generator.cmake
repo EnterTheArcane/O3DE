@@ -184,7 +184,6 @@ foreach(project_name project_path IN ZIP_LISTS O3DE_PROJECTS_NAME launcher_gener
                 "${GENERIC_LAUNCHER_COMPILE_DEFINITION}" # this is empty if its not a generic launcher
         INCLUDE_DIRECTORIES
             ${LAUNCHER_TARGET_PROPERTY_TYPE}
-                .
                 ${CMAKE_CURRENT_BINARY_DIR}/${project_name}.GameLauncher/Includes # required for StaticModules.inl
         BUILD_DEPENDENCIES
             ${LAUNCHER_TARGET_PROPERTY_TYPE}
@@ -246,7 +245,6 @@ foreach(project_name project_path IN ZIP_LISTS O3DE_PROJECTS_NAME launcher_gener
 
                 INCLUDE_DIRECTORIES
                     ${LAUNCHER_TARGET_PROPERTY_TYPE}
-                        .
                         ${CMAKE_CURRENT_BINARY_DIR}/${project_name}.${server_launcher_type}/Includes # required for StaticModules.inl
                 BUILD_DEPENDENCIES
                     ${LAUNCHER_TARGET_PROPERTY_TYPE}
@@ -310,7 +308,6 @@ foreach(project_name project_path IN ZIP_LISTS O3DE_PROJECTS_NAME launcher_gener
                     "${GENERIC_LAUNCHER_COMPILE_DEFINITION}" # this is empty if its not a generic launcher
             INCLUDE_DIRECTORIES
                 ${LAUNCHER_TARGET_PROPERTY_TYPE}
-                    .
                     ${CMAKE_CURRENT_BINARY_DIR}/${project_name}.UnifiedLauncher/Includes # required for StaticModules.inl
             BUILD_DEPENDENCIES
                 ${LAUNCHER_TARGET_PROPERTY_TYPE}

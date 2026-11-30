@@ -7,7 +7,7 @@
 #
 
 set(FILES
-    LauncherProject.cpp
+    Source/LauncherUnified/LauncherProject.cpp
     StaticModules.in
     launcher_generator.cmake
 )

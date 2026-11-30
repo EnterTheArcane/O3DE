@@ -7,7 +7,7 @@
 #
 
 set(FILES
-    Launcher_Windows.cpp
-    Launcher_Traits_Windows.h
-    Launcher_Traits_Platform.h
+    Source/LauncherUnified/Launcher_Windows.cpp
+    Include/LauncherUnified/Launcher_Traits_Windows.h
+    Include/LauncherUnified/Launcher_Traits_Platform.h
 )

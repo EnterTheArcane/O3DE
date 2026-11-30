@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    Launcher_Game_Windows.cpp
+    Source/LauncherUnified/Launcher_Game_Windows.cpp
 )

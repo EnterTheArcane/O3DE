@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    Server.cpp
+    Source/LauncherUnified/Server.cpp
 )

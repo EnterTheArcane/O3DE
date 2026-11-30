@@ -7,13 +7,13 @@
 #
 
 set(FILES
-    Launcher_iOS.mm
-    Launcher_Traits_iOS.h
-    Launcher_Traits_Platform.h
-    O3DEApplication_iOS.mm
-    O3DEApplicationDelegate_iOS.mm
-    ../Common/Apple/Launcher_Apple.mm
-    ../Common/Apple/Launcher_Apple.h
-    ../Common/UnixLike/Launcher_UnixLike.cpp
-    ../Common/UnixLike/Launcher_UnixLike.h
+    Source/LauncherUnified/Launcher_iOS.mm
+    Include/LauncherUnified/Launcher_Traits_iOS.h
+    Include/LauncherUnified/Launcher_Traits_Platform.h
+    Source/LauncherUnified/O3DEApplication_iOS.mm
+    Source/LauncherUnified/O3DEApplicationDelegate_iOS.mm
+    ../Common/Source/Apple/Launcher_Apple.mm
+    ../Common/Include/Apple/Launcher_Apple.h
+    ../Common/Source/UnixLike/Launcher_UnixLike.cpp
+    ../Common/Include/UnixLike/Launcher_UnixLike.h
 )

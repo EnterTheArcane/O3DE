@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    Game.cpp
+    Source/LauncherUnified/Game.cpp
 )

@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    Unified.cpp
+    Source/LauncherUnified/Unified.cpp
 )

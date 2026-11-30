@@ -8,6 +8,14 @@
 
 o3de_pal_dir(pal_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
 
+set(pal_include_dirs "")
+if(IS_DIRECTORY "${pal_dir}/Include")
+    list(APPEND pal_include_dirs "${pal_dir}/Include" "${pal_dir}/Include/LauncherUnified")
+elseif(NOT pal_dir STREQUAL "${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME}")
+    # Restricted platform files may still use the previous layout.
+    list(APPEND pal_include_dirs "${pal_dir}")
+endif()
+
 include(${pal_dir}/LauncherUnified_traits_${PAL_PLATFORM_NAME_LOWERCASE}.cmake)
 
 ly_add_target(
@@ -19,9 +27,13 @@ ly_add_target(
     PLATFORM_INCLUDE_FILES
         ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
+        PUBLIC
+            Include
+            Platform/Common/Include
+            ${pal_include_dirs}
         PRIVATE
-            .
-            ${pal_dir}
+            Include/LauncherUnified
+            Source
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::AzCore
@@ -38,9 +50,13 @@ ly_add_target(
     PLATFORM_INCLUDE_FILES
         ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
+        PUBLIC
+            Include
+            Platform/Common/Include
+            ${pal_include_dirs}
         PRIVATE
-            .
-            ${pal_dir}
+            Include/LauncherUnified
+            Source
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::AzCore
@@ -57,7 +73,7 @@ ly_add_target(
         ${pal_dir}/launcher_game_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
@@ -74,7 +90,7 @@ if(PAL_TRAIT_BUILD_SERVER_SUPPORTED)
             launcher_server_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                .
+                Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzCore
@@ -92,7 +108,7 @@ if(PAL_TRAIT_BUILD_UNIFIED_SUPPORTED)
             launcher_unified_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                .
+                Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzCore
@@ -119,8 +135,7 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED AND PAL_TRAIT_BUILD_HOST_TOOLS)
                 LY_CMAKE_TARGET="Launcher_Tests"
         INCLUDE_DIRECTORIES
             PRIVATE
-                . 
-                ${pal_dir}
+                Include/LauncherUnified
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzTest
@@ -141,9 +156,12 @@ ly_install_files(
     FILES
         launcher_generator.cmake
         launcher_project_files.cmake
-        LauncherProject.cpp
         StaticModules.in
     DESTINATION LauncherGenerator
+)
+ly_install_files(
+    FILES Source/LauncherUnified/LauncherProject.cpp
+    DESTINATION LauncherGenerator/Source/LauncherUnified
 )
 ly_install_directory(
     DIRECTORIES 

@@ -7,10 +7,10 @@
 #
 
 set(FILES
-    Launcher_Android.cpp
-    Launcher_Traits_Android.h
-    Launcher_Traits_Platform.h
-    ../Common/UnixLike/Launcher_UnixLike.cpp
-    ../Common/UnixLike/Launcher_UnixLike.h
-    native_app_glue_include.c
+    Source/LauncherUnified/Launcher_Android.cpp
+    Include/LauncherUnified/Launcher_Traits_Android.h
+    Include/LauncherUnified/Launcher_Traits_Platform.h
+    ../Common/Source/UnixLike/Launcher_UnixLike.cpp
+    ../Common/Include/UnixLike/Launcher_UnixLike.h
+    Source/LauncherUnified/native_app_glue_include.c
 )

@@ -7,7 +7,7 @@
  */
 #include <Launcher.h>
 
-#include <../Common/UnixLike/Launcher_UnixLike.h>
+#include <UnixLike/Launcher_UnixLike.h>
 
 #include <AzCore/Android/AndroidEnv.h>
 #include <AzCore/Android/Utils.h>

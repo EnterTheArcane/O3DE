@@ -8,8 +8,8 @@
 
 #include <Launcher.h>
 
-#include <../Common/Apple/Launcher_Apple.h>
-#include <../Common/UnixLike/Launcher_UnixLike.h>
+#include <Apple/Launcher_Apple.h>
+#include <UnixLike/Launcher_UnixLike.h>
 
 #include <AzFramework/API/ApplicationAPI_Platform.h>
 

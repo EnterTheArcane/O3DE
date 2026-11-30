@@ -6,7 +6,7 @@
  *
  */
 
-#include "Launcher_Apple.h"
+#include <Apple/Launcher_Apple.h>
 
 #include <AzCore/IO/SystemFile.h> // for AZ_MAX_PATH_LEN
 

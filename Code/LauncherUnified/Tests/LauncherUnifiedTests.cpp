@@ -8,7 +8,7 @@
 
 #include <AzTest/AzTest.h>
 
-#include "../Launcher.h"
+#include <LauncherUnified/Launcher.h>
 
 class UnifiedLauncherTestFixture
     : public ::testing::Test

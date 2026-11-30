@@ -25,7 +25,7 @@ When the `LY_MONOLITHIC_GAME=0`(or FALSE) which is the default, the Build Permut
 In the "Default" permutation all gem modules are built as MODULE library targets which are dynamically loaded by the O3DE Gem System.
 When the `LY_MONOLITHIC_GAME=1`(or TRUE), the Build Permutation is "Monolithic".
 In the "Monolithic" permuation all gem modules are built as STATIC library targets and link directly into the GameLauncher and ServerLauncher applications.
-The O3DE Gem System initializes the gem module through invoking the [CreateStaticModules](https://github.com/o3de/o3de/blob/development/Code/LauncherUnified/Launcher.cpp#L36-L38) function which is generated with the list of active gems when CMake [configures](https://github.com/o3de/o3de/blob/development/Code/LauncherUnified/launcher_generator.cmake#L228-L230) the GameLauncher and ServerLauncher targets
+The O3DE Gem System initializes the gem module through invoking the [CreateStaticModules](https://github.com/o3de/o3de/blob/development/Code/LauncherUnified/Source/LauncherUnified/Launcher.cpp#L36-L38) function which is generated with the list of active gems when CMake [configures](https://github.com/o3de/o3de/blob/development/Code/LauncherUnified/launcher_generator.cmake#L228-L230) the GameLauncher and ServerLauncher targets
 
 ### Updating the IMPORTED targets IMPORTED_LOCATION to point to the pre-built binaries
 
