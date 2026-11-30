@@ -5,10 +5,13 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -72,18 +75,7 @@ tests = new Library {
     namespace = "Gem"
     linkage = Linkage.MODULE
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-    }
+    compatibility = host_tools
 
     sources {
         glob("PrefabBuilderTests.{cpp,h}")
