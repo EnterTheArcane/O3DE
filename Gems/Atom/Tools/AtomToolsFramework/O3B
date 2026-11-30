@@ -107,12 +107,7 @@ editor = new Library {
     name = "AtomToolsFramework.Editor"
     namespace = "Gem"
 
-    compatibility = (host_tools) {
-        requires {
-            // ImageProcessingAtom.Editor needs a macOS OpenEXR provider.
-            build.target.platform != Platform.MAC
-        }
-    }
+    compatibility = host_tools
 
     sources {
         "Code/Source/AtomToolsFrameworkModule.cpp"

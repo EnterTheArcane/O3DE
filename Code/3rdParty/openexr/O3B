@@ -1,38 +1,63 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
+local apple_silicon = mac && build.target.architecture == Architecture.A64
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
     architectures {
         Architecture.X64
+        when (mac) {
+            Architecture.A64
+        }
     }
 }
-local package = if (windows) "OpenEXR-3.1.3-rev5-windows" else "OpenEXR-3.1.3-rev4-linux"
+local package =
+    if (windows) "OpenEXR-3.1.3-rev5-windows"
+    else if (apple_silicon) "OpenEXR-3.4.4-rev1-mac-arm64"
+    else if (mac) "OpenEXR-3.1.3-rev4-mac"
+    else "OpenEXR-3.1.3-rev4-linux"
+local function library_abi(component: String): String =
+    if (!apple_silicon) "3_1"
+    else if (component == "Imath") "3_2"
+    else "3_4"
 local function library_path(component: String): String =
     if (windows)
         if (build.configuration == Configuration.DEBUG) "OpenEXR/lib/\(component)-3_1_d.lib" else "OpenEXR/lib/\(component)-3_1.lib"
     else
-        "OpenEXR/lib/lib\(component)-3_1.a"
+        "OpenEXR/lib/lib\(component)-\(library_abi(component)).a"
 local archive: Source = new {
     new Archive {
         url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
         sha256 = if (windows)
             "bff6dc78412bb1b04ded243753bee36e9229fdaf9a9e1fa85b1059238fba4c9b"
+        else if (apple_silicon)
+            "4a093f5ca03836631dc66166b8f493925d0445467219efcbca3a5a0ee2ccbf4b"
+        else if (mac)
+            "927b8ca6cc5815fa8ee4efe6ea2845487cba2540f7958d537692e7c9481a68fc"
         else
             "fcbac68cfb4e3b694580bc3741443e111aced5f08fde21a92e0c768e8803c7af"
         strip_top_directory = false
     }
 }
 local license_info = new Attribution {
-    name = "Imath"
-    version = "3.1.3"
+    name = "OpenEXR"
+    version = if (apple_silicon) "3.4.4" else "3.1.3"
     license = "BSD-3-Clause"
     license_files {
         "LICENSE.md"
+    }
+}
+local imath_license = (license_info) {
+    name = "Imath"
+    version = if (apple_silicon) "3.2.2" else "3.1.3"
+    license_files = new {
+        "LICENSE.Imath.md"
     }
 }
 local function config_includes(directory: String): StringsByVisibility = new StringsByVisibility {
@@ -53,7 +78,7 @@ imath_config = new ImportedLibrary {
     name = "ImathConfig"
     namespace = "3rdParty"
 
-    attribution = (license_info) {
+    attribution = (imath_license) {
         name = "ImathConfig headers"
     }
 
@@ -113,7 +138,7 @@ imath = new ImportedLibrary {
     name = "Imath"
     namespace = "3rdParty"
 
-    attribution = license_info
+    attribution = imath_license
 
     compatibility = desktop
 
@@ -176,12 +201,44 @@ thread = new ImportedLibrary {
     }
 }
 
+openjph = new ImportedLibrary {
+    name = "openjph"
+    namespace = "3rdParty/OpenEXR"
+
+    attribution {
+        name = "OpenJPH"
+        version = "0.24.5"
+        license = "BSD-2-Clause"
+        license_files {
+            "LICENSE.OpenJPH.txt"
+        }
+    }
+
+    compatibility {
+        platforms {
+            Platform.MAC
+        }
+        architectures {
+            Architecture.A64
+        }
+    }
+
+    source = archive
+    library_file = "OpenEXR/lib/libopenjph.a"
+}
+
 core = new ImportedLibrary {
     name = "OpenEXRCore"
     namespace = "3rdParty"
 
     attribution = (license_info) {
         name = "OpenEXRCore"
+        license = if (apple_silicon) "BSD-3-Clause AND MIT" else license_info.license
+        license_files {
+            when (apple_silicon) {
+                "LICENSE.libdeflate.txt"
+            }
+        }
     }
 
     compatibility = desktop
@@ -194,8 +251,13 @@ core = new ImportedLibrary {
     dependencies {
         interface {
             "3rdParty/IlmThreadConfig"
-            "3rdParty/zlib"
-            when (!windows) {
+            when (apple_silicon) {
+                "3rdParty/Imath"
+                "3rdParty/OpenEXR/openjph"
+            } else {
+                "3rdParty/zlib"
+            }
+            when (!windows && !apple_silicon) {
                 system("m")
             }
         }
@@ -223,7 +285,7 @@ openexr = new ImportedLibrary {
             "3rdParty/Imath"
             "3rdParty/Iex"
             "3rdParty/IlmThread"
-            "3rdParty/zlib"
+            if (apple_silicon) "3rdParty/OpenEXRCore" else "3rdParty/zlib"
         }
     }
 }
