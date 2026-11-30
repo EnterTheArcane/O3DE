@@ -2,20 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local desktop: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
+    requires {
+        build.target.traits.desktop
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local host_tools: Compatibility = (desktop) {
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -30,13 +26,7 @@ api = new Library {
     namespace = "Gem"
     linkage = Linkage.INTERFACE
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.MAC
-        }
-    }
+    compatibility = desktop
 
     sources {
         glob("Code/Include/SkyAtmosphere/*.h")

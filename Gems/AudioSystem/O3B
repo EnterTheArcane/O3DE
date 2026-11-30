@@ -7,18 +7,22 @@ local desktop: Compatibility = new {
     }
 }
 
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local host_tools: Compatibility = (desktop) {
     monolithic = false
 
     requires {
         build.host.platform == build.target.platform
     }
 }
+
+local editor_compatibility: Compatibility = (host_tools) {
+    architectures {
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
+    }
+}
+
 local pal = "Code/Platform/\(build.target.platform)"
 local audio_definition = if (build.configuration == Configuration.RELEASE) "AUDIO_RELEASE" else "ENABLE_AUDIO_LOGGING"
 local module_sources = glob("Code/Source/*.{cpp,h}")
@@ -115,22 +119,7 @@ editor = new Library {
     name = "AudioSystem.Editor"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_compatibility
 
     sources {
         module_sources
@@ -208,22 +197,7 @@ editor_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_compatibility
 
     sources {
         glob("Code/Source/Editor/*.{cpp,h,ui,qrc}")
@@ -354,22 +328,7 @@ editor_tests = new Library {
     namespace = "Gem"
     linkage = Linkage.MODULE
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = editor_compatibility
 
     sources {
         "Code/Tests/AudioSystemEditorTest.cpp"
