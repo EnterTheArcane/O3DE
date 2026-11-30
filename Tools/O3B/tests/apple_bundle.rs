@@ -50,6 +50,11 @@ gem_loading = new GemLoading {
     application = app
     role = BUILDER
 }
+
+helper_gem_loading = new GemLoading {
+    application = helper
+    role = BUILDER
+}
 "#,
     )?;
     fs::write(
@@ -162,6 +167,9 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
                 .status()?
                 .success()
         );
+        let registry = app.join("Contents/Resources/Registry/o3b_dependencies.helper.setreg");
+        let document: serde_json::Value = serde_json::from_slice(&fs::read(registry)?)?;
+        assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
         Ok(())
     };
     assert!(check()?.contains("SIGN"));

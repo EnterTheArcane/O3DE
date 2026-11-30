@@ -92,6 +92,15 @@ impl AppleBundle {
                 let filename = Path::new(executable.file_name().unwrap());
                 nested_code.insert(contents.join("MacOS").join(filename));
                 add("MacOS", filename, executable)?;
+                if let Some(modules) = workspace
+                    .module_loads
+                    .get(dependency)
+                    .filter(|modules| !modules.monolithic)
+                {
+                    let registry = modules.registry_path();
+                    let input = executable.parent().unwrap().join(&registry);
+                    add("Resources", &registry, &input)?;
+                }
             }
             let dylib = match target.kind {
                 Kind::Shared | Kind::Module => plan.linked_output(dependency),

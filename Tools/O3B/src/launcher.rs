@@ -443,6 +443,13 @@ impl Modules {
         Ok(header.into_bytes())
     }
 
+    pub(crate) fn registry_path(&self) -> PathBuf {
+        Path::new("Registry").join(format!(
+            "o3b_dependencies.{}.setreg",
+            self.specialization.to_ascii_lowercase()
+        ))
+    }
+
     pub fn registry<'a>(&self, output: impl Fn(&str) -> Option<&'a Path>) -> Result<Vec<u8>> {
         // The engine loads modules in registry traversal order.
         let mut entries = Vec::new();

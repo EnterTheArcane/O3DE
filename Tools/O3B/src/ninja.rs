@@ -957,10 +957,6 @@ impl BuildPlan {
 
             let mut selected = product.outputs.clone();
             if let Some(modules) = modules.filter(|modules| !modules.monolithic) {
-                let file = format!(
-                    "o3b_dependencies.{}.setreg",
-                    modules.specialization.to_ascii_lowercase()
-                );
                 let mut directory = bin.join(
                     target
                         .output_subdirectory
@@ -971,7 +967,7 @@ impl BuildPlan {
                     directory.push(format!("{stem}.app"));
                     directory.push("Contents/Resources");
                 }
-                let output = directory.join("Registry").join(file);
+                let output = directory.join(modules.registry_path());
                 let contents = modules.registry(|module| {
                     products.get(module)?.outputs.first().map(PathBuf::as_path)
                 })?;
