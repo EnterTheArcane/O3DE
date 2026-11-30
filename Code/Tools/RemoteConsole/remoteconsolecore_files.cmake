@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    RemoteConsoleCore.cpp
-    RemoteConsoleCore.h
+    Source/RemoteConsoleCore.cpp
+    Include/RemoteConsole/RemoteConsoleCore.h
 )

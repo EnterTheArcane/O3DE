@@ -17,7 +17,7 @@
 #include <ILevelSystem.h>
 #include <ISystem.h>
 
-#include "RemoteConsoleCore.h"
+#include <RemoteConsole/RemoteConsoleCore.h>
 #include <RemoteConsole_Traits_Platform.h>
 
 const int defaultRemoteConsolePort = 4600; // externed in the header to expose publicly

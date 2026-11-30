@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    RemoteConsole_Traits_Platform.h
-    RemoteConsole_Traits_iOS.h
+    Source/RemoteConsole_Traits_Platform.h
+    Source/RemoteConsole_Traits_iOS.h
 )
