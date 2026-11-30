@@ -7,18 +7,18 @@
 #
 
 set(FILES
-    SceneWrapper.h
-    SceneWrapper.cpp
-    NodeWrapper.h
-    NodeWrapper.cpp
-    MaterialWrapper.h
-    MaterialWrapper.cpp
-    AssImpSceneWrapper.cpp
-    AssImpNodeWrapper.cpp
-    AssImpSceneWrapper.h
-    AssImpNodeWrapper.h
-    AssImpMaterialWrapper.h
-    AssImpMaterialWrapper.cpp
-    AssImpTypeConverter.cpp
-    AssImpTypeConverter.h
+    ../Include/SceneAPI/SDKWrapper/SceneWrapper.h
+    Source/SceneWrapper.cpp
+    ../Include/SceneAPI/SDKWrapper/NodeWrapper.h
+    Source/NodeWrapper.cpp
+    ../Include/SceneAPI/SDKWrapper/MaterialWrapper.h
+    Source/MaterialWrapper.cpp
+    Source/AssImpSceneWrapper.cpp
+    Source/AssImpNodeWrapper.cpp
+    ../Include/SceneAPI/SDKWrapper/AssImpSceneWrapper.h
+    ../Include/SceneAPI/SDKWrapper/AssImpNodeWrapper.h
+    ../Include/SceneAPI/SDKWrapper/AssImpMaterialWrapper.h
+    Source/AssImpMaterialWrapper.cpp
+    Source/AssImpTypeConverter.cpp
+    ../Include/SceneAPI/SDKWrapper/AssImpTypeConverter.h
 )

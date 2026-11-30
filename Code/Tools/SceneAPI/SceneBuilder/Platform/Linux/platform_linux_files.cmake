@@ -7,27 +7,27 @@
 #
 
 set(FILES
-    ../../../SceneCore/Containers/SceneManifest.h
-    ../../../SceneCore/Containers/SceneManifest.inl
-    ../../../SceneCore/Containers/SceneManifest.cpp
-    ../../../SceneCore/Events/AssetImportRequest.cpp
-    ../../../SceneCore/Events/AssetImportRequest.h
-    ../../../SceneCore/Events/CallProcessorBinder.cpp
-    ../../../SceneCore/Events/CallProcessorBinder.h
-    ../../../SceneData/GraphData/MeshVertexUVData.h
-    ../../../SceneData/GraphData/MeshVertexUVData.cpp
-    ../../../SceneData/GraphData/MeshVertexColorData.h
-    ../../../SceneData/GraphData/MeshVertexColorData.cpp
-    ../../../SceneData/GraphData/BoneData.h
-    ../../../SceneData/GraphData/BoneData.cpp
-    ../../../SceneData/GraphData/MeshData.h
-    ../../../SceneData/GraphData/MeshData.cpp
-    ../../../SceneData/GraphData/SkinWeightData.h
-    ../../../SceneData/GraphData/SkinWeightData.cpp
-    ../../../SceneData/GraphData/MaterialData.h
-    ../../../SceneData/GraphData/MaterialData.cpp
-    ../../../SceneData/GraphData/AnimationData.h
-    ../../../SceneData/GraphData/AnimationData.cpp
-    ../../../SceneData/GraphData/BlendShapeData.h
-    ../../../SceneData/GraphData/BlendShapeData.cpp
+    ../../../Include/SceneAPI/SceneCore/Containers/SceneManifest.h
+    ../../../Include/SceneAPI/SceneCore/Containers/SceneManifest.inl
+    ../../../SceneCore/Source/Containers/SceneManifest.cpp
+    ../../../SceneCore/Source/Events/AssetImportRequest.cpp
+    ../../../Include/SceneAPI/SceneCore/Events/AssetImportRequest.h
+    ../../../SceneCore/Source/Events/CallProcessorBinder.cpp
+    ../../../Include/SceneAPI/SceneCore/Events/CallProcessorBinder.h
+    ../../../Include/SceneAPI/SceneData/GraphData/MeshVertexUVData.h
+    ../../../SceneData/Source/GraphData/MeshVertexUVData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/MeshVertexColorData.h
+    ../../../SceneData/Source/GraphData/MeshVertexColorData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/BoneData.h
+    ../../../SceneData/Source/GraphData/BoneData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/MeshData.h
+    ../../../SceneData/Source/GraphData/MeshData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/SkinWeightData.h
+    ../../../SceneData/Source/GraphData/SkinWeightData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/MaterialData.h
+    ../../../SceneData/Source/GraphData/MaterialData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/AnimationData.h
+    ../../../SceneData/Source/GraphData/AnimationData.cpp
+    ../../../Include/SceneAPI/SceneData/GraphData/BlendShapeData.h
+    ../../../SceneData/Source/GraphData/BlendShapeData.cpp
 )

@@ -16,7 +16,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/containers/unordered_set.h>
 #include <SceneAPI/SceneCore/Containers/Views/FilterIterator.h>
-#include <SceneAPI/SceneCore/Tests/Containers/Views/IteratorTestsBase.h>
+#include "IteratorTestsBase.h"
 
 namespace AZ
 {

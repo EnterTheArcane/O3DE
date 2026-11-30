@@ -19,8 +19,10 @@ ly_add_target(
         sdkwrapper_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            .
-            ../..
+            ../Include
+            ../Include/SceneAPI/SDKWrapper
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore

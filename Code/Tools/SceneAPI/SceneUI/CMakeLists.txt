@@ -20,9 +20,9 @@ ly_add_target(
         SceneUI_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
+            Source
         PUBLIC
-            ../..
+            ../Include
     COMPILE_DEFINITIONS
         PRIVATE
             SCENE_UI_EXPORTS

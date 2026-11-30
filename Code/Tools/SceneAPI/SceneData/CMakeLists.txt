@@ -23,7 +23,9 @@ ly_add_target(
             SCENE_DATA_EXPORTS
     INCLUDE_DIRECTORIES
         PUBLIC
-            ../..
+            ../Include
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore

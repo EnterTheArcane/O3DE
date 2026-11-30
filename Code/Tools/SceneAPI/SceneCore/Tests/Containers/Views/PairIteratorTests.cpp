@@ -15,7 +15,7 @@
 #include <AzCore/std/iterator.h>
 #include <AzCore/std/sort.h>
 #include <SceneAPI/SceneCore/Containers/Views/PairIterator.h>
-#include <SceneAPI/SceneCore/Tests/Containers/Views/IteratorTestsBase.h>
+#include "IteratorTestsBase.h"
 
 namespace AZ::SceneAPI::Containers::Views::Internal
 {

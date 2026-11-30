@@ -20,7 +20,9 @@ ly_add_target(
             SCENE_CORE_EXPORTS
     INCLUDE_DIRECTORIES
         PUBLIC
-            ../..
+            ../Include
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore

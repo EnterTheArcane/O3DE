@@ -20,7 +20,7 @@
 #include <AzCore/std/smart_ptr/make_shared.h>
 #include <AzCore/std/containers/vector.h>
 #include <SceneAPI/SceneCore/Containers/Views/ConvertIterator.h>
-#include <SceneAPI/SceneCore/Tests/Containers/Views/IteratorTestsBase.h>
+#include "IteratorTestsBase.h"
 
 namespace AZ
 {

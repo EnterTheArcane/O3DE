@@ -7,13 +7,13 @@
 #
 
 set(FILES
-    Mocks/MockBehaviorUtils.h
-    Mocks/Containers/MockScene.h
-    Mocks/DataTypes/GraphData/MockIMeshData.h
-    Mocks/DataTypes/MockIGraphObject.h
-    Mocks/DataTypes/Groups/MockIGroup.h
-    Mocks/DataTypes/ManifestBase/MockISceneNodeSelectionList.h
-    Mocks/Events/MockAssetImportRequest.h
+    ../Include/SceneAPI/SceneCore/Mocks/MockBehaviorUtils.h
+    ../Include/SceneAPI/SceneCore/Mocks/Containers/MockScene.h
+    ../Include/SceneAPI/SceneCore/Mocks/DataTypes/GraphData/MockIMeshData.h
+    ../Include/SceneAPI/SceneCore/Mocks/DataTypes/MockIGraphObject.h
+    ../Include/SceneAPI/SceneCore/Mocks/DataTypes/Groups/MockIGroup.h
+    ../Include/SceneAPI/SceneCore/Mocks/DataTypes/ManifestBase/MockISceneNodeSelectionList.h
+    ../Include/SceneAPI/SceneCore/Mocks/Events/MockAssetImportRequest.h
     Tests/TestsMain.cpp
     Tests/Containers/SceneTests.cpp
     Tests/Containers/SceneBehaviorTests.cpp

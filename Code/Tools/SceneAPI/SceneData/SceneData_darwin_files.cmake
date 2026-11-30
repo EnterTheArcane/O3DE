@@ -7,13 +7,13 @@
 #
 
 set(FILES
-    ../SceneCore/Containers/SceneManifest.h
-    ../SceneCore/Containers/SceneManifest.inl
-    ../SceneCore/Containers/SceneManifest.cpp
-    ../SceneCore/Events/AssetImportRequest.cpp
-    ../SceneCore/Events/AssetImportRequest.h
-    ../SceneCore/Events/ManifestMetaInfoBus.cpp
-    ../SceneCore/Events/ManifestMetaInfoBus.h
+    ../Include/SceneAPI/SceneCore/Containers/SceneManifest.h
+    ../Include/SceneAPI/SceneCore/Containers/SceneManifest.inl
+    ../SceneCore/Source/Containers/SceneManifest.cpp
+    ../SceneCore/Source/Events/AssetImportRequest.cpp
+    ../Include/SceneAPI/SceneCore/Events/AssetImportRequest.h
+    ../SceneCore/Source/Events/ManifestMetaInfoBus.cpp
+    ../Include/SceneAPI/SceneCore/Events/ManifestMetaInfoBus.h
     ../SceneCore/Events/GraphMetaInfoBus.cpp
-    ../SceneCore/Events/GraphMetaInfoBus.h
+    ../Include/SceneAPI/SceneCore/Events/GraphMetaInfoBus.h
 )

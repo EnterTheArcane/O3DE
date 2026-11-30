@@ -21,9 +21,12 @@ ly_add_target(
             SCENE_BUILDER_EXPORTS
     INCLUDE_DIRECTORIES
         PUBLIC
-            ../..
+            ../Include
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
+            AZ::AssetBuilderSDK
             AZ::AzCore
             AZ::AzFramework
         PUBLIC
@@ -43,7 +46,9 @@ ly_add_target(
             SCENE_BUILDER_EXPORTS
     INCLUDE_DIRECTORIES
         PUBLIC
-            ../..
+            ../Include
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::SceneBuilder.Static
