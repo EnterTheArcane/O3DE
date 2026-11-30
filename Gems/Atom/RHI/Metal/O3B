@@ -154,27 +154,73 @@ runtime = new Library {
     }
 }
 
-builders = new Library {
-    name = "Atom_RHI_Metal.Builders"
+local builder_compatibility: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+    }
+
+    monolithic = false
+
+    requires {
+        build.host.platform == build.target.platform
+    }
+}
+
+builder_support = new Library {
+    name = "Atom_RHI_Metal.Builders.Static"
     namespace = "Gem"
+    linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
+    compatibility = (builder_compatibility) {
+        platforms = new {
+            Platform.MAC
         }
     }
 
     sources {
-        "\(pal_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
-        for (source in reflect.sources) {
-            source
+        glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
+        "Code/Include/Platform/Mac/Atom_RHI_Metal_Mac.h"
+        "Code/Include/Platform/Mac/Atom_RHI_Metal_Platform.h"
+    }
+
+    includes {
+        private {
+            "Code"
+            "Code/Source"
+            pal_source
+        }
+    }
+
+    compile_options {
+        private = metal_compile_options
+    }
+
+    dependencies {
+        private {
+            "AZ/AssetBuilderSDK"
+            "Gem/Atom_RHI.Edit"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Metal.Reflect"
+        }
+    }
+}
+
+builders = new Library {
+    name = "Atom_RHI_Metal.Builders"
+    namespace = "Gem"
+
+    compatibility = builder_compatibility
+
+    sources {
+        when (mac) {
+            "Code/Source/RHI.Builders/BuilderModule.cpp"
+        } else {
+            "\(pal_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
+            for (source in reflect.sources) {
+                source
+            }
         }
     }
 
@@ -192,6 +238,63 @@ builders = new Library {
             "AZ/AzCore"
             "Gem/Atom_RHI.Reflect"
             "Gem/Atom_RHI.Public"
+            when (mac) {
+                "AZ/AssetBuilderSDK"
+                "Gem/Atom_RHI.Edit"
+                "Gem/Atom_RHI_Metal.Reflect"
+                "Gem/Atom_RHI_Metal.Builders.Static"
+            }
+        }
+        when (mac) {
+            public = metal_frameworks
+        }
+    }
+
+    when (mac) {
+        compile_options {
+            private = metal_compile_options
+        }
+    }
+}
+
+builder_tests = new Library {
+    name = "Atom_RHI_Metal.Builders.Tests"
+    namespace = "Gem"
+
+    compatibility = builder_support.compatibility
+
+    sources {
+        "Code/Tests/AtomRHIMetalTests.cpp"
+    }
+
+    includes {
+        private {
+            "Code/Include"
+            "Code/Source"
+            pal_source
+        }
+    }
+
+    compile_options {
+        private = metal_compile_options
+    }
+
+    dependencies {
+        private {
+            "AZ/AzTest"
+            "Gem/Atom_RHI.Reflect"
+            "Gem/Atom_RHI_Metal.Reflect"
+            "Gem/Atom_RHI_Metal.Builders.Static"
+        }
+        public = metal_frameworks
+    }
+
+    tests {
+        ["main"] {
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+            }
         }
     }
 }
