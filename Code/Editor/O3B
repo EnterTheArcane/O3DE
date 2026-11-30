@@ -551,14 +551,7 @@ editor = new Application {
     name = "Editor"
     namespace = "Legacy"
 
-    compatibility = (native_editor) {
-        architectures {
-            // The ARM64 PySide package lacks the Shiboken generator required by the standalone tools.
-            when (build.target.platform == Platform.WINDOWS) {
-                Architecture.X64
-            }
-        }
-    }
+    compatibility = native_editor
 
     sources {
         "main.cpp"

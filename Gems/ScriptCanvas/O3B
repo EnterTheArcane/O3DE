@@ -11,7 +11,7 @@ local desktop: Compatibility = new {
 
 local host_tools: Compatibility = (desktop) {
     architectures {
-        when (build.target.platform != Platform.MAC) {
+        when (build.target.platform == Platform.LINUX) {
             Architecture.X64
         }
     }

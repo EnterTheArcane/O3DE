@@ -16,7 +16,7 @@ material_editor = new Application {
         }
 
         architectures {
-            when (!mac) {
+            when (build.target.platform == Platform.LINUX) {
                 Architecture.X64
             }
         }
