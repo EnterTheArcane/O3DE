@@ -14,6 +14,11 @@
 #include <AzCore/PlatformIncl.h>
 #include <AzCore/Utils/Utils.h>
 
+#if defined(AZ_PLATFORM_ANDROID)
+#include <AzCore/Android/APKFileHandler.h>
+#include <AzCore/Android/Utils.h>
+#endif
+
 #include <stdio.h>
 
 #include <fcntl.h>
@@ -115,16 +120,24 @@ namespace AZ::IO::Platform
 
     SystemFile::SizeType Length(const char* fileName)
     {
-        SizeType len = 0;
-
-        SystemFile f;
-        if (f.Open(fileName, SystemFile::SF_OPEN_READ_ONLY))
+        if (!fileName)
         {
-            len = f.Length();
-            f.Close();
+            return 0;
         }
 
-        return len;
+#if defined(AZ_PLATFORM_ANDROID)
+        if (AZ::Android::Utils::IsApkPath(fileName))
+        {
+            return static_cast<SystemFile::SizeType>(AZ::Android::APKFileHandler::FileLength(fileName));
+        }
+#endif
+
+        struct stat statResult;
+        if (stat(fileName, &statResult) != 0)
+        {
+            return 0;
+        }
+        return aznumeric_cast<SystemFile::SizeType>(statResult.st_size);
     }
 
     bool Delete(const char* fileName)
