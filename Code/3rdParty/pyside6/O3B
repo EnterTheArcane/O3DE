@@ -13,7 +13,7 @@ local native_prefix = if (windows) "" else "lib"
 local native_suffix = if (windows) "\(abi).dll" else ".abi3.so.6.12"
 local shared_directory = if (windows) "bin" else "lib"
 // This PySide 6.12.0 build uses Qt 6.12.1's private ABI.
-local archive = new OciArchive {
+local archive = new Oci {
     reference = "ghcr.io/enterthearcane/3rdparty/pyside6@sha256:e58e791371ee15f5e2db630f8fa5d2fde10a9baa73543a09036fd4bc4d23a85b"
     subdirectories {
         "include"

@@ -37,7 +37,7 @@ local linked_libraries = List(
 )
 local linux_libraries = linked_libraries + List("DBus", "XcbQpa", "WaylandClient", "WlShellIntegration")
 local sdk: Source = new {
-    new OciArchive {
+    new Oci {
         reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
 
         subdirectories {

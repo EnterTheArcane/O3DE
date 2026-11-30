@@ -29,7 +29,7 @@ const MANIFEST_LIMIT: u64 = 8 * 1024 * 1024;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct OciArchive {
+struct Oci {
     reference: String,
     platform: Option<String>,
     layer: Option<usize>,
@@ -43,8 +43,8 @@ struct OciArchive {
     configuration: String,
 }
 
-#[typetag::serde(name = "oci_archive")]
-impl SourceStep for OciArchive {
+#[typetag::serde(name = "oci")]
+impl SourceStep for Oci {
     fn provenance(&self) -> Option<(String, Option<&str>, String)> {
         let reference = self
             .reference

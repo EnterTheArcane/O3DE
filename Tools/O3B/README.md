@@ -288,7 +288,7 @@ A Gem module can list enabled Gems in `asset_scan_gems` when Asset Processor nee
 
 ## Source packages
 
-A source pipeline starts with a `GitHub`, `Git`, `Archive`, or `OciArchive` acquisition. Rust then applies each transformation in declaration order. Declare the steps inline in a `source` block. Pkl infers the listing type from the target schema, and each step names the operation it performs. If several targets share a pipeline, declare it with `local upstream: Source = new { ... }` and assign it to each target's `source`.
+A source pipeline starts with a `GitHub`, `Git`, `Archive`, or `Oci` acquisition. Rust then applies each transformation in declaration order. Declare the steps inline in a `source` block. Pkl infers the listing type from the target schema, and each step names the operation it performs. If several targets share a pipeline, declare it with `local upstream: Source = new { ... }` and assign it to each target's `source`.
 
 ```pkl
 library = new Library {
@@ -334,11 +334,11 @@ library = new Library {
 
 `GitHub` takes an `owner/repository` and a full commit ID. It checks the downloaded tarball's commit ID and falls back to fetching that commit through Git on HTTP or transport failures. An optional `tree_sha256` pin verifies the exported paths and file bytes on both routes. A commit or checksum mismatch stops the build. `Git` takes a URL and full commit ID. `Archive` takes an HTTP(S) URL and SHA-256 digest for a `.tar.gz`, `.tar.xz`, `.tar.bz2`, or `.zip` archive. It strips the archive's single enclosing directory by default. Set `strip_top_directory = false` for archives whose paths already start at the intended root. The optional `subdirectories` block selects paths while preserving their layout.
 
-Use `OciArchive` to acquire a package from an OCI registry. This example selects the headers from the Qt image for the current build target.
+Use `Oci` to acquire a package from an OCI registry. This example selects the headers from the Qt image for the current build target.
 
 ```pkl
 local qt_headers: Source = new {
-    new OciArchive {
+    new Oci {
         reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
 
         subdirectories {

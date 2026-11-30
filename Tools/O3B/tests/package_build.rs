@@ -724,7 +724,7 @@ package = new ImportedLibrary {{
     name = "Package"
 
     source {{
-        new OciArchive {{
+        new Oci {{
             reference = "http://{registry_address}/fixture/package@{index_digest}"
             layer = 1
             strip_top_directory = true
@@ -857,7 +857,7 @@ package = new Library {{
     name = "Package"
 
     source {{
-        new OciArchive {{
+        new Oci {{
             reference = "http://{address}/fixture/package@{digest}"
         }}
     }}

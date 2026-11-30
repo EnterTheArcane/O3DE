@@ -15,7 +15,7 @@ local suffix = if (windows && build.configuration == Configuration.DEBUG) "_d" e
 local runtime = if (windows) "python315\(suffix).dll" else "libpython.so"
 local standard_library_source = if (windows) "Lib" else "lib/python"
 local standard_library = "python/\(standard_library_source)"
-local python_archive = new OciArchive {
+local python_archive = new Oci {
     reference = "ghcr.io/enterthearcane/3rdparty/python@sha256:731b22b94e936ca590467885257d3c116f76a4bbf3ad01e9e544d5a43de5bac2"
     subdirectories {
         "include"

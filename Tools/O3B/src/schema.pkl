@@ -368,8 +368,8 @@ class Archive extends SourceStep {
     strip_top_directory: Boolean = true
 }
 
-class OciArchive extends SourceStep {
-    fixed kind = "oci_archive"
+class Oci extends SourceStep {
+    fixed kind = "oci"
     reference: String
     platform: String? = null
     layer: Int? = null
