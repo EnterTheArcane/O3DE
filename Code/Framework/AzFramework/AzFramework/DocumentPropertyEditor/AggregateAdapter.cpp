@@ -861,17 +861,7 @@ namespace AZ::DocumentPropertyEditor
 
     void RowAggregateAdapter::RemoveChildRows(Dom::Value& rowValue)
     {
-        for (auto valueIter = rowValue.MutableArrayBegin(), endIter = rowValue.MutableArrayEnd(); valueIter != endIter; /*in loop*/)
-        {
-            if (IsRow(*valueIter))
-            {
-                valueIter = rowValue.ArrayErase(valueIter);
-            }
-            else
-            {
-                ++valueIter;
-            }
-        }
+        AZStd::erase_if(rowValue.GetMutableArray(), IsRow);
     }
 
     Dom::Value RowAggregateAdapter::GenerateContents()
