@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == Platform.WINDOWS
-local mac = build.target.platform == Platform.MAC
 local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
@@ -11,7 +10,7 @@ local host_tools: Compatibility = new {
     }
 
     architectures {
-        when (!mac) {
+        when (build.target.platform == Platform.LINUX) {
             Architecture.X64
         }
     }
