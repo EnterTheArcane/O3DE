@@ -1781,7 +1781,9 @@ fn link_outputs(
             .into(),
         );
         if shared {
-            if macos {
+            if macos && kind == Kind::Module {
+                args.push("-bundle".into());
+            } else if macos {
                 args.extend([
                     "-dynamiclib".into(),
                     format!("-Wl,-install_name,@rpath/{filename}"),

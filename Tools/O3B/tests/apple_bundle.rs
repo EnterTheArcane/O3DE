@@ -22,10 +22,16 @@ library = new Library {
     linkage = "shared"
     sources { "answer.c" }
 }
+plugin = new Library {
+    name = "Plugin"
+    linkage = "module"
+    sources { "answer.c" }
+}
 app = new Application {
     name = "Probe"
     sources { "main.c" }
     dependencies { private { "Answer" } }
+    runtime_dependencies { "Plugin" }
     apple_bundle = new AppleBundle {
         info_plist = "Info.plist"
         resources { new { input = "message.txt"; destination = "copy/message.txt" } }
@@ -118,6 +124,12 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     assert!(check()?.contains("SIGN"));
     let pattern = workspace.join("build/o3b/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
+    let module = Command::new("/usr/bin/otool")
+        .arg("-hv")
+        .arg(app.join("Contents/Frameworks/libPlugin.dylib"))
+        .output()?;
+    assert!(module.status.success(), "{module:?}");
+    assert!(String::from_utf8_lossy(&module.stdout).contains("BUNDLE"));
     let registry = app.join("Contents/Resources/Registry/o3b_dependencies.probe.setreg");
     let document: serde_json::Value = serde_json::from_slice(&fs::read(registry)?)?;
     assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
