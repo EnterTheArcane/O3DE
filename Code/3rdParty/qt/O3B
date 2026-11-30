@@ -362,9 +362,12 @@ gui_private = new ImportedLibrary {
     compatibility {
         platforms {
             Platform.LINUX
+            Platform.MAC
         }
         architectures {
-            Architecture.X64
+            when (linux) {
+                Architecture.X64
+            }
         }
     }
 
@@ -372,17 +375,19 @@ gui_private = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtCore/\(qt_version)"
-            "include/QtCore/\(qt_version)/QtCore"
-            "include/QtGui/\(qt_version)"
-            "include/QtGui/\(qt_version)/QtGui"
+            "\(headers)/QtCore/\(qt_version)"
+            "\(headers)/QtCore/\(qt_version)/QtCore"
+            "\(headers)/QtGui/\(qt_version)"
+            "\(headers)/QtGui/\(qt_version)/QtGui"
         }
     }
 
     dependencies {
         interface {
             "3rdParty/Qt/Gui"
-            system("xkbcommon")
+            when (linux) {
+                system("xkbcommon")
+            }
         }
     }
 }
