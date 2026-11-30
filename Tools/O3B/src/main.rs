@@ -10,7 +10,7 @@ use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
 use o3b::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, native_path};
 use o3b::toolchain::{Architecture, Toolchain, find_program};
 use tracing_subscriber::Layer;
-use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::layer::SubscriberExt;
 
@@ -209,7 +209,11 @@ fn start_tracing(path: Option<&Path>, timings: bool) -> Result<Option<tracing_ch
             .with_target(false)
             .with_ansi(false)
             .with_span_events(FmtSpan::ENTER | FmtSpan::CLOSE)
-            .with_filter(LevelFilter::INFO)
+            .with_filter(
+                Targets::new()
+                    .with_default(LevelFilter::INFO)
+                    .with_target("pkl", LevelFilter::OFF),
+            )
     });
     tracing::subscriber::set_global_default(
         tracing_subscriber::registry().with(chrome).with(console),

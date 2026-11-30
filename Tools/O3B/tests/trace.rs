@@ -63,7 +63,7 @@ application = new Application {
             .args(["--offline", "--trace"])
             .arg(&trace)
             .args([command, "--target", target]);
-        if command == "generate" {
+        if command == "generate" || (command == "check" && target == "TraceFixture") {
             runner.arg("--timings");
         }
         let output = runner.output()?;
@@ -85,6 +85,10 @@ application = new Application {
             "{command} did not include phase {phase}"
         );
         if command == "check" && target == "TraceFixture" {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains("graph.validate"), "{stderr}");
+            assert!(!stderr.contains("pkl.lex"), "{stderr}");
+            assert!(span_count(&events, "pkl.lex") > 0);
             let worker_events = worker_events(&trace)?;
             for phase in [
                 "pkl.lex",
