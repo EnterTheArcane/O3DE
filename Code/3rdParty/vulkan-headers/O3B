@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     source {
-        new Archive {
-            url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.368.tar.gz"
-            sha256 = "5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda"
+        new GitHub {
+            repository = "KhronosGroup/Vulkan-Headers"
+            revision = "88487f687f3100ebe1d3559a8a34d971ee85b977"
         }
     }
 

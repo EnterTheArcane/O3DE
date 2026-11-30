@@ -7,9 +7,9 @@ compiler = new Application {
     output_subdirectory = "Builders/SPIRVCross"
 
     source {
-        new Archive {
-            url = "https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz"
-            sha256 = "f708982e88b763ef5b0394ed468fc2c3628f68cdab89f2e7a946cd628c04e721"
+        new GitHub {
+            repository = "KhronosGroup/SPIRV-Cross"
+            revision = "f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7"
         }
     }
 

@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     source {
-        new Archive {
-            url = "https://github.com/nemtrif/utfcpp/archive/3d1ff6dbf54e471c846dff55dda6c8ee10c0ee5c.tar.gz"
-            sha256 = "b118efb8f08732906e0063c2f95610ad9c1179bb8819e5aa5d46efa56368bfc3"
+        new GitHub {
+            repository = "nemtrif/utfcpp"
+            revision = "3d1ff6dbf54e471c846dff55dda6c8ee10c0ee5c"
         }
     }
 

@@ -15,9 +15,9 @@ library = new Library {
     }
 
     source {
-        new Archive {
-            url = "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.7.1.tar.gz"
-            sha256 = "8bc9f820eaf3dad3509d7930d80c40512bc51e04989641f892ee64c46b7ab0d8"
+        new GitHub {
+            repository = "microsoft/mimalloc"
+            revision = "1c842769cd1ef35f044f659804806505b58f0b48"
         }
     }
 

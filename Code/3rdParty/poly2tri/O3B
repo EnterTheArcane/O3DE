@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/jhasse/poly2tri/archive/4732e46da88086c6b7b3935a5b4f6f87360062c3.tar.gz"
-            sha256 = "65df56280d51aec49db0234e26e8b96d7c349324c667a156355d30c9bc0969f8"
+        new GitHub {
+            repository = "jhasse/poly2tri"
+            revision = "4732e46da88086c6b7b3935a5b4f6f87360062c3"
         }
     }
 

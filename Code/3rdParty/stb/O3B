@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     source {
-        new Archive {
-            url = "https://github.com/nothings/stb/archive/4e9b368bfc071e97206ea5c6adba68dd0cbf8897.tar.gz"
-            sha256 = "e60706ab084e0cae35ee7282deb4a7f283e4a28be1896d097437205da01a0683"
+        new GitHub {
+            repository = "nothings/stb"
+            revision = "4e9b368bfc071e97206ea5c6adba68dd0cbf8897"
         }
         patch("stb.patch")
     }

@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/zlib-ng/minizip-ng/archive/7b2387161c542fa9f427352dcdef76097d0d692b.tar.gz"
-            sha256 = "467a189e998c7754ada577758d29324d5b3c866a7fb5d43700b8c551d72ca998"
+        new GitHub {
+            repository = "zlib-ng/minizip-ng"
+            revision = "7b2387161c542fa9f427352dcdef76097d0d692b"
         }
         patch("configuration.patch")
         move("mz_config.h.cmakein", "include/minizip/mz_config.h")

@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     source {
-        new Archive {
-            url = "https://github.com/mapbox/earcut.hpp/archive/92acda9e2ed96ff1f910cda35de444727e9da7b0.tar.gz"
-            sha256 = "799dc5d93478f74ca5331eaba935946efa25772f00dc7274005e07e296d469a8"
+        new GitHub {
+            repository = "mapbox/earcut.hpp"
+            revision = "92acda9e2ed96ff1f910cda35de444727e9da7b0"
         }
     }
 

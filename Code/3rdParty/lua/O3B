@@ -15,9 +15,9 @@ library = new Library {
     }
 
     source {
-        new Archive {
-            url = "https://github.com/lua/lua/archive/refs/tags/v5.5.1.tar.gz"
-            sha256 = "ffed0b0e2987e66b0142491b26c63170ffd2d86e425ff3703799f4933fd91810"
+        new GitHub {
+            repository = "lua/lua"
+            revision = "7579fc9d7ed90240487251dfb69168f8e64e9294"
         }
 
         new Patch {

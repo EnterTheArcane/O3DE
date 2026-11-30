@@ -9,9 +9,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/antlr/antlr4/archive/8e6fd9147b3c9d36b60e2b6656871a55227efb1b.tar.gz"
-            sha256 = "c52fb2a90ae082ab5b5ec6b41f6c0e66f691962e4b4f772580e5da678fe51fed"
+        new GitHub {
+            repository = "antlr/antlr4"
+            revision = "8e6fd9147b3c9d36b60e2b6656871a55227efb1b"
         }
     }
 

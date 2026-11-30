@@ -19,9 +19,9 @@ library = new Library {
 
 
     source {
-        new Archive {
-            url = "https://github.com/KhronosGroup/Vulkan-ValidationLayers/archive/refs/tags/vulkan-sdk-1.4.363.1.tar.gz"
-            sha256 = "e79809a172639518c4a3a0703ec16dfc41f95a3c15e3f390745c51c326819790"
+        new GitHub {
+            repository = "KhronosGroup/Vulkan-ValidationLayers"
+            revision = "317cff060893783f96d4174f50491e6374eb3714"
         }
         patch(if (windows) "manifest_windows.patch" else "manifest_linux.patch")
         move("layers/VkLayer_khronos_validation.json.in", "layers/VkLayer_khronos_validation.json")

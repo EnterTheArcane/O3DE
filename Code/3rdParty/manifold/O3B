@@ -14,9 +14,9 @@ library = new Library {
     }
 
     source {
-        new Archive {
-            url = "https://github.com/elalish/manifold/archive/refs/tags/v3.5.5.tar.gz"
-            sha256 = "e4542acaa8852e7151928a78f908711bf30f4da5132c0f735f1ba739997e19d1"
+        new GitHub {
+            repository = "elalish/manifold"
+            revision = "32271a1a999ce721ffaf5ab10e9746ceeb696547"
         }
 
         patch("manifold.patch")

@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/google/draco/archive/554628821c3448319d7d4ae48db170b8c63e1aaf.tar.gz"
-            sha256 = "a0805527f2c2f983e409a2b353d115606d30084177252f61241d4d5239213900"
+        new GitHub {
+            repository = "google/draco"
+            revision = "554628821c3448319d7d4ae48db170b8c63e1aaf"
         }
         patch("features.patch")
     }

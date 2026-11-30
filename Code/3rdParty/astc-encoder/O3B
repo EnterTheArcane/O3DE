@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/ARM-software/astc-encoder/archive/refs/tags/5.7.1.tar.gz"
-            sha256 = "37ff3928c4c156fb3ac0d1adb5df144ff9c5cdbc8a8e1ffeb20229cc7f35c767"
+        new GitHub {
+            repository = "ARM-software/astc-encoder"
+            revision = "0affb51aaf0e0de3a8b038fa32487d59754a1eed"
         }
     }
 

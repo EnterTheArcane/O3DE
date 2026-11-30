@@ -8,9 +8,9 @@ library = new Library {
     output_name = "samplerate"
 
     source {
-        new Archive {
-            url = "https://github.com/libsndfile/libsamplerate/archive/refs/tags/0.2.2.tar.gz"
-            sha256 = "16e881487f184250deb4fcb60432d7556ab12cb58caea71ef23960aec6c0405a"
+        new GitHub {
+            repository = "libsndfile/libsamplerate"
+            revision = "c96f5e3de9c4488f4e6c97f59f5245f22fda22f7"
         }
     }
 

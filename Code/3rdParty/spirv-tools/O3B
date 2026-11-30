@@ -7,9 +7,9 @@ tools = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/KhronosGroup/SPIRV-Tools/archive/refs/tags/v2026.4.tar.gz"
-            sha256 = "92df4c377603f086c3d2a1eb2bd9b8f883a73ca890fb939d78a0cecdcc01686c"
+        new GitHub {
+            repository = "KhronosGroup/SPIRV-Tools"
+            revision = "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
         }
     }
 

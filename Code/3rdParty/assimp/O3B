@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/assimp/assimp/archive/refs/tags/v6.0.6.tar.gz"
-            sha256 = "5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c"
+        new GitHub {
+            repository = "assimp/assimp"
+            revision = "a79ff6bbce54d3e01186a918dc6374ed55317426"
         }
         patch("assimp.patch")
         patch("configuration.patch")

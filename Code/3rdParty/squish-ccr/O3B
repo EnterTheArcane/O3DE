@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/Ethatron/squish-ccr/archive/deb557d2fa647b191b37a2d8682df54ec8a7cfba.tar.gz"
-            sha256 = "5b578a95b339a99af3fc31116b159118c2fad8568388f824bbdfacba00afa7f3"
+        new GitHub {
+            repository = "Ethatron/squish-ccr"
+            revision = "deb557d2fa647b191b37a2d8682df54ec8a7cfba"
         }
         new Patch {
             file = "squish-ccr.patch"

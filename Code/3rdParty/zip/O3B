@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/kuba--/zip/archive/f57d98fbaa774c73de650fde16a9b5f8a92743ea.tar.gz"
-            sha256 = "196c62409ab47fdf42d398dea389f1df03a43e38fb63052131c790ac29b4affe"
+        new GitHub {
+            repository = "kuba--/zip"
+            revision = "f57d98fbaa774c73de650fde16a9b5f8a92743ea"
         }
     }
 

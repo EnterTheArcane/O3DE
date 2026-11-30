@@ -17,9 +17,9 @@ library = new Library {
     }
 
     source {
-        new Archive {
-            url = "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz"
-            sha256 = "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5"
+        new GitHub {
+            repository = "pnggroup/libpng"
+            revision = "cd952f49f95bb27154ae77dbb103032d95f6e580"
         }
         new Move {
             from = "scripts/pnglibconf.h.prebuilt"

@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     source {
-        new Archive {
-            url = "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v3.5.0.tar.gz"
-            sha256 = "c5f3db848fca9cb9726b41f256cc3007773321fa92a86d1e0902e66474e8a9e3"
+        new GitHub {
+            repository = "GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator"
+            revision = "0f1a757da579831283413295cc7f3b47eb521c77"
         }
     }
 

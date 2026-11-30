@@ -7,9 +7,9 @@ library = new Library {
     linkage = Linkage.STATIC
 
     source {
-        new Archive {
-            url = "https://github.com/xiph/ogg/archive/refs/tags/v1.3.6.tar.gz"
-            sha256 = "95b643da661155d79db9de2fca55daed3a8d491039829def246aacb3d9201c81"
+        new GitHub {
+            repository = "xiph/ogg"
+            revision = "be05b13e98b048f0b5a0f5fa8ce514d56db5f822"
         }
         new Patch {
             file = "config-types.patch"

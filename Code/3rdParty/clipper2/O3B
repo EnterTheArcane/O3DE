@@ -14,9 +14,9 @@ library = new Library {
     }
 
     source {
-        new Archive {
-            url = "https://github.com/PolyClipping/Clipper2/archive/refs/tags/Clipper2_2.0.1.tar.gz"
-            sha256 = "2a3693aceab4aed3e39b743e038d87701acc53cf05ed7b2013aab3e0aec5287e"
+        new GitHub {
+            repository = "PolyClipping/Clipper2"
+            revision = "21ebba05db8894f0c7217ad35ea518080f324946"
         }
     }
 
