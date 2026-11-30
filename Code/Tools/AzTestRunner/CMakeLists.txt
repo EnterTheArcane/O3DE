@@ -31,7 +31,7 @@ if(PAL_TRAIT_AZTESTRUNNER_SUPPORTED)
             ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                src
+                Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzCore

@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    ../Common/platform_host_main.cpp
-    platform_windows.cpp
+    ../Common/Source/platform_host_main.cpp
+    Source/platform_windows.cpp
 )

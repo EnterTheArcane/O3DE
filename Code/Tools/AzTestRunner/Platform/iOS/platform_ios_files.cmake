@@ -8,5 +8,5 @@
 
 set(FILES
     Resources/Info.plist
-    Launcher_iOS.mm
+    Source/Launcher_iOS.mm
 )

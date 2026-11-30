@@ -29,8 +29,8 @@ find_package(XCTest REQUIRED)
 
 xctest_add_bundle(TestLauncherTarget AzTestRunner
     ${ly_game_resource_folder}/Info.plist
-    ${CMAKE_CURRENT_LIST_DIR}/TestLauncherTarget.mm
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+    ${CMAKE_CURRENT_LIST_DIR}/Source/TestLauncherTarget.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/main.cpp)
 
 
 # XCTest adds the test as a target, but we still need to set dependencies.

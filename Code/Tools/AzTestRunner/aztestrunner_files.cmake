@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    src/aztestrunner.h
-    src/main.cpp
+    Source/aztestrunner.h
+    Source/main.cpp
 )

@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    platform_android.cpp
-    native_app_glue_include.c
+    Source/platform_android.cpp
+    Source/native_app_glue_include.c
 )

@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    test/RunnerTest.cpp
+    Tests/RunnerTest.cpp
 )
