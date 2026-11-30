@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
@@ -2009,13 +2009,49 @@ fn validate_artifact(path: &Path) -> Result<()> {
 }
 
 pub fn write_changed(path: &Path, contents: &[u8]) -> Result<()> {
-    if fs::read(path).is_ok_and(|old| old == contents) {
+    if contents_match(path, contents).unwrap_or(false) {
         return Ok(());
     }
     let parent = path.parent().ok_or("output must have a parent")?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
     temporary.write_all(contents)?;
     temporary.persist(path)?;
+    Ok(())
+}
+
+fn contents_match(path: &Path, contents: &[u8]) -> io::Result<bool> {
+    let mut file = File::open(path)?;
+    if file.metadata()?.len() != contents.len() as u64 {
+        return Ok(false);
+    }
+    let mut buffer = [0; 64 * 1024];
+    for expected in contents.chunks(buffer.len()) {
+        let chunk = &mut buffer[..expected.len()];
+        file.read_exact(chunk)?;
+        if chunk != expected {
+            return Ok(false);
+        }
+    }
+    Ok(file.read(&mut buffer[..1])? == 0)
+}
+
+#[test]
+fn write_changed_compares_large_files_without_replacing_identical_contents() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("manifest");
+    let mut contents = vec![b'a'; 128 * 1024 + 1];
+    write_changed(&path, &contents)?;
+    File::options()
+        .write(true)
+        .open(&path)?
+        .set_times(fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH))?;
+    let modified = fs::metadata(&path)?.modified()?;
+    write_changed(&path, &contents)?;
+    assert_eq!(fs::metadata(&path)?.modified()?, modified);
+
+    *contents.last_mut().unwrap() = b'b';
+    write_changed(&path, &contents)?;
+    assert_eq!(fs::read(&path)?, contents);
     Ok(())
 }
 
@@ -2248,6 +2284,7 @@ impl BuildDirectory {
             &self.checked(Path::new("build.ninja"))?,
             manifest.as_bytes(),
         )?;
+        drop(manifest);
         write_changed(
             &self.checked(Path::new("compile_commands.json"))?,
             &self.compilation_database(plan)?,
