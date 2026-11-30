@@ -82,7 +82,9 @@ namespace ScriptCanvas
         if (auto* remoteToolsInterface = AzFramework::RemoteToolsInterface::Get())
         {
             remoteToolsInterface->RegisterToolingServiceHost(
-                AzFramework::ScriptCanvasToolsKey, AzFramework::ScriptCanvasToolsName, AzFramework::ScriptCanvasToolsPort);
+                AzFramework::ScriptCanvasToolsKey,
+                AZ::Name{ AzFramework::ScriptCanvasToolsName },
+                AzFramework::ScriptCanvasToolsPort);
         }
 #endif
 

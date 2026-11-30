@@ -8,16 +8,15 @@
 #pragma once
 
 #include <AzCore/Math/Crc.h>
-#include <AzCore/Name/Name.h>
-#include <AzCore/Name/NameDictionary.h>
+#include <AzCore/std/string/string_view.h>
 
 namespace AzFramework
 {
-    static const AZ::Name LuaToolsName = AZ::Name::FromStringLiteral("LuaRemoteTools", nullptr);
-    static constexpr AZ::Crc32 LuaToolsKey("LuaRemoteTools");
+    inline constexpr AZStd::string_view LuaToolsName = "LuaRemoteTools";
+    static constexpr AZ::Crc32 LuaToolsKey(LuaToolsName);
     static constexpr uint16_t LuaToolsPort = 6777;
 
-    static const AZ::Name ScriptCanvasToolsName = AZ::Name::FromStringLiteral("ScriptCanvasRemoteTools", nullptr);
-    static constexpr AZ::Crc32 ScriptCanvasToolsKey("ScriptCanvasRemoteTools");
+    inline constexpr AZStd::string_view ScriptCanvasToolsName = "ScriptCanvasRemoteTools";
+    static constexpr AZ::Crc32 ScriptCanvasToolsKey(ScriptCanvasToolsName);
     static constexpr uint16_t ScriptCanvasToolsPort = 45641;
 }

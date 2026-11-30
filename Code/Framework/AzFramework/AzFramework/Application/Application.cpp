@@ -256,9 +256,11 @@ namespace AzFramework
                 if (IRemoteTools* remoteTools = RemoteToolsInterface::Get())
                 {
                     remoteTools->RegisterToolingServiceClient(
-                        AzFramework::LuaToolsKey, AzFramework::LuaToolsName, AzFramework::LuaToolsPort);
+                    AzFramework::LuaToolsKey, AZ::Name{ AzFramework::LuaToolsName }, AzFramework::LuaToolsPort);
                     remoteTools->RegisterToolingServiceClient(
-                        AzFramework::ScriptCanvasToolsKey, AzFramework::ScriptCanvasToolsName, AzFramework::ScriptCanvasToolsPort);
+                    AzFramework::ScriptCanvasToolsKey,
+                    AZ::Name{ AzFramework::ScriptCanvasToolsName },
+                    AzFramework::ScriptCanvasToolsPort);
                 }
             }
 #endif

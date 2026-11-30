@@ -99,7 +99,7 @@ namespace StandaloneTools
         if (remoteToolsInterface)
         {
             remoteToolsInterface->RegisterToolingServiceHost(
-                AzFramework::LuaToolsKey, AzFramework::LuaToolsName, AzFramework::LuaToolsPort);
+                AzFramework::LuaToolsKey, AZ::Name{ AzFramework::LuaToolsName }, AzFramework::LuaToolsPort);
             return true;
         }
 #endif
