@@ -5,10 +5,11 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        if (build.target.platform == Platform.MAC) Architecture.A64 else Architecture.X64
     }
 
     monolithic = false
@@ -42,7 +43,7 @@ editor_library = new Library {
 
     compile_options {
         private {
-            if (build.target.platform == "Windows") "/EHsc" else "-fexceptions"
+            if (build.target.platform == Platform.WINDOWS) "/EHsc" else "-fexceptions"
         }
     }
 

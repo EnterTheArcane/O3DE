@@ -1,17 +1,31 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
 local abi = if (windows && build.configuration == Configuration.DEBUG) "_d" else ".abi3"
 local extension = if (windows) ".exe" else ""
 local site = if (windows) "lib/site-packages" else "lib/python/site-packages"
-local embedded_site = if (windows) "python/Lib/site-packages" else "python/lib/python/site-packages"
+local embedded_site = if (windows) "python/Lib/site-packages"
+    else if (mac) "Resources/python/lib/python3.15/site-packages"
+    else "python/lib/python/site-packages"
 local modules = List("Concurrent", "Core", "Gui", "Network", "OpenGL", "OpenGLWidgets", "Svg", "SvgWidgets", "UiTools", "Widgets", "Xml")
-local clang_lib = if (windows) "libclang.dll" else "libclang.so.20.1"
+local clang_lib = if (windows) "libclang.dll" else if (mac) "libclang.dylib" else "libclang.so.20.1"
 local clang_location = if (windows) "bin" else "lib"
 local native_prefix = if (windows) "" else "lib"
-local native_suffix = if (windows) "\(abi).dll" else ".abi3.so.6.12"
+local native_suffix = if (windows) "\(abi).dll" else if (mac) ".abi3.6.12.dylib" else ".abi3.so.6.12"
 local shared_directory = if (windows) "bin" else "lib"
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+    }
+
+    architectures {
+        if (mac) Architecture.A64 else Architecture.X64
+    }
+}
 // This PySide 6.12.0 build uses Qt 6.12.1's private ABI.
 local archive = new Oci {
     reference = "ghcr.io/enterthearcane/3rdparty/pyside6@sha256:e58e791371ee15f5e2db630f8fa5d2fde10a9baa73543a09036fd4bc4d23a85b"
@@ -31,15 +45,7 @@ pyside = new ImportedLibrary {
 
     attribution = package_license
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-        architectures {
-            Architecture.X64
-        }
-    }
+    compatibility = supported
 
     source {
         archive
@@ -70,7 +76,7 @@ pyside = new ImportedLibrary {
             new {
                 input = "\(site)/\(name)"
                 destination = "\(embedded_site)/\(name)"
-                when (!windows) {
+                when (!windows && !mac) {
                     elf_runpath = "$ORIGIN:$ORIGIN/../../../../.."
                 }
             }
@@ -79,7 +85,7 @@ pyside = new ImportedLibrary {
             new {
                 input = "\(shared_directory)/\(native_prefix)\(name)\(native_suffix)"
                 destination = "\(native_prefix)\(name)\(native_suffix)"
-                when (!windows) {
+                when (!windows && !mac) {
                     elf_runpath = "$ORIGIN"
                 }
             }
@@ -88,7 +94,8 @@ pyside = new ImportedLibrary {
                     input = "bin/\(name)\(abi).pdb"
                     destination = "\(name)\(abi).pdb"
                 }
-            } else {
+            }
+            when (!windows && !mac) {
                 new {
                     input = "lib/lib\(name)\(native_suffix)"
                     destination = "lib\(name).abi3.so"
@@ -113,15 +120,9 @@ tools = new ImportedLibrary {
         }
     }
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-        architectures {
-            Architecture.X64
-        }
+    compatibility = (supported) {
         monolithic = false
+
         requires {
             build.host.platform == build.target.platform
         }
@@ -151,7 +152,10 @@ tools = new ImportedLibrary {
             new {
                 input = "bin/\(tool)\(extension)"
                 destination = "\(tool)\(extension)"
-                when (!windows) {
+                when (mac) {
+                    relocate_apple_rpath = if (tool == "shiboken6") "@loader_path/" else "@loader_path/../lib"
+                }
+                when (!windows && !mac) {
                     elf_runpath = "$ORIGIN"
                 }
             }
@@ -159,7 +163,7 @@ tools = new ImportedLibrary {
         for (script in List("pyside_tool.py", "shiboken_tool.py")) {
             new {
                 input = "bin/\(script)"
-                destination = script
+                destination = if (mac) "Resources/\(script)" else script
             }
         }
         new {
