@@ -154,7 +154,7 @@ enum Commands {
     InternalMacSignFramework {
         source: PathBuf,
         framework: PathBuf,
-        version: PathBuf,
+        version: Option<PathBuf>,
         #[arg(long)]
         hardened_runtime: bool,
     },
@@ -245,7 +245,7 @@ fn run() -> Result<ExitCode> {
         o3b::apple_bundle::sign_framework(
             source,
             framework,
-            version,
+            version.as_deref(),
             cli.mac_sign_identity.as_deref().unwrap_or("-"),
             *hardened_runtime,
         )?;

@@ -95,10 +95,10 @@ impl AppleBundle {
                     let framework = contents.join("Frameworks").join(name);
                     let selected = frameworks
                         .entry(framework)
-                        .or_insert_with(|| version.to_owned());
-                    if selected.as_path() != version {
+                        .or_insert_with(|| version.map(Path::to_owned));
+                    if selected.as_deref() != version {
                         return Err(format!(
-                            "{owner}: multiple versions of {} in the bundle",
+                            "{owner}: conflicting layouts for {} in the bundle",
                             name.display()
                         )
                         .into());
@@ -170,8 +170,10 @@ impl AppleBundle {
             });
         }
         for (framework, version) in frameworks {
+            let version = version.as_deref();
+            let payload = framework_payload(&framework, version);
             // codesign rewrites the bundled binary.
-            let binary = framework_binary(&framework, &version)?;
+            let binary = framework_binary(&framework, &payload)?;
             let source = files.remove(&binary).ok_or_else(|| {
                 format!("{owner}: missing runtime input for {}", binary.display())
             })?;
@@ -187,20 +189,20 @@ impl AppleBundle {
                 .join(framework.file_name().unwrap())
                 .with_extension("txt");
             let inputs = track_signing_inputs(plan, owner, manifest, inputs)?;
-            let mut outputs: Vec<_> = framework_aliases(&framework, &version)?
-                .into_iter()
-                .map(|(alias, _)| alias)
-                .collect();
-            outputs.push(binary);
-            outputs.push(framework_signature(&framework, &version));
+            let mut outputs = vec![binary, payload.join("_CodeSignature/CodeResources")];
+            if let Some(version) = version {
+                outputs.extend(framework_aliases(&framework, version)?.map(|(alias, _)| alias));
+            }
             seal_inputs.extend(outputs.iter().cloned());
             let mut arguments = vec![
                 "internal-mac-sign-framework".into(),
                 path_text(&source)?.into(),
                 path_text(&framework)?.into(),
-                path_text(&version)?.into(),
                 format!("--mac-sign-identity={identity}"),
             ];
+            if let Some(version) = version {
+                arguments.push(path_text(version)?.into());
+            }
             if self.hardened_runtime {
                 arguments.push("--hardened-runtime".into());
             }
@@ -310,15 +312,23 @@ fn is_dylib(path: &Path) -> bool {
         .is_some_and(|extension| extension == "dylib")
 }
 
-fn framework_runtime_path(path: &Path) -> Option<(&Path, &Path, &Path)> {
+fn framework_runtime_path(path: &Path) -> Option<(&Path, Option<&Path>, &Path)> {
     let mut parts = path.components();
     let name = Path::new(parts.next()?.as_os_str());
-    if name.extension()? != "framework" || parts.next()?.as_os_str() != "Versions" {
+    if name.extension()? != "framework" {
         return None;
     }
-    let version = Path::new(parts.next()?.as_os_str());
-    let file = parts.as_path();
-    (is_framework_version(version) && !file.as_os_str().is_empty()).then_some((name, version, file))
+    let relative = parts.as_path();
+    let (version, file) = if parts.next()?.as_os_str() == "Versions" {
+        let version = Path::new(parts.next()?.as_os_str());
+        if !is_framework_version(version) {
+            return None;
+        }
+        (Some(version), parts.as_path())
+    } else {
+        (None, relative)
+    };
+    (!file.as_os_str().is_empty()).then_some((name, version, file))
 }
 
 fn embedded_framework_name(framework: &Path) -> Option<&std::ffi::OsStr> {
@@ -335,16 +345,17 @@ fn embedded_framework_name(framework: &Path) -> Option<&std::ffi::OsStr> {
     framework.file_stem()
 }
 
-fn framework_signature(framework: &Path, version: &Path) -> PathBuf {
-    framework
-        .join("Versions")
-        .join(version)
-        .join("_CodeSignature/CodeResources")
+fn framework_payload(framework: &Path, version: Option<&Path>) -> PathBuf {
+    if let Some(version) = version {
+        framework.join("Versions").join(version)
+    } else {
+        framework.to_owned()
+    }
 }
 
-fn framework_binary(framework: &Path, version: &Path) -> Result<PathBuf> {
+fn framework_binary(framework: &Path, payload: &Path) -> Result<PathBuf> {
     let name = embedded_framework_name(framework).ok_or("invalid embedded framework path")?;
-    Ok(framework.join("Versions").join(version).join(name))
+    Ok(payload.join(name))
 }
 
 fn is_framework_version(version: &Path) -> bool {
@@ -407,7 +418,7 @@ fn signing_command(identity: &str, hardened: bool) -> Command {
 pub fn sign_framework(
     source: &Path,
     framework: &Path,
-    version: &Path,
+    version: Option<&Path>,
     identity: &str,
     hardened: bool,
 ) -> Result<()> {
@@ -415,21 +426,28 @@ pub fn sign_framework(
         return Err("framework signing requires macOS".into());
     }
     validate_owned(framework)?;
-    let aliases = framework_aliases(framework, version)?;
+    let aliases = version
+        .map(|version| framework_aliases(framework, version))
+        .transpose()?;
+    let payload = framework_payload(framework, version);
     let versions = framework.join("Versions");
-    let payload = versions.join(version);
-    for directory in [framework, &versions, &payload, &payload.join("Resources")] {
+    let resources = payload.join("Resources");
+    let mut directories = vec![framework, &resources];
+    if version.is_some() {
+        directories.extend([versions.as_path(), payload.as_path()]);
+    }
+    for directory in directories {
         if !fs::symlink_metadata(directory)?.is_dir() {
             return Err(format!("invalid framework directory {}", directory.display()).into());
         }
     }
-    let binary = framework_binary(framework, version)?;
+    let binary = framework_binary(framework, &payload)?;
     if !fs::symlink_metadata(source)?.is_file()
         || fs::symlink_metadata(&binary).is_ok_and(|metadata| !metadata.is_file())
     {
         return Err(format!("invalid framework binary {}", binary.display()).into());
     }
-    let signature = framework_signature(framework, version);
+    let signature = payload.join("_CodeSignature/CodeResources");
     match fs::symlink_metadata(signature.parent().unwrap()) {
         Ok(metadata) if !metadata.is_dir() => {
             return Err("invalid framework signature directory".into());
@@ -452,7 +470,7 @@ pub fn sign_framework(
     fs::copy(source, staged.path())?;
     staged.persist(&binary)?;
     #[cfg(unix)]
-    for (alias, target) in aliases {
+    for (alias, target) in aliases.into_iter().flatten() {
         match fs::read_link(&alias) {
             Ok(existing) if existing == target => continue,
             Ok(_) if is_framework_alias(&alias) => fs::remove_file(&alias)?,

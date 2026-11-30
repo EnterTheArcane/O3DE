@@ -231,9 +231,20 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
 #[cfg(target_os = "macos")]
 #[test]
 fn installs_and_archives_a_signed_versioned_framework() -> Result<()> {
+    check_framework_install("ProbeFramework.framework/Versions/A", true)
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn installs_and_archives_a_signed_flat_framework() -> Result<()> {
+    check_framework_install("ProbeFramework.framework", false)
+}
+
+#[cfg(target_os = "macos")]
+fn check_framework_install(payload: &str, versioned: bool) -> Result<()> {
     let root = fixture()?;
     let workspace = root.path();
-    let framework = workspace.join("ProbeFramework.framework/Versions/A");
+    let framework = workspace.join(payload);
     fs::create_dir_all(framework.join("Resources"))?;
     fs::write(
         framework.join("Resources/Info.plist"),
@@ -257,7 +268,7 @@ fn installs_and_archives_a_signed_versioned_framework() -> Result<()> {
             .current_dir(workspace)
             .args([
                 "-dynamiclib",
-                "-Wl,-install_name,@rpath/ProbeFramework.framework/Versions/A/ProbeFramework",
+                &format!("-Wl,-install_name,@rpath/{payload}/ProbeFramework"),
                 "framework.c",
                 "-o",
             ])
@@ -295,7 +306,10 @@ imported_framework = new ImportedLibrary {
 }
 "#,
     );
-    fs::write(recipe, source)?;
+    fs::write(
+        recipe,
+        source.replace("ProbeFramework.framework/Versions/A", payload),
+    )?;
     fs::write(
         workspace.join("main.c"),
         "extern int framework_answer(void); int main(void) { return framework_answer() != 42; }\n",
@@ -312,14 +326,19 @@ imported_framework = new ImportedLibrary {
     let verify = |app: &Path| -> Result<()> {
         let framework = app.join("Contents/Frameworks/ProbeFramework.framework");
         assert!(app.join("Contents/Resources/qt.conf").is_file());
-        assert_eq!(
-            fs::read_link(framework.join("Versions/Current"))?,
-            Path::new("A")
-        );
-        assert_eq!(
-            fs::read_link(framework.join("Resources"))?,
-            Path::new("Versions/Current/Resources")
-        );
+        if versioned {
+            assert_eq!(
+                fs::read_link(framework.join("Versions/Current"))?,
+                Path::new("A")
+            );
+            assert_eq!(
+                fs::read_link(framework.join("Resources"))?,
+                Path::new("Versions/Current/Resources")
+            );
+        } else {
+            assert!(!framework.join("Versions").exists());
+            assert!(fs::symlink_metadata(framework.join("Resources"))?.is_dir());
+        }
         assert!(
             Command::new("/usr/bin/codesign")
                 .args(["--verify", "--deep", "--strict"])
@@ -342,8 +361,10 @@ imported_framework = new ImportedLibrary {
     verify(&app)?;
     assert!(run(&["build"])?.contains("no work to do"));
     let added = framework.join("Resources/added.txt");
-    let bundled =
-        app.join("Contents/Frameworks/ProbeFramework.framework/Versions/A/Resources/added.txt");
+    let bundled = app
+        .join("Contents/Frameworks")
+        .join(payload)
+        .join("Resources/added.txt");
     fs::write(&added, b"framework resource")?;
     let rebuild = run(&["build"])?;
     assert!(

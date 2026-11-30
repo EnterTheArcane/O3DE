@@ -235,7 +235,7 @@ apple_bundle = new AppleBundle {
 }
 ```
 
-O3B places `resources` in `Contents/Resources`, puts the generated Gem registry in `Contents/Resources/Registry`, and embeds linked dylibs and versioned frameworks in `Contents/Frameworks`. Runtime executables go beside the main executable in `Contents/MacOS`. Qt plugins go in `Contents/PlugIns` and translations in `Contents/Resources/translations`. O3B signs nested code before sealing the app and preserves framework aliases in installed directories and archives. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
+O3B places `resources` in `Contents/Resources`, puts the generated Gem registry in `Contents/Resources/Registry`, and embeds linked dylibs and Apple frameworks in `Contents/Frameworks`. Runtime executables go beside the main executable in `Contents/MacOS`. Qt plugins go in `Contents/PlugIns` and translations in `Contents/Resources/translations`. O3B signs nested code before sealing the app and preserves versioned framework aliases in installed directories and archives. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
 
 ## Tests
 
