@@ -5,3 +5,5 @@ arch=x86_64
 
 [conf]
 tools.build.cross_building:can_run=True
+# libheif's CLI helpers otherwise auto-detect ARM64 Homebrew libraries.
+libheif/*:tools.cmake.cmaketoolchain:extra_variables*={"CMAKE_DISABLE_FIND_PACKAGE_JPEG":1,"CMAKE_DISABLE_FIND_PACKAGE_PNG":1,"CMAKE_DISABLE_FIND_PACKAGE_TIFF":1,"CMAKE_DISABLE_FIND_PACKAGE_WEBP":1}
