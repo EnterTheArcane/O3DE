@@ -2,6 +2,44 @@
 
 use super::*;
 
+/// A parsed module and its dependency order, reusable with different input values.
+pub struct PreparedModule(Option<PreparedData>);
+
+struct PreparedData {
+    module: Module,
+    declarations: Arc<Vec<parser::Declaration>>,
+    plan: Arc<EvaluationPlan>,
+    large: bool,
+}
+
+impl PreparedModule {
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(name = "pkl.prepare_module", skip_all)
+    )]
+    pub fn parse(source: &str, name: &str) -> Result<Self> {
+        crate::stack::run(|large| {
+            let tokens = lexer::lex_named(source, name)?;
+            let (module, declarations) = parser::parse_named_declarations(&tokens, source, name)?;
+            let plan = Arc::new(module_evaluation_plan(&module.body));
+            Ok(Self(Some(PreparedData {
+                module,
+                declarations,
+                plan,
+                large,
+            })))
+        })
+    }
+}
+
+impl Drop for PreparedModule {
+    fn drop(&mut self) {
+        if self.0.as_ref().is_some_and(|data| data.large) && !crate::stack::on_large_stack() {
+            crate::stack::drop_on_large_stack(self.0.take());
+        }
+    }
+}
+
 impl Evaluator {
     /// The local file a `file:` or relative module URI in the module at
     /// `current_path` names.
@@ -715,7 +753,41 @@ impl Evaluator {
         })
     }
 
+    /// Evaluate a prepared module with bindings in its initial lexical scope.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(name = "pkl.eval_prepared", skip_all)
+    )]
+    pub fn eval_prepared(
+        &mut self,
+        prepared: &PreparedModule,
+        path: &Path,
+        bindings: &ObjectMap,
+    ) -> Result<Value> {
+        let data = prepared.0.as_ref().unwrap();
+        self.on_grown_stack(|this| {
+            this.begin_evaluation();
+            this.eval_entry(path, |this| {
+                let body = &data.module.body;
+                let key = Arc::as_ptr(body) as usize;
+                this.plan_cache
+                    .insert(key, (Arc::clone(body), Arc::clone(&data.plan)));
+                this.parsed_declarations
+                    .insert(key, (Arc::downgrade(body), Arc::clone(&data.declarations)));
+                this.eval_module_with_bindings(&data.module, path, 0, None, None, bindings)
+            })
+        })
+    }
+
     pub(super) fn eval_source_inner(&mut self, source: &str, path: &Path) -> Result<Value> {
+        self.eval_entry(path, |this| this.eval_entry_module(source, path))
+    }
+
+    fn eval_entry(
+        &mut self,
+        path: &Path,
+        evaluate: impl FnOnce(&mut Self) -> Result<Value>,
+    ) -> Result<Value> {
         if let Some(error) = &self.setup_error {
             return Err(Error::Eval(error.clone()));
         }
@@ -728,7 +800,7 @@ impl Evaluator {
                 .insert(canonical.clone(), Value::Object(Arc::default(), None));
             self.imports_in_flight.insert(canonical.clone());
         }
-        let result = self.eval_entry_module(source, path);
+        let result = evaluate(self);
         if let Some(canonical) = canonical {
             self.imports_in_flight.remove(&canonical);
             // Update cache with real value

@@ -63,6 +63,7 @@ use glob::*;
 pub use glob::{GlobAccess, NativeGlobAccess, expand_glob, expand_glob_with};
 use lambda_guard::*;
 use listing::*;
+pub use loading::PreparedModule;
 use loading::*;
 use mapping::*;
 use members::*;

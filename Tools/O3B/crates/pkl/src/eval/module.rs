@@ -655,10 +655,6 @@ impl Evaluator {
         members
     }
 
-    #[cfg_attr(
-        feature = "tracing",
-        tracing::instrument(name = "pkl.eval_module", skip_all)
-    )]
     pub(super) fn eval_module_with_scope(
         &mut self,
         module: &Module,
@@ -666,6 +662,29 @@ impl Evaluator {
         depth: usize,
         inherited_scope: Option<Scope>,
         requested_fields: Option<HashSet<Name>>,
+    ) -> Result<Value> {
+        self.eval_module_with_bindings(
+            module,
+            path,
+            depth,
+            inherited_scope,
+            requested_fields,
+            &ObjectMap::default(),
+        )
+    }
+
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(name = "pkl.eval_module", skip_all)
+    )]
+    pub(super) fn eval_module_with_bindings(
+        &mut self,
+        module: &Module,
+        path: &Path,
+        depth: usize,
+        inherited_scope: Option<Scope>,
+        requested_fields: Option<HashSet<Name>>,
+        bindings: &ObjectMap,
     ) -> Result<Value> {
         if depth > self.max_depth || crate::stack::exhausted() {
             crate::stack::limit_hit();
@@ -703,6 +722,9 @@ impl Evaluator {
             ..Scope::default()
         };
         seed_builtins(&mut scope);
+        for (name, value) in bindings {
+            scope.set_name(Arc::clone(name), value.clone());
+        }
         // Evaluated as the base of an amending or extending module, whose
         // reads of this module's bindings are not analyzed here.
         let evaluated_as_base = inherited_scope.is_some();
