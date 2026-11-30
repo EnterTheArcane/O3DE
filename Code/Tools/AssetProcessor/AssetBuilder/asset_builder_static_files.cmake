@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    AssetBuilderStatic.h
-    AssetBuilderStatic.cpp
+    ../Source/AssetBuilder/AssetBuilderStatic.h
+    ../Source/AssetBuilder/AssetBuilderStatic.cpp
 )

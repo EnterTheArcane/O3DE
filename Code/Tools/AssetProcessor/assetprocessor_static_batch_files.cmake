@@ -7,9 +7,9 @@
 #
 
 set(FILES
-    native/AssetProcessorBatchBuildTarget.cpp
-    native/utilities/BatchApplicationManager.cpp
-    native/utilities/BatchApplicationManager.h
-    native/utilities/BatchApplicationServer.cpp
-    native/utilities/BatchApplicationServer.h
+    Source/native/AssetProcessorBatchBuildTarget.cpp
+    Source/native/utilities/BatchApplicationManager.cpp
+    Source/native/utilities/BatchApplicationManager.h
+    Source/native/utilities/BatchApplicationServer.cpp
+    Source/native/utilities/BatchApplicationServer.h
 )

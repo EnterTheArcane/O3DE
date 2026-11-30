@@ -5,8 +5,8 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  *
  */
-#include <AssetBuilderApplication.h>
-#include <TraceMessageHook.h>
+#include <AssetBuilder/AssetBuilderApplication.h>
+#include <AssetBuilder/TraceMessageHook.h>
 #include <AzCore/StringFunc/StringFunc.h>
 #include <AzCore/UnitTest/TestTypes.h>
 

@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    AssetBuilderApplication_mac.cpp
+    Source/AssetBuilderApplication_mac.cpp
 )

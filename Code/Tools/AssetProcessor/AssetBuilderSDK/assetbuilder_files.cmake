@@ -7,9 +7,9 @@
 #
 
 set(FILES
-    AssetBuilderSDK/AssetBuilderSDK.h
-    AssetBuilderSDK/AssetBuilderSDK.cpp
-    AssetBuilderSDK/AssetBuilderBusses.h
-    AssetBuilderSDK/SerializationDependencies.h
-    AssetBuilderSDK/SerializationDependencies.cpp
+    Include/AssetBuilderSDK/AssetBuilderSDK.h
+    Source/AssetBuilderSDK/AssetBuilderSDK.cpp
+    Include/AssetBuilderSDK/AssetBuilderBusses.h
+    Include/AssetBuilderSDK/SerializationDependencies.h
+    Source/AssetBuilderSDK/SerializationDependencies.cpp
 )

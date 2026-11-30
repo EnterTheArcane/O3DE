@@ -12,8 +12,8 @@ ly_add_target(
     FILES_CMAKE
         asset_builder_static_files.cmake
         INCLUDE_DIRECTORIES
-            PUBLIC
-                .
+            PRIVATE
+                ../Source
         BUILD_DEPENDENCIES
             PUBLIC
                 AZ::AzCore
@@ -29,8 +29,8 @@ ly_add_target(
         asset_builder_files.cmake
         Platform/${PAL_PLATFORM_NAME}/asset_builder_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            .
+        PRIVATE
+            ../Source
     BUILD_DEPENDENCIES
         PRIVATE
             AssetBuilder.Static
@@ -50,7 +50,7 @@ endif()
 get_property(asset_builders GLOBAL PROPERTY LY_ASSET_BUILDERS)
 string (REPLACE ";" "," asset_builders "${asset_builders}")
 ly_add_source_properties(
-    SOURCES AssetBuilderComponent.cpp
+    SOURCES ../Source/AssetBuilder/AssetBuilderComponent.cpp
     PROPERTY COMPILE_DEFINITIONS 
     VALUES LY_ASSET_BUILDERS="${asset_builders}"
 )
@@ -61,7 +61,7 @@ if(TARGET AssetBuilder)
     # specialization in order to look up the generated .setreg which contains the dependencies
     # specified for the AssetBuilder in the <Project>/Gem/Code/CMakeLists via ly_add_project_dependencies
     ly_add_source_properties(
-        SOURCES AssetBuilderApplication.cpp
+        SOURCES ../Source/AssetBuilder/AssetBuilderApplication.cpp
         PROPERTY COMPILE_DEFINITIONS
         VALUES LY_CMAKE_TARGET="AssetBuilder"
     )

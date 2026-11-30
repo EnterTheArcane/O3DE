@@ -7,7 +7,7 @@
 #
 
 set(FILES
-    native/FileWatcher/FileWatcher_linux.cpp
-    native/FileWatcher/FileWatcher_linux.h
-    native/FileWatcher/FileWatcher_platform.h
+    Source/native/FileWatcher/FileWatcher_linux.cpp
+    Source/native/FileWatcher/FileWatcher_linux.h
+    Source/native/FileWatcher/FileWatcher_platform.h
 )

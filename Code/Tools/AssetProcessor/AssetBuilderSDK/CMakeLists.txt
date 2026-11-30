@@ -23,8 +23,9 @@ ly_add_target(
         ${pal_files}
     INCLUDE_DIRECTORIES
         PUBLIC
-            .
+            Include
         PRIVATE
+            Source
             ${pal_tool_dirs}
     BUILD_DEPENDENCIES
         PRIVATE
@@ -35,7 +36,7 @@ ly_add_target(
             3rdParty::xxhash
 )
 ly_add_source_properties(
-    SOURCES AssetBuilderSDK/AssetBuilderSDK.cpp
+    SOURCES Source/AssetBuilderSDK/AssetBuilderSDK.cpp
     PROPERTY COMPILE_DEFINITIONS 
     VALUES ${LY_PAL_TOOLS_DEFINES}
 )

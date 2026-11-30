@@ -7,7 +7,7 @@
 #
 
 set(FILES
-    native/main_batch.cpp
-    native/AssetProcessorBatchBuildTarget.cpp
+    Source/native/main_batch.cpp
+    Source/native/AssetProcessorBatchBuildTarget.cpp
     Platform/Windows/AssetProcessorBatch.rc
 )

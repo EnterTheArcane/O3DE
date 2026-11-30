@@ -23,11 +23,9 @@ ly_add_target(
         assetprocessor_static_files.cmake
         Platform/${PAL_PLATFORM_NAME}/assetprocessor_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            .
-            Platform/${PAL_PLATFORM_NAME}
         PRIVATE
-            native
+            Source
+            Platform/${PAL_PLATFORM_NAME}/Source
     BUILD_DEPENDENCIES
         PUBLIC
             3rdParty::Qt::Core
@@ -49,7 +47,7 @@ ly_add_target(
 get_property(asset_builders GLOBAL PROPERTY LY_ASSET_BUILDERS)
 string (REPLACE ";" "," asset_builders "${asset_builders}")
 ly_add_source_properties(
-    SOURCES native/utilities/ApplicationManager.cpp
+    SOURCES Source/native/utilities/ApplicationManager.cpp
     PROPERTY COMPILE_DEFINITIONS
     VALUES LY_ASSET_BUILDERS="${asset_builders}"
 )
@@ -66,10 +64,9 @@ ly_add_target(
     PLATFORM_INCLUDE_FILES
         Platform/${PAL_PLATFORM_NAME}/assetprocessor_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            .
         PRIVATE
-            native
+            Source
+            Platform/${PAL_PLATFORM_NAME}/Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AssetProcessor.Static
@@ -87,7 +84,7 @@ endif()
 if(TARGET AssetProcessor)
     ly_set_gem_variant_to_load(TARGETS AssetProcessor VARIANTS Builders)
     set_source_files_properties(
-        native/AssetProcessorBuildTarget.cpp
+        Source/native/AssetProcessorBuildTarget.cpp
         PROPERTIES
             COMPILE_DEFINITIONS
                 LY_CMAKE_TARGET="AssetProcessor"
@@ -104,10 +101,9 @@ ly_add_target(
     FILES_CMAKE
         assetprocessor_static_batch_files.cmake
     INCLUDE_DIRECTORIES
-        PUBLIC
-            .
         PRIVATE
-            native
+            Source
+            Platform/${PAL_PLATFORM_NAME}/Source
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::AssetProcessor.Static
@@ -119,8 +115,8 @@ ly_add_target(
         assetprocessor_batch_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
-            native
+            Source
+            Platform/${PAL_PLATFORM_NAME}/Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AssetProcessorBatch.Static
@@ -138,7 +134,7 @@ endif()
 if(TARGET AssetProcessorBatch)
     ly_set_gem_variant_to_load(TARGETS AssetProcessorBatch VARIANTS Builders)
     set_source_files_properties(
-        native/AssetProcessorBatchBuildTarget.cpp
+        Source/native/AssetProcessorBatchBuildTarget.cpp
         PROPERTIES
             COMPILE_DEFINITIONS
                 LY_CMAKE_TARGET="AssetProcessorBatch"
@@ -161,8 +157,8 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
             assetprocessor_test_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                native
-                .
+                Source
+                Platform/${PAL_PLATFORM_NAME}/Source
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzTest
@@ -170,12 +166,12 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
                 AZ::AzToolsFrameworkTestCommon
     )
     ly_add_source_properties(
-        SOURCES native/tests/assetBuilderSDK/assetBuilderSDKTest.cpp
+        SOURCES Source/native/tests/assetBuilderSDK/assetBuilderSDKTest.cpp
         PROPERTY COMPILE_DEFINITIONS
         VALUES ${LY_PAL_TOOLS_DEFINES}
     )
     ly_add_source_properties(
-        SOURCES native/unittests/AssetProcessorManagerUnitTests.cpp
+        SOURCES Source/native/unittests/AssetProcessorManagerUnitTests.cpp
         PROPERTY COMPILE_DEFINITIONS
         VALUES LY_CMAKE_BINARY_DIR="${CMAKE_BINARY_DIR}"
     )
@@ -258,7 +254,7 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
     # It is tied to the UnitTestUtils.cpp file
     if(TARGET AssetProcessorBatch)
         set_source_files_properties(
-            native/unittests/UnitTestUtils.cpp
+            Source/native/unittests/UnitTestUtils.cpp
             PROPERTIES
                 COMPILE_DEFINITIONS
                     LY_CMAKE_TARGET="AssetProcessorBatch"

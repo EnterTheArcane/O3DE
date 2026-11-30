@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    AssetBuilderApplication_windows.cpp
+    Source/AssetBuilderApplication_windows.cpp
 )

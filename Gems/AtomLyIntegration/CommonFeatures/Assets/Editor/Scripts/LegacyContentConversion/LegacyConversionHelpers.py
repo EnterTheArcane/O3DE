@@ -214,7 +214,7 @@ class Asset_Catalog_Dictionaries(object):
 def get_asset_catalog_dictionaries(assetCatalogPath):
     """
     This function pre-supposes that you have modified AssetCatalog::SaveRegistry_Impl
-    in Code/Tools/AssetProcessor/native/AssetManager/AssetCatalog.cpp
+    in Code/Tools/AssetProcessor/Source/native/AssetManager/AssetCatalog.cpp
     to use AZ::ObjectStream::ST_XML instead of AZ::ObjectStream::ST_BINARY
     and subsequently deleted Cache/<project name>/pc/<project name>/assetcatalog.xml
     and let it re-build so that it is a parseable xml file

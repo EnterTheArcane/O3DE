@@ -8,6 +8,6 @@
 
 set(FILES
     gui_info.plist
-    native/utilities/MacDockIconHandler.mm
-    native/utilities/MacDockIconHandler.h
+    Source/native/utilities/MacDockIconHandler.mm
+    Source/native/utilities/MacDockIconHandler.h
 )

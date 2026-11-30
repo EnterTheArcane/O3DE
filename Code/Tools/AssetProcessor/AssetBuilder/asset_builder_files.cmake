@@ -7,14 +7,14 @@
 #
 
 set(FILES
-    AssetBuilderApplication.h
-    AssetBuilderApplication.cpp
-    AssetBuilderComponent.h
-    AssetBuilderComponent.cpp
-    main.cpp
-    AssetBuilderInfo.h
-    AssetBuilderInfo.cpp
-    TraceMessageHook.h
-    TraceMessageHook.cpp
-    AssetBuilder.rc
+    ../Source/AssetBuilder/AssetBuilderApplication.h
+    ../Source/AssetBuilder/AssetBuilderApplication.cpp
+    ../Source/AssetBuilder/AssetBuilderComponent.h
+    ../Source/AssetBuilder/AssetBuilderComponent.cpp
+    ../Source/AssetBuilder/main.cpp
+    ../Source/AssetBuilder/AssetBuilderInfo.h
+    ../Source/AssetBuilder/AssetBuilderInfo.cpp
+    ../Source/AssetBuilder/TraceMessageHook.h
+    ../Source/AssetBuilder/TraceMessageHook.cpp
+    Platform/Windows/Source/AssetBuilder.rc
 )
