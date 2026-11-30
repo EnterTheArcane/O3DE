@@ -101,9 +101,6 @@ host_core = new ImportedLibrary {
         platforms {
             Platform.WINDOWS
         }
-        architectures {
-            Architecture.X64
-        }
         monolithic = false
         requires {
             build.host.platform == build.target.platform
@@ -135,7 +132,7 @@ lrelease = new ImportedLibrary {
             Platform.MAC
         }
         architectures {
-            when (!mac) {
+            when (linux) {
                 Architecture.X64
             }
         }
