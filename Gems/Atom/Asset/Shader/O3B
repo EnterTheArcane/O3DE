@@ -5,10 +5,13 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -18,6 +21,8 @@ local host_tools: Compatibility = new {
     }
 }
 local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+local shader_header_directory =
+    if (build.target.platform == Platform.MAC) "Resources/Builders/ShaderHeaders" else "Builders/ShaderHeaders"
 
 support = new Library {
     name = "AtomShader.Static"
@@ -120,22 +125,7 @@ builders = new Library {
     name = "AtomShader.Builders"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = host_tools
 
     sources {
         "Code/Source/Editor/AzslShaderBuilderModule.cpp"
@@ -182,7 +172,7 @@ builders = new Library {
         )) {
             new {
                 input = "Code/AZSL/\(header)"
-                destination = "Builders/ShaderHeaders/\(header)"
+                destination = "\(shader_header_directory)/\(header)"
             }
         }
     }
@@ -193,22 +183,7 @@ legacy_builders = new Library {
     namespace = "Gem"
     linkage = Linkage.INTERFACE
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = host_tools
 
     runtime_dependencies {
         "Gem/AtomShader.Builders"

@@ -16,6 +16,7 @@
 
 #include <AzCore/Component/ComponentApplicationBus.h>
 #include <AzCore/IO/FileIO.h>
+#include <AzCore/IO/Path/Path.h>
 #include <AzCore/IO/SystemFile.h>
 #include <AzCore/std/optional.h>
 #include <AzCore/std/string/regex.h>
@@ -126,6 +127,21 @@ namespace AZ::RHI
 
             AZStd::string fileAbsolutePath;
             AzFramework::StringFunc::Path::Join(executableFolder, localFile.c_str(), fileAbsolutePath);
+#if defined(AZ_PLATFORM_MAC)
+            if (!IO::SystemFile::Exists(fileAbsolutePath.c_str()))
+            {
+                IO::Path resourcesFolder(executableFolder);
+                if (resourcesFolder.Filename() == "MacOS")
+                {
+                    resourcesFolder = resourcesFolder.ParentPath();
+                }
+                const IO::Path resourceFile = resourcesFolder / "Resources" / localFile;
+                if (IO::SystemFile::Exists(resourceFile.c_str()))
+                {
+                    return resourceFile.Native();
+                }
+            }
+#endif
             return fileAbsolutePath;
         };
 

@@ -1,8 +1,18 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
-local platform_name = if (windows) "windows" else "linux"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
+local apple_silicon = mac && build.target.architecture == Architecture.A64
+local platform_name =
+    if (windows) "windows"
+    else if (apple_silicon) "mac-arm64"
+    else if (mac) "mac"
+    else "linux"
+local package_version =
+    if (apple_silicon) "1.8.2505.1-o3de-rev5"
+    else if (mac) "1.8.2505.1-o3de-rev4"
+    else "1.8.2505.1-o3de-rev3"
 local package_files = "DirectXShaderCompilerDxc"
 local tool_directory = "Builders/DirectXShaderCompiler"
 local windows_files = List("dxc.exe", "dxsc.exe", "dxil.dll", "dxcompiler.dll")
@@ -13,7 +23,7 @@ compiler = new ImportedLibrary {
 
     attribution {
         name = "DirectX Shader Compiler"
-        version = "1.8.2505.1-o3de-rev3"
+        version = package_version
         license = "NCSA"
         license_files {
             "LICENSE.txt"
@@ -24,17 +34,25 @@ compiler = new ImportedLibrary {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
         architectures {
             Architecture.X64
+            when (mac) {
+                Architecture.A64
+            }
         }
     }
 
     source {
         new Archive {
-            url = "https://prod.packages.o3debinaries.org/DirectXShaderCompilerDxc-1.8.2505.1-o3de-rev3-\(platform_name).tar.xz"
+            url = "https://prod.packages.o3debinaries.org/DirectXShaderCompilerDxc-\(package_version)-\(platform_name).tar.xz"
             sha256 = if (windows)
                 "224a34691a17234c2294202368d9756635f11d66ac9bc528f929d84cf4acac8e"
+            else if (apple_silicon)
+                "87895fb0cb802cc784b2b9c42c96c12cc1e7b02d221b5c70e74c5b365ccc18eb"
+            else if (mac)
+                "d2f8671430fffa59d6fd7383fe9422b197ff52d51b8235469588281b821b0c31"
             else
                 "396929d1fa237c49973244f8406a87d84430f653cb1a95b929a8b884f4967a75"
             strip_top_directory = false
@@ -50,7 +68,7 @@ compiler = new ImportedLibrary {
                 }
             }
         } else {
-            // Stage the regular executables behind the Linux package's command symlinks.
+            // Stage the regular executables behind the package's command symlinks.
             for (file in List("dxc", "dxc-3.7")) {
                 new {
                     input = "\(package_files)/bin/dxc-3.7"
@@ -61,9 +79,20 @@ compiler = new ImportedLibrary {
                 input = "\(package_files)/bin/dxsc-3.7"
                 destination = "\(tool_directory)/bin/dxsc"
             }
-            new {
-                input = "\(package_files)/lib/libdxcompiler.so"
-                destination = "\(tool_directory)/lib/libdxcompiler.so"
+            when (mac) {
+                new {
+                    input = "\(package_files)/bin/dxsc-3.7"
+                    destination = "\(tool_directory)/bin/dxsc-3.7"
+                }
+                new {
+                    input = "\(package_files)/lib/libdxcompiler.dylib"
+                    destination = "\(tool_directory)/lib/libdxcompiler.dylib"
+                }
+            } else {
+                new {
+                    input = "\(package_files)/lib/libdxcompiler.so"
+                    destination = "\(tool_directory)/lib/libdxcompiler.so"
+                }
             }
         }
     }
