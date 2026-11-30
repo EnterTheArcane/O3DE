@@ -272,8 +272,14 @@ class RuntimeFile {
     elf_runpath: String?
 }
 
+class AssetCatalog {
+    directory: String
+    icon: String
+}
+
 class AppleBundle {
     info_plist: String
+    asset_catalog: AssetCatalog?
     resources: Listing<RuntimeFile> = new {}
     entitlements: String? = null
     hardened_runtime: Boolean = false

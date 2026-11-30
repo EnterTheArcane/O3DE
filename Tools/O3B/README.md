@@ -227,13 +227,15 @@ An application or its platform extension can declare an Apple bundle. O3B curren
 ```pkl
 apple_bundle = new AppleBundle {
     info_plist = "Info.plist"
-    resources {
-        new { input = "Icon.icns"; destination = "Icon.icns" }
+
+    asset_catalog = new AssetCatalog {
+        directory = "Images.xcassets"
+        icon = "ExampleAppIcon"
     }
 }
 ```
 
-O3B places resources in `Contents/Resources`, puts the generated Gem registry in `Contents/Resources/Registry`, embeds linked and runtime dylibs in `Contents/Frameworks`, and signs nested code before sealing the app. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
+O3B places `resources` in `Contents/Resources`, puts the generated Gem registry in `Contents/Resources/Registry`, and embeds linked dylibs in `Contents/Frameworks`. It places runtime executables beside the main executable in `Contents/MacOS` and preserves runtime plugin subdirectories there. O3B signs nested code before sealing the app. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
 
 ## Tests
 

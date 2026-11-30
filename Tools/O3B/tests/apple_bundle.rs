@@ -27,11 +27,19 @@ plugin = new Library {
     linkage = "module"
     sources { "answer.c" }
 }
+helper = new Application {
+    name = "Helper"
+    sources { "main.c" }
+    dependencies { private { "Answer" } }
+}
 app = new Application {
     name = "Probe"
     sources { "main.c" }
     dependencies { private { "Answer" } }
-    runtime_dependencies { "Plugin" }
+    runtime_dependencies {
+        "Plugin"
+        "Helper"
+    }
     apple_bundle = new AppleBundle {
         info_plist = "Info.plist"
         resources { new { input = "message.txt"; destination = "copy/message.txt" } }
@@ -84,6 +92,36 @@ fn validates_mac_bundle_inputs_during_discovery() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn validates_a_declared_asset_catalog_icon_set() -> Result<()> {
+    let root = fixture()?;
+    let recipe = root.path().join("O3B");
+    let source = fs::read_to_string(&recipe)?.replace(
+        r#"info_plist = "Info.plist""#,
+        r#"info_plist = "Info.plist"
+        asset_catalog = new AssetCatalog {
+            directory = "Images.xcassets"
+            icon = "ProbeAppIcon"
+        }"#,
+    );
+    fs::write(recipe, source)?;
+    let check = || {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root.path())
+            .args(["--platform", "Mac", "--target", "Probe", "check"])
+            .output()
+    };
+    let icon = root.path().join("Images.xcassets/ProbeAppIcon.appiconset");
+    fs::create_dir_all(icon.parent().unwrap())?;
+    let result = check()?;
+    assert!(!result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("missing asset catalog icon set"));
+    fs::create_dir(icon)?;
+    let result = check()?;
+    assert!(result.status.success(), "{result:?}");
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
@@ -116,6 +154,11 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
         );
         assert!(
             Command::new(app.join("Contents/MacOS/Probe"))
+                .status()?
+                .success()
+        );
+        assert!(
+            Command::new(app.join("Contents/MacOS/Helper"))
                 .status()?
                 .success()
         );

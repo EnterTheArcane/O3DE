@@ -805,6 +805,22 @@ fn resolve_path_fields(
     }
     if let Some(bundle) = &mut target.apple_bundle {
         bundle.info_plist = resolve(&bundle.info_plist)?;
+        if let Some(catalog) = &mut bundle.asset_catalog {
+            catalog.directory = resolve(&catalog.directory)?;
+            let icon = Path::new(&catalog.icon);
+            crate::ninja::validate_owned(icon)?;
+            if icon.components().count() != 1 {
+                return Err("asset_catalog.icon must be an icon set name".into());
+            }
+            let icon_set = catalog
+                .directory
+                .join(format!("{}.appiconset", catalog.icon));
+            if !icon_set.is_dir() {
+                return Err(
+                    format!("missing asset catalog icon set: {}", icon_set.display()).into(),
+                );
+            }
+        }
         for input in bundle
             .resources
             .iter_mut()

@@ -32,6 +32,7 @@ impl AppleBundle {
         let app = bin.join(format!("{}.app", path_text(Path::new(name))?));
         let contents = app.join("Contents");
         let mut files = BTreeMap::new();
+        let mut nested_code = BTreeSet::new();
         let mut add = |directory: &str, destination: &Path, input: &Path| -> Result<()> {
             validate_owned(destination)?;
             let output = contents.join(directory).join(destination);
@@ -55,6 +56,14 @@ impl AppleBundle {
 
         for dependency in workspace.runtime_closure(owner) {
             let target = &workspace.targets[dependency];
+            if dependency != owner
+                && target.kind == Kind::Executable
+                && let Some(executable) = plan.linked_output(dependency)
+            {
+                let filename = Path::new(executable.file_name().unwrap());
+                nested_code.insert(contents.join("MacOS").join(filename));
+                add("MacOS", filename, executable)?;
+            }
             let dylib = match target.kind {
                 Kind::Shared | Kind::Module => plan.linked_output(dependency),
                 Kind::Imported => target.library_file.as_deref().filter(|p| is_dylib(p)),
@@ -76,11 +85,13 @@ impl AppleBundle {
             {
                 validate_owned(destination)?;
                 if is_dylib(input) {
-                    add(
-                        "Frameworks",
-                        Path::new(destination.file_name().unwrap()),
-                        input,
-                    )?;
+                    let directory = if destination.components().count() == 1 {
+                        "Frameworks"
+                    } else {
+                        "MacOS"
+                    };
+                    nested_code.insert(contents.join(directory).join(destination));
+                    add(directory, destination, input)?;
                 } else {
                     add("MacOS", destination, input)?;
                 }
@@ -121,10 +132,11 @@ impl AppleBundle {
             });
         }
         for (output, input) in files {
-            let library = output.starts_with(contents.join("Frameworks"));
+            let sign =
+                output.starts_with(contents.join("Frameworks")) || nested_code.contains(&output);
             seal_inputs.push(output.clone());
             let mut arguments = vec![path_text(&input)?.into(), path_text(&output)?.into()];
-            let (operation, program, implicit) = if library {
+            let (operation, program, implicit) = if sign {
                 arguments.insert(0, "internal-mac-sign".into());
                 arguments.push(format!("--mac-sign-identity={identity}"));
                 if self.hardened_runtime {
@@ -294,12 +306,17 @@ pub fn sign(
     let filename = destination
         .file_name()
         .ok_or("missing signing output filename")?;
-    let contents = directory.parent().ok_or("missing bundle Contents")?;
-    let app = contents.parent().ok_or("missing application bundle")?;
-    let expected = if bundle { "MacOS" } else { "Frameworks" };
-    if !contents.ends_with("Contents")
-        || !directory.ends_with(expected)
-        || app.extension() != Some("app".as_ref())
+    let contents = directory
+        .ancestors()
+        .find(|path| {
+            path.ends_with("Contents")
+                && path.parent().and_then(Path::extension) == Some("app".as_ref())
+        })
+        .ok_or("missing bundle Contents")?;
+    let app = contents.parent().unwrap();
+    let relative = directory.strip_prefix(contents)?;
+    if (bundle && relative != Path::new("MacOS"))
+        || (!bundle && !relative.starts_with("MacOS") && !relative.starts_with("Frameworks"))
     {
         return Err(format!("invalid bundle signing output: {}", destination.display()).into());
     }
@@ -402,6 +419,16 @@ mod tests {
             .unwrap()
             .runtime_dependencies
             .push("Plugin".into());
+        workspace
+            .targets
+            .get_mut("Plugin")
+            .unwrap()
+            .runtime_data
+            .push(RuntimeFile {
+                input: "qt/plugins/platforms/libqcocoa.dylib".into(),
+                destination: "platforms/libqcocoa.dylib".into(),
+                elf_runpath: None,
+            });
         plan.targets.insert("Probe".into(), vec![]);
         let contents = Path::new("bin/Profile/Probe.app/Contents");
         let registry = contents.join("Resources/Registry/o3b_dependencies.probe.setreg");
@@ -447,7 +474,11 @@ mod tests {
             plan.linked_output("Probe"),
             Some(contents.join("MacOS/Probe").as_path())
         );
-        for nested in ["Frameworks/libLibrary.dylib", "Frameworks/libPlugin.dylib"] {
+        for nested in [
+            "Frameworks/libLibrary.dylib",
+            "Frameworks/libPlugin.dylib",
+            "MacOS/platforms/libqcocoa.dylib",
+        ] {
             let nested = contents.join(nested);
             assert!(
                 plan.actions

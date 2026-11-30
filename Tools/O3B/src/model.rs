@@ -354,7 +354,6 @@ pub struct RuntimeFile {
 #[serde(deny_unknown_fields)]
 pub struct AppleBundle {
     pub info_plist: PathBuf,
-    #[serde(skip)]
     pub asset_catalog: Option<MacOSAssetCatalog>,
     #[serde(default)]
     pub resources: Vec<RuntimeFile>,
@@ -363,7 +362,8 @@ pub struct AppleBundle {
     pub hardened_runtime: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MacOSAssetCatalog {
     pub directory: PathBuf,
     pub icon: String,

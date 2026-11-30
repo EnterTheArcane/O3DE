@@ -835,7 +835,7 @@ impl BuildPlan {
                         }
                         let (outputs, mut args, link_input) =
                             link_outputs(tools, configuration, target.kind, &output_dir, stem)?;
-                        if bundled {
+                        if cfg!(target_os = "macos") && target.kind == Kind::Executable {
                             args.push("-Wl,-rpath,@executable_path/../Frameworks".into());
                         }
                         let apple_linker = cfg!(target_os = "macos") && !msvc;
