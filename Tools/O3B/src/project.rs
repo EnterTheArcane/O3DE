@@ -562,6 +562,7 @@ pub struct Resolution {
     pub roots: BTreeSet<PathBuf>,
     pub enabled_gems: BTreeMap<String, PathBuf>,
     pub ordered_gems: Vec<PathBuf>,
+    pub(crate) asset_gems: Vec<String>,
     pub(crate) launcher_code_gems: BTreeMap<String, PathBuf>,
     pub(crate) excluded: BTreeSet<PathBuf>,
 }
@@ -650,6 +651,11 @@ pub fn resolve(root: &Path, requested: Option<&Path>) -> Result<Resolution> {
         .values()
         .map(|gem| (gem.config.gem_name.clone(), gem.path.clone()))
         .collect();
+    let asset_gems = chosen
+        .values()
+        .filter(|gem| gem.config.gem_type.as_deref() == Some("Asset"))
+        .map(|gem| gem.config.gem_name.clone())
+        .collect();
     let launcher_code_gems = chosen
         .values()
         .filter(|gem| match gem.config.gem_type.as_deref() {
@@ -686,6 +692,7 @@ pub fn resolve(root: &Path, requested: Option<&Path>) -> Result<Resolution> {
         roots,
         enabled_gems,
         ordered_gems,
+        asset_gems,
         launcher_code_gems,
         excluded,
     })

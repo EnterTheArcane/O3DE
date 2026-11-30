@@ -291,7 +291,7 @@ gui_gem_loading = new GemLoading {
 
 Use a built-in role name such as `BUILDER` or `TOOL` directly in a `Gem` or `GemLoading` declaration. Custom roles use strings such as `"custom"`. A binding can also list canonical target names in `modules` to load specific modules. O3B stages the selected modules and their Gem dependencies and writes a Settings Registry file using the application's target name as its specialization.
 
-A Gem module can list enabled Gems in `asset_scan_gems` when Asset Processor needs their source assets. Selecting that module registers those Gem roots for scanning. Use `asset_scan_gems_by_role` with a key such as `["builder"]` to register scan roots for that role independently of module selection. Installing the tool includes their descriptors, registry files, and `Assets` directories.
+Enabled Gems with `"type": "Asset"` in `gem.json` are registered automatically for `BUILDER` and `TOOL`. A Gem module can list other enabled Gems in `asset_scan_gems` when Asset Processor needs their source assets. Use `asset_scan_gems_by_role` with a key such as `["builder"]` to register scan roots for that role independently of module selection. Installing the tool includes their descriptors, registry files, and `Assets` directories.
 
 ## Source packages
 
@@ -393,7 +393,7 @@ Add `--archive` and give `--output` a `.zip` or `.tar.gz` suffix to package the 
 
 `install --sdk` also exports public headers, link files, and an O3B catalog for a supported shared, static, or imported library. The catalog exposes public dependencies, preserves ordered archive groups and their private link dependencies, and records the runtime files each target needs. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Match the SDK's platform, architecture, configuration, modular or monolithic build mode, and C++ toolchain. The SDK preserves upstream provenance and license text so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.
 
-SDKs using the supported Windows and Linux Qt packages include the Qt public headers and the `moc`, `uic`, and `rcc` host tools with their QtCore runtime. Consumers run the tools from the relocated SDK.
+SDKs using supported Qt packages on Windows, Linux, and macOS include the Qt public headers and the `moc`, `uic`, and `rcc` host tools with their QtCore runtime. Consumers run the tools from the relocated SDK.
 
 ## Migration baseline
 

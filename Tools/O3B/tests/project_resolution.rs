@@ -284,6 +284,23 @@ tool_gem_loading = new GemLoading {
     role = "custom_builder"
 }
 
+asset_tool = new Application {
+    name = "FixtureAssetTool"
+
+    compatibility {
+        monolithic = false
+    }
+
+    sources {
+        "tool.cpp"
+    }
+}
+
+asset_tool_gem_loading = new GemLoading {
+    application = asset_tool
+    role = TOOL
+}
+
 standalone = new Application {
     name = "FixtureStandalone"
     compatibility {
@@ -523,6 +540,28 @@ gem = new Gem {{
     );
     assert_eq!(gems["Leaf"]["Targets"]["Leaf.Runtime"]["Modules"][0], leaf);
     assert!(standalone_stage.join("bin/Profile").join(leaf).is_file());
+
+    let assets_stage = fixture.path().join("AssetTool");
+    let result = select("FixtureAssetTool")
+        .args(["install", "--output"])
+        .arg(&assets_stage)
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    let registry: Value = serde_json::from_slice(&fs::read(
+        assets_stage.join("bin/Profile/Registry/o3b_dependencies.fixtureassettool.setreg"),
+    )?)?;
+    let gems = &registry["O3DE"]["Gems"];
+    assert_eq!(gems.as_object().map(|gems| gems.len()), Some(2));
+    for name in ["Art", "BuilderArt"] {
+        assert_eq!(gems[name]["Targets"][format!("{name}.Builders")], json!({}));
+        assert!(
+            assets_stage
+                .join("Gems")
+                .join(name)
+                .join("Assets/fixture.txt")
+                .is_file()
+        );
+    }
 
     let result = select("AZ/Demo.GameLauncher")
         .args(["--monolithic", "configure"])

@@ -380,6 +380,14 @@ impl Modules {
                 &workspace.targets[product].asset_scan_gems,
             )?;
         }
+        if matches!(role, Some("builder" | "tool")) {
+            add_asset_scan_roots(
+                &mut self.asset_scan_roots,
+                resolution,
+                &self.specialization,
+                &resolution.asset_gems,
+            )?;
+        }
         Ok(())
     }
 
