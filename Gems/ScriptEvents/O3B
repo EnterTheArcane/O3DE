@@ -63,14 +63,11 @@ editor = new Library {
     name = "ScriptEvents.Editor"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
+    compatibility = (desktop) {
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
