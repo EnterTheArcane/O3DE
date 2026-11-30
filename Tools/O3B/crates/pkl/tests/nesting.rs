@@ -193,6 +193,8 @@ fn a_deep_result_is_freed_on_a_small_caller_stack() {
     // frames are not, so the depth that reaches it there is lower.
     let depth = if cfg!(debug_assertions) {
         3_000
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        11_000
     } else {
         19_000
     };
@@ -201,7 +203,12 @@ fn a_deep_result_is_freed_on_a_small_caller_stack() {
 
 #[test]
 fn a_result_too_deep_to_free_on_a_small_stack_is_an_error() {
-    let err = eval_on_small_stack(nested_lists(25_000)).unwrap_err();
+    let depth = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        19_000
+    } else {
+        25_000
+    };
+    let err = eval_on_small_stack(nested_lists(depth)).unwrap_err();
     assert!(
         err.contains("nested more than") || err.contains("maximum recursion depth"),
         "{err}"
