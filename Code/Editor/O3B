@@ -203,10 +203,13 @@ local native_editor: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (!mac) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -306,7 +309,18 @@ editor_lib = new Library {
             "Platform/Windows/Editor/Core/QtEditorApplication_windows.cpp"
             "Platform/Windows/Util/Mailer_Windows.cpp"
             "Util/Platform/Windows/FileUtil_Windows.cpp"
-        } else {
+        }
+        when (mac) {
+            "Platform/Mac/Editor/Core/QtEditorApplication_mac.h"
+            "Platform/Mac/Editor/Core/QtEditorApplication_mac.mm"
+            "WindowObserver_mac.h"
+            "WindowObserver_mac.mm"
+            "MainWindow_mac.mm"
+            "RenderViewport_mac.mm"
+            "Platform/Common/Unimplemented/Util/Mailer_Unimplemented.cpp"
+            "Util/Platform/Mac/FileUtil_Mac.cpp"
+        }
+        when (build.target.platform == Platform.LINUX) {
             "Platform/Linux/Editor/Core/QtEditorApplication_linux.cpp"
             "Platform/Common/Unimplemented/Util/Mailer_Unimplemented.cpp"
             "Util/Platform/Linux/FileUtil_Linux.cpp"
@@ -381,6 +395,12 @@ editor_lib = new Library {
                 "3rdParty/Qt/GuiPrivate"
                 "3rdParty/Qt/WaylandClient"
             }
+            when (mac) {
+                "3rdParty/Qt/GuiPrivate"
+                framework("AppKit")
+                framework("IOKit")
+                framework("OpenGL")
+            }
             when (build.target.platform == "Windows") {
                 system("version")
                 system("ole32")
@@ -411,6 +431,10 @@ editor_lib = new Library {
             "CryEdit.h"
             "MainWindow.h"
             "Core/QtEditorApplication.h"
+            when (mac) {
+                "Platform/Mac/Editor/Core/QtEditorApplication_mac.h"
+                "WindowObserver_mac.h"
+            }
             "LevelTreeModel.h"
             "AzAssetBrowser/AzAssetBrowserWindow.h"
             "AssetImporter/AssetImporterManager/AssetImporterDragAndDropHandler.h"
@@ -527,7 +551,12 @@ editor = new Application {
     name = "Editor"
     namespace = "Legacy"
 
-    compatibility = native_editor
+    compatibility = (native_editor) {
+        requires {
+            // The application needs its companion tools staged inside the macOS bundle.
+            !mac
+        }
+    }
 
     sources {
         "main.cpp"

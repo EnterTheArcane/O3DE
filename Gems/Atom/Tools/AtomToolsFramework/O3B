@@ -6,10 +6,13 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -104,7 +107,12 @@ editor = new Library {
     name = "AtomToolsFramework.Editor"
     namespace = "Gem"
 
-    compatibility = host_tools
+    compatibility = (host_tools) {
+        requires {
+            // ImageProcessingAtom.Editor needs a macOS OpenEXR provider.
+            build.target.platform != Platform.MAC
+        }
+    }
 
     sources {
         "Code/Source/AtomToolsFrameworkModule.cpp"
