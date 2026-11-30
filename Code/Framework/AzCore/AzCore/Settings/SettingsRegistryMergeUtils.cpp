@@ -682,7 +682,7 @@ namespace AZ::SettingsRegistryMergeUtils
         return projectCachePath;
     }
 
-    //! Set the user directory with the provided path or using <project-path>/user as default
+    //! Resolve the directory for user data and transient files.
     static AZ::IO::FixedMaxPath FindProjectUserPath(SettingsRegistryInterface& settingsRegistry,
         const AZ::IO::FixedMaxPath& projectPath)
     {
@@ -695,7 +695,15 @@ namespace AZ::SettingsRegistryMergeUtils
         AZ::IO::FixedMaxPath projectUserPath;
         if (!settingsRegistry.Get(projectUserPath.Native(), projectUserPathKey))
         {
-            // Step 2 Append the "User" directory to the project-path
+#if defined(AZ_PLATFORM_MAC)
+            const auto contents = projectPath.ParentPath();
+            const auto bundle = contents.ParentPath();
+            if (projectPath.Filename() == "MacOS" && contents.Filename() == "Contents" && bundle.Extension() == ".app")
+            {
+                // Standalone app bundles must stay intact after signing.
+                return AZ::IO::FixedMaxPath(AZ::Utils::GetO3deManifestDirectory(&settingsRegistry)) / "Applications" / bundle.Stem();
+            }
+#endif
             projectUserPath = projectPath / "user";
         }
 
