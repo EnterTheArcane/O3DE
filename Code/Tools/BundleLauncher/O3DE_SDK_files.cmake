@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    O3DE_SDK_Launcher.cpp
+    Source/O3DE_SDK_Launcher.cpp
 )
