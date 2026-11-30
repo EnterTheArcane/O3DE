@@ -310,6 +310,12 @@ endif()
 if(SCRIPTCANVAS_BUILD_STANDALONE_APPLICATION)
     
     ly_set_gem_variant_to_load(TARGETS ${gem_name}Application VARIANTS Tools)
+
+    ly_add_target_dependencies(
+        TARGETS ${gem_name}Application
+        DEPENDENT_TARGETS ${gem_name}.Editor
+        GEM_VARIANT Tools
+    )
     
     # Add build dependency to Editor for the ScriptCanvas application since
     # Editor opens up the ScriptCanvas
