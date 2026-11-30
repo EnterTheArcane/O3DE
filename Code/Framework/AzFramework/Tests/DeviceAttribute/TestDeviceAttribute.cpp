@@ -6,7 +6,7 @@
  *
  */
 
-#include "TestDeviceAttribute.h"
+#include <DeviceAttribute/TestDeviceAttribute.h>
 
 namespace UnitTest
 {

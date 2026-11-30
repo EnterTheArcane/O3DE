@@ -58,12 +58,15 @@
 /Code/Framework/AzCore/Tests/AssetManager.* @o3de/sig-content-maintainers @o3de/sig-content-reviewers
 /Code/Framework/AzCore/Include/Tests/TestCatalog.* @o3de/sig-content-maintainers @o3de/sig-content-reviewers
 /Code/Framework/AzCore/Tests/TestCatalog.* @o3de/sig-content-maintainers @o3de/sig-content-reviewers
-/Code/Framework/AzFramework/AzFramework/Asset @o3de/sig-content-maintainers @o3de/sig-content-reviewers
+/Code/Framework/AzFramework/Include/AzFramework/Asset @o3de/sig-content-maintainers @o3de/sig-content-reviewers
+/Code/Framework/AzFramework/Source/AzFramework/Asset @o3de/sig-content-maintainers @o3de/sig-content-reviewers
 /Code/Framework/AzFramework/Tests/Asset* @o3de/sig-content-maintainers @o3de/sig-content-reviewers
 
 # SIG-Content Viewport ownership area
-/Code/Framework/AzFramework/AzFramework/Viewport/ @o3de/sig-content-maintainers
-/Code/Framework/AzFramework/AzFramework/Visibility/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Include/AzFramework/Viewport/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Source/AzFramework/Viewport/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Include/AzFramework/Visibility/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Source/AzFramework/Visibility/ @o3de/sig-content-maintainers
 /Code/Framework/AzManipulatorTestFramework/ @o3de/sig-content-maintainers
 
 # SIG-Content White Box ownership area
@@ -72,11 +75,13 @@
 
 # SIG-Content Game Objects (Prefabs & Spawnables) ownership area
 /Gems/Prefab/ @o3de/sig-content-maintainers
-/Code/Framework/AzFramework/AzFramework/Spawnable/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Include/AzFramework/Spawnable/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Source/AzFramework/Spawnable/ @o3de/sig-content-maintainers
 /AutomatedTesting/Gem/PythonTests/Prefab/ @o3de/sig-content-maintainers
 
 # SIG-Content Editor ownership area
-/Code/Framework/AzFramework/AzFramework/DocumentPropertyEditor/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Include/AzFramework/DocumentPropertyEditor/ @o3de/sig-content-maintainers
+/Code/Framework/AzFramework/Source/AzFramework/DocumentPropertyEditor/ @o3de/sig-content-maintainers
 /Code/Framework/AzQtComponents/ @o3de/sig-content-maintainers
 /Code/Editor/ @o3de/sig-content-maintainers
 /Gems/EditorPythonBindings/ @o3de/sig-content-maintainers
@@ -97,7 +102,9 @@
 # SIG-Simulation ownership area
 /Code/Framework/AzCore/Include/AzCore/Math/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
 /Code/Framework/AzCore/Source/AzCore/Math/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
-/Code/Framework/AzFramework/AzFramework/Physics/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
+/Code/Framework/AzFramework/Include/AzFramework/Physics/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
+/Code/Framework/AzFramework/Source/AzFramework/Physics/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
+/Code/Framework/AzFramework/physics_mock_files.cmake @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
 /Gems/MotionMatching/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
 /Gems/NvCloth/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
 /Gems/PhysX/ @o3de/sig-simulation-reviewers @o3de/sig-simulation-maintainers
@@ -120,7 +127,8 @@
 /AutomatedTesting/Gem/PythonTests/Multiplayer/ @o3de/sig-network-maintainers
 /AutomatedTesting/Levels/AWS/ @o3de/sig-network-maintainers
 /AutomatedTesting/Levels/Multiplayer/ @o3de/sig-network-maintainers
-/Code/Framework/AzFramework/AzFramework/Network/ @o3de/sig-network-maintainers
+/Code/Framework/AzFramework/Include/AzFramework/Network/ @o3de/sig-network-maintainers
+/Code/Framework/AzFramework/Source/AzFramework/Network/ @o3de/sig-network-maintainers
 /Code/Framework/AzNetworking/ @o3de/sig-network-maintainers
 /Code/Tools/AWSNativeSDKInit/ @o3de/sig-network-maintainers
 /Gems/AWSClientAuth/ @o3de/sig-network-maintainers

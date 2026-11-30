@@ -34,7 +34,7 @@
 */Code/Framework/AzCore/Platform/Windows/Include/AzCore/AzCore_Traits_Windows.h
 */Code/Framework/AzCore/Tests/AZStd/Examples.cpp
 */Code/Framework/AzCore/Tests/Memory.cpp
-*/Code/Framework/AzFramework/AzFramework/Asset/AssetSystemComponentHelper.cpp
+*/Code/Framework/AzFramework/Source/AzFramework/Asset/AssetSystemComponentHelper.cpp
 */Code/Framework/AzQtComponents/Include/AzQtComponents/*
 */Code/Framework/AzQtComponents/Source/AzQtComponents/*
 */Code/Framework/AzToolsFramework/AzToolsFramework/API/EditorAssetSystemAPI.h

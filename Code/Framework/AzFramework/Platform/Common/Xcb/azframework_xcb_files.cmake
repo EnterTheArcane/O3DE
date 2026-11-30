@@ -7,14 +7,14 @@
 #
 
 set(FILES
-    AzFramework/XcbApplication.cpp
-    AzFramework/XcbApplication.h
-    AzFramework/XcbConnectionManager.h
-    AzFramework/XcbInputDeviceKeyboard.cpp
-    AzFramework/XcbInputDeviceKeyboard.h
-    AzFramework/XcbInputDeviceMouse.cpp
-    AzFramework/XcbInputDeviceMouse.h
-    AzFramework/XcbInterface.h
-    AzFramework/XcbNativeWindow.cpp
-    AzFramework/XcbNativeWindow.h
+    ../Source/Xcb/AzFramework/XcbApplication.cpp
+    ../Include/Xcb/AzFramework/XcbApplication.h
+    ../Include/Xcb/AzFramework/XcbConnectionManager.h
+    ../Source/Xcb/AzFramework/XcbInputDeviceKeyboard.cpp
+    ../Include/Xcb/AzFramework/XcbInputDeviceKeyboard.h
+    ../Source/Xcb/AzFramework/XcbInputDeviceMouse.cpp
+    ../Include/Xcb/AzFramework/XcbInputDeviceMouse.h
+    ../Include/Xcb/AzFramework/XcbInterface.h
+    ../Source/Xcb/AzFramework/XcbNativeWindow.cpp
+    ../Include/Xcb/AzFramework/XcbNativeWindow.h
 )

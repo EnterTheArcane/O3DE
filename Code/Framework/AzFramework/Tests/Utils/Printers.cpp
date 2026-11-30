@@ -6,7 +6,7 @@
  *
  */
 
-#include "Printers.h"
+#include <Utils/Printers.h>
 
 #include <AzFramework/Input/Channels/InputChannelId.h>
 #include <AzFramework/Viewport/ScreenGeometry.h>

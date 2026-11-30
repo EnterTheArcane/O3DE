@@ -7,22 +7,22 @@
 #
 
 set(FILES
-    AzFramework/AzFramework_Traits_Platform.h
-    AzFramework/AzFramework_Traits_Windows.h
-    AzFramework/API/ApplicationAPI_Platform.h
-    AzFramework/API/ApplicationAPI_Windows.h
-    AzFramework/Asset/AssetSystemComponentHelper_Windows.cpp
-    AzFramework/Device/DeviceAttributesCommon_Win.cpp
-    AzFramework/Process/ProcessWatcher_Win.cpp
-    AzFramework/Process/ProcessCommon.h
-    AzFramework/Process/ProcessCommunicator_Win.cpp
-    AzFramework/Process/ProcessUtils_Win.cpp
-    ../Common/WinAPI/AzFramework/IO/LocalFileIO_WinAPI.cpp
-    AzFramework/IO/LocalFileIO_Windows.cpp
-    ../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp
-    AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Platform.h
-    AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Windows.h
-    ../Common/WinAPI/AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_WinAPI.h
-    AzFramework/Input/User/LocalUserId_Platform.h
-    ../Common/Default/AzFramework/Input/User/LocalUserId_Default.h
+    Include/AzFramework/AzFramework_Traits_Platform.h
+    Include/AzFramework/AzFramework_Traits_Windows.h
+    Include/AzFramework/API/ApplicationAPI_Platform.h
+    Include/AzFramework/API/ApplicationAPI_Windows.h
+    Source/AzFramework/Asset/AssetSystemComponentHelper_Windows.cpp
+    Source/AzFramework/Device/DeviceAttributesCommon_Win.cpp
+    Source/AzFramework/Process/ProcessWatcher_Win.cpp
+    Include/AzFramework/Process/ProcessCommon.h
+    Source/AzFramework/Process/ProcessCommunicator_Win.cpp
+    Source/AzFramework/Process/ProcessUtils_Win.cpp
+    ../Common/Source/WinAPI/AzFramework/IO/LocalFileIO_WinAPI.cpp
+    Source/AzFramework/IO/LocalFileIO_Windows.cpp
+    ../Common/Source/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp
+    Include/AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Platform.h
+    Include/AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Windows.h
+    ../Common/Include/WinAPI/AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_WinAPI.h
+    Include/AzFramework/Input/User/LocalUserId_Platform.h
+    ../Common/Include/Default/AzFramework/Input/User/LocalUserId_Default.h
 )

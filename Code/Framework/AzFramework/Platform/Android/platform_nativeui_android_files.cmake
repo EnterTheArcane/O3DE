@@ -7,12 +7,12 @@
 #
 
 set(FILES
-    AzFramework/Components/NativeUISystemComponent_Android.cpp
-    AzFramework/Application/Application_Android.cpp
-    AzFramework/Windowing/NativeWindow_Android.cpp
-    AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Android.cpp
-    AzFramework/Input/Devices/Motion/InputDeviceMotion_Android.cpp
-    AzFramework/Input/Devices/Mouse/InputDeviceMouse_Android.cpp
-    AzFramework/Input/Devices/Touch/InputDeviceTouch_Android.cpp
-    AzFramework/Input/Devices/VirtualKeyboard/InputDeviceVirtualKeyboard_Android.cpp
+    Source/AzFramework/Components/NativeUISystemComponent_Android.cpp
+    Source/AzFramework/Application/Application_Android.cpp
+    Source/AzFramework/Windowing/NativeWindow_Android.cpp
+    Source/AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Android.cpp
+    Source/AzFramework/Input/Devices/Motion/InputDeviceMotion_Android.cpp
+    Source/AzFramework/Input/Devices/Mouse/InputDeviceMouse_Android.cpp
+    Source/AzFramework/Input/Devices/Touch/InputDeviceTouch_Android.cpp
+    Source/AzFramework/Input/Devices/VirtualKeyboard/InputDeviceVirtualKeyboard_Android.cpp
 )

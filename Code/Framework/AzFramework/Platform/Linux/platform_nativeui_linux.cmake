@@ -13,7 +13,7 @@ if(PAL_TRAIT_LINUX_WINDOW_MANAGER_XCB)
     set(LY_COMPILE_DEFINITIONS PUBLIC PAL_TRAIT_LINUX_WINDOW_MANAGER_XCB)
     set(LY_INCLUDE_DIRECTORIES
         PUBLIC
-            Platform/Common/Xcb
+            Platform/Common/Include/Xcb
     )
     set(LY_FILES_CMAKE
         Platform/Common/Xcb/azframework_xcb_files.cmake
@@ -85,7 +85,7 @@ if(PAL_TRAIT_LINUX_WINDOW_MANAGER_WAYLAND)
     list(APPEND LY_COMPILE_DEFINITIONS PUBLIC PAL_TRAIT_LINUX_WINDOW_MANAGER_WAYLAND)
     list(APPEND LY_INCLUDE_DIRECTORIES
         PUBLIC
-            Platform/Common/Wayland
+            Platform/Common/Include/Wayland
             ${WAYLAND_PROTOCOL_INCLUDE_DIR}
     )
     list(APPEND LY_FILES_CMAKE

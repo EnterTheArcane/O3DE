@@ -7,11 +7,11 @@
 #
 
 set(FILES
-    AzFramework/Components/NativeUISystemComponent_iOS.cpp
-    AzFramework/Application/Application_iOS.mm
-    AzFramework/Windowing/NativeWindow_ios.mm
-    AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_iOS.mm
-    AzFramework/Input/Devices/Motion/InputDeviceMotion_iOS.mm
-    AzFramework/Input/Devices/Touch/InputDeviceTouch_iOS.mm
-    AzFramework/Input/Devices/VirtualKeyboard/InputDeviceVirtualKeyboard_iOS.mm
+    Source/AzFramework/Components/NativeUISystemComponent_iOS.cpp
+    Source/AzFramework/Application/Application_iOS.mm
+    Source/AzFramework/Windowing/NativeWindow_ios.mm
+    Source/AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_iOS.mm
+    Source/AzFramework/Input/Devices/Motion/InputDeviceMotion_iOS.mm
+    Source/AzFramework/Input/Devices/Touch/InputDeviceTouch_iOS.mm
+    Source/AzFramework/Input/Devices/VirtualKeyboard/InputDeviceVirtualKeyboard_iOS.mm
 )

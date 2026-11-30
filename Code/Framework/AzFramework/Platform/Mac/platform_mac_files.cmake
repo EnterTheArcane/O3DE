@@ -7,22 +7,22 @@
 #
 
 set(FILES
-    AzFramework/AzFramework_Traits_Platform.h
-    AzFramework/AzFramework_Traits_Mac.h
-    AzFramework/API/ApplicationAPI_Platform.h
-    AzFramework/API/ApplicationAPI_Mac.h
-    AzFramework/Asset/AssetSystemComponentHelper_Mac.cpp
-    AzFramework/Process/ProcessUtils_Mac.cpp
-    AzFramework/Process/ProcessWatcher_Mac.cpp
-    AzFramework/Process/ProcessCommon.h
-    AzFramework/Process/ProcessCommunicator_Mac.cpp
-    ../Common/Apple/AzFramework/Device/DeviceAttributesCommon_Apple.mm
-    ../Common/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp
-    ../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp
-    AzFramework/TargetManagement/TargetManagementComponent_Mac.cpp
-    AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Platform.h
-    AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Mac.h
-    AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm
-    AzFramework/Input/User/LocalUserId_Platform.h
-    ../Common/Default/AzFramework/Input/User/LocalUserId_Default.h
+    Include/AzFramework/AzFramework_Traits_Platform.h
+    Include/AzFramework/AzFramework_Traits_Mac.h
+    Include/AzFramework/API/ApplicationAPI_Platform.h
+    Include/AzFramework/API/ApplicationAPI_Mac.h
+    Source/AzFramework/Asset/AssetSystemComponentHelper_Mac.cpp
+    Source/AzFramework/Process/ProcessUtils_Mac.cpp
+    Source/AzFramework/Process/ProcessWatcher_Mac.cpp
+    Include/AzFramework/Process/ProcessCommon.h
+    Source/AzFramework/Process/ProcessCommunicator_Mac.cpp
+    ../Common/Source/Apple/AzFramework/Device/DeviceAttributesCommon_Apple.mm
+    ../Common/Source/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp
+    ../Common/Source/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp
+    Source/AzFramework/TargetManagement/TargetManagementComponent_Mac.cpp
+    Include/AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Platform.h
+    Include/AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Mac.h
+    Source/AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm
+    Include/AzFramework/Input/User/LocalUserId_Platform.h
+    ../Common/Include/Default/AzFramework/Input/User/LocalUserId_Default.h
 )

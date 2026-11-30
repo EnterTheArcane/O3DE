@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    Mocks/Terrain/MockTerrainDataRequestBus.h
+    ../Include/Tests/Mocks/Terrain/MockTerrainDataRequestBus.h
 )

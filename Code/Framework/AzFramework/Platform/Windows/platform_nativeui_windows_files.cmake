@@ -7,16 +7,16 @@
 #
 
 set(FILES
-    AzFramework/Components/NativeUISystemComponent_Windows.cpp
-    AzFramework/Application/Application_Windows.cpp
-    AzFramework/Application/Application_Windows.h
-    AzFramework/Windowing/NativeWindow_Windows.cpp
-    AzFramework/Windowing/NativeWindow_Windows.h
-    AzFramework/Windowing/Resources.h
-    AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Windows.cpp
-    AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Windows.h
-    AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Windows.cpp
-    AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Windows.h
-    AzFramework/Input/Devices/Mouse/InputDeviceMouse_Windows.cpp
-    AzFramework/Input/Devices/Mouse/InputDeviceMouse_Windows.h
+    Source/AzFramework/Components/NativeUISystemComponent_Windows.cpp
+    Source/AzFramework/Application/Application_Windows.cpp
+    Include/AzFramework/Application/Application_Windows.h
+    Source/AzFramework/Windowing/NativeWindow_Windows.cpp
+    Include/AzFramework/Windowing/NativeWindow_Windows.h
+    Include/AzFramework/Windowing/Resources.h
+    Source/AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Windows.cpp
+    Include/AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Windows.h
+    Source/AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Windows.cpp
+    Include/AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Windows.h
+    Source/AzFramework/Input/Devices/Mouse/InputDeviceMouse_Windows.cpp
+    Include/AzFramework/Input/Devices/Mouse/InputDeviceMouse_Windows.h
 )

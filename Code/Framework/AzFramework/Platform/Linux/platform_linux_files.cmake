@@ -7,23 +7,23 @@
 #
 
 set(FILES
-    AzFramework/AzFramework_Traits_Platform.h
-    AzFramework/AzFramework_Traits_Linux.h
-    AzFramework/API/ApplicationAPI_Platform.h
-    AzFramework/API/ApplicationAPI_Linux.h
-    AzFramework/Asset/AssetSystemComponentHelper_Linux.cpp
-    AzFramework/Process/ProcessUtils_Linux.cpp
-    AzFramework/Process/ProcessWatcher_Linux.cpp
-    AzFramework/Process/ProcessCommon.h
-    AzFramework/Process/ProcessCommunicator_Linux.cpp
-    ../Common/UnixLike/AzFramework/Device/DeviceAttributesCommon_UnixLike.cpp
-    ../Common/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp
-    ../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp
-    ../Common/Default/AzFramework/TargetManagement/TargetManagementComponent_Default.cpp
-    AzFramework/Input/User/LocalUserId_Platform.h
-    ../Common/Default/AzFramework/Input/User/LocalUserId_Default.h
-    AzFramework/Input/LibEVDevWrapper.h
-    AzFramework/Input/LibEVDevWrapper.cpp
-    AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.cpp
-    AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.h
+    Include/AzFramework/AzFramework_Traits_Platform.h
+    Include/AzFramework/AzFramework_Traits_Linux.h
+    Include/AzFramework/API/ApplicationAPI_Platform.h
+    Include/AzFramework/API/ApplicationAPI_Linux.h
+    Source/AzFramework/Asset/AssetSystemComponentHelper_Linux.cpp
+    Source/AzFramework/Process/ProcessUtils_Linux.cpp
+    Source/AzFramework/Process/ProcessWatcher_Linux.cpp
+    Include/AzFramework/Process/ProcessCommon.h
+    Source/AzFramework/Process/ProcessCommunicator_Linux.cpp
+    ../Common/Source/UnixLike/AzFramework/Device/DeviceAttributesCommon_UnixLike.cpp
+    ../Common/Source/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp
+    ../Common/Source/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp
+    ../Common/Source/Default/AzFramework/TargetManagement/TargetManagementComponent_Default.cpp
+    Include/AzFramework/Input/User/LocalUserId_Platform.h
+    ../Common/Include/Default/AzFramework/Input/User/LocalUserId_Default.h
+    Include/AzFramework/Input/LibEVDevWrapper.h
+    Source/AzFramework/Input/LibEVDevWrapper.cpp
+    Source/AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.cpp
+    Include/AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.h
 )

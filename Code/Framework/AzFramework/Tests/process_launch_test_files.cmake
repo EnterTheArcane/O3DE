@@ -8,5 +8,5 @@
 
 set(FILES
     ProcessLaunchMain.cpp
-    ProcessLaunchTestTokens.h
+    ../Include/Tests/ProcessLaunchTestTokens.h
 )

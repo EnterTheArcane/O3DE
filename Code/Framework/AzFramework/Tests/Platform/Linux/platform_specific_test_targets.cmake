@@ -18,8 +18,8 @@ if (PAL_TRAIT_LINUX_WINDOW_MANAGER_XCB)
             Tests/Platform/Common/Xcb/azframework_xcb_tests_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
-                Tests
-                ${pal_dir}
+                Include/Tests
+                ${pal_dir}/Include
         BUILD_DEPENDENCIES
             PRIVATE
                 3rdParty::X11::xcb

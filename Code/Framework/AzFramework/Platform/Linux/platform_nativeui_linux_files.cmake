@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    AzFramework/Components/NativeUISystemComponent_Linux.cpp
+    Source/AzFramework/Components/NativeUISystemComponent_Linux.cpp
 )

@@ -7,32 +7,32 @@
 #
 
 set(FILES
-    AzFramework/WaylandApplication.cpp
-    AzFramework/WaylandApplication.h
-    AzFramework/WaylandConnectionManager.h
+    ../Source/Wayland/AzFramework/WaylandApplication.cpp
+    ../Include/Wayland/AzFramework/WaylandApplication.h
+    ../Include/Wayland/AzFramework/WaylandConnectionManager.h
 
-    AzFramework/WaylandNativeWindow.cpp
-    AzFramework/WaylandNativeWindow.h
+    ../Source/Wayland/AzFramework/WaylandNativeWindow.cpp
+    ../Include/Wayland/AzFramework/WaylandNativeWindow.h
 
-    AzFramework/WaylandInputDeviceMouse.cpp
-    AzFramework/WaylandInputDeviceMouse.h
-    AzFramework/WaylandInputDeviceKeyboard.cpp
-    AzFramework/WaylandInputDeviceKeyboard.h
+    ../Source/Wayland/AzFramework/WaylandInputDeviceMouse.cpp
+    ../Include/Wayland/AzFramework/WaylandInputDeviceMouse.h
+    ../Source/Wayland/AzFramework/WaylandInputDeviceKeyboard.cpp
+    ../Include/Wayland/AzFramework/WaylandInputDeviceKeyboard.h
 
-    AzFramework/Protocols/ProtocolManager.cpp
-    AzFramework/Protocols/ProtocolManager.h
-    AzFramework/Protocols/CursorShapeManager.h
-    AzFramework/Protocols/CursorShapeManager.cpp
-    AzFramework/Protocols/OutputManager.h
-    AzFramework/Protocols/OutputManager.cpp
-    AzFramework/Protocols/SeatManager.h
-    AzFramework/Protocols/SeatManager.cpp
+    ../Source/Wayland/AzFramework/Protocols/ProtocolManager.cpp
+    ../Include/Wayland/AzFramework/Protocols/ProtocolManager.h
+    ../Include/Wayland/AzFramework/Protocols/CursorShapeManager.h
+    ../Source/Wayland/AzFramework/Protocols/CursorShapeManager.cpp
+    ../Include/Wayland/AzFramework/Protocols/OutputManager.h
+    ../Source/Wayland/AzFramework/Protocols/OutputManager.cpp
+    ../Include/Wayland/AzFramework/Protocols/SeatManager.h
+    ../Source/Wayland/AzFramework/Protocols/SeatManager.cpp
 
     #XDG
-    AzFramework/Protocols/XdgManager.cpp
-    AzFramework/Protocols/XdgManager.h
+    ../Source/Wayland/AzFramework/Protocols/XdgManager.cpp
+    ../Include/Wayland/AzFramework/Protocols/XdgManager.h
 
     #Helper interfaces
-    AzFramework/Protocols/CursorShapeInterface.h
-    AzFramework/Protocols/RelativePointerInterface.h
+    ../Include/Wayland/AzFramework/Protocols/CursorShapeInterface.h
+    ../Include/Wayland/AzFramework/Protocols/RelativePointerInterface.h
 )

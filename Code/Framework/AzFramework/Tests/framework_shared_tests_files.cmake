@@ -7,15 +7,15 @@
 #
 
 set(FILES
-    DocumentPropertyEditor/DocumentPropertyEditorFixture.h
+    ../Include/Tests/DocumentPropertyEditor/DocumentPropertyEditorFixture.h
     DocumentPropertyEditor/DocumentPropertyEditorFixture.cpp
-    DeviceAttribute/TestDeviceAttribute.h
+    ../Include/Tests/DeviceAttribute/TestDeviceAttribute.h
     DeviceAttribute/TestDeviceAttribute.cpp
-    Mocks/MockSpawnableEntitiesInterface.h
-    Mocks/MockWindowRequests.h
-    Mocks/MockViewportRequests.h
-    Utils/Utils.h
-    Utils/Printers.h
+    ../Include/Tests/Mocks/MockSpawnableEntitiesInterface.h
+    ../Include/Tests/Mocks/MockWindowRequests.h
+    ../Include/Tests/Mocks/MockViewportRequests.h
+    ../Include/Tests/Utils/Utils.h
+    ../Include/Tests/Utils/Printers.h
     Utils/Printers.cpp
-    FrameworkApplicationFixture.h
+    ../Include/Tests/FrameworkApplicationFixture.h
 )

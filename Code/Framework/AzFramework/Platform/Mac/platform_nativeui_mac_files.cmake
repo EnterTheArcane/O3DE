@@ -7,10 +7,10 @@
 #
 
 set(FILES
-    AzFramework/Components/NativeUISystemComponent_Mac.cpp
-    AzFramework/Application/Application_Mac.mm
-    AzFramework/Windowing/NativeWindow_Mac.mm
-    AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Mac.mm
-    AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm
-    AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Mac.mm
+    Source/AzFramework/Components/NativeUISystemComponent_Mac.cpp
+    Source/AzFramework/Application/Application_Mac.mm
+    Source/AzFramework/Windowing/NativeWindow_Mac.mm
+    Source/AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Mac.mm
+    Source/AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm
+    Source/AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Mac.mm
 )
