@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    Uploader/include/Uploader/CrashUploader.h
-    Uploader/src/CrashUploader.cpp
+    Uploader/Include/Uploader/CrashUploader.h
+    Uploader/Source/CrashUploader.cpp
 )

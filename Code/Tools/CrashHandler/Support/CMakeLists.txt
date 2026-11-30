@@ -14,7 +14,8 @@ ly_add_target(
         Platform/${PAL_PLATFORM_NAME}/crash_handler_support_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            include
+            Include
+            Include/CrashSupport
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::AzCore

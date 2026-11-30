@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    include/CrashSupport.h
-    src/CrashSupport.cpp
+    Include/CrashSupport/CrashSupport.h
+    Source/CrashSupport.cpp
 )

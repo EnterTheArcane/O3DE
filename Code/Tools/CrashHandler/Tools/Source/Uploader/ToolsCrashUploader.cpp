@@ -8,8 +8,8 @@
 
 // LY Editor Crashpad Upload Handler Extension
 
-#include <ToolsCrashUploader.h>
-#include <SendReportDialog.h>
+#include "ToolsCrashUploader.h"
+#include "SendReportDialog.h"
 
 #include <CrashSupport.h>
 

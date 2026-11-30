@@ -6,7 +6,7 @@
  *
  */
 
-#include <CrashUploader.h>
+#include <Uploader/CrashUploader.h>
 #include <CrashSupport.h>
 
 #include <AzCore/PlatformDef.h>

@@ -14,6 +14,12 @@ if(NOT PAL_TRAIT_BUILD_EXTERNAL_CRASH_HANDLER_SUPPORTED)
     return()
 endif()
 
+set(pal_source_dir "${pal_dir}/Source")
+if(NOT IS_DIRECTORY "${pal_source_dir}" AND NOT pal_dir STREQUAL "${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME}")
+    # Restricted platform files may still use the previous layout.
+    set(pal_source_dir "${pal_dir}")
+endif()
+
 add_subdirectory(Support)
 
 ly_add_target(
@@ -25,9 +31,11 @@ ly_add_target(
         ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            Shared
+            Include
+            Include/CrashHandler
         PRIVATE
-            ${pal_dir}
+            Source
+            ${pal_source_dir}
     COMPILE_DEFINITIONS
         PUBLIC
             EXTERNAL_CRASH_REPORTING
@@ -57,7 +65,7 @@ else()
 endif()
 
 ly_add_source_properties(
-    SOURCES Shared/CrashHandler.cpp
+    SOURCES Source/CrashHandler/CrashHandler.cpp
     PROPERTY COMPILE_DEFINITIONS 
     VALUES
         LY_BUILD=${O3DE_INSTALL_BUILD_VERSION}
@@ -74,9 +82,9 @@ ly_add_target(
         crash_uploader_support_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            Uploader/include
+            Uploader/Include
         PRIVATE
-            Uploader/include/Uploader
+            Uploader/Source
     BUILD_DEPENDENCIES
         PUBLIC
             3rdParty::Crashpad::Handler

@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    Shared/CrashHandler.h
-    Shared/CrashHandler.cpp
+    Include/CrashHandler/CrashHandler.h
+    Source/CrashHandler/CrashHandler.cpp
 )

@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    ToolsCrashHandler.h
-    ToolsCrashHandler.cpp
+    Include/ToolsCrashHandler/ToolsCrashHandler.h
+    Source/ToolsCrashHandler.cpp
 )

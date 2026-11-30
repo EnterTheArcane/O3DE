@@ -7,11 +7,11 @@
 #
 
 set(FILES
-    Uploader/ToolsCrashUploader.h
-    Uploader/ToolsCrashUploader.cpp
-    Uploader/SendReportDialog.h
-    Uploader/SendReportDialog.cpp
-    UI/submit_report.ui
-    UI/lyeditor.ico
-    UI/ToolsCrashHandler.qrc
+    Source/Uploader/ToolsCrashUploader.h
+    Source/Uploader/ToolsCrashUploader.cpp
+    Source/Uploader/SendReportDialog.h
+    Source/Uploader/SendReportDialog.cpp
+    Source/UI/submit_report.ui
+    Source/UI/lyeditor.ico
+    Source/UI/ToolsCrashHandler.qrc
 )

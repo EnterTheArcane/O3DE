@@ -7,6 +7,6 @@
 #
 
 set(FILES
-    CrashHandler_Traits_Platform.h
-    CrashHandler_Traits_Windows.h
+    Source/CrashHandler_Traits_Platform.h
+    Source/CrashHandler_Traits_Windows.h
 )

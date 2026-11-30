@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    ../CrashHandler_win.cpp
+    Source/CrashHandler_win.cpp
 )

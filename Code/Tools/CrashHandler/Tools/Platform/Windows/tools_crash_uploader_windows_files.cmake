@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    ../../Uploader/platforms/win/main.cpp
+    Source/Uploader/main.cpp
 )

@@ -19,7 +19,8 @@ ly_add_target(
         Platform/${PAL_PLATFORM_NAME}/tools_crash_handler_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            .
+            Include
+            Include/ToolsCrashHandler
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::CrashHandler
@@ -38,7 +39,7 @@ ly_add_target(
         Platform/${PAL_PLATFORM_NAME}/tools_crash_uploader_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            Uploader
+            Source
     BUILD_DEPENDENCIES
         PRIVATE
             3rdParty::Qt::Core
