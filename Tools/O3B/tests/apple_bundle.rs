@@ -132,6 +132,13 @@ fn validates_a_declared_asset_catalog_icon_set() -> Result<()> {
 fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     let root = fixture()?;
     let workspace = root.path();
+    let recipe = workspace.join("O3B");
+    let source = fs::read_to_string(&recipe)?.replace(
+        r#"name = "Helper""#,
+        r#"name = "Helper"
+    output_subdirectory = "Tools/Nested""#,
+    );
+    fs::write(&recipe, source)?;
     let build = |identity: Option<&str>| {
         Command::new(env!("CARGO_BIN_EXE_O3B"))
             .current_dir(workspace)
@@ -163,7 +170,7 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
                 .success()
         );
         assert!(
-            Command::new(app.join("Contents/MacOS/Helper"))
+            Command::new(app.join("Contents/MacOS/Tools/Nested/Helper"))
                 .status()?
                 .success()
         );
@@ -175,6 +182,12 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     assert!(check()?.contains("SIGN"));
     let pattern = workspace.join("Build/Native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
+    assert!(app.join("Contents/MacOS/Tools/Nested/Helper").is_file());
+    assert!(
+        Command::new(app.with_file_name("Tools").join("Nested/Helper"))
+            .status()?
+            .success()
+    );
     let module = Command::new("/usr/bin/otool")
         .arg("-hv")
         .arg(app.join("Contents/Frameworks/libPlugin.dylib"))
@@ -188,7 +201,6 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     verify(&app)?;
     assert!(check()?.contains("no work to do"));
 
-    let recipe = workspace.join("O3B");
     let source = fs::read_to_string(&recipe)?
         .replace(
             r#"resources { new { input = "message.txt"; destination = "copy/message.txt" } }"#,

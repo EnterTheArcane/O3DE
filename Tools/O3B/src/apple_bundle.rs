@@ -92,9 +92,13 @@ impl AppleBundle {
                 && target.kind == Kind::Executable
                 && let Some(executable) = plan.linked_output(dependency)
             {
-                let filename = Path::new(executable.file_name().unwrap());
-                nested_code.insert(contents.join("MacOS").join(filename));
-                add("MacOS", filename, executable)?;
+                let destination = target
+                    .output_subdirectory
+                    .as_deref()
+                    .unwrap_or(Path::new(""))
+                    .join(executable.file_name().unwrap());
+                nested_code.insert(contents.join("MacOS").join(&destination));
+                add("MacOS", &destination, executable)?;
                 if let Some(modules) = workspace
                     .module_loads
                     .get(dependency)
