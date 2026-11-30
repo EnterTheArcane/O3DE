@@ -170,9 +170,9 @@ namespace UnitTest
 
         AzToolsFramework::ManipulatorViews views;
         views.emplace_back(AzToolsFramework::CreateManipulatorViewSphere(
-            // note: use a small radius for the manipulator view/bounds to ensure precise mouse movement
+            // Keep the starting position hittable after rounding the projected point to whole pixels.
             AZ::Color{},
-            0.001f,
+            0.025f,
             [](const AzToolsFramework::ViewportInteraction::MouseInteraction&, bool, const AZ::Color&)
             {
                 return AZ::Color{};
@@ -222,9 +222,9 @@ namespace UnitTest
 
         AzToolsFramework::ManipulatorViews views;
         views.emplace_back(AzToolsFramework::CreateManipulatorViewSphere(
-            // note: use a small radius for the manipulator view/bounds to ensure precise mouse movement
+            // Keep the starting position hittable after rounding the projected point to whole pixels.
             AZ::Color{},
-            0.001f,
+            0.025f,
             [](const AzToolsFramework::ViewportInteraction::MouseInteraction&, bool, const AZ::Color&)
             {
                 return AZ::Color{};

@@ -1,7 +1,10 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local python_site_packages = if (build.target.platform == "Windows") "Lib/site-packages" else "lib/python/site-packages"
+local python_site_packages =
+    if (build.target.platform == Platform.WINDOWS) "Lib/site-packages"
+    else if (build.target.platform == Platform.MAC) "lib/python3.15/site-packages"
+    else "lib/python/site-packages"
 
 framework_tests = new Library {
     name = "AzToolsFramework.Tests"
@@ -11,10 +14,13 @@ framework_tests = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
