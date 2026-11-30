@@ -15,9 +15,9 @@ set(FILES
     Include/AzManipulatorTestFramework/IndirectManipulatorViewportInteraction.h
     Include/AzManipulatorTestFramework/ImmediateModeActionDispatcher.h
     Include/AzManipulatorTestFramework/AzManipulatorTestFrameworkUtils.h
-    Source/ViewportInteraction.cpp
-    Source/DirectManipulatorViewportInteraction.cpp
-    Source/IndirectManipulatorViewportInteraction.cpp
-    Source/ImmediateModeActionDispatcher.cpp
-    Source/AzManipulatorTestFrameworkUtils.cpp
+    Source/AzManipulatorTestFramework/ViewportInteraction.cpp
+    Source/AzManipulatorTestFramework/DirectManipulatorViewportInteraction.cpp
+    Source/AzManipulatorTestFramework/IndirectManipulatorViewportInteraction.cpp
+    Source/AzManipulatorTestFramework/ImmediateModeActionDispatcher.cpp
+    Source/AzManipulatorTestFramework/AzManipulatorTestFrameworkUtils.cpp
 )
