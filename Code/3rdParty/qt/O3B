@@ -7,7 +7,7 @@ local linux = build.target.platform == "Linux"
 local mac = build.target.platform == "Mac"
 // Public headers under include on Mac forward to the framework headers.
 local headers = if (mac) "framework_headers" else "include"
-local mac_frameworks = List("Core", "Gui", "Widgets", "Svg", "SvgWidgets", "Xml", "Concurrent", "Test", "Network")
+local mac_frameworks = List("Core", "Gui", "Widgets", "OpenGL", "OpenGLWidgets", "Svg", "SvgWidgets", "Xml", "Concurrent", "Test", "Network")
 local function framework_directory(component: String): String = "Qt\(component).framework/Versions/A"
 local desktop: Compatibility = new {
     platforms {
@@ -514,16 +514,16 @@ opengl = new ImportedLibrary {
         name = "Qt OpenGL"
     }
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
-    library_file = "lib/\(lib_prefix)Qt6OpenGL\(link_suffix)"
+    library_file = link_file("OpenGL")
 
     system_include_directories {
         interface {
-            "include/QtOpenGL"
-            "include"
+            "\(headers)/QtOpenGL"
+            headers
         }
     }
 
@@ -541,10 +541,7 @@ opengl = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6OpenGL\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6OpenGL\(runtime_suffix)"
-        }
+        runtime_file("OpenGL")
     }
 }
 
@@ -556,16 +553,16 @@ opengl_widgets = new ImportedLibrary {
         name = "Qt OpenGLWidgets"
     }
 
-    compatibility = desktop
+    compatibility = desktop_with_mac
 
     source = sdk
 
-    library_file = "lib/\(lib_prefix)Qt6OpenGLWidgets\(link_suffix)"
+    library_file = link_file("OpenGLWidgets")
 
     system_include_directories {
         interface {
-            "include/QtOpenGLWidgets"
-            "include"
+            "\(headers)/QtOpenGLWidgets"
+            headers
         }
     }
 
@@ -583,10 +580,7 @@ opengl_widgets = new ImportedLibrary {
     }
 
     runtime_data {
-        new {
-            input = "\(runtime_dir)/\(lib_prefix)Qt6OpenGLWidgets\(runtime_suffix)"
-            destination = "\(lib_prefix)Qt6OpenGLWidgets\(runtime_suffix)"
-        }
+        runtime_file("OpenGLWidgets")
     }
 }
 
