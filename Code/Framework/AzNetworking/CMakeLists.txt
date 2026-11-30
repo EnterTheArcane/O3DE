@@ -9,19 +9,30 @@
 o3de_pal_dir(pal_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
 set(common_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/Common)
 
+set(pal_include_dir "")
+if(IS_DIRECTORY "${pal_dir}/Include")
+    set(pal_include_dir "${pal_dir}/Include")
+endif()
+
+# Keep the generated packet include paths independent of the XML location.
+set(packet_output_dir "${CMAKE_CURRENT_BINARY_DIR}/Azcg/Generated/AzNetworking/AzNetworking/AutoGen")
+
 ly_add_target(
     NAME AzNetworking STATIC
     NAMESPACE AZ
     FILES_CMAKE
-        AzNetworking/aznetworking_files.cmake
+        aznetworking_files.cmake
         ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     PLATFORM_INCLUDE_FILES
         ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            .
-            ${common_dir}
-            ${pal_dir}
+            Include
+            ${common_dir}/Include
+            ${pal_include_dir}
+        PRIVATE
+            Source
+            ${common_dir}/Source
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
@@ -31,9 +42,9 @@ ly_add_target(
             3rdParty::RapidJSON
             3rdParty::RapidXML
     AUTOGEN_RULES
-        *.AutoPackets.xml,AutoPackets_Header.jinja,$path/$fileprefix.AutoPackets.h
-        *.AutoPackets.xml,AutoPackets_Inline.jinja,$path/$fileprefix.AutoPackets.inl
-        *.AutoPackets.xml,AutoPackets_Source.jinja,$path/$fileprefix.AutoPackets.cpp
+        *.AutoPackets.xml,AutoPackets_Header.jinja,${packet_output_dir}/$fileprefix.AutoPackets.h
+        *.AutoPackets.xml,AutoPackets_Inline.jinja,${packet_output_dir}/$fileprefix.AutoPackets.inl
+        *.AutoPackets.xml,AutoPackets_Source.jinja,${packet_output_dir}/$fileprefix.AutoPackets.cpp
 )
 
 ################################################################################

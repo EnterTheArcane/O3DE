@@ -7,11 +7,11 @@
 #
 
 set(FILES
-    ../Common/Apple/AzNetworking/Utilities/Endian_Apple.h
-    ../Common/Default/AzNetworking/Utilities/IpAddress_Default.cpp
-    ../Common/UnixLike/AzNetworking/Utilities/NetworkCommon_UnixLike.cpp
-    ../Common/UnixLike/AzNetworking/Utilities/NetworkIncludes_UnixLike.h
-    AzNetworking/AzNetworking_Traits_Platform.h
-    AzNetworking/Utilities/Endian_Platform.h
-    AzNetworking/Utilities/NetworkIncludes_Platform.h
+    ../Common/Include/Apple/AzNetworking/Utilities/Endian_Apple.h
+    ../Common/Source/Default/AzNetworking/Utilities/IpAddress_Default.cpp
+    ../Common/Source/UnixLike/AzNetworking/Utilities/NetworkCommon_UnixLike.cpp
+    ../Common/Include/UnixLike/AzNetworking/Utilities/NetworkIncludes_UnixLike.h
+    Include/AzNetworking/AzNetworking_Traits_Platform.h
+    Include/AzNetworking/Utilities/Endian_Platform.h
+    Include/AzNetworking/Utilities/NetworkIncludes_Platform.h
 )
