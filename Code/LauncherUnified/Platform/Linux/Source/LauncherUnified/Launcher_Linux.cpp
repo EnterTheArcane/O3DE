@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  *
  */
-#include <Launcher.h>
+#include <LauncherUnified/Launcher.h>
 #include <UnixLike/Launcher_UnixLike.h>
 
 #include <AzCore/Debug/StackTracer.h>

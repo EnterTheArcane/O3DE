@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  *
  */
-#include <Launcher.h>
+#include <LauncherUnified/Launcher.h>
 
 #include <O3DEApplication_Mac.h>
 

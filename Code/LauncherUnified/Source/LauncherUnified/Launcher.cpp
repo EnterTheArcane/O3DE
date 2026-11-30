@@ -6,7 +6,7 @@
  *
  */
 
-#include <Launcher.h>
+#include <LauncherUnified/Launcher.h>
 
 #include <AzCore/Casting/numeric_cast.h>
 #include <AzCore/Component/ComponentApplicationLifecycle.h>

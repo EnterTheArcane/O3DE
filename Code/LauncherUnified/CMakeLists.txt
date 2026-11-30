@@ -32,7 +32,6 @@ ly_add_target(
             Platform/Common/Include
             ${pal_include_dirs}
         PRIVATE
-            Include/LauncherUnified
             Source
     BUILD_DEPENDENCIES
         PUBLIC
@@ -55,7 +54,6 @@ ly_add_target(
             Platform/Common/Include
             ${pal_include_dirs}
         PRIVATE
-            Include/LauncherUnified
             Source
     BUILD_DEPENDENCIES
         PUBLIC
@@ -133,9 +131,6 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED AND PAL_TRAIT_BUILD_HOST_TOOLS)
         COMPILE_DEFINITIONS
             PRIVATE
                 LY_CMAKE_TARGET="Launcher_Tests"
-        INCLUDE_DIRECTORIES
-            PRIVATE
-                Include/LauncherUnified
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzTest
