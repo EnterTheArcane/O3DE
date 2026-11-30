@@ -442,6 +442,7 @@ pub fn load_with_session(
             }
         }
     }
+    crate::testing::apply_platform_defaults(&mut workspace, build.target.platform);
     resolve_prepared_files(&mut workspace, root, files)?;
     workspace.order()?;
     workspace.origins = origins;

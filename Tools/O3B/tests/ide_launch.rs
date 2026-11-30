@@ -34,7 +34,8 @@ fn debugger_launches_main_suite_with_its_runner_arguments_and_working_directory(
         workspace.join("O3B"),
         r#"
 runner = new Application {
-    name = "Runner"
+    name = "AzTestRunner"
+    namespace = "AZ"
     sources { "runner.cpp" }
     tests {
         ["main"] { arguments { "self check" } }
@@ -47,8 +48,11 @@ suite = new Library {
     sources { "module.cpp" }
     tests {
         ["main"] {
-            runner = "Runner"
-            arguments { "literal $(Configuration) %3B @(ClCompile) & argument" }
+            runner = "AZ/AzTestRunner"
+            arguments {
+                "AzRunUnitTests"
+                "literal $(Configuration) %3B @(ClCompile) & argument"
+            }
         }
     }
 }
@@ -137,7 +141,7 @@ suite = new Library {
     };
     let runner = projects
         .iter()
-        .find(|project| project.contains("<ProjectName>Runner</ProjectName>"))
+        .find(|project| project.contains("<ProjectName>AzTestRunner</ProjectName>"))
         .unwrap();
     if cfg!(windows) {
         for config in ["Debug", "Profile", "Release"] {
@@ -181,10 +185,15 @@ suite = new Library {
         suite_directory
     );
     let quote = if cfg!(windows) { '"' } else { '\'' };
+    let platform_arguments = if cfg!(target_os = "linux") {
+        format!(" {quote}--platform{quote} {quote}minimal{quote}")
+    } else {
+        String::new()
+    };
     assert_eq!(
         property(suite, "LocalDebuggerCommandArguments"),
         format!(
-            "{quote}{suite_library}{quote} {quote}literal %24(Configuration) %253B %40(ClCompile) & argument{quote}"
+            "{quote}{suite_library}{quote} {quote}AzRunUnitTests{quote} {quote}literal %24(Configuration) %253B %40(ClCompile) & argument{quote}{platform_arguments}"
         )
     );
     assert_eq!(

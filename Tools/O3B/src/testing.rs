@@ -8,6 +8,31 @@ use crate::Result;
 use crate::model::{TestInvocation, Workspace};
 use crate::ninja::{BuildPlan, native_path};
 
+pub(crate) fn apply_platform_defaults(workspace: &mut Workspace, platform: &str) {
+    if platform != "Linux" {
+        return;
+    }
+    for test in workspace
+        .targets
+        .values_mut()
+        .flat_map(|target| target.tests.values_mut())
+    {
+        // Match the Linux CMake test wrapper for suites that initialize Qt from argv.
+        if test.runner.as_deref() == Some("AZ/AzTestRunner")
+            && test
+                .arguments
+                .first()
+                .is_some_and(|hook| matches!(hook.as_str(), "AzRunUnitTests" | "AzRunBenchmarks"))
+            && !test.arguments.iter().any(|argument| {
+                matches!(argument.split('=').next(), Some("-platform" | "--platform"))
+            })
+        {
+            test.arguments
+                .extend(["--platform".into(), "minimal".into()]);
+        }
+    }
+}
+
 pub fn select<'a>(
     workspace: &'a Workspace,
     target: Option<&str>,
