@@ -75,7 +75,7 @@ extension = new TargetExtension {
         "../Common/Unimplemented/AzCore/Debug/Profiler_Unimplemented.inl"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

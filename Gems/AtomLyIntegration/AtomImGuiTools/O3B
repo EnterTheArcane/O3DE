@@ -17,7 +17,7 @@ public = new Library {
         "Code/Include/AtomLyIntegration/AtomImGuiTools/AtomImGuiToolsBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -38,7 +38,7 @@ library = new Library {
         "Code/Source/MaterialShaderDetailsController.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -64,7 +64,7 @@ runtime = new Library {
         "Code/Source/AtomImGuiToolsModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

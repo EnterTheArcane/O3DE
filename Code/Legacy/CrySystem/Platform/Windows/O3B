@@ -5,7 +5,7 @@ implementation = new TargetExtension {
     name = "CrySystem.Static"
     namespace = "Legacy"
 
-    include_directories {
+    includes {
         public {
             "."
         }

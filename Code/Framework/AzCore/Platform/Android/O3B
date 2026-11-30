@@ -100,7 +100,7 @@ extension = new TargetExtension {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

@@ -14,7 +14,7 @@ extension = new TargetExtension {
         "AzTest_Traits_Android.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

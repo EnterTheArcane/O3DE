@@ -31,7 +31,7 @@ lua_ide = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
             "Source/Editor"

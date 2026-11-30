@@ -30,7 +30,7 @@ support = new Library {
         glob("source/Application*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -68,7 +68,7 @@ python_bindings_example = new Application {
         "source/main.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -124,7 +124,7 @@ tests = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

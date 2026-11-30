@@ -586,9 +586,9 @@ fn configure_gem(
             if target.prebuilt_file.is_none() && base.join(path).is_dir() {
                 let include = resolve(Path::new(path))?;
                 if publicly {
-                    target.include_directories.public.push(include);
+                    target.includes.public.push(include);
                 } else {
-                    target.include_directories.private.push(include);
+                    target.includes.private.push(include);
                 }
             }
         }
@@ -764,9 +764,9 @@ fn resolve_path_fields(
     for path in target
         .sources
         .iter_mut()
-        .chain(&mut target.include_directories.private)
-        .chain(&mut target.include_directories.public)
-        .chain(&mut target.include_directories.interface)
+        .chain(&mut target.includes.private)
+        .chain(&mut target.includes.public)
+        .chain(&mut target.includes.interface)
         .chain(&mut target.system_include_directories.private)
         .chain(&mut target.system_include_directories.public)
         .chain(&mut target.system_include_directories.interface)
@@ -820,7 +820,7 @@ fn resolve_path_fields(
         .filter_map(|set| set.options.as_mut())
     {
         for path in group
-            .include_directories
+            .includes
             .iter_mut()
             .chain(&mut group.system_include_directories)
             .chain(&mut group.precompiled_header.file)
@@ -1227,7 +1227,7 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
         base.interface.extend(extension.interface);
     }
     append(&mut base.dependencies, extension.dependencies);
-    append(&mut base.include_directories, extension.include_directories);
+    append(&mut base.includes, extension.includes);
     append(
         &mut base.system_include_directories,
         extension.system_include_directories,

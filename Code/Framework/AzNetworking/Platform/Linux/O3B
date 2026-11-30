@@ -15,7 +15,7 @@ extension = new TargetExtension {
         "AzNetworking/Utilities/NetworkIncludes_Platform.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

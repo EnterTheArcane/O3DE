@@ -30,7 +30,7 @@ support = new Library {
         "Code/Source/NoClipControllerComponent.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -58,7 +58,7 @@ runtime = new Library {
         "Code/Source/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

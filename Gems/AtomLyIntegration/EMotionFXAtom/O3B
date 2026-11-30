@@ -20,7 +20,7 @@ library = new Library {
         glob("Code/Source/Atom*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -50,7 +50,7 @@ runtime = new Library {
         "Code/Source/ActorModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -96,7 +96,7 @@ editor = new Library {
         glob("Code/Tools/EMStudio/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tools"

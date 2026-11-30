@@ -10,7 +10,7 @@ remote_console = new TargetExtension {
         "RemoteConsole_Traits_Windows.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

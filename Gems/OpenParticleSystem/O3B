@@ -43,7 +43,7 @@ simucore = new Library {
         glob("Code/SimuCore/core/src/**/*.cpp")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/SimuCore/core/include"
         }
@@ -76,7 +76,7 @@ simucore_particle_modules = new Library {
         glob("Code/SimuCore/modules/particle/core/src/**/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/SimuCore/modules/particle/core/include"
         }
@@ -105,7 +105,7 @@ api = new Library {
         "Code/Include/OpenParticleSystem/ParticleRequestBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -134,7 +134,7 @@ runtime_library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Source/Runtime"
         }
@@ -162,7 +162,7 @@ runtime = new Library {
         "Code/Source/OpenParticleSystemModule.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Source/Runtime"
         }
@@ -207,7 +207,7 @@ editor_library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Source"
         }
@@ -246,7 +246,7 @@ editor_tool = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Tools"
             "Tools/OpenParticleSystemEditor"
@@ -313,7 +313,7 @@ editor = new Library {
         "Code/Source/OpenParticleSystemEditorSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Runtime"
         }
@@ -354,7 +354,7 @@ builder_library = new Library {
         glob("Code/Source/Builder/{BuilderComponent,ParticleBuilder}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Builder"
             "Code/Source/Runtime"
@@ -386,7 +386,7 @@ builder = new Library {
         "Code/Source/Builder/BuilderModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Builder"
         }

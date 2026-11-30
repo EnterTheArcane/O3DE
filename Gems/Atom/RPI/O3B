@@ -116,7 +116,7 @@ public = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_sources
@@ -156,7 +156,7 @@ runtime = new Library {
         glob("Code/Source/RPI.Private/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             platform_sources
         }
@@ -210,7 +210,7 @@ edit = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -289,7 +289,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -327,7 +327,7 @@ test_utils = new Library {
         glob("Code/Tests/Common/RHI/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Tests"
         }
@@ -369,7 +369,7 @@ tests = new Library {
         glob("Code/Tests/{Buffer,Common,Image,Material,Model,Pass,Shader,ShaderResourceGroup,System,Utils}/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"
@@ -428,7 +428,7 @@ builders = new Library {
         "Code/Source/RPI.Builders/BuilderModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/RPI.Builders"
         }
@@ -475,7 +475,7 @@ builders_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/RPI.Builders"
             "Code/Source"
@@ -525,7 +525,7 @@ builder_tests = new Library {
         glob("Code/Tests.Builders/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

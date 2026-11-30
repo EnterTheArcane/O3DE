@@ -311,7 +311,7 @@ fn is_link_interface(workspace: &Workspace, target: &Target) -> bool {
         && target.windows_resource_inputs.is_empty()
         && target.system_headers.is_empty()
         && target.generated_headers.is_empty()
-        && target.include_directories.all().next().is_none()
+        && target.includes.all().next().is_none()
         && target.system_include_directories.all().next().is_none()
         && target.compile_options.all().next().is_none()
         && target.library_file.is_none()

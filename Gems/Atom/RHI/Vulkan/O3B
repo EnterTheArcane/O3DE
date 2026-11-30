@@ -85,7 +85,7 @@ loader = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             "Code/Include/Atom/RHI.Loader/Glad"
@@ -122,7 +122,7 @@ reflect = new Library {
         glob("Code/Source/RHI.Reflect/*.{cpp,inl}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -168,7 +168,7 @@ builders = new Library {
         "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -201,7 +201,7 @@ builders_implementation = new Library {
         glob("Code/Source/RHI.Builders/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -252,7 +252,7 @@ backend_static = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -288,7 +288,7 @@ interface_api = new Library {
         "Code/Include/Atom/RHI.Interface/Vulkan/RHIVulkanInterface.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -316,7 +316,7 @@ runtime = new Library {
         "Code/Source/RHI/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source

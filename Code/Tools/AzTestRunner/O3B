@@ -20,7 +20,7 @@ application = new Application {
         "src/main.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "src"
         }

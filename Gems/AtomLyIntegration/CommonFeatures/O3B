@@ -45,7 +45,7 @@ public = new Library {
         }
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -82,7 +82,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -116,7 +116,7 @@ runtime = new Library {
         "Code/Source/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -153,7 +153,7 @@ editor_library = new Library {
         "Code/Resources/AtomLyIntegrationResources.qrc"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -215,7 +215,7 @@ editor = new Library {
         "Code/Source/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -250,7 +250,7 @@ editor_tests = new Library {
         "Code/Tests/EditorAreaLightComponentTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

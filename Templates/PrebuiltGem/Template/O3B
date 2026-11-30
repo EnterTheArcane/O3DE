@@ -37,7 +37,7 @@ api = new Library {
         "Code/Include/${Name}/${Name}Interface.h"
     }
 
-    include_directories = public_headers
+    includes = public_headers
 
     dependencies {
         interface {
@@ -74,7 +74,7 @@ tools_api = new Library {
         }
     }
 
-    include_directories = public_headers
+    includes = public_headers
 
     dependencies = host_dependencies
 }
@@ -101,7 +101,7 @@ builders_api = new Library {
         }
     }
 
-    include_directories = public_headers
+    includes = public_headers
 
     dependencies = host_dependencies
 }

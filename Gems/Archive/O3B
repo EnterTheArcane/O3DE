@@ -34,7 +34,7 @@ api = new Library {
         glob("Code/Include/Archive/Clients/*.{h,inl}")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -142,7 +142,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -171,7 +171,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -189,7 +189,7 @@ editor_tests = new Library {
         glob("Code/Tests/Tools/*.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

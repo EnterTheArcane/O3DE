@@ -35,7 +35,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "../.."
         }
@@ -91,7 +91,7 @@ tests = new Library {
         "Tests/Utilities/CoordinateSystemConverterTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Tests"
         }

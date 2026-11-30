@@ -39,7 +39,7 @@ api = new Library {
         "Code/Include/Compression/DecompressionInterfaceAPI.inl"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -59,7 +59,7 @@ editor_api = new Library {
 
     compatibility = editor_compatibility
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -139,7 +139,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -167,7 +167,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -194,7 +194,7 @@ tests = new Library {
         "Code/Tests/Clients/CompressionLZ4Test.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"
@@ -233,7 +233,7 @@ editor_tests = new Library {
         glob("Code/Tests/Tools/*.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

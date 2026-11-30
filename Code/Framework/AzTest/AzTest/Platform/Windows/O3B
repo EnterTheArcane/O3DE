@@ -14,7 +14,7 @@ extension = new TargetExtension {
         "AzTest_Traits_Windows.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

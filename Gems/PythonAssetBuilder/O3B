@@ -33,7 +33,7 @@ implementation = new Library {
         glob("Code/Source/PythonBuilder{MessageSink,NotificationHandler,Worker}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -72,7 +72,7 @@ editor = new Library {
         "Code/Source/PythonAssetBuilderModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
         }
@@ -105,7 +105,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

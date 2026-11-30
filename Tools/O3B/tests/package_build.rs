@@ -1148,7 +1148,7 @@ facade = new Library {
     for interface in [facade, &system_interface] {
         let owning_interface = interface.replace(
             "    namespace = \"3rdParty\"",
-            "    namespace = \"3rdParty\"\n    include_directories { interface { \".\" } }",
+            "    namespace = \"3rdParty\"\n    includes { interface { \".\" } }",
         );
         fs::write(&definition, format!("{base}\n{owning_interface}"))?;
         let failed = generate("3rdParty/Facade")?;

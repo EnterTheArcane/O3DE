@@ -10,7 +10,7 @@ framework_tests = new TargetExtension {
         "AzFrameworkTests_Traits_Windows.h"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -21,7 +21,7 @@ native_ui_tests = new TargetExtension {
     name = "AzFramework.NativeUI.Tests"
     namespace = "AZ"
 
-    include_directories {
+    includes {
         private {
             "."
         }

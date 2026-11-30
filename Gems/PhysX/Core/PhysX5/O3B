@@ -36,7 +36,7 @@ sdk = new Library {
 
     compatibility = supported
 
-    include_directories {
+    includes {
         interface {
             "../../../../cmake/Platform/Common/ciso646-include"
         }
@@ -68,7 +68,7 @@ runtime = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Source/Platform/\(build.target.platform)"
         }
@@ -118,7 +118,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "../Code"
             "../Code/Source"
@@ -297,7 +297,7 @@ runtime_static = new Library {
         "../Code/Source/System/PhysXSystem.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "../Code"
             "../Code/Source"
@@ -506,7 +506,7 @@ editor_static = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "../Code"
             "../Code/Source"
@@ -621,7 +621,7 @@ tests = new Library {
         "../Code/Tests/Benchmarks/PhysXJointBenchmarks.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "../Code/Tests"
         }
@@ -700,7 +700,7 @@ editor_tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "../Code/Tests"
             "../Code/Source"

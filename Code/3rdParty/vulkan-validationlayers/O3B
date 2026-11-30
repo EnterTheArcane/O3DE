@@ -48,7 +48,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "layers"
             "layers/vulkan"

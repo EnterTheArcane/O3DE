@@ -23,7 +23,7 @@ support = new Library {
         "Code/Source/ScriptEventsAssetRef.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -90,7 +90,7 @@ editor = new Library {
         "Code/Builder/ScriptEventsBuilderWorker.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
         }
@@ -130,7 +130,7 @@ tests = new Library {
         glob("Code/Tests/**/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Include/ScriptEvents"

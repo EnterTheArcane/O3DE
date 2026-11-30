@@ -10,7 +10,7 @@ rhi_public = new TargetExtension {
         "../../Code/Source/Platform/Windows/Atom_RHI_Traits_Windows.h"
     }
 
-    include_directories {
+    includes {
         private {
             "../../Code/Source/Platform/Windows"
         }

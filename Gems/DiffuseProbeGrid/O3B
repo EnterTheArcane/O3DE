@@ -34,7 +34,7 @@ support = new Library {
         ...platform_headers
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -69,7 +69,7 @@ runtime = new Library {
         ...platform_headers
     }
 
-    include_directories {
+    includes {
         private {
             platform_directory
         }
@@ -121,7 +121,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             platform_directory
         }

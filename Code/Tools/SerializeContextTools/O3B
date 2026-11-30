@@ -50,7 +50,7 @@ application = new Application {
         "main.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -92,7 +92,7 @@ tests = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

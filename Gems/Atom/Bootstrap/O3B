@@ -14,7 +14,7 @@ headers = new Library {
         "Code/Include/Atom/Bootstrap/BootstrapRequestBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -42,7 +42,7 @@ runtime = new Library {
         "\(platform_sources)/BootstrapSystemComponent_Traits_Platform.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_sources

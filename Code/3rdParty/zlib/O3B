@@ -41,7 +41,7 @@ library = new Library {
         "zutil.c"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

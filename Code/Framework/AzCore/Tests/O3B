@@ -58,7 +58,7 @@ shared_test_support = new Library {
         "AZTestShared/Math/MathTestHelpers.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -93,7 +93,7 @@ test_module = new Library {
         "DLLTestVirtualClass.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -415,7 +415,7 @@ tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

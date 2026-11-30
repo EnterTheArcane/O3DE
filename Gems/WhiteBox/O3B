@@ -76,7 +76,7 @@ runtime_implementation = new Library {
         glob("Code/Source/Util/WhiteBoxMathUtil.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -114,7 +114,7 @@ editor_implementation = new Library {
         glob("Code/Source/Util/WhiteBox{TextureUtil,EditorUtil,EditorDrawUtil}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -158,7 +158,7 @@ tests = new Library {
         "Code/Tests/WhiteBoxRuntimeTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"
@@ -212,7 +212,7 @@ editor_tests = new Library {
         glob("Code/Tests/WhiteBoxTestUtil.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"
@@ -263,7 +263,7 @@ physics_tests = new Library {
         "Code/Tests/WhiteBoxPhysicsTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"

@@ -30,7 +30,7 @@ support = new Library {
         glob("AssetBuilderStatic.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -101,7 +101,7 @@ builder = new Application {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

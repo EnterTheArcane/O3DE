@@ -41,7 +41,7 @@ runtime_implementation = new Library {
         "Code/Source/Platform/Common/Unimplemented/LocalUser_SystemComponent_Unimplemented.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -76,7 +76,7 @@ tests = new Library {
         "Code/Tests/LocalUserTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

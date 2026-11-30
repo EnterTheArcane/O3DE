@@ -28,7 +28,7 @@ editor = new Library {
         "Code/Source/TestAssetBuilderModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -52,7 +52,7 @@ editor_implementation = new Library {
         glob("Code/Source/Builder/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

@@ -44,7 +44,7 @@ api = new Library {
 
     compatibility = runtime_compatibility
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -94,7 +94,7 @@ implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -123,7 +123,7 @@ runtime = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -160,7 +160,7 @@ tools = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -203,7 +203,7 @@ tools_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -281,7 +281,7 @@ builders = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -320,7 +320,7 @@ builders_implementation = new Library {
         glob("Code/Pipeline/LyShineBuilder/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -372,7 +372,7 @@ tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"
@@ -422,7 +422,7 @@ editor_tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

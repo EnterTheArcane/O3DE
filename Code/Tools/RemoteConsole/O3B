@@ -19,7 +19,7 @@ remote_console = new Library {
         "Core/RemoteConsoleCore.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Core"
         }

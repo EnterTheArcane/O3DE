@@ -28,7 +28,7 @@ implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -60,7 +60,7 @@ runtime = new Library {
         "Code/Source/LyShineExamplesModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

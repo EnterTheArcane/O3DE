@@ -19,7 +19,7 @@ launcher = new TargetExtension {
     namespace = "AZ"
     sources = mac_sources
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -37,7 +37,7 @@ headless_launcher = new TargetExtension {
     namespace = "AZ"
     sources = mac_sources
 
-    include_directories {
+    includes {
         private {
             "."
         }

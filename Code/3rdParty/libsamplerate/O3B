@@ -35,7 +35,7 @@ library = new Library {
         "include/samplerate.h"
     }
 
-    include_directories {
+    includes {
         private {
             "src"
         }

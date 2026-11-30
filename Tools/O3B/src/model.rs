@@ -161,7 +161,7 @@ pub struct Target {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub file_selections: BTreeMap<FileList, Vec<FileSelection>>,
     pub dependencies: Visibility<Dependency>,
-    pub include_directories: Visibility<PathBuf>,
+    pub includes: Visibility<PathBuf>,
     pub system_include_directories: Visibility<PathBuf>,
     pub compile_definitions: Visibility<CompileDefinition>,
     pub compile_options: Visibility<String>,
@@ -279,7 +279,7 @@ pub struct SourceSet {
 pub struct SourceOptions {
     pub compile_definitions: Vec<CompileDefinition>,
     pub compile_options: Vec<String>,
-    pub include_directories: Vec<PathBuf>,
+    pub includes: Vec<PathBuf>,
     pub system_include_directories: Vec<PathBuf>,
     pub optimization: Option<Optimization>,
     pub warnings_disabled: Option<bool>,
@@ -319,8 +319,7 @@ impl SourceOptions {
         }
         self.compile_options
             .extend(group.compile_options.iter().cloned());
-        self.include_directories
-            .extend(group.include_directories.iter().cloned());
+        self.includes.extend(group.includes.iter().cloned());
         self.system_include_directories
             .extend(group.system_include_directories.iter().cloned());
         self.optimization = group.optimization.or(self.optimization);
@@ -333,7 +332,7 @@ impl SourceOptions {
     pub(crate) fn changes_compilation(&self) -> bool {
         !self.compile_definitions.is_empty()
             || !self.compile_options.is_empty()
-            || !self.include_directories.is_empty()
+            || !self.includes.is_empty()
             || !self.system_include_directories.is_empty()
             || self.optimization.is_some()
             || self.warnings_disabled.is_some()
@@ -693,9 +692,7 @@ impl Workspace {
             usage
                 .system_includes
                 .extend(target.system_include_directories.exported().cloned());
-            usage
-                .includes
-                .extend(target.include_directories.exported().cloned());
+            usage.includes.extend(target.includes.exported().cloned());
             definitions.extend(target.compile_definitions.exported());
             usage
                 .options
@@ -711,9 +708,7 @@ impl Workspace {
             usage
                 .system_includes
                 .extend(target.system_include_directories.own().cloned());
-            usage
-                .includes
-                .extend(target.include_directories.own().cloned());
+            usage.includes.extend(target.includes.own().cloned());
             definitions.extend(target.compile_definitions.own());
             usage.options.extend(target.compile_options.own().cloned());
             for dependency in target.dependencies.own().filter_map(Dependency::target) {

@@ -88,7 +88,7 @@ stats_api = new Library {
         "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -138,7 +138,7 @@ common = new Library {
         "Code/Source/NetworkEntity/EntityReplication/ReplicationRecord.cpp"
     }
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -171,7 +171,7 @@ client_static = new Library {
     sources = split_sources
     auto_components = component_generation
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -206,7 +206,7 @@ server_static = new Library {
     sources = split_sources
     auto_components = component_generation
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -241,7 +241,7 @@ unified_static = new Library {
     sources = split_sources
     auto_components = component_generation
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -274,7 +274,7 @@ client = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -300,7 +300,7 @@ server = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -326,7 +326,7 @@ unified = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -354,7 +354,7 @@ client_debug = new Library {
         glob("Code/Source/Debug/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -378,7 +378,7 @@ unified_debug = new Library {
         glob("Code/Source/Debug/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -405,7 +405,7 @@ tools = new Library {
         glob("Code/Source/MultiplayerToolsSystemComponent.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -433,7 +433,7 @@ editor = new Library {
         "Code/Include/Multiplayer/Editor/MultiplayerPythonEditorEventsBus.h"
     }
 
-    include_directories {
+    includes {
         private = module_includes
         public {
             "Code/Include"
@@ -493,7 +493,7 @@ tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private = (module_includes) {
             "Code/Tests"
         }
@@ -565,7 +565,7 @@ builder_tests = new Library {
         "Code/Tests/PrefabProcessingTests.cpp"
     }
 
-    include_directories {
+    includes {
         private = (module_includes) {
             "Code/Tests"
         }

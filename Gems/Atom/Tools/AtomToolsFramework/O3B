@@ -42,7 +42,7 @@ framework = new Library {
         "\(platform_sources)/AtomToolsFramework_Traits_\(build.target.platform).h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_sources
@@ -111,7 +111,7 @@ editor = new Library {
         "Code/Source/AtomToolsFrameworkModule.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -152,7 +152,7 @@ tests = new Library {
         "Code/Tests/ViewportInteractionImplTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

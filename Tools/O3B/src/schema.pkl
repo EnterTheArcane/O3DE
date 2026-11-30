@@ -220,7 +220,7 @@ class SourceSet {
     hidden compile_definitions: Dynamic = new {}
     fixed compile_definition_members = normalize_compile_definitions(compile_definitions)
     compile_options: Listing<String> = new {}
-    include_directories: Listing<String> = new {}
+    includes: Listing<String> = new {}
     system_include_directories: Listing<String> = new {}
     optimization: OptimizationValue? = null
     warnings_disabled: Boolean? = null
@@ -292,7 +292,7 @@ open class TargetSettings {
     attribution_manifest: String?
     sources: Listing<String | Glob | *SourceSet> = new {}
     dependencies: DependenciesByVisibility = new {}
-    include_directories: StringsByVisibility = new {}
+    includes: StringsByVisibility = new {}
     system_include_directories: StringsByVisibility = new {}
     hidden compile_definitions: CompileDefinitionsByVisibility = new {}
     fixed compile_definition_scopes = new {

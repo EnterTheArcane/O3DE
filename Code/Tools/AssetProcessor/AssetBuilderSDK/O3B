@@ -23,7 +23,7 @@ library = new Library {
         glob("AssetBuilderSDK/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

@@ -54,7 +54,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"

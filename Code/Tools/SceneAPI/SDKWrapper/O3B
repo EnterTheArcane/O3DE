@@ -23,7 +23,7 @@ library = new Library {
         glob("*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "."
             "../.."

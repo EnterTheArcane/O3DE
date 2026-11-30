@@ -42,7 +42,7 @@ support = new Library {
         glob("Assets/Shaders/*.{azsl,azsli,shader}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             "Code/Source"
@@ -73,7 +73,7 @@ editor_support = new Library {
         "Code/Source/MeshletsEditorSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Source/Meshlets"
@@ -101,7 +101,7 @@ runtime = new Library {
         "Code/Source/MeshletsModule.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             "Code/Source"
@@ -126,7 +126,7 @@ editor = new Library {
         "Code/Source/MeshletsEditorModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Meshlets"
         }

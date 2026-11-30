@@ -37,7 +37,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -68,7 +68,7 @@ editor = new Library {
         "Code/Source/EditorModeFeedbackModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

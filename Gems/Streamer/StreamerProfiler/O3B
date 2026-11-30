@@ -34,7 +34,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -60,7 +60,7 @@ tests = new Library {
         "Code/Tests/StreamerProfilerTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

@@ -21,7 +21,7 @@ library = new Library {
         "Code/Source/ScriptCanvasDeveloperComponent.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -107,7 +107,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

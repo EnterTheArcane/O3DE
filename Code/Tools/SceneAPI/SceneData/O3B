@@ -33,7 +33,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "../.."
         }
@@ -72,7 +72,7 @@ tests = new Library {
         "Tests/SceneManifest/SceneScriptRuleTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Tests"
         }

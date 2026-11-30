@@ -176,7 +176,7 @@ pub(crate) fn stage(
         for path in &generated_headers {
             copy_into(&build.checked(path)?, stage, &Path::new("sdk").join(path))?;
         }
-        for path in &plan.include_directories[name] {
+        for path in &plan.includes[name] {
             if path.starts_with("generated")
                 && generated_headers.iter().any(|file| file.starts_with(path))
             {
@@ -190,7 +190,7 @@ pub(crate) fn stage(
         }
         list(
             &mut catalog,
-            "include_directories",
+            "includes",
             includes.iter().map(|p| path_string(p)),
         )?;
         list(
@@ -307,7 +307,7 @@ fn stage_headers(
     include_bases: &mut BTreeMap<PathBuf, PathBuf>,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let roots: BTreeSet<_> = decl
-        .include_directories
+        .includes
         .exported()
         .chain(decl.system_include_directories.exported())
         .map(PathBuf::as_path)
@@ -355,7 +355,7 @@ fn stage_headers(
         include_bases.insert(base.to_owned(), prefix.clone());
     }
     Ok((
-        decl.include_directories
+        decl.includes
             .exported()
             .map(installed)
             .collect::<Result<_>>()?,

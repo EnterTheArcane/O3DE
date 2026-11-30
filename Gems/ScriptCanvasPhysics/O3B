@@ -38,7 +38,7 @@ runtime_implementation = new Library {
         "Code/Source/World.ScriptCanvasFunction.xml"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -81,7 +81,7 @@ tests = new Library {
         "Code/Tests/ScriptCanvasPhysicsTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"

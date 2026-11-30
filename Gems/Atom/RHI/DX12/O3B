@@ -54,7 +54,7 @@ library = new Library {
         "External/md5/openssl/md5.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "External/md5"
         }
@@ -72,7 +72,7 @@ reflect = new Library {
         reflect_sources
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -113,7 +113,7 @@ backend = new Library {
         glob("Code/Source/Platform/Windows/RHI/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -153,7 +153,7 @@ native_interface = new Library {
         "Code/Source/RHI.Reflect/RHIDX12Interface.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_source
@@ -182,7 +182,7 @@ runtime = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             when (dx12) {
                 platform_source
@@ -234,7 +234,7 @@ builders = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             platform_source
             when (!dx12) {
@@ -287,7 +287,7 @@ builders_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             platform_source
             "Code/Source"

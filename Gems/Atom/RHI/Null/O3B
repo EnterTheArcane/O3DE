@@ -21,7 +21,7 @@ reflect = new Library {
         glob("Code/Source/RHI.Reflect/*.cpp")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             platform_include
@@ -46,7 +46,7 @@ runtime = new Library {
         "Code/Source/RHI/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -80,7 +80,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -126,7 +126,7 @@ builders = new Library {
         "Code/Source/RHI.Builders/BuilderModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -153,7 +153,7 @@ builders_implementation = new Library {
         glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

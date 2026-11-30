@@ -37,7 +37,7 @@ widgets = new Library {
         "Code/StaticLib/GraphCanvas/Widgets/Resources/default_style.json"
     }
 
-    include_directories {
+    includes {
         public {
             "Code"
             "Code/Source"
@@ -106,7 +106,7 @@ runtime = new Library {
         "Code/Source/GraphCanvasGameModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code"
@@ -153,7 +153,7 @@ editor = new Library {
         glob("Code/Source/Translation/TranslationBuilder.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -202,7 +202,7 @@ tests = new Library {
         "Code/Tests/GraphCanvasTranslation.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

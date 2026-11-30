@@ -47,7 +47,7 @@ library = new Library {
         "lib/window.c"
     }
 
-    include_directories {
+    includes {
         private {
             "lib"
         }

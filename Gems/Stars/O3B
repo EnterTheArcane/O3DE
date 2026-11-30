@@ -46,7 +46,7 @@ support = new Library {
         "Code/Source/StarsSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -75,7 +75,7 @@ api = new Library {
         glob("Code/Include/Stars/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -96,7 +96,7 @@ editor_support = new Library {
         "Code/Source/EditorStarsComponent.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

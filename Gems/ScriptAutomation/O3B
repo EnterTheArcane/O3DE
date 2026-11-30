@@ -17,7 +17,7 @@ api = new Library {
         "Code/Include/ScriptAutomation/ScriptAutomationBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -60,7 +60,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_sources
@@ -97,7 +97,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
         }

@@ -32,7 +32,7 @@ editor_api = new Library {
         "Code/Include/${Name}/${Name}TypeIds.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -110,7 +110,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"

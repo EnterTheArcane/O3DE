@@ -41,7 +41,7 @@ api = new Library {
         "Code/Include/Engine/NullAudioSystem.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include/Engine"
         }
@@ -65,7 +65,7 @@ editor_api = new Library {
         glob("Code/Include/Editor/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include/Editor"
         }
@@ -88,7 +88,7 @@ runtime = new Library {
         module_sources
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Engine"
             pal
@@ -136,7 +136,7 @@ editor = new Library {
         module_sources
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Editor"
             "Code/Source/Engine"
@@ -176,7 +176,7 @@ runtime_implementation = new Library {
         "Code/Platform/Common/Default/AudioSystemGemSystemComponent_default.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include/Engine"
             "Code/Source/Engine"
@@ -229,7 +229,7 @@ editor_implementation = new Library {
         glob("Code/Source/Editor/*.{cpp,h,ui,qrc}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source/Engine"
@@ -308,7 +308,7 @@ tests = new Library {
         glob("Code/Tests/Mocks/*.h")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source/Engine"
@@ -376,7 +376,7 @@ editor_tests = new Library {
         module_sources
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source/Editor"

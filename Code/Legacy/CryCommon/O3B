@@ -97,7 +97,7 @@ cry_common = new Library {
         "WinBase.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "."
             ".."
@@ -129,7 +129,7 @@ cry_common_mocks = new Library {
         "Mocks/ICVarMock.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Mocks"
         }

@@ -22,7 +22,7 @@ library = new Library {
         "Code/Source/ImguiAtomSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -47,7 +47,7 @@ runtime = new Library {
         "Code/Source/ImguiAtomModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

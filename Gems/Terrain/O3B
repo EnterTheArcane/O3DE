@@ -22,7 +22,7 @@ runtime = new Library {
         "Code/Source/TerrainProfiler.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -78,7 +78,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -121,7 +121,7 @@ runtime_implementation = new Library {
         glob("Code/Source/TerrainRenderer/{Components,Passes}/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -158,7 +158,7 @@ mocks = new Library {
         glob("Code/Mocks/Terrain/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Mocks"
         }
@@ -182,7 +182,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

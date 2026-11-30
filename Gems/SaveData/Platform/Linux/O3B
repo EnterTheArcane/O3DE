@@ -11,7 +11,7 @@ extension = new TargetExtension {
         "../../Code/Source/Platform/Linux/SaveData_Traits_Linux.h"
     }
 
-    include_directories {
+    includes {
         public {
             "../../Code/Source/Platform/Linux"
         }

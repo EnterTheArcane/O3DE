@@ -22,7 +22,7 @@ support = new Library {
         "Code/Source/ProfilerSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }

@@ -45,7 +45,7 @@ api = new Library {
         glob("Code/Include/${Name}/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -65,7 +65,7 @@ editor_api = new Library {
 
     compatibility = host_tools
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -138,7 +138,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -165,7 +165,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -189,7 +189,7 @@ tests = new Library {
         "Code/Tests/Clients/${Name}Test.cpp"
     }
 
-    include_directories = test_includes
+    includes = test_includes
 
     dependencies {
         private {
@@ -235,7 +235,7 @@ editor_tests = new Library {
         "Code/Tests/Tools/${Name}EditorTest.cpp"
     }
 
-    include_directories = test_includes
+    includes = test_includes
 
     dependencies {
         private {

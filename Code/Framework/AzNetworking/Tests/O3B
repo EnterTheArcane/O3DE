@@ -39,7 +39,7 @@ tests = new Library {
         "Utilities/QuantizedValuesTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

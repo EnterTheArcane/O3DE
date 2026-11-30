@@ -19,7 +19,7 @@ test_framework = new Library {
         monolithic = false
     }
 
-    include_directories {
+    includes {
         private {
             "Source"
         }
@@ -87,7 +87,7 @@ tests = new Library {
         "Tests/Main.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Tests"
         }

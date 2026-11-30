@@ -37,7 +37,7 @@ test_library = new Library {
         "googletest/src/gtest-all.cc"
     }
 
-    include_directories {
+    includes {
         private {
             "googletest"
         }
@@ -94,7 +94,7 @@ mock_library = new Library {
         "googlemock/src/gmock-all.cc"
     }
 
-    include_directories {
+    includes {
         private {
             "googlemock"
         }

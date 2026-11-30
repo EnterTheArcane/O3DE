@@ -41,7 +41,7 @@ runtime_implementation = new Library {
         "Code/Source/AssetSeedUtil.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -78,7 +78,7 @@ tests = new Library {
         "Code/Tests/AssetValidationTestShared.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

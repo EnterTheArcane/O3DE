@@ -43,7 +43,7 @@ runtime = new Library {
         if (stub) "Code/Source/ModuleUnsupported.cpp" else "Code/Source/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -75,7 +75,7 @@ editor = new Library {
         "Code/Source/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -118,7 +118,7 @@ runtime_implementation = new Library {
         glob("Code/Source/{System,Utils}/*.{cpp,h,inl}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -153,7 +153,7 @@ editor_implementation = new Library {
         glob("Code/Source/Pipeline/SceneAPIExt/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Include"
@@ -210,7 +210,7 @@ tests = new Library {
         "Code/Tests/Utils/ActorAssetHelperTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Tests"
@@ -259,7 +259,7 @@ editor_tests = new Library {
         "Code/Tests/Pipeline/SceneAPIExt/ClothRuleTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Tests"

@@ -24,7 +24,7 @@ game_framework = new Library {
 
     sources = game_sources
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -48,7 +48,7 @@ headless = new Library {
 
     sources = game_sources
 
-    include_directories {
+    includes {
         public {
             "."
         }

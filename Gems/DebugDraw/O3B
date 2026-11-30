@@ -16,7 +16,7 @@ api = new Library {
         "Code/Include/DebugDraw/DebugDrawBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -41,7 +41,7 @@ components = new Library {
         glob("Code/Source/DebugDraw*Component.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

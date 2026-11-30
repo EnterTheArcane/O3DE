@@ -33,7 +33,7 @@ bindings = new Library {
         glob("Code/Source/Python*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -85,7 +85,7 @@ editor = new Library {
         "Code/Source/EditorPythonBindingsModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source/Platform/\(build.target.platform)"
@@ -109,7 +109,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

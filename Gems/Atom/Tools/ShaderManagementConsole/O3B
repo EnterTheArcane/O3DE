@@ -50,7 +50,7 @@ shader_management_console = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

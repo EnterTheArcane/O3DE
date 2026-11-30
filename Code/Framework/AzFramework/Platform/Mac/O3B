@@ -26,7 +26,7 @@ runtime = new TargetExtension {
         "../Common/Default/AzFramework/Input/User/LocalUserId_Default.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -46,7 +46,7 @@ native_ui = new TargetExtension {
         "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Mac.mm"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

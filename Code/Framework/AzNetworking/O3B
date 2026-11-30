@@ -64,7 +64,7 @@ library = new Library {
         glob("AzNetworking/Utilities/*.{cpp,h,inl}")
     }
 
-    include_directories {
+    includes {
         public {
             "."
             "Platform/Common"

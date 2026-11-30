@@ -35,7 +35,7 @@ widgets = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "AzQtComponents"
         }
@@ -339,7 +339,7 @@ gallery = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
             "AzQtComponents"

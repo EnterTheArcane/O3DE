@@ -42,7 +42,7 @@ batch_support = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -85,7 +85,7 @@ batch = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -141,7 +141,7 @@ gui = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
             "Platform/\(build.target.platform)"
@@ -214,7 +214,7 @@ tests = new Application {
         glob("tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

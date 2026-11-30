@@ -34,7 +34,7 @@ library = new Library {
         "External/ImGui/v1.82/imgui/imgui_widgets.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -86,7 +86,7 @@ utilities = new Library {
         "Code/Source/LYImGuiUtils/ImGuiDrawHelpers.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -121,7 +121,7 @@ static_library = new Library {
         glob("Code/Source/LYCommonMenu/ImGui*.{h,cpp}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -151,7 +151,7 @@ runtime = new Library {
         "Code/Source/ImGuiGem.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -210,7 +210,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Editor"

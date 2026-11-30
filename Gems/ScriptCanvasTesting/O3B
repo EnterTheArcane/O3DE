@@ -35,7 +35,7 @@ editor = new Library {
         "Code/Source/ScriptCanvasTestingEditorModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -75,7 +75,7 @@ editor_implementation = new Library {
         node_definitions
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -136,7 +136,7 @@ tests = new Library {
         glob("Code/Tests/*.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

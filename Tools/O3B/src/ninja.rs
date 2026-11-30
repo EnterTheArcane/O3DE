@@ -122,7 +122,7 @@ pub struct BuildPlan {
     pub files: BTreeMap<PathBuf, Vec<u8>>,
     pub targets: BTreeMap<String, Vec<PathBuf>>,
     pub artifacts: BTreeMap<String, BTreeSet<PathBuf>>,
-    pub include_directories: BTreeMap<String, Vec<PathBuf>>,
+    pub includes: BTreeMap<String, Vec<PathBuf>>,
 }
 
 #[derive(Default)]
@@ -474,7 +474,7 @@ impl BuildPlan {
                 let options = source_options.get(original).unwrap_or(&inherited_options);
                 let include_paths = includes
                     .iter()
-                    .chain(&options.include_directories)
+                    .chain(&options.includes)
                     .chain(&system_includes)
                     .chain(&options.system_include_directories);
                 let arguments = target.ispc.arguments(
@@ -603,7 +603,7 @@ impl BuildPlan {
                     }
                     for directory in includes
                         .iter()
-                        .chain(&options.include_directories)
+                        .chain(&options.includes)
                         .chain(&system_includes)
                         .chain(&options.system_include_directories)
                         .chain(&tools.includes)
@@ -644,7 +644,7 @@ impl BuildPlan {
                 }
                 for include in includes
                     .iter()
-                    .chain(&options.include_directories)
+                    .chain(&options.includes)
                     .chain(tools.includes.iter().filter(|_| !msvc))
                 {
                     arguments.push(format!(
@@ -1097,7 +1097,7 @@ impl BuildPlan {
                 includes.extend(tools.includes.iter().cloned());
                 includes.extend(system_includes);
             }
-            plan.include_directories.insert(name.into(), includes);
+            plan.includes.insert(name.into(), includes);
             plan.targets.insert(name.into(), selected);
             plan.artifacts.entry(name.into()).or_default();
             products.insert(name, product);

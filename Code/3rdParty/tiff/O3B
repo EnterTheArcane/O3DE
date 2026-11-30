@@ -112,7 +112,7 @@ library = new Library {
         "libtiff/tiffvers.h"
     }
 
-    include_directories {
+    includes {
         private {
             "libtiff"
         }

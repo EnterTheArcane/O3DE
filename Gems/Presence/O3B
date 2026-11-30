@@ -19,7 +19,7 @@ headers = new Library {
         "Code/Include/Presence/PresenceNotificationBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }

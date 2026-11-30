@@ -59,7 +59,7 @@ library = new Library {
         }
     }
 
-    include_directories = module_includes
+    includes = module_includes
 
     dependencies {
         public {
@@ -81,7 +81,7 @@ runtime = new Library {
         "Code/Source/MotionMatchingModule.cpp"
     }
 
-    include_directories = module_includes
+    includes = module_includes
 
     dependencies {
         private {
@@ -103,7 +103,7 @@ editor_library = new Library {
         glob("Code/Source/MotionMatchingEditorSystemComponent.{cpp,h}")
     }
 
-    include_directories = module_includes
+    includes = module_includes
 
     dependencies {
         public {
@@ -124,7 +124,7 @@ editor = new Library {
         "Code/Source/MotionMatchingEditorModule.cpp"
     }
 
-    include_directories = module_includes
+    includes = module_includes
 
     dependencies {
         public {
@@ -152,7 +152,7 @@ tests = new Library {
         glob("Code/Tests/*Tests.cpp")
     }
 
-    include_directories = test_includes
+    includes = test_includes
 
     dependencies {
         private {
@@ -185,7 +185,7 @@ editor_tests = new Library {
         "Code/Tests/MotionMatchingEditorTest.cpp"
     }
 
-    include_directories = test_includes
+    includes = test_includes
 
     dependencies {
         private {

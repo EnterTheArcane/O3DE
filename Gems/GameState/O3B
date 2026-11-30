@@ -29,7 +29,7 @@ runtime_implementation = new Library {
         "Code/Source/GameStateSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -63,7 +63,7 @@ tests = new Library {
         "Code/Tests/GameStateTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

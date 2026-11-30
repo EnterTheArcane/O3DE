@@ -55,7 +55,7 @@ library = new Library {
         "Code/Source/SmoothStep.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -116,7 +116,7 @@ editor_library = new Library {
         glob("Code/Source/UI/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -200,7 +200,7 @@ mocks = new Library {
         "Code/Mocks/GradientSignal/Ebuses/MockGradientRequestBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Mocks"
         }
@@ -219,7 +219,7 @@ test_support = new Library {
         "Code/Tests/GradientSignalTestMocks.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -258,7 +258,7 @@ tests = new Library {
         glob("Code/Tests/GradientSignal*Tests.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -312,7 +312,7 @@ editor_tests = new Library {
         "Code/Tests/EditorGradientSignalPreviewTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

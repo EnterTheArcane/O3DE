@@ -67,7 +67,7 @@ implementation = new Library {
         "WindowsErrorReporting.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -101,7 +101,7 @@ library = new Library {
         "DllMain.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

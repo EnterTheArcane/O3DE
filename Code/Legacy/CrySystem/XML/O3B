@@ -21,7 +21,7 @@ xml_binary = new Library {
         "XMLBinaryReader.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

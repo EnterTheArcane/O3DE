@@ -89,7 +89,7 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
         "Widgets".into(),
         Target {
             kind: Kind::Static,
-            include_directories: Visibility {
+            includes: Visibility {
                 public: vec![root.into()],
                 private: vec![native],
                 ..Default::default()
@@ -132,7 +132,7 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
         .unwrap()
         .outputs[0];
     let resolves = |target: &str, header: &str| {
-        plan.include_directories[target]
+        plan.includes[target]
             .iter()
             .any(|directory| directory.join(header) == *generated)
     };
@@ -980,7 +980,7 @@ int main(int argc, char** argv)
 app = new Application {
     name = "ResourceReader"
     sources { "main.cpp"; "media/data.rc" }
-    include_directories { private { "resource headers" } }
+    includes { private { "resource headers" } }
     compile_definitions { private { ENABLE_PAYLOAD = 1 } }
     windows_resource_inputs {
         "resource headers/ids.h"

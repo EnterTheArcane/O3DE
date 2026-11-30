@@ -39,7 +39,7 @@ tools = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

@@ -57,7 +57,7 @@ static = new Library {
         "Code/Source/PerViewportDynamicDrawManager.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

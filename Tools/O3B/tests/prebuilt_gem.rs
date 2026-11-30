@@ -122,7 +122,7 @@ AZ::Module* CreateModuleClass_Gem_Supplied()
     fs::write(
         engine.join("O3B"),
         r#"
-launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE; include_directories { interface { "Include" } } }
+launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE; includes { interface { "Include" } } }
 game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.INTERFACE }
 core = new Library { name = "AzCore"; namespace = "AZ"; linkage = Linkage.INTERFACE }

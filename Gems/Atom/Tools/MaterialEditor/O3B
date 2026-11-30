@@ -45,7 +45,7 @@ material_editor = new Application {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

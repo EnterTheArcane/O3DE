@@ -10,7 +10,7 @@ rhi_public = new TargetExtension {
         "../../Code/Source/Platform/Linux/Atom_RHI_Traits_Linux.h"
     }
 
-    include_directories {
+    includes {
         private {
             "../../Code/Source/Platform/Linux"
         }

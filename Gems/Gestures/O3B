@@ -26,7 +26,7 @@ recognizers = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -81,7 +81,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

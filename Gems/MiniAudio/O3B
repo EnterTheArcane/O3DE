@@ -33,7 +33,7 @@ api = new Library {
         glob("Code/Include/MiniAudio/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -65,7 +65,7 @@ client_components = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -110,7 +110,7 @@ editor_api = new Library {
 
     compatibility = host_tools
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -172,7 +172,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"

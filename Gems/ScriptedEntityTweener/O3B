@@ -18,7 +18,7 @@ runtime = new Library {
         glob("Code/Source/ScriptedEntityTweenerSystemComponent.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -48,7 +48,7 @@ runtime_implementation = new Library {
         glob("Code/Source/ScriptedEntityTweener{Task,Subtask}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

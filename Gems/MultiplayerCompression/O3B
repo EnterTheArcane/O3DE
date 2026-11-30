@@ -48,7 +48,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -73,7 +73,7 @@ tests = new Library {
         "Code/Tests/MultiplayerCompressionTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"

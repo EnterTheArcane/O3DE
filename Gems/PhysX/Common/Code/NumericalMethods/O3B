@@ -11,7 +11,7 @@ library = new Library {
         glob("Source/**/*.{h,cpp}")
     }
 
-    include_directories {
+    includes {
         private {
             "Source"
         }
@@ -46,7 +46,7 @@ tests = new Library {
         glob("Tests/**/*.{h,cpp}")
     }
 
-    include_directories {
+    includes {
         private {
             "."
             "Source"

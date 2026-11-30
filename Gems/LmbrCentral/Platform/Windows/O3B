@@ -10,7 +10,7 @@ implementation = new TargetExtension {
         "../../Code/Platform/Windows/LmbrCentral_Traits_Windows.h"
     }
 
-    include_directories {
+    includes {
         private {
             "../../Code/Platform/Windows"
         }
@@ -21,7 +21,7 @@ runtime = new TargetExtension {
     name = "LmbrCentral"
     namespace = "Gem"
 
-    include_directories {
+    includes {
         private {
             "../../Code/Platform/Windows"
         }

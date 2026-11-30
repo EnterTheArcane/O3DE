@@ -20,7 +20,7 @@ library = new Library {
         "AtomCore/Utils/ScopedValue.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "."
         }

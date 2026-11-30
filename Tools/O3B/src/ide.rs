@@ -221,7 +221,7 @@ pub fn generate(
                         ..
                     } = variant;
                     let usage = workspace.compile_usage_for(target, configuration)?;
-                    let include_dirs = plan.include_directories[target]
+                    let include_dirs = plan.includes[target]
                         .iter()
                         .map(|path| {
                             display_path(&directory.join(path)).map(|value| msbuild_literal(&value))

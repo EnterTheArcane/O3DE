@@ -33,7 +33,7 @@ api = new Library {
         glob("Code/Include/RecastNavigation/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -56,7 +56,7 @@ editor_api = new Library {
 
     compatibility = host_tools
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -79,7 +79,7 @@ runtime = new Library {
         "Code/Source/RecastNavigationModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -105,7 +105,7 @@ editor = new Library {
         "Code/Source/RecastNavigationEditorModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -135,7 +135,7 @@ runtime_implementation = new Library {
         glob("Code/Source/Misc/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Include"
@@ -165,7 +165,7 @@ editor_implementation = new Library {
         glob("Code/Source/EditorComponents/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Include"
@@ -200,7 +200,7 @@ tests = new Library {
         "Code/Tests/RecastNavigationTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"
@@ -241,7 +241,7 @@ editor_tests = new Library {
         "Code/Tests/RecastNavigationEditorTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"

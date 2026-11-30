@@ -33,7 +33,7 @@ editor_library = new Library {
         "\(pal)/InitializeEmbeddedPyside.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             "Code/Source"
@@ -73,7 +73,7 @@ editor = new Library {
         "Code/Source/QtForPythonModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             pal
         }

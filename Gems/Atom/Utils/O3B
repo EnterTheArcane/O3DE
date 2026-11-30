@@ -48,7 +48,7 @@ utilities = new Library {
         "Code/Source/AssetCollectionAsyncLoader.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -98,7 +98,7 @@ test_utilities = new Library {
         "Code/Source/TestUtils/AssetSystemStub.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -136,7 +136,7 @@ tests = new Library {
         "Code/Tests/StableDynamicArrayTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
         }

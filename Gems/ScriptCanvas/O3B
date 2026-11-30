@@ -46,7 +46,7 @@ extensions = new Library {
         "Code/Include/ScriptCanvas/Libraries/ScriptCanvasNodeRegistry.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -107,7 +107,7 @@ debugger = new Library {
         "Code/Include/ScriptCanvas/Debugger/ValidationEvents/ValidationEffects/GreyOutEffect.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Include/ScriptCanvas"
@@ -271,7 +271,7 @@ api = new Library {
         template_directory = "Code/Include/ScriptCanvas/AutoGen"
     }
 
-    include_directories {
+    includes {
         public {
             "Code"
             "Code/Include"
@@ -320,7 +320,7 @@ runtime = new Library {
         "Code/Source/ScriptCanvasGem.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Include/ScriptCanvas"
@@ -372,7 +372,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Editor/Include"
         }
@@ -462,7 +462,7 @@ editor_static = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Editor/Include"
         }
@@ -576,7 +576,7 @@ tests = new Library {
         "Code/Tests/ScriptCanvasTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Tests"
@@ -619,7 +619,7 @@ editor_tests = new Library {
         "Code/Tests/ScriptCanvasBuilderTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Builder"
             "Code/Editor"

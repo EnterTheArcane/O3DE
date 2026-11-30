@@ -18,7 +18,7 @@ runtime = new Library {
         "Code/Source/ScriptCanvasMultiplayerModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -45,7 +45,7 @@ runtime_implementation = new Library {
         glob("Code/Source/Nodes/Nodeables/*.{cpp,h,xml}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

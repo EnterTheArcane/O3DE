@@ -21,7 +21,7 @@ runtime = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -78,7 +78,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -138,7 +138,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -176,7 +176,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

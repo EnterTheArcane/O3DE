@@ -5,7 +5,7 @@ widgets = new TargetExtension {
     name = "AzQtComponents"
     namespace = "AZ"
 
-    include_directories {
+    includes {
         public {
             "."
         }

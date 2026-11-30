@@ -25,7 +25,7 @@ components = new Library {
         "Code/Source/CameraViewRegistrationBus.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

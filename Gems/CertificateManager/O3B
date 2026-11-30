@@ -11,7 +11,7 @@ runtime = new Library {
         "Code/Source/CertificateManagerGem.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
         }
@@ -36,7 +36,7 @@ runtime_implementation = new Library {
         "Code/Source/DataSource/FileDataSource.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Include"

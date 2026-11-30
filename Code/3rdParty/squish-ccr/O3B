@@ -39,7 +39,7 @@ library = new Library {
         "squish.h"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

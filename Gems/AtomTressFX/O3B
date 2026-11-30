@@ -83,7 +83,7 @@ implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private = hair_includes
     }
 
@@ -129,7 +129,7 @@ runtime = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private = hair_includes
     }
 
@@ -156,7 +156,7 @@ builders = new Library {
         glob("Code/Builders/HairBuilderModule.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private = hair_includes
     }
 
@@ -178,7 +178,7 @@ builders_implementation = new Library {
         glob("Code/Builders/{HairAssetBuilder,HairBuilderComponent}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private = hair_includes
     }
 

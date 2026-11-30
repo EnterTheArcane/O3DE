@@ -10,7 +10,7 @@ rhi_public = new TargetExtension {
         "../../Code/Source/Platform/Mac/Atom_RHI_Traits_Mac.h"
     }
 
-    include_directories {
+    includes {
         private {
             "../../Code/Source/Platform/Mac"
         }

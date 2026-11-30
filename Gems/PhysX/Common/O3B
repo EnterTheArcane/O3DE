@@ -10,7 +10,7 @@ mocks = new Library {
         glob("Code/Mocks/PhysX/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Mocks"
         }

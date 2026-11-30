@@ -68,7 +68,7 @@ api = new Library {
         "Code/include/LmbrCentral/Shape/SplineAttribute.inl"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/include"
         }
@@ -201,7 +201,7 @@ implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -234,7 +234,7 @@ runtime = new Library {
         "Code/Source/LmbrCentral.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -275,7 +275,7 @@ editor_support = new Library {
         "Code/Source/Shape/TubeShape.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Platform/\(build.target.platform)"
@@ -316,7 +316,7 @@ editor = new Library {
         "Code/Source/LmbrCentralEditor.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Platform/\(build.target.platform)"
@@ -353,7 +353,7 @@ mocks = new Library {
         "Code/Mocks/LmbrCentral/Shape/MockShapes.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Mocks"
         }
@@ -399,7 +399,7 @@ tests = new Library {
         "Code/Source/Shape/TubeShape.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"
@@ -454,7 +454,7 @@ editor_tests = new Library {
         "Code/Source/LmbrCentralEditor.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"

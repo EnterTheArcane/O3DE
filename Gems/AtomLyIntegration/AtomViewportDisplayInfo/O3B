@@ -19,7 +19,7 @@ runtime = new Library {
         "Code/Source/Module.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -56,7 +56,7 @@ tests = new Library {
         "Code/Source/Tests/test_Main.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
         }

@@ -11,7 +11,7 @@ extension = new TargetExtension {
         "../../Code/Source/Platform/Mac/SaveData_Traits_Mac.h"
     }
 
-    include_directories {
+    includes {
         public {
             "../../Code/Source/Platform/Mac"
         }

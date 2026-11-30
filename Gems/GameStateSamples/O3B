@@ -20,7 +20,7 @@ headers = new Library {
         glob("Code/Include/GameStateSamples/*.{h,inl}")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
             platform_include_directory

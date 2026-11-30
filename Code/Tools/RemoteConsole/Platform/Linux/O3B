@@ -10,7 +10,7 @@ remote_console = new TargetExtension {
         "RemoteConsole_Traits_Linux.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

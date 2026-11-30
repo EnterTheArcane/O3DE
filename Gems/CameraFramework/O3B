@@ -23,7 +23,7 @@ implementation = new Library {
         "Code/Source/CameraRigComponent.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

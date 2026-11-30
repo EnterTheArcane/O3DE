@@ -35,7 +35,7 @@ editor_library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -112,7 +112,7 @@ tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

@@ -28,7 +28,7 @@ headers = new Library {
         "Code/Include/Atom/ImageProcessing/ImageProcessingDefines.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -68,7 +68,7 @@ editor_library = new Library {
         "\(pal_source)/ImageProcessing_Traits_\(build.target.platform).h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             pal_source
@@ -135,7 +135,7 @@ editor = new Library {
         "Code/Source/ImageProcessingModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -161,7 +161,7 @@ tests = new Library {
         "Code/Tests/ImageProcessing_Test.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
         }

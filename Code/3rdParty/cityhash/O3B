@@ -20,7 +20,7 @@ library = new Library {
         "Source/city.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Include"
         }

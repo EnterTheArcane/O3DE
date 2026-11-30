@@ -5,7 +5,7 @@ framework = new TargetExtension {
     name = "AzToolsFramework"
     namespace = "AZ"
 
-    include_directories {
+    includes {
         public {
             "."
         }

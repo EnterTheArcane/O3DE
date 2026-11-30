@@ -94,7 +94,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "include/freetype/config"
         }

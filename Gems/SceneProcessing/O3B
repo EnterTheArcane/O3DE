@@ -26,7 +26,7 @@ runtime = new Library {
         "Code/Source/SceneProcessingModuleStub.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -49,7 +49,7 @@ editor = new Library {
         "Code/Source/SceneProcessingModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code"
@@ -87,7 +87,7 @@ editor_implementation = new Library {
         glob("Code/Source/SceneBuilder/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code"
@@ -136,7 +136,7 @@ tests = new Library {
         "Code/Tests/SceneProcessingConfigTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
         }
@@ -168,7 +168,7 @@ editor_tests = new Library {
         glob("Code/Tests/SceneBuilder/*.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

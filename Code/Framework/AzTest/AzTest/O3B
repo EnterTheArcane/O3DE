@@ -31,7 +31,7 @@ library = new Library {
         "GemTestEnvironment.h"
     }
 
-    include_directories {
+    includes {
         public {
             ".."
         }

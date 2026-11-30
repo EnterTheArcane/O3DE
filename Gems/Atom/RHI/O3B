@@ -22,7 +22,7 @@ profiler = new Library {
         "Code/Source/RHI.Profiler/Utils.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -177,7 +177,7 @@ reflect = new Library {
         "Code/Source/RHI.Reflect/VertexFormat.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -501,7 +501,7 @@ public = new Library {
         "Assets/ShaderLib/Atom/RHI/VertexFormat.azsli"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -566,7 +566,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -601,7 +601,7 @@ edit = new Library {
         glob("Code/Source/RHI.Edit/*.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -643,7 +643,7 @@ tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

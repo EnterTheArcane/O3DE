@@ -97,7 +97,7 @@ implementation = new Library {
         "\(platform_sources)/Atom_Feature_Traits_\(build.target.platform).h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -162,7 +162,7 @@ public = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             platform_sources
@@ -201,7 +201,7 @@ runtime = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private {
             platform_sources
         }
@@ -237,7 +237,7 @@ headless = new Library {
 
     sources = module_sources
 
-    include_directories {
+    includes {
         private {
             platform_sources
         }
@@ -305,7 +305,7 @@ editor = new Library {
         "Code/Source/Material/UseTextureFunctorSourceData.h"
     }
 
-    include_directories {
+    includes {
         private {
             platform_sources
         }
@@ -366,7 +366,7 @@ builders = new Library {
         "Code/Source/Builders/BuilderModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source/Builders"
         }
@@ -405,7 +405,7 @@ tests = new Library {
         glob("Code/Tests/**/*.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"

@@ -11,7 +11,7 @@ extension = new TargetExtension {
         "../../Code/Source/Platform/Windows/SaveData_Traits_Windows.h"
     }
 
-    include_directories {
+    includes {
         public {
             "../../Code/Source/Platform/Windows"
         }

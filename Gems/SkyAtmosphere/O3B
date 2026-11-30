@@ -42,7 +42,7 @@ api = new Library {
         glob("Code/Include/SkyAtmosphere/*.h")
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -65,7 +65,7 @@ editor_api = new Library {
 
     compatibility = host_tools
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -145,7 +145,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"
@@ -177,7 +177,7 @@ editor_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"

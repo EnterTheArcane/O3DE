@@ -12,7 +12,7 @@ launcher = new TargetExtension {
     namespace = "AZ"
     sources = windows_sources
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -30,7 +30,7 @@ headless_launcher = new TargetExtension {
     namespace = "AZ"
     sources = windows_sources
 
-    include_directories {
+    includes {
         private {
             "."
         }

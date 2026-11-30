@@ -29,7 +29,7 @@ editor_api = new Library {
         "Code/Include/DccScriptingInterface/DccScriptingInterfaceBus.h"
     }
 
-    include_directories {
+    includes {
         interface {
             "Code/Include"
         }
@@ -67,7 +67,7 @@ editor = new Library {
         "Code/Source/Tools/DccScriptingInterfaceEditorModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -111,7 +111,7 @@ editor_implementation = new Library {
         "Code/Source/Tools/DccScriptingInterface.qrc"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"

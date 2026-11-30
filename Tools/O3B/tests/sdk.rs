@@ -126,7 +126,7 @@ number_source = new Library {
     sources {
         "number_source.cpp"
     }
-    include_directories {
+    includes {
         public {
             "number_source"
         }
@@ -173,7 +173,7 @@ provider = new Library {
     linkage = "shared"
     sources { "provider.cpp" }
     dependencies { private { "AZ/Support" } }
-    include_directories { public { "runtime" } }
+    includes { public { "runtime" } }
     compile_definitions { private { "PROVIDER_EXPORTS" } }
 }
 surface = new Library {
@@ -187,7 +187,7 @@ surface = new Library {
             name = "sdk-version"
         }
     }
-    include_directories {
+    includes {
         public {
             "include"
             "include/pal"

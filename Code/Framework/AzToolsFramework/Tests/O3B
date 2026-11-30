@@ -20,7 +20,7 @@ framework_tests = new Library {
         monolithic = false
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }

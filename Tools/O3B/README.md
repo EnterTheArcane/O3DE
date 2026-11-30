@@ -195,7 +195,7 @@ sources {
 }
 ```
 
-Matching groups apply in declaration order, with platform extensions applied after the base definition. Later groups replace same-named definitions and explicitly set scalar settings. Compiler options and include directories append in order. Unspecified settings inherit the values already in effect. Per-file settings support the same macro values as target definitions, along with `compile_options`, `include_directories`, `system_include_directories`, `optimization` (`Optimization.NONE`, `Optimization.SIZE`, or `Optimization.SPEED`), `warnings_disabled`, and `compile_c_as_cpp`. An explicit `optimization` setting takes precedence over optimization flags in `compile_options`.
+Matching groups apply in declaration order, with platform extensions applied after the base definition. Later groups replace same-named definitions and explicitly set scalar settings. Compiler options and include directories append in order. Unspecified settings inherit the values already in effect. Per-file settings support the same macro values as target definitions, along with `compile_options`, `includes`, `system_include_directories`, `optimization` (`Optimization.NONE`, `Optimization.SIZE`, or `Optimization.SPEED`), `warnings_disabled`, and `compile_c_as_cpp`. An explicit `optimization` setting takes precedence over optimization flags in `compile_options`.
 
 Files with per-file compilation overrides compile individually. `unity = false` also excludes files in a source set from unity batches. Set `precompiled_header { file = "Source/Pch.h" }` on a target or source group and use `disabled = true` in the block to opt out. O3B builds separate precompiled headers for different effective compiler settings and reuses each variant for compatible compilations.
 
@@ -325,7 +325,7 @@ library = new Library {
         "mikktspace.c"
     }
 
-    include_directories {
+    includes {
         private {
             "include"
         }

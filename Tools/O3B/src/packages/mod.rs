@@ -594,12 +594,12 @@ pub fn prepare(
             }
         }
         for directory in target
-            .include_directories
+            .includes
             .all()
             .chain(target.system_include_directories.all())
             .chain(options.flat_map(|options| {
                 options
-                    .include_directories
+                    .includes
                     .iter()
                     .chain(&options.system_include_directories)
             }))

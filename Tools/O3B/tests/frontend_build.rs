@@ -1181,7 +1181,7 @@ application = new Application {
             compile_definitions {
                 VALUE = 2
             }
-            include_directories {
+            includes {
                 "extra"
             }
             compile_options {

@@ -20,7 +20,7 @@ implementation = new Library {
         glob("Code/Source/{LyShineMessagePopup,MessagePopupManager,MessagePopupSystemComponent}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

@@ -24,7 +24,7 @@ runtime = new Library {
         "Code/Source/MaestroModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -72,7 +72,7 @@ editor = new Library {
         glob("Code/Source/Components/EditorSequence{AgentComponent,Component}.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -127,7 +127,7 @@ runtime_implementation = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -166,7 +166,7 @@ tests = new Library {
         glob("Code/Tests/Tracks/{BoolTrackTest,AnimTrackTest}.cpp")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

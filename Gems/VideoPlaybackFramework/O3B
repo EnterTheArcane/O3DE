@@ -40,7 +40,7 @@ runtime_implementation = new Library {
         "Code/Source/VideoPlaybackFrameworkSystemComponent.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Code"
             "Code/Include"
@@ -80,7 +80,7 @@ tests = new Library {
         "Code/Tests/VideoPlaybackFrameworkTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
             "Code/Tests"

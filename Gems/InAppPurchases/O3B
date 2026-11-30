@@ -17,7 +17,7 @@ runtime = new Library {
         "Code/Source/InAppPurchasesModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -47,7 +47,7 @@ runtime_implementation = new Library {
         "Code/Source/Platform/Common/Unimplemented/InAppPurchases_Unimplemented.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }

@@ -17,7 +17,7 @@ runtime = new Library {
         "Source/${Name}Module.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Include"
         }
@@ -45,7 +45,7 @@ runtime_implementation = new Library {
         "Source/${Name}SystemComponent.h"
     }
 
-    include_directories {
+    includes {
         public {
             "Include"
         }

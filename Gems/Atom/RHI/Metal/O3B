@@ -37,7 +37,7 @@ reflect = new Library {
         glob("Code/Source/RHI.Reflect/*.cpp")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
             pal_include
@@ -79,7 +79,7 @@ private_static = new Library {
         "\(pal_source)/RHI/Conversions_Mac.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Source"
@@ -121,7 +121,7 @@ runtime = new Library {
         if (mac) "Code/Source/RHI/Module.cpp" else "Code/Source/Platform/Common/Unimplemented/ModuleStub_Unimplemented.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             if (mac) "Code" else "Code/Include"
             when (!mac) {
@@ -178,7 +178,7 @@ builders = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             pal_include
@@ -212,7 +212,7 @@ tests = new Library {
         "Code/Tests/AtomRHIMetalTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Include"
             "Code/Source"

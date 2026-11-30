@@ -39,7 +39,7 @@ runtime_implementation = new Library {
         "Code/Source/Platform/Common/Unimplemented/AchievementsSystemComponent_Unimplemented.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }

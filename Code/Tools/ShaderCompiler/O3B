@@ -42,7 +42,7 @@ compiler = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Source"
         }
@@ -74,7 +74,7 @@ azslc = new Application {
         "Source/Main.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Source"
         }

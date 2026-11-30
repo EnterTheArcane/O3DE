@@ -31,7 +31,7 @@ recast = new Library {
         glob("Recast/Include/*.h")
     }
 
-    include_directories {
+    includes {
         public {
             "Recast/Include"
         }
@@ -60,7 +60,7 @@ detour = new Library {
         glob("Detour/Include/*.h")
     }
 
-    include_directories {
+    includes {
         public {
             "Detour/Include"
         }
@@ -95,7 +95,7 @@ detour_crowd = new Library {
         glob("DetourCrowd/Include/*.h")
     }
 
-    include_directories {
+    includes {
         public {
             "DetourCrowd/Include"
         }
@@ -130,7 +130,7 @@ detour_tile_cache = new Library {
         glob("DetourTileCache/Include/*.h")
     }
 
-    include_directories {
+    includes {
         public {
             "DetourTileCache/Include"
         }
@@ -165,7 +165,7 @@ debug_utils = new Library {
         glob("DebugUtils/Include/*.h")
     }
 
-    include_directories {
+    includes {
         public {
             "DebugUtils/Include"
         }

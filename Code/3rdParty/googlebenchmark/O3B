@@ -49,7 +49,7 @@ library = new Library {
         "src/timers.cc"
     }
 
-    include_directories {
+    includes {
         private {
             "src"
         }

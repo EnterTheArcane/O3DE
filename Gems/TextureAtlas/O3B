@@ -24,7 +24,7 @@ static = new Library {
         "Code/Source/TextureAtlasImpl.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -49,7 +49,7 @@ runtime = new Library {
         "Code/Source/TextureAtlasModule.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -97,7 +97,7 @@ editor = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }

@@ -23,7 +23,7 @@ support = new Library {
         "Code/Source/ElementInformationSerializer.inl"
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Include"
         }
@@ -76,7 +76,7 @@ tests = new Library {
         glob("Code/Tests/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

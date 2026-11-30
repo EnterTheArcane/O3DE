@@ -502,7 +502,7 @@ runtime = new Library {
         glob("AzFramework/Visibility/*.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -542,7 +542,7 @@ native_ui = new Library {
         "AzFramework/Components/NativeUISystemComponent.cpp"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }

@@ -61,7 +61,7 @@ library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         public {
             "Code"
             "Code/Include"
@@ -148,7 +148,7 @@ test_support = new Library {
 
     sources = shared_test_sources
 
-    include_directories {
+    includes {
         public {
             "Code/Tests"
         }
@@ -200,7 +200,7 @@ editor_library = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/EMotionFX/Tools"
             "Code/EMotionFX/Pipeline"
@@ -368,7 +368,7 @@ editor = new Library {
         "Code/Source/Integration/System/AnimationModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/EMotionFX/Tools"
             "Code/EMotionFX/Pipeline"
@@ -486,7 +486,7 @@ tests = new Library {
         }
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Platform/\(build.target.platform)"
@@ -549,7 +549,7 @@ editor_tests = new Library {
         "Code/Source/Integration/System/AnimationModule.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
             "Code/Source"

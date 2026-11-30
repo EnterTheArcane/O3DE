@@ -51,7 +51,7 @@ components = new Library {
         glob("Code/External/FastNoise/FastNoise.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         public {
             "Code/Source"
             "Code"
@@ -102,7 +102,7 @@ editor_components = new Library {
         glob("Code/Source/EditorFastNoiseGradientComponent.{cpp,h}")
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -171,7 +171,7 @@ tests = new Library {
         "Code/Tests/FastNoiseTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
         }
@@ -221,7 +221,7 @@ editor_tests = new Library {
         "Code/Tests/FastNoiseEditorTest.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Tests"
         }

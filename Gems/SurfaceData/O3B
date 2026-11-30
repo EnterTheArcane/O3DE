@@ -27,7 +27,7 @@ library = new Library {
         "Code/Source/SurfaceTag.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "Code/Source"
         }
@@ -139,7 +139,7 @@ tests = new Library {
         "Code/Source/SurfaceDataModule.h"
     }
 
-    include_directories {
+    includes {
         private {
             "Code"
             "Code/Tests"

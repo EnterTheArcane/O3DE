@@ -81,7 +81,7 @@ extension = new TargetExtension {
         "../Common/WinAPI/AzCore/Debug/Profiler_WinAPI.inl"
     }
 
-    include_directories {
+    includes {
         public {
             "."
             "../Common/VisualStudio"

@@ -32,7 +32,7 @@ test_support = new Library {
         "Mocks/Terrain/MockTerrainDataRequestBus.h"
     }
 
-    include_directories {
+    includes {
         public {
             "."
         }
@@ -61,7 +61,7 @@ process_launcher = new Application {
         "ProcessLaunchTestTokens.h"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -122,7 +122,7 @@ framework_tests = new Library {
         "DeviceAttributeSystemComponentTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -165,7 +165,7 @@ native_ui_tests = new Library {
         "InputTests.cpp"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
@@ -230,7 +230,7 @@ xcb_tests = new Library {
         "Platform/Common/Xcb/XcbTestApplication.h"
     }
 
-    include_directories {
+    includes {
         private {
             "."
         }
