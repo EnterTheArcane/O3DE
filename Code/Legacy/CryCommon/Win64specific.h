@@ -12,8 +12,10 @@
 
 
 
+#if AZ_TRAIT_USE_PLATFORM_SIMD_SSE
 #define _CPU_AMD64
 #define _CPU_SSE
+#endif
 
 #ifndef _WIN32_WINNT
 # define _WIN32_WINNT 0x501

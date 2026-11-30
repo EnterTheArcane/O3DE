@@ -260,6 +260,17 @@ ILINE f64 isqrt_safe_tpl(f64 value)
 {
     return isqrt_tpl(value + (std::numeric_limits<f64>::min)());
 }
+#elif AZ_TRAIT_USE_PLATFORM_SIMD_SCALAR
+ILINE f32 sqrt_tpl(f32 op) { return sqrtf(op); }
+ILINE f64 sqrt_tpl(f64 op) { return sqrt(op); }
+ILINE f32 sqrt_fast_tpl(f32 op) { return sqrt_tpl(op); }
+ILINE f64 sqrt_fast_tpl(f64 op) { return sqrt_tpl(op); }
+ILINE f32 isqrt_tpl(f32 op) { return 1.0f / sqrt_tpl(op); }
+ILINE f64 isqrt_tpl(f64 op) { return 1.0 / sqrt_tpl(op); }
+ILINE f32 isqrt_fast_tpl(f32 op) { return isqrt_tpl(op); }
+ILINE f64 isqrt_fast_tpl(f64 op) { return isqrt_tpl(op); }
+ILINE f32 isqrt_safe_tpl(f32 op) { return isqrt_tpl(op + (std::numeric_limits<f32>::min)()); }
+ILINE f64 isqrt_safe_tpl(f64 op) { return isqrt_tpl(op + (std::numeric_limits<f64>::min)()); }
 #elif defined(__ARM_NEON__) || defined(__ARM_NEON)
 #include "arm_neon.h"
 
