@@ -10,19 +10,23 @@
 # But this is how you would build your own tests, and must be included in the installer, even if
 # we don't include the tests in the installer.
 
-o3de_pal_dir(pal_aztest_dir ${CMAKE_CURRENT_LIST_DIR}/AzTest/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
+o3de_pal_dir(pal_aztest_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
 
 if (PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
     ly_add_target(
         NAME AzTest STATIC
         NAMESPACE AZ
         FILES_CMAKE
-            AzTest/aztest_files.cmake
+            aztest_files.cmake
             ${pal_aztest_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
         INCLUDE_DIRECTORIES
             PUBLIC
-                .
-                ${pal_aztest_dir}
+                Include
+                ${pal_aztest_dir}/Include
+            PRIVATE
+                Source
+                ${pal_aztest_dir}/Source
+                Platform/Common/Source
         BUILD_DEPENDENCIES
             PUBLIC
                 3rdParty::googletest::GMock
