@@ -167,7 +167,7 @@
             <string>...</string>
            </property>
            <property name="icon">
-            <iconset resource="../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc">
+            <iconset resource="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc">
              <normaloff>:/Gallery/Add.svg</normaloff>:/Gallery/Add.svg</iconset>
            </property>
           </widget>
@@ -278,7 +278,7 @@
             <string>...</string>
            </property>
            <property name="icon">
-            <iconset resource="../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc">
+            <iconset resource="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc">
              <normaloff>:/stylesheet/img/UI20/browse-edit-select-files.svg</normaloff>:/stylesheet/img/UI20/browse-edit-select-files.svg</iconset>
            </property>
            <property name="checkable">
@@ -292,7 +292,7 @@
          <item>
           <widget class="QToolButton" name="m_thumbnailViewButton">
            <property name="icon">
-            <iconset resource="../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc">
+            <iconset resource="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc">
              <normaloff>:/Gallery/Grid-small.svg</normaloff>:/Gallery/Grid-small.svg</iconset>
            </property>
            <property name="checkable">
@@ -312,7 +312,7 @@
             <string>...</string>
            </property>
            <property name="icon">
-            <iconset resource="../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc">
+            <iconset resource="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc">
              <normaloff>:/Breadcrumb/img/UI20/Breadcrumb/List_View.svg</normaloff>:/Breadcrumb/img/UI20/Breadcrumb/List_View.svg</iconset>
            </property>
            <property name="checkable">
@@ -622,7 +622,7 @@
   </customwidget>
  </customwidgets>
  <resources>
-  <include location="../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc"/>
+  <include location="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc"/>
  </resources>
  <connections/>
  <buttongroups>

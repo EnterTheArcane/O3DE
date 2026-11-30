@@ -426,7 +426,7 @@
                  <string>...</string>
                 </property>
                 <property name="icon">
-                 <iconset resource="../../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc">
+                 <iconset resource="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc">
                   <normaloff>:/stylesheet/img/UI20/toolbar/Object_list.svg</normaloff>:/stylesheet/img/UI20/toolbar/Object_list.svg</iconset>
                 </property>
                 <property name="iconSize">
@@ -443,7 +443,7 @@
                  <string>...</string>
                 </property>
                 <property name="icon">
-                 <iconset resource="../../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc">
+                 <iconset resource="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc">
                   <normaloff>:/stylesheet/img/UI20/toolbar/Grid.svg</normaloff>:/stylesheet/img/UI20/toolbar/Grid.svg</iconset>
                 </property>
                 <property name="iconSize">
@@ -632,7 +632,7 @@
  </widget>
  <resources>
   <include location="WelcomeScreenDialog.qrc"/>
-  <include location="../../../Framework/AzQtComponents/AzQtComponents/Components/resources.qrc"/>
+  <include location="../../Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc"/>
  </resources>
  <connections/>
 </ui>

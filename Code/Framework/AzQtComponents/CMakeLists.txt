@@ -19,16 +19,19 @@ ly_add_target(
     AUTOUIC
     AUTORCC
     FILES_CMAKE
-        AzQtComponents/azqtcomponents_files.cmake
-        AzQtComponents/Platform/${PAL_PLATFORM_NAME}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
+        azqtcomponents_files.cmake
+        ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     PLATFORM_INCLUDE_FILES
-        Platform/${PAL_PLATFORM_NAME}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
+        ${pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            AzQtComponents
+            Source
+            Include/AzQtComponents
+            ${pal_dir}/Source
+            Platform/Common/Source
         PUBLIC
-            .
-            ${pal_dir}
+            Include
+            ${pal_dir}/Include
     COMPILE_DEFINITIONS
         PRIVATE
             AZ_QT_COMPONENTS_EXPORT_SYMBOLS
@@ -51,13 +54,12 @@ ly_add_target(
     AUTOMOC
     AUTOUIC
     FILES_CMAKE
-        AzQtComponents/azqtcomponents_gallery_files.cmake
+        azqtcomponents_gallery_files.cmake
     INCLUDE_DIRECTORIES
         PRIVATE
-            .
-            AzQtComponents
-            AzQtComponents/Gallery
-            ${pal_dir}
+            Source
+            Include/AzQtComponents
+            Include/AzQtComponents/Gallery
     BUILD_DEPENDENCIES
         PRIVATE
             3rdParty::Qt::Svg
@@ -70,7 +72,7 @@ ly_add_target(
     NAME ReflectedPropertyEditorStandalone APPLICATION
     NAMESPACE AZ
     FILES_CMAKE
-        AzQtComponents/azqtcomponents_rpestandalone_files.cmake
+        azqtcomponents_rpestandalone_files.cmake
     BUILD_DEPENDENCIES
         PRIVATE
             3rdParty::Qt::Widgets
@@ -81,7 +83,7 @@ ly_add_target(
     NAME DPEDebugViewStandalone APPLICATION
     NAMESPACE AZ
     FILES_CMAKE
-        AzQtComponents/azqtcomponents_debugviewstandalone_files.cmake
+        azqtcomponents_debugviewstandalone_files.cmake
     BUILD_DEPENDENCIES
         PRIVATE
             3rdParty::Qt::Widgets
@@ -100,12 +102,11 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
         NAME AzQtComponents.Tests ${PAL_TRAIT_TEST_TARGET_TYPE}
         NAMESPACE AZ
         FILES_CMAKE
-            AzQtComponents/azqtcomponents_testing_files.cmake
+            azqtcomponents_testing_files.cmake
         INCLUDE_DIRECTORIES
             PRIVATE
                 Tests
-                AzQtComponents
-                ${pal_dir}
+                Include/AzQtComponents
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzQtComponents

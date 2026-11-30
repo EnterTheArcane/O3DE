@@ -565,7 +565,7 @@ border-right: 1px solid  rgb(136, 136, 136); </string>
   </layout>
  </widget>
  <resources>
-  <include location="../../../../Code/Framework/AzQtComponents/AzQtComponents/Components/resources.qrc"/>
+  <include location="../../../../../Code/Framework/AzQtComponents/Source/AzQtComponents/Components/resources.qrc"/>
  </resources>
  <connections>
   <connection>

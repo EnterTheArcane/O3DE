@@ -49,7 +49,7 @@
  <customwidgets>
  </customwidgets>
  <resources>
-  <include location="../../Framework/AzQtComponents/AzQtComponents/Images/resources.qrc"/>
+  <include location="../Framework/AzQtComponents/Source/AzQtComponents/Images/img_resources.qrc"/>
  </resources>
  <connections/>
 </ui>
