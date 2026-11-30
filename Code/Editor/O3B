@@ -551,12 +551,7 @@ editor = new Application {
     name = "Editor"
     namespace = "Legacy"
 
-    compatibility = (native_editor) {
-        requires {
-            // The application needs its companion tools staged inside the macOS bundle.
-            !mac
-        }
-    }
+    compatibility = native_editor
 
     sources {
         "main.cpp"
@@ -606,6 +601,17 @@ editor = new Application {
     qt {
         resources {
             "Style/resources.qrc"
+        }
+    }
+
+    when (mac) {
+        apple_bundle = new AppleBundle {
+            info_plist = "Platform/Mac/gui_info.plist"
+            asset_catalog = new AssetCatalog {
+                directory = "Platform/Mac/Images.xcassets"
+                icon = "EditorAppIcon"
+            }
+            entitlements = "Platform/Mac/EditorEntitlements.plist"
         }
     }
 }

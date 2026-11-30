@@ -3,6 +3,7 @@
 
 local windows = build.target.platform == "Windows"
 local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+local mac = build.target.platform == Platform.MAC
 
 pass_canvas = new Application {
     name = "PassCanvas"
@@ -12,10 +13,13 @@ pass_canvas = new Application {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -91,6 +95,10 @@ pass_canvas = new Application {
         resources {
             "Code/Source/Window/PassCanvas.qrc"
         }
+    }
+
+    when (mac) {
+        apple_bundle = new AppleBundle {}
     }
 }
 

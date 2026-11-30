@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local platform_sources = "Code/Source/Platform/\(build.target.platform)"
+local mac = build.target.platform == Platform.MAC
 
 shader_management_console = new Application {
     name = "ShaderManagementConsole"
@@ -11,10 +12,13 @@ shader_management_console = new Application {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (!mac) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -97,6 +101,10 @@ shader_management_console = new Application {
         resources {
             "Code/Source/Window/ShaderManagementConsole.qrc"
         }
+    }
+
+    when (mac) {
+        apple_bundle = new AppleBundle {}
     }
 }
 
