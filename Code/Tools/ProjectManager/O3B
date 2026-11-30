@@ -1,14 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
 local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (!mac) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -17,9 +22,11 @@ local host_tools: Compatibility = new {
         build.host.platform == build.target.platform
     }
 }
-local windows = build.target.platform == "Windows"
 local pal = "Platform/\(build.target.platform)"
 local platform_suffix = build.target.platform.toLowerCase()
+local python_site_packages = if (windows) "python/Lib/site-packages"
+    else if (mac) "Resources/python/lib/python3.15/site-packages"
+    else "python/lib/python/site-packages"
 local dependencies_common = List(
     "3rdParty/Qt/Core", "3rdParty/Qt/Concurrent", "3rdParty/Qt/Widgets",
     "3rdParty/Python", "3rdParty/pybind11", "AZ/AzFramework", "AZ/AzToolsFramework"
@@ -79,6 +86,16 @@ library = new Library {
 
     runtime_dependencies {
         "3rdParty/Python.Runtime"
+        "3rdParty/Python.packaging"
+        "3rdParty/Python.resolvelib"
+        "3rdParty/Python.requests"
+    }
+
+    runtime_data {
+        new {
+            input = "../../../scripts/o3de/o3de"
+            destination = "\(python_site_packages)/o3de"
+        }
     }
 
     qt {
@@ -104,6 +121,10 @@ application = new Application {
     output_name = "o3de"
 
     compatibility = host_tools
+
+    apple_bundle = if (mac) new AppleBundle {
+        info_plist = "Platform/Mac/Info.plist"
+    } else null
 
     sources {
         "Resources/ProjectManager.qrc"

@@ -1,20 +1,27 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
 local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
+
     architectures {
-        Architecture.X64
+        when (!mac) {
+            Architecture.X64
+        }
     }
 }
 local suffix = if (windows && build.configuration == Configuration.DEBUG) "_d" else ""
 local runtime = if (windows) "python315\(suffix).dll" else "libpython.so"
-local standard_library_source = if (windows) "Lib" else "lib/python"
-local standard_library = "python/\(standard_library_source)"
+local python_framework = "Python.framework"
+local standard_library_source = if (windows) "Lib" else if (mac) "\(python_framework)/lib/python" else "lib/python"
+local standard_library = if (mac) "Resources/python/lib/python3.15" else "python/\(standard_library_source)"
+local site_packages = "\(standard_library)/site-packages"
 local python_archive = new Oci {
     reference = "ghcr.io/enterthearcane/3rdparty/python@sha256:731b22b94e936ca590467885257d3c116f76a4bbf3ad01e9e544d5a43de5bac2"
 }
@@ -43,15 +50,13 @@ python = new ImportedLibrary {
         python_archive
     }
 
-    library_file = if (windows) "libs/python315\(suffix).lib" else "lib/\(runtime)"
+    library_file = if (windows) "libs/python315\(suffix).lib"
+        else if (mac) "\(python_framework)/Python"
+        else "lib/\(runtime)"
 
     system_include_directories {
         interface {
-            when (windows) {
-                "include"
-            } else {
-                "include/python"
-            }
+            if (windows) "include" else if (mac) "\(python_framework)/Headers" else "include/python"
         }
     }
 
@@ -62,7 +67,9 @@ python = new ImportedLibrary {
                 when (build.configuration == Configuration.DEBUG) {
                     Py_DEBUG = 1
                 }
-            } else {
+            }
+
+            when (!windows && !mac) {
                 O3DE_PYTHON_SHARED_LIBRARY_NAME = runtime
             }
         }
@@ -76,7 +83,18 @@ python = new ImportedLibrary {
                     destination = file
                 }
             }
-        } else {
+        }
+
+        when (mac) {
+            for (file in List("Python", "Resources/Info.plist")) {
+                new {
+                    input = "\(python_framework)/\(file)"
+                    destination = "\(python_framework)/\(file)"
+                }
+            }
+        }
+
+        when (!windows && !mac) {
             new {
                 input = "lib/\(runtime)"
                 destination = runtime
@@ -114,5 +132,132 @@ standard_library_files = new ImportedLibrary {
                 destination = "python/DLLs"
             }
         }
+    }
+}
+
+local function wheel(
+    package: String,
+    release: String,
+    expression: String,
+    license_pattern: String,
+    location: String,
+    checksum: String
+): Dynamic = new Dynamic {
+    local metadata = "\(package)-\(release).dist-info"
+    name = "Python.\(package)"
+    namespace = "3rdParty"
+
+    attribution = new Attribution {
+        name = package
+        version = release
+        license = expression
+        source_license_files {
+            glob("\(metadata)/\(license_pattern)")
+        }
+    }
+
+    compatibility = supported
+
+    local pipeline: Source = new {
+        new Archive {
+            url = location
+            sha256 = checksum
+            strip_top_directory = false
+        }
+    }
+    source = pipeline
+
+    local files: Listing<RuntimeFile> = new {
+        for (path in List(package, metadata)) {
+            new {
+                input = path
+                destination = "\(site_packages)/\(path)"
+            }
+        }
+    }
+    runtime_data = files
+}
+
+packaging = new ImportedLibrary {
+    ...wheel(
+        "packaging",
+        "26.3",
+        "Apache-2.0 OR BSD-2-Clause",
+        "licenses/LICENSE*",
+        "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+        "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+    )
+}
+
+resolvelib = new ImportedLibrary {
+    ...wheel(
+        "resolvelib",
+        "0.9.0",
+        "ISC",
+        "LICENSE*",
+        "https://files.pythonhosted.org/packages/67/b4/4f785cf7ac402e84acef7f450912cc673f0862839196832342be97869d87/resolvelib-0.9.0-py2.py3-none-any.whl",
+        "597adcbdf81d62d0cde55d90faa8e79187ec0f18e5012df30bd7a751b26343ae"
+    )
+}
+
+certifi = new ImportedLibrary {
+    ...wheel(
+        "certifi",
+        "2024.7.4",
+        "MPL-2.0",
+        "LICENSE*",
+        "https://files.pythonhosted.org/packages/1c/d5/c84e1a17bf61d4df64ca866a1c9a913874b4e9bdc131ec689a0ad013fb36/certifi-2024.7.4-py3-none-any.whl",
+        "c198e21b1289c2ab85ee4e67bb4b4ef3ead0892059901a8d5b622f24a1101e90"
+    )
+}
+
+charset_normalizer = new ImportedLibrary {
+    ...wheel(
+        "charset_normalizer",
+        "2.0.10",
+        "MIT",
+        "LICENSE*",
+        "https://files.pythonhosted.org/packages/84/3e/1037abe6498e65d645ce7a22d3402605d49a3b2c7f20c3abb027760da4f0/charset_normalizer-2.0.10-py3-none-any.whl",
+        "cb957888737fc0bbcd78e3df769addb41fd1ff8cf950dc9e7ad7793f1bf44455"
+    )
+}
+
+idna = new ImportedLibrary {
+    ...wheel(
+        "idna",
+        "3.7",
+        "BSD-3-Clause",
+        "LICENSE*",
+        "https://files.pythonhosted.org/packages/e5/3e/741d8c82801c347547f8a2a06aa57dbb1992be9e948df2ea0eda2c8b79e8/idna-3.7-py3-none-any.whl",
+        "82fee1fc78add43492d3a1898bfa6d8a904cc97d8427f683ed8e798d07761aa0"
+    )
+}
+
+urllib3 = new ImportedLibrary {
+    ...wheel(
+        "urllib3",
+        "1.26.19",
+        "MIT",
+        "LICENSE*",
+        "https://files.pythonhosted.org/packages/ae/6a/99eaaeae8becaa17a29aeb334a18e5d582d873b6f084c11f02581b8d7f7f/urllib3-1.26.19-py2.py3-none-any.whl",
+        "37a0344459b199fce0e80b0d3569837ec6b6937435c5244e7fd73fa6006830f3"
+    )
+}
+
+requests = new ImportedLibrary {
+    ...wheel(
+        "requests",
+        "2.32.5",
+        "Apache-2.0",
+        "licenses/LICENSE*",
+        "https://files.pythonhosted.org/packages/1e/db/4254e3eabe8020b458f1a747140d32277ec7a271daf1d235b70dc0b4e6e3/requests-2.32.5-py3-none-any.whl",
+        "2462f94637a34fd532264295e186976db0f5d453d1cdd31473c85a6a161affb6"
+    )
+
+    runtime_dependencies {
+        "3rdParty/Python.certifi"
+        "3rdParty/Python.charset_normalizer"
+        "3rdParty/Python.idna"
+        "3rdParty/Python.urllib3"
     }
 }

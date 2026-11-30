@@ -34,8 +34,12 @@ def get_this_engine_path() -> pathlib.Path:
     # Honor O3DE_ENGINE_PATH (set by the launcher wrapper) when present.
     elif "O3DE_ENGINE_PATH" in os.environ:
         return pathlib.Path(os.environ.get('O3DE_ENGINE_PATH')).resolve()
-    else:
-        return pathlib.Path(os.path.realpath(__file__)).parents[3].resolve()
+    module_path = pathlib.Path(__file__).resolve()
+    # The package can live inside an installed application's Python runtime.
+    for directory in module_path.parents:
+        if (directory / 'engine.json').is_file():
+            return directory
+    return module_path.parents[3]
 
 def get_home_folder() -> pathlib.Path:
     return pathlib.Path(os.path.expanduser("~")).resolve()

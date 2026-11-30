@@ -70,12 +70,22 @@ namespace AzToolsFramework::EmbeddedPython
         {
             if (const auto executableDirectory = AZ::Utils::GetExecutableDirectory(); !executableDirectory.empty())
             {
-                const AZ::IO::FixedMaxPath packagedHome = AZ::IO::FixedMaxPath(executableDirectory) / "python";
                 const auto standardLibrary = AZ::IO::PathView(O3DE_PYTHON_SITE_PACKAGE_SUBPATH).ParentPath();
-                const auto encodings = packagedHome / standardLibrary / "encodings/__init__.py";
-                if (AZ::IO::SystemFile::Exists(encodings.c_str()))
+                const AZ::IO::PathView runtimeHomes[] = {
+                    "python",
+#if defined(AZ_PLATFORM_MAC)
+                    "../Resources/python",
+                    "Resources/python",
+#endif
+                };
+                for (const auto relativeHome : runtimeHomes)
                 {
-                    return packagedHome;
+                    const auto packagedHome = (AZ::IO::FixedMaxPath(executableDirectory) / relativeHome).LexicallyNormal();
+                    const auto encodings = packagedHome / standardLibrary / "encodings/__init__.py";
+                    if (AZ::IO::SystemFile::Exists(encodings.c_str()))
+                    {
+                        return packagedHome;
+                    }
                 }
             }
         }
