@@ -10,7 +10,7 @@ if(LY_MONOLITHIC_GAME)
     return()
 endif()
 
-set(common_dir ${CMAKE_CURRENT_LIST_DIR}/Source/Platform/Common)
+set(common_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/Common)
 
 ly_add_target(
     NAME TestImpact.Frontend.Console.Native.Static STATIC

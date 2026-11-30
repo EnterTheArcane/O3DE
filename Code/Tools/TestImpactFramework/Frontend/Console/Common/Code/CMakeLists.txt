@@ -6,7 +6,7 @@
 #
 #
 
-set(common_dir "${CMAKE_CURRENT_LIST_DIR}/Source/Platform/Common/${PAL_TRAIT_COMPILER_ID}")
+set(common_dir "${CMAKE_CURRENT_LIST_DIR}/Platform/Common/${PAL_TRAIT_COMPILER_ID}")
 ly_add_target(
     NAME TestImpact.Frontend.Console.Common.Headers HEADERONLY
     NAMESPACE AZ
