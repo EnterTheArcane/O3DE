@@ -26,7 +26,7 @@
 #include <AzQtComponents/Components/O3DEStylesheet.h>
 #include <AzQtComponents/Utilities/HandleDpiAwareness.h>
 #include <AzQtComponents/Components/WindowDecorationWrapper.h>
-#include "ComponentDemoWidget.h"
+#include <AzQtComponents/Gallery/ComponentDemoWidget.h>
 
 #include <AzCore/Memory/SystemAllocator.h>
 

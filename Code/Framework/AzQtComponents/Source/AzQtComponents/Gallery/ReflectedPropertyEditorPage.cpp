@@ -6,7 +6,7 @@
  *
  */
 
-#include "ReflectedPropertyEditorPage.h"
+#include <AzQtComponents/Gallery/ReflectedPropertyEditorPage.h>
 #include <AzQtComponents/Gallery/ui_ReflectedPropertyEditorPage.h>
 
 #include <AzCore/Asset/AssetSerializer.h>

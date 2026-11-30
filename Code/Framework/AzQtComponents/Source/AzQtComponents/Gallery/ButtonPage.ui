@@ -400,7 +400,7 @@
   <customwidget>
    <class>FixedStateButton</class>
    <extends>QPushButton</extends>
-   <header>Gallery/FixedStateButton.h</header>
+   <header>AzQtComponents/Gallery/FixedStateButton.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

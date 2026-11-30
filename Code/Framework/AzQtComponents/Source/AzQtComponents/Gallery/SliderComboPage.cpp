@@ -6,7 +6,7 @@
  *
  */
 
-#include "SliderComboPage.h"
+#include <AzQtComponents/Gallery/SliderComboPage.h>
 #include <AzQtComponents/Gallery/ui_SliderComboPage.h>
 
 #include <AzQtComponents/Components/Widgets/Slider.h>

@@ -6,7 +6,7 @@
  *
  */
 
-#include "StyledDockWidgetPage.h"
+#include <AzQtComponents/Gallery/StyledDockWidgetPage.h>
 #include <AzQtComponents/Gallery/ui_StyledDockWidgetPage.h>
 
 #include <AzQtComponents/Components/DockMainWindow.h>

@@ -6,7 +6,7 @@
  *
  */
 
-#include "TreeViewPage.h"
+#include <AzQtComponents/Gallery/TreeViewPage.h>
 
 #include <AzCore/Casting/numeric_cast.h>
 

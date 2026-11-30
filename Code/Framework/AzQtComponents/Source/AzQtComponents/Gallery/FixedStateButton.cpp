@@ -6,7 +6,7 @@
  *
  */
 
-#include "FixedStateButton.h"
+#include <AzQtComponents/Gallery/FixedStateButton.h>
 
 #include <QStyleOptionButton>
 #include <QStylePainter>

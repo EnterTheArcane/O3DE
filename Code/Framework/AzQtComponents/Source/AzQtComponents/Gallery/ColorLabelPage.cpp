@@ -6,7 +6,7 @@
  *
  */
 
-#include "ColorLabelPage.h"
+#include <AzQtComponents/Gallery/ColorLabelPage.h>
 #include <AzQtComponents/Gallery/ui_ColorLabelPage.h>
 
 #include <AzQtComponents/Utilities/Conversions.h>

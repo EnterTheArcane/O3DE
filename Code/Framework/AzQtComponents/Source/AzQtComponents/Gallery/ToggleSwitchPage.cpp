@@ -6,7 +6,7 @@
  *
  */
 
-#include "ToggleSwitchPage.h"
+#include <AzQtComponents/Gallery/ToggleSwitchPage.h>
 #include <AzQtComponents/Gallery/ui_ToggleSwitchPage.h>
 
 #include <AzQtComponents/Components/Widgets/CheckBox.h>

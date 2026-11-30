@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  *
  */
-#include "AssetBrowserFolderPage.h"
+#include <AzQtComponents/Gallery/AssetBrowserFolderPage.h>
 #include <AzQtComponents/Gallery/ui_AssetBrowserFolderPage.h>
 
 #include <AzToolsFramework/AssetBrowser/Views/AssetBrowserFolderWidget.h>

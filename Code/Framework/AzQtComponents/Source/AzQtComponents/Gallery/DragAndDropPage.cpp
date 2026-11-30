@@ -6,7 +6,7 @@
  *
  */
 
-#include "DragAndDropPage.h"
+#include <AzQtComponents/Gallery/DragAndDropPage.h>
 #include <AzQtComponents/Gallery/ui_DragAndDropPage.h>
 
 #include <QLabel>

@@ -6,7 +6,7 @@
  *
  */
 
-#include "GradientSliderPage.h"
+#include <AzQtComponents/Gallery/GradientSliderPage.h>
 #include <AzQtComponents/Utilities/Conversions.h>
 #include <AzQtComponents/Gallery/ui_GradientSliderPage.h>
 

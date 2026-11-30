@@ -6,7 +6,7 @@
  *
  */
 
-#include "SpinBoxPage.h"
+#include <AzQtComponents/Gallery/SpinBoxPage.h>
 #include <AzQtComponents/Gallery/ui_SpinBoxPage.h>
 
 #include <AzQtComponents/Components/Widgets/SpinBox.h>

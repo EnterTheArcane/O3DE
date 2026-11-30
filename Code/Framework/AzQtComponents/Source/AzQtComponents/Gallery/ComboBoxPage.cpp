@@ -6,7 +6,7 @@
  *
  */
 
-#include "ComboBoxPage.h"
+#include <AzQtComponents/Gallery/ComboBoxPage.h>
 #include <AzQtComponents/Gallery/ui_ComboBoxPage.h>
 
 #include <AzQtComponents/Components/Widgets/CheckBox.h>

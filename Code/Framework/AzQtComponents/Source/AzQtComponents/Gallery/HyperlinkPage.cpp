@@ -6,7 +6,7 @@
  *
  */
 
-#include "HyperlinkPage.h"
+#include <AzQtComponents/Gallery/HyperlinkPage.h>
 #include <AzQtComponents/Gallery/ui_HyperlinkPage.h>
 
 #include <QLabel>

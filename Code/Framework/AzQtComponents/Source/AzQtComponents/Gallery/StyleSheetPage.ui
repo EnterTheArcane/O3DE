@@ -179,7 +179,7 @@
   <customwidget>
    <class>Example::Widget</class>
    <extends>QWidget</extends>
-   <header>StyleSheetPage.h</header>
+   <header>AzQtComponents/Gallery/StyleSheetPage.h</header>
    <container>1</container>
   </customwidget>
   <customwidget>

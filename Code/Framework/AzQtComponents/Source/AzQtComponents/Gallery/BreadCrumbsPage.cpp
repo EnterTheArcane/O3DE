@@ -6,7 +6,7 @@
  *
  */
 
-#include "BreadCrumbsPage.h"
+#include <AzQtComponents/Gallery/BreadCrumbsPage.h>
 #include <AzQtComponents/Gallery/ui_BreadCrumbsPage.h>
 
 #include <QDebug>

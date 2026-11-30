@@ -6,7 +6,7 @@
  *
  */
 
-#include "SliderPage.h"
+#include <AzQtComponents/Gallery/SliderPage.h>
 #include <AzQtComponents/Gallery/ui_SliderPage.h>
 
 #include <AzQtComponents/Components/Widgets/Slider.h>

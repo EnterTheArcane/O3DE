@@ -6,7 +6,7 @@
  *
  */
 
-#include "ColorPickerPage.h"
+#include <AzQtComponents/Gallery/ColorPickerPage.h>
 #include <AzQtComponents/Gallery/ui_ColorPickerPage.h>
 
 #include <AzQtComponents/Components/Widgets/ColorPicker.h>

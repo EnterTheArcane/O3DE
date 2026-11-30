@@ -6,7 +6,7 @@
  *
  */
 
-#include "FilteredSearchWidgetPage.h"
+#include <AzQtComponents/Gallery/FilteredSearchWidgetPage.h>
 #include <AzQtComponents/Gallery/ui_FilteredSearchWidgetPage.h>
 
 FilteredSearchWidgetPage::FilteredSearchWidgetPage(QWidget* parent)

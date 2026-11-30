@@ -6,7 +6,7 @@
  *
  */
 
-#include "SegmentControlPage.h"
+#include <AzQtComponents/Gallery/SegmentControlPage.h>
 #include <AzQtComponents/Gallery/ui_SegmentControlPage.h>
 
 #include <AzQtComponents/Components/Widgets/SegmentBar.h>

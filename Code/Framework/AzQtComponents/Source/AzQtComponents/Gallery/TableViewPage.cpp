@@ -6,7 +6,7 @@
  *
  */
 
-#include "TableViewPage.h"
+#include <AzQtComponents/Gallery/TableViewPage.h>
 
 #include <AzToolsFramework/UI/Logging/LogTableModel.h>
 #include <AzToolsFramework/UI/Logging/LogTableItemDelegate.h>

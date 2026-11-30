@@ -6,7 +6,7 @@
  *
  */
 
-#include "BrowseEditPage.h"
+#include <AzQtComponents/Gallery/BrowseEditPage.h>
 #include <AzQtComponents/Gallery/ui_BrowseEditPage.h>
 
 #include <AzQtComponents/Components/Widgets/BrowseEdit.h>

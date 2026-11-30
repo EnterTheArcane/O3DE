@@ -6,7 +6,7 @@
  *
  */
 
-#include "ProgressIndicatorPage.h"
+#include <AzQtComponents/Gallery/ProgressIndicatorPage.h>
 #include <AzQtComponents/Gallery/ui_ProgressIndicatorPage.h>
 
 ProgressIndicatorPage::ProgressIndicatorPage(QWidget* parent)

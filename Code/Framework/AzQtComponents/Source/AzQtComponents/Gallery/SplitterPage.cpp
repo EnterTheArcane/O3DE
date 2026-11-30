@@ -6,7 +6,7 @@
  *
  */
 
-#include "SplitterPage.h"
+#include <AzQtComponents/Gallery/SplitterPage.h>
 #include <AzQtComponents/Gallery/ui_SplitterPage.h>
 
 SplitterPage::SplitterPage(QWidget* parent)

@@ -6,7 +6,7 @@
  *
  */
 
-#include "CardPage.h"
+#include <AzQtComponents/Gallery/CardPage.h>
 #include <AzQtComponents/Gallery/ui_CardPage.h>
 
 #include <AzQtComponents/Components/Widgets/Card.h>

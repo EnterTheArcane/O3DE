@@ -6,7 +6,7 @@
  *
  */
 
-#include "ScrollBarPage.h"
+#include <AzQtComponents/Gallery/ScrollBarPage.h>
 #include <AzQtComponents/Gallery/ui_ScrollBarPage.h>
 
 #include <AzQtComponents/Components/Widgets/ScrollBar.h>

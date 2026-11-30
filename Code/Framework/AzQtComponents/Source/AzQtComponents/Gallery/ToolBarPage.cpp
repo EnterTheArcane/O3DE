@@ -6,7 +6,7 @@
  *
  */
 
-#include "ToolBarPage.h"
+#include <AzQtComponents/Gallery/ToolBarPage.h>
 #include <AzQtComponents/Gallery/ui_ToolBarPage.h>
 
 #include <AzQtComponents/Components/Widgets/Text.h>

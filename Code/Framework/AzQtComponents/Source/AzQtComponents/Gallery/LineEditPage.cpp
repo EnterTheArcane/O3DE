@@ -6,7 +6,7 @@
  *
  */
 
-#include "LineEditPage.h"
+#include <AzQtComponents/Gallery/LineEditPage.h>
 #include <AzQtComponents/Gallery/ui_LineEditPage.h>
 
 #include <QValidator>

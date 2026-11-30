@@ -6,7 +6,7 @@
  *
  */
 
-#include "SvgLabelPage.h"
+#include <AzQtComponents/Gallery/SvgLabelPage.h>
 #include <AzQtComponents/Gallery/ui_SvgLabelPage.h>
 
 #include <QDragEnterEvent>

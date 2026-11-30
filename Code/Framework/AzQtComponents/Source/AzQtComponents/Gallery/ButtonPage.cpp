@@ -6,8 +6,8 @@
  *
  */
 
-#include "ButtonPage.h"
-#include "FixedStateButton.h"
+#include <AzQtComponents/Gallery/ButtonPage.h>
+#include <AzQtComponents/Gallery/FixedStateButton.h>
 #include <AzQtComponents/Gallery/ui_ButtonPage.h>
 
 #include <AzQtComponents/Components/Widgets/PushButton.h>

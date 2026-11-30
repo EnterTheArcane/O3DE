@@ -26,7 +26,6 @@ ly_add_target(
     INCLUDE_DIRECTORIES
         PRIVATE
             Source
-            Include/AzQtComponents
             ${pal_dir}/Source
             Platform/Common/Source
         PUBLIC
@@ -58,8 +57,6 @@ ly_add_target(
     INCLUDE_DIRECTORIES
         PRIVATE
             Source
-            Include/AzQtComponents
-            Include/AzQtComponents/Gallery
     BUILD_DEPENDENCIES
         PRIVATE
             3rdParty::Qt::Svg
@@ -106,7 +103,6 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
         INCLUDE_DIRECTORIES
             PRIVATE
                 Tests
-                Include/AzQtComponents
         BUILD_DEPENDENCIES
             PRIVATE
                 AZ::AzQtComponents

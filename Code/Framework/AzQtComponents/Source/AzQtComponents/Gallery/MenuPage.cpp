@@ -6,7 +6,7 @@
  *
  */
 
-#include "MenuPage.h"
+#include <AzQtComponents/Gallery/MenuPage.h>
 #include <AzQtComponents/Gallery/ui_MenuPage.h>
 
 #include <QMenu>

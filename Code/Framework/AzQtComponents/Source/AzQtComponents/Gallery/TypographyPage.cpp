@@ -6,7 +6,7 @@
  *
  */
 
-#include "TypographyPage.h"
+#include <AzQtComponents/Gallery/TypographyPage.h>
 #include <AzQtComponents/Gallery/ui_TypographyPage.h>
 
 #include <QLabel>
