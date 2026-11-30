@@ -123,6 +123,8 @@ pub struct BuildContext<'a> {
     pub toolchain: ToolchainInfo,
     pub configuration: &'a str,
     pub monolithic: bool,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub features: BTreeSet<String>,
     #[serde(default)]
     pub engine_build_version: i64,
 }
@@ -242,12 +244,14 @@ struct RecipeSource {
 struct ContextAxes {
     configuration: bool,
     architecture: bool,
+    features: bool,
 }
 
 impl ContextAxes {
     const ALL: Self = Self {
         configuration: true,
         architecture: true,
+        features: true,
     };
 
     fn for_source(source: &str, path: &Path) -> Self {
@@ -298,6 +302,7 @@ impl ContextAxes {
                     match member(1)? {
                         "configuration" => self.configuration = true,
                         "cross_compiling" => self.architecture = true,
+                        "features" => self.features = true,
                         "target" => {
                             if !matches!(member(3), Some("platform" | "traits")) {
                                 self.architecture = true;
@@ -324,6 +329,9 @@ impl ContextAxes {
         }
         if !self.architecture {
             key.target.architecture = Architecture::X64;
+        }
+        if !self.features {
+            key.features.clear();
         }
         key
     }
@@ -663,6 +671,11 @@ fn build_inputs(context: &BuildContext<'_>) -> Result<ObjectMap> {
         .map(pkl_string)
         .transpose()?
         .unwrap_or(PklValue::Null);
+    let features = context
+        .features
+        .iter()
+        .map(|name| pkl_string(name))
+        .collect::<Result<Vec<_>>>()?;
     let input = pkl_map([
         ("host", platform(&context.host)?),
         ("target", platform(&context.target)?),
@@ -675,6 +688,7 @@ fn build_inputs(context: &BuildContext<'_>) -> Result<ObjectMap> {
         ),
         ("configuration", pkl_string(context.configuration)?),
         ("monolithic", PklValue::Bool(context.monolithic)),
+        ("features", PklValue::List(features.into())),
         ("cross_compiling", PklValue::Bool(context.cross_compiling())),
         (
             "engine_build_version",

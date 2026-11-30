@@ -1396,6 +1396,7 @@ mod tests {
             toolchain: Default::default(),
             configuration: "Profile",
             monolithic: false,
+            features: Default::default(),
             engine_build_version: 0,
         };
         let target = Target::default();

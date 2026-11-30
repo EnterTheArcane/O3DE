@@ -41,6 +41,9 @@ struct Cli {
     mac_sign_identity: Option<String>,
     #[arg(long, global = true)]
     monolithic: bool,
+    /// Enable an optional workspace feature. May be repeated.
+    #[arg(long = "feature", global = true, value_name = "NAME", value_parser = clap::builder::NonEmptyStringValueParser::new())]
+    features: Vec<String>,
     #[arg(long, global = true)]
     no_unity: bool,
     /// Use locally cached packages only.
@@ -369,6 +372,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         toolchain: tools.as_ref().map(Toolchain::metadata).unwrap_or_default(),
         configuration: configuration.name(),
         monolithic: cli.monolithic,
+        features: cli.features.iter().cloned().collect(),
         engine_build_version: 0,
     };
     let path = root.join("build/o3b");
@@ -572,6 +576,12 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         if cli.monolithic {
             arguments.push("--monolithic".into());
         }
+        arguments.extend(
+            context
+                .features
+                .iter()
+                .map(|feature| format!("--feature={feature}")),
+        );
         if let Some(backend) = cli.linux_window_manager {
             arguments.extend([
                 "--linux-window-manager".into(),
@@ -763,7 +773,13 @@ fn tuple_directory(
     no_unity: bool,
 ) -> PathBuf {
     use sha2::{Digest, Sha256};
-    let key = Sha256::digest(project.as_os_str().as_encoded_bytes());
+    let mut key = Sha256::new();
+    key.update(project.as_os_str().as_encoded_bytes());
+    for feature in &context.features {
+        key.update([0]);
+        key.update(feature.as_bytes());
+    }
+    let key = key.finalize();
     let key: String = key[..8].iter().map(|byte| format!("{byte:02x}")).collect();
     let unity = if no_unity { "Individual" } else { "Unity" };
     let linkage = if context.monolithic {

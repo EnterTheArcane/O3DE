@@ -26,6 +26,7 @@ const CONTEXT: BuildContext<'static> = BuildContext {
     },
     configuration: "Profile",
     monolithic: false,
+    features: std::collections::BTreeSet::new(),
     engine_build_version: 0,
 };
 
@@ -1467,6 +1468,75 @@ extension = new TargetExtension {
         "added = new Library { name = \"Added\"; namespace = \"AZ\"; linkage = \"interface\" }\n",
     )?;
     assert!(String::from_utf8_lossy(&run(root.path(), &["targets"]).stdout).contains("AZ/Added"));
+    Ok(())
+}
+
+#[test]
+fn workspace_features_survive_ide_generation_and_keep_variants_separate() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let root = root.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"FeatureProbe"}"#,
+    )?;
+    fs::write(root.join("main.c"), "int main(void) { return 0; }\n")?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+base = new Application {
+    name = "Base"
+    sources {
+        "main.c"
+    }
+}
+
+standalone = new Application {
+    name = "Standalone"
+
+    compatibility {
+        requires {
+            build.features == List("alpha", "standalone")
+        }
+    }
+
+    sources {
+        "main.c"
+    }
+}
+"#,
+    )?;
+
+    assert_eq!(
+        String::from_utf8(run(root, &["targets"]).stdout)?.trim(),
+        "Base"
+    );
+    let default_solution = String::from_utf8(run(root, &["generate"]).stdout)?;
+    let enabled = [
+        "--feature=standalone",
+        "--feature=alpha",
+        "--feature=standalone",
+    ];
+    let selected = run(root, &[&enabled[..], &["targets"]].concat());
+    assert_eq!(
+        String::from_utf8(selected.stdout)?.trim(),
+        "Base\nStandalone"
+    );
+
+    let solution = String::from_utf8(run(root, &[&enabled[..], &["generate"]].concat()).stdout)?;
+    assert_ne!(solution, default_solution);
+    let workspace = Path::new(solution.trim()).with_file_name("Workspace.vcxproj");
+    let commands = fs::read_to_string(workspace)?;
+    assert!(commands.contains("--feature=alpha"));
+    assert!(commands.contains("--feature=standalone"));
+    let reordered = run(
+        root,
+        &["generate", "--feature=alpha", "--feature=standalone"],
+    );
+    assert_eq!(String::from_utf8(reordered.stdout)?, solution);
+    assert_eq!(
+        String::from_utf8(run(root, &["targets"]).stdout)?.trim(),
+        "Base"
+    );
     Ok(())
 }
 

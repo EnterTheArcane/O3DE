@@ -28,6 +28,7 @@ fn linux_native_ui_selects_backends_independently() -> Result<()> {
             },
             configuration: "Profile",
             monolithic: false,
+            features: Default::default(),
             engine_build_version: 0,
         };
         let targets = evaluate(&definition, &source, &build)?.targets;

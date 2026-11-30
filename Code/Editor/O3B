@@ -596,6 +596,9 @@ editor = new Application {
         "Gem/MaterialEditor"
         "Gem/PassCanvas"
         "Gem/ShaderManagementConsole"
+        when (build.features.contains("script_canvas_standalone")) {
+            "Gem/ScriptCanvasApplication"
+        }
     }
 
     qt {

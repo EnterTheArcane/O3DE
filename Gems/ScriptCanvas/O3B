@@ -1,6 +1,8 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local standalone = build.features.contains("script_canvas_standalone")
+
 local desktop: Compatibility = new {
     requires {
         build.target.traits.desktop
@@ -477,7 +479,7 @@ editor_static = new Library {
         private {
             "SCRIPTCANVAS"
             ENABLE_EXTENDED_MATH_SUPPORT = 0
-            SCRIPTCANVAS_STANDALONE_APPLICATION = 0
+            SCRIPTCANVAS_STANDALONE_APPLICATION = if (standalone) 1 else 0
         }
     }
 
@@ -547,6 +549,100 @@ editor_static = new Library {
         resources {
             "Code/Editor/View/Windows/ScriptCanvasEditorResources.qrc"
         }
+    }
+}
+
+standalone_application = new Application {
+    name = "ScriptCanvasApplication"
+    namespace = "Gem"
+
+    compatibility = (host_tools) {
+        requires {
+            standalone
+        }
+    }
+
+    local platform_sources = "Code/Application/Platform/\(build.target.platform)"
+
+    sources {
+        "Code/Application/main.cpp"
+        "Code/Application/ScriptCanvasApplication.h"
+        "Code/Application/ScriptCanvasApplicationResources.qrc"
+        glob("Code/Application/Document/*.{cpp,h}")
+        glob("\(platform_sources)/*.{h,rc}")
+
+        new {
+            files {
+                "Code/Application/ScriptCanvasApplication.cpp"
+            }
+
+            compile_definitions {
+                LY_CMAKE_TARGET = name
+            }
+        }
+    }
+
+    compile_definitions {
+        private {
+            "SCRIPTCANVAS"
+            "SCRIPTCANVAS_EDITOR"
+            "SCRIPTCANVAS_ERRORS_ENABLED"
+            ENABLE_EXTENDED_MATH_SUPPORT = 0
+        }
+    }
+
+    includes {
+        private {
+            "Code"
+            "Code/Application"
+            "Code/Editor"
+            platform_sources
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzToolsFramework"
+            "AZ/AzQtComponents"
+            "Legacy/EditorCore"
+            "Gem/ScriptCanvas.Editor.Static"
+            "Gem/AtomToolsFramework.Static"
+            when (build.target.platform == Platform.WINDOWS) {
+                "3rdParty/Qt/EntryPoint"
+            }
+        }
+    }
+
+    when (build.target.platform == Platform.WINDOWS) {
+        link_options {
+            private {
+                "/SUBSYSTEM:WINDOWS"
+            }
+        }
+
+        windows_resource_inputs {
+            "\(platform_sources)/ScriptCanvasApplication.ico"
+        }
+    }
+
+    qt {
+        resources {
+            "Code/Application/ScriptCanvasApplicationResources.qrc"
+        }
+    }
+
+    when (build.target.platform == Platform.MAC) {
+        apple_bundle = new AppleBundle {}
+    }
+}
+
+standalone_loading = new GemLoading {
+    application = standalone_application
+    role = TOOL
+
+    modules {
+        "Gem/ScriptCanvas.Editor"
     }
 }
 
