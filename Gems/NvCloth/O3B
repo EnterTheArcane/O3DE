@@ -1,25 +1,32 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop = List("Windows", "Linux").contains(build.target.platform) &&
-    build.target.architecture == Architecture.X64
-local host_tools: Compatibility = new {
+local mac = build.target.platform == Platform.MAC
+local desktop = build.target.traits.desktop &&
+    (build.target.architecture == Architecture.X64 || (mac && build.target.architecture == Architecture.A64))
+local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
         Architecture.X64
+        when (mac) {
+            Architecture.A64
+        }
     }
+}
 
+local host_tools: Compatibility = (supported) {
     monolithic = false
 
     requires {
         build.host.platform == build.target.platform
     }
 }
-local stub = build.target.platform == "Emscripten"
+local stub = build.target.platform == Platform.EMSCRIPTEN
 local test_helpers = glob("Code/Tests/{ActorHelper,TriangleInputHelper,UnitTestHelper}.{cpp,h}")
 
 runtime = new Library {
@@ -28,14 +35,8 @@ runtime = new Library {
     output_name = if (stub) "NvCloth.Stub" else "NvCloth.Gem"
 
     compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.EMSCRIPTEN
-        }
-
         requires {
-            build.target.platform == Platform.EMSCRIPTEN || build.target.architecture == Architecture.X64
+            desktop || stub
         }
     }
 
@@ -100,16 +101,7 @@ runtime_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-    }
+    compatibility = supported
 
     sources {
         glob("Code/Include/NvCloth/*.h")
@@ -188,16 +180,7 @@ tests = new Library {
     namespace = "Gem"
     output_name = "NvCloth.Tests.Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
+    compatibility = (supported) {
         monolithic = false
     }
 
