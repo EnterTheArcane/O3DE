@@ -25,12 +25,6 @@ local archive: Source = new {
         else
             "fcbac68cfb4e3b694580bc3741443e111aced5f08fde21a92e0c768e8803c7af"
         strip_top_directory = false
-        subdirectories {
-            "OpenEXR/include"
-            for (component in List("Imath", "Iex", "IlmThread", "OpenEXRCore", "OpenEXR", "OpenEXRUtil")) {
-                library_path(component)
-            }
-        }
     }
 }
 local license_info = new Attribution {

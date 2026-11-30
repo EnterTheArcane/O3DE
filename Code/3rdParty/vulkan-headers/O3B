@@ -10,9 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.368.tar.gz"
             sha256 = "5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda"
-            subdirectories {
-                "include"
-            }
         }
     }
 

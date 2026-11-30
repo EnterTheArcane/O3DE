@@ -28,14 +28,6 @@ sdk = new ImportedLibrary {
             else
                 "c2e469c909fb358105ffe854476e87d9c69626aa16bd0ca0bcd941522adadc6d"
             strip_top_directory = false
-
-            subdirectories {
-                "NvCloth/NvCloth/include"
-                "NvCloth/NvCloth/extensions/include"
-                "NvCloth/PxShared/include"
-                library_directory
-                "NvCloth/NvCloth/license.txt"
-            }
         }
     }
 

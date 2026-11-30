@@ -28,26 +28,6 @@ local archive: Source = new {
         else
             "c8a9f1d9d6c9f8c3defdbc3761ba391d175b1cb62a70473183af1eaeaef70c36"
         strip_top_directory = false
-        subdirectories {
-            "OpenImageIO/include"
-            "OpenImageIO/bin"
-            "OpenColorIO/include"
-            "OpenColorIO/bin"
-            "OpenImageIO/lib/python3.10/site-packages/\(image_plugin)"
-            color_plugin
-            when (windows) {
-                for (suffix in List("", "_d")) {
-                    "OpenImageIO/lib/OpenImageIO\(suffix).lib"
-                    "OpenImageIO/lib/OpenImageIO_Util\(suffix).lib"
-                }
-                "OpenColorIO/lib/OpenColorIO.lib"
-                "OpenColorIO/lib/OpenColorIOd.lib"
-            } else {
-                "OpenImageIO/lib/libOpenImageIO.so.2.3.17"
-                "OpenImageIO/lib/libOpenImageIO_Util.so.2.3.17"
-                "OpenColorIO/lib/libOpenColorIO.so.2.1.1"
-            }
-        }
     }
     when (windows) {
         patch("fmt-msvc-iterator.patch")

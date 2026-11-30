@@ -16,10 +16,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator/archive/refs/tags/v3.3.0.tar.gz"
             sha256 = "04e3ef68cf2608c14c74a0b0190fb3c5e3cbb62e22fb8282ea62a9411d054133"
-            subdirectories {
-                "include"
-                "src"
-            }
         }
     }
 

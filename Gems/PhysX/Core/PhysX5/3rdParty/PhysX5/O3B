@@ -36,27 +36,6 @@ library = new ImportedLibrary {
             sha256 = if (windows) "79fdc7ae61e3f9beba05b2d5384c90fdf85130b7dc791d306439eda8af5f9336"
                 else "be2dee89394450f3227034c263c10599100decb9d1c24f5d1e5fab1945b2bfce"
             strip_top_directory = false
-            subdirectories {
-                "PhysX/LICENSE.md"
-                "\(sdk)/include"
-                for (config in List("debug", "profile", "release")) {
-                    for (component in components) {
-                        archive_path(config, component)
-                        when (windows) {
-                            "\(sdk)/bin/static/\(config)/\(component)_static_64.pdb"
-                        }
-                    }
-                    when (windows) {
-                        for (component in windows_components) {
-                            archive_path(config, component)
-                            "\(sdk)/bin/static/\(config)/\(component)_static_64.pdb"
-                        }
-                    }
-                    for (file in runtime) {
-                        "\(sdk)/bin/static/\(config)/\(file)"
-                    }
-                }
-            }
         }
     }
 

@@ -10,9 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/lighttransport/tinyusdz/archive/6050eef932f7d2788656d63297aa488fb0961ed1.tar.gz"
             sha256 = "5a9aa6702a1d922d9ef12f52ea7a7a4f11425fb03e210dd0fdd2c3a000d56e4b"
-            subdirectories {
-                "src"
-            }
         }
         patch("tinyusdz.patch")
         move("src/attic", "attic")

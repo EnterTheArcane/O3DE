@@ -10,9 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/zeux/pugixml/archive/c8033ce9d039e7f9d134877c363397b3cfe20816.tar.gz"
             sha256 = "4ae8941bc2c19e176c13153e5f53cefa8498aacab0063823b1efdebc719797d9"
-            subdirectories {
-                "src"
-            }
         }
     }
 

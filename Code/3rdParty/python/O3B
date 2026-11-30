@@ -17,24 +17,6 @@ local standard_library_source = if (windows) "Lib" else "lib/python"
 local standard_library = "python/\(standard_library_source)"
 local python_archive = new Oci {
     reference = "ghcr.io/enterthearcane/3rdparty/python@sha256:731b22b94e936ca590467885257d3c116f76a4bbf3ad01e9e544d5a43de5bac2"
-    subdirectories {
-        "include"
-        standard_library_source
-        when (windows) {
-            "DLLs"
-            "libs"
-            "LICENSE.txt"
-            for (library in List("python3", "python315")) {
-                for (suffix in List("", "_d")) {
-                    "\(library)\(suffix).dll"
-                    "\(library)\(suffix).pdb"
-                }
-            }
-        } else {
-            "lib/\(runtime)"
-            "licenses"
-        }
-    }
 }
 local python_attribution = new Attribution {
     name = "CPython"

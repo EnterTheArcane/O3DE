@@ -10,10 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/kimkulling/openddl-parser/archive/d1c739ab851b57af8237945fe4ffafc682c1dd2f.tar.gz"
             sha256 = "f293e507cff47ad006e68eadaca5fccc862b551762034b7c8f4a1d4eb2830d64"
-            subdirectories {
-                "code"
-                "include"
-            }
         }
         patch("openddl-parser.patch")
     }

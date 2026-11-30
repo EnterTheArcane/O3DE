@@ -29,17 +29,6 @@ compiler = new ImportedLibrary {
             else
                 "396929d1fa237c49973244f8406a87d84430f653cb1a95b929a8b884f4967a75"
             strip_top_directory = false
-            subdirectories {
-                when (windows) {
-                    for (file in windows_files) {
-                        "\(package_files)/bin/\(file)"
-                    }
-                } else {
-                    "\(package_files)/bin/dxc-3.7"
-                    "\(package_files)/bin/dxsc-3.7"
-                    "\(package_files)/lib/libdxcompiler.so"
-                }
-            }
         }
     }
 

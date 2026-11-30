@@ -10,17 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz"
             sha256 = "838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600"
-            subdirectories {
-                "miniaudio.c"
-                "miniaudio.h"
-                "extras/decoders/libopus"
-                "extras/decoders/libvorbis"
-                "extras/nodes/ma_channel_combiner_node"
-                "extras/nodes/ma_channel_separator_node"
-                "extras/nodes/ma_ltrim_node"
-                "extras/nodes/ma_reverb_node"
-                "extras/nodes/ma_vocoder_node"
-            }
         }
     }
 

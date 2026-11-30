@@ -332,25 +332,25 @@ library = new Library {
 }
 ```
 
-`GitHub` takes an `owner/repository` and a full commit ID. It checks the downloaded tarball's commit ID and falls back to fetching that commit through Git on HTTP or transport failures. An optional `tree_sha256` pin verifies the exported paths and file bytes on both routes. A commit or checksum mismatch stops the build. `Git` takes a URL and full commit ID. `Archive` takes an HTTP(S) URL and SHA-256 digest for a `.tar.gz`, `.tar.xz`, `.tar.bz2`, or `.zip` archive. It strips the archive's single enclosing directory by default. Set `strip_top_directory = false` for archives whose paths already start at the intended root. The optional `subdirectories` block selects paths while preserving their layout.
+`GitHub` takes an `owner/repository` and a full commit ID. It downloads the tarball from GitHub over HTTPS and checks the commit ID embedded in the archive. This trusts GitHub to serve the contents of that commit. On HTTP or transport failures, O3B fetches the pinned Git objects and exports the commit locally. A malformed archive or a commit mismatch stops acquisition.
 
-Use `Oci` to acquire a package from an OCI registry. This example selects the headers from the Qt image for the current build target.
+`Git` takes a URL and full commit ID. `Archive` takes an HTTP(S) URL and SHA-256 digest for a `.tar.gz`, `.tar.xz`, `.tar.bz2`, or `.zip` archive. It strips the archive's single enclosing directory by default. Set `strip_top_directory = false` for archives whose paths already start at the intended root.
+
+Source steps extract the archive's directories and regular files. They omit symbolic links and reject links that escape the source root. Target declarations select which files to build or stage.
+
+Use `Oci` to acquire a package from an OCI registry. This example acquires the Qt package for the current build target.
 
 ```pkl
-local qt_headers: Source = new {
+local qt_package: Source = new {
     new Oci {
         reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
-
-        subdirectories {
-            "include"
-        }
     }
 }
 ```
 
 Use an explicit registry and an `@sha256:` digest. Pin the image index to use the same reference on every target. O3B selects the child manifest using the target platform and architecture and, when present, the `build.type` descriptor annotation. Profile can use a Release image when no Profile variant is available. On platforms other than Windows, Debug can also use a Release image. A descriptor without `build.type` can serve any configuration. Set `platform` to an OCI tuple such as `"linux/arm/v7"` to override the platform selection. A single image manifest can also be pinned directly.
 
-O3B selects the only layer by default. If the manifest has multiple layers, set the zero-based `layer` to the standalone archive you want. O3B supports uncompressed, gzip-compressed, and Zstandard-compressed tar layers. Archive paths stay relative to the layer root unless `strip_top_directory = true`. For libraries that ship with symlinks, use `subdirectories` to select the regular binary and `Move` to give it the required filename.
+O3B selects the only layer by default. If the manifest has multiple layers, set the zero-based `layer` to the standalone archive you want. O3B supports uncompressed, gzip-compressed, and Zstandard-compressed tar layers. Archive paths stay relative to the layer root unless `strip_top_directory = true`.
 
 O3B fetches and checks the manifest and layer in Rust. It can reuse a prepared source pipeline with `--offline`. Public registries can authenticate with an anonymous Bearer challenge. For private registries, set `O3B_OCI_AUTH_FILE` to a JSON file keyed by registry authority, including the port when applicable. Each entry provides `username` and `password`. Set `token_origin` to an HTTPS origin if the registry uses a separate trusted token server.
 

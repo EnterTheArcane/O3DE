@@ -319,9 +319,6 @@ tools = new ImportedLibrary {{
             url = "https://example.invalid/tools.tar.xz"
             sha256 = "{}"
             strip_top_directory = false
-            subdirectories {{
-                "bin"
-            }}
         }}
     }}
     runtime_data {{
@@ -728,9 +725,6 @@ package = new ImportedLibrary {{
             reference = "http://{registry_address}/fixture/package@{index_digest}"
             layer = 1
             strip_top_directory = true
-            subdirectories {{
-                "lib"
-            }}
         }}
 
         new Move {{
@@ -823,7 +817,7 @@ package = new ImportedLibrary {{
         .collect();
     assert_eq!(source_roots.len(), 1);
     assert!(source_roots[0].join("COPYING").is_file());
-    assert!(!source_roots[0].join("value.c").exists());
+    assert!(source_roots[0].join("value.c").is_file());
     Ok(())
 }
 
@@ -1182,44 +1176,11 @@ fn a_verified_archive_cannot_publish_symbolic_links() -> Result<()> {
     assert!(!failed.status.success());
     let diagnostic = String::from_utf8_lossy(&failed.stderr);
     assert!(
-        diagnostic.contains("unsupported archive member type"),
+        diagnostic.contains("unsafe archive link target"),
         "{diagnostic}"
     );
     assert!(!source.exists());
 
-    let definition = temporary.path().join("fixture/O3B");
-    let text = fs::read_to_string(&definition)?.replace(
-        "        new Archive {",
-        "        new Archive {\n            subdirectories { \"lib\" }",
-    );
-    fs::write(
-        &definition,
-        text.replace(r#"staged_sources { "value.c"; "value.h" }"#, "")
-            .replace(
-                r#"system_headers { "value.h" }"#,
-                r#"system_headers { "lib/value.h" }"#,
-            ),
-    )?;
-    successful(&command(
-        temporary.path(),
-        &legacy,
-        &["fetch", "--target", "3rdParty/fixture"],
-    )?);
-    let filtered = fs::read_dir(temporary.path().join("build/o3b/packages"))?
-        .collect::<std::io::Result<Vec<_>>>()?
-        .into_iter()
-        .find(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with("download-v1-")
-        })
-        .expect("filtered package directory")
-        .path()
-        .join("source");
-    assert!(filtered.join("lib/value.h").is_file());
-    assert!(!filtered.join("escape").exists());
-    assert!(!filtered.join("value.c").exists());
     Ok(())
 }
 

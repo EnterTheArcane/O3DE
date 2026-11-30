@@ -10,10 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/xiph/ogg/archive/refs/tags/v1.3.6.tar.gz"
             sha256 = "95b643da661155d79db9de2fca55daed3a8d491039829def246aacb3d9201c81"
-            subdirectories {
-                "src"
-                "include/ogg"
-            }
         }
         new Patch {
             file = "config-types.patch"

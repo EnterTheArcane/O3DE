@@ -364,7 +364,6 @@ class Archive extends SourceStep {
     fixed kind = "archive"
     url: String
     sha256: String
-    subdirectories: Listing<String> = new {}
     strip_top_directory: Boolean = true
 }
 
@@ -373,7 +372,6 @@ class Oci extends SourceStep {
     reference: String
     platform: String? = null
     layer: Int? = null
-    subdirectories: Listing<String> = new {}
     strip_top_directory: Boolean = false
 }
 
@@ -387,7 +385,6 @@ class GitHub extends SourceStep {
     fixed kind = "github"
     repository: String
     revision: String
-    tree_sha256: String? = null
 }
 
 class Patch extends SourceStep {

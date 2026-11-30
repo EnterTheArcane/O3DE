@@ -36,7 +36,6 @@ library = new Library {
         new GitHub {
             repository = "EnterTheArcane/ispc-texture-compressor"
             revision = "81961fc6496dae85581fda0c509273c211300842"
-            tree_sha256 = "d3f39cf3283d05fbceb3383ac52f1c2d64f58bab19baa417394d5f23ed4825b8"
         }
     }
 

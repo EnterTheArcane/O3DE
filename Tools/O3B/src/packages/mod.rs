@@ -118,8 +118,6 @@ impl PreparedSource {
 struct Archive {
     url: String,
     sha256: String,
-    #[serde(default)]
-    subdirectories: Vec<PathBuf>,
     #[serde(
         default = "strip_top_directory_by_default",
         skip_serializing_if = "is_true"
@@ -151,7 +149,6 @@ impl SourceStep for Archive {
             return Err("source archive URL must use HTTP or HTTPS".into());
         }
         validate_sha256(&self.sha256)?;
-        validate_archive_subdirectories(&self.subdirectories)?;
         Ok(String::new())
     }
 
@@ -169,13 +166,6 @@ impl SourceStep for Archive {
         let mut name = format!("{format}-v1-{}", self.sha256);
         if !self.strip_top_directory {
             name.push_str("-flat");
-        }
-        if !self.subdirectories.is_empty() {
-            for path in &self.subdirectories {
-                let directory = path.to_str().unwrap();
-                name.push_str(&format!("-directory-{}-{directory}", directory.len()));
-            }
-            name = format!("download-v1-{}", digest(name.as_bytes()));
         }
         Some(name)
     }
@@ -206,7 +196,7 @@ impl SourceStep for Archive {
                 return Err(format!("archive SHA-256 mismatch, expected {}", self.sha256).into());
             }
         }
-        let mut output = ArchiveOutput::new(context.source, &self.subdirectories);
+        let mut output = ArchiveOutput::new(context.source);
         output.strip_top_directory = self.strip_top_directory;
         if self.is_zip() {
             extract_zip(&archive, output)
@@ -301,7 +291,7 @@ impl SourceStep for Git {
             )
             .into());
         }
-        acquire_git(&self.url, &self.revision, context.stage, context.source)
+        acquire_git(self, context)
     }
 }
 
@@ -310,7 +300,6 @@ impl SourceStep for Git {
 struct GitHub {
     repository: String,
     revision: String,
-    tree_sha256: Option<String>,
 }
 
 #[typetag::serde(name = "github")]
@@ -340,9 +329,6 @@ impl SourceStep for GitHub {
             }
         }
         validate_revision(&self.revision)?;
-        if let Some(sha256) = &self.tree_sha256 {
-            validate_sha256(sha256)?;
-        }
         Ok(String::new())
     }
 
@@ -357,18 +343,12 @@ impl SourceStep for GitHub {
                 url: repository,
                 revision: self.revision.clone(),
             },
-            self.tree_sha256.as_deref(),
             context,
         )
     }
 }
 
-fn acquire_github(
-    url: &str,
-    git: &Git,
-    tree_sha256: Option<&str>,
-    context: &SourceContext<'_>,
-) -> Result<()> {
+fn acquire_github(url: &str, git: &Git, context: &SourceContext<'_>) -> Result<()> {
     if context.offline {
         return Err(format!(
             "no GitHub source cached for commit {} while offline",
@@ -379,25 +359,16 @@ fn acquire_github(
     let archive = context.stage.join("archive.tar.gz");
     let status = download_http(url, &archive)?;
     if status.success() {
-        extract_gzip(&archive, context.source, &[], Some(&git.revision))?;
+        extract_gzip(&archive, context.source, Some(&git.revision))
     } else if matches!(status.code(), Some(5 | 6 | 7 | 18 | 22 | 28 | 52 | 55 | 56)) {
         eprintln!(
             "o3b: archive download failed with {status}. Trying pinned Git commit {}.",
             git.revision
         );
-        git.apply(context)?;
+        acquire_git(git, context)
     } else {
-        return Err(format!("GitHub archive download failed with {status}: {url}").into());
+        Err(format!("GitHub archive download failed with {status}: {url}").into())
     }
-    if let Some(expected) = tree_sha256 {
-        let actual = tree_hash(context.source)?;
-        if actual != expected {
-            return Err(
-                format!("source tree SHA-256 mismatch, expected {expected}, got {actual}").into(),
-            );
-        }
-    }
-    Ok(())
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -789,15 +760,10 @@ fn download_http(url: &str, download: &Path) -> Result<ExitStatus> {
     Ok(status)
 }
 
-fn extract_gzip(
-    archive: &Path,
-    source: &Path,
-    subdirectories: &[PathBuf],
-    revision: Option<&str>,
-) -> Result<()> {
+fn extract_gzip(archive: &Path, source: &Path, revision: Option<&str>) -> Result<()> {
     extract_tar(
         GzDecoder::new(File::open(archive)?),
-        ArchiveOutput::new(source, subdirectories),
+        ArchiveOutput::new(source),
         revision,
     )
     .map_err(|error| format!("extract source archive: {error}").into())
@@ -809,9 +775,10 @@ fn extract_tar(input: impl Read, output: ArchiveOutput<'_>, revision: Option<&st
     Ok(())
 }
 
-fn acquire_git(repository: &str, revision: &str, stage: &Path, extracted: &Path) -> Result<()> {
+fn acquire_git(source: &Git, context: &SourceContext<'_>) -> Result<()> {
+    let revision = source.revision.as_str();
     let git = find_program("git")?;
-    let stage = native_path(stage.into());
+    let stage = native_path(context.stage.into());
     let repo = stage.join("repository");
     let status = Command::new(&git)
         .current_dir(&stage)
@@ -847,7 +814,7 @@ fn acquire_git(repository: &str, revision: &str, stage: &Path, extracted: &Path)
             "--no-tags",
             "--no-recurse-submodules",
             "--",
-            repository,
+            &source.url,
             revision,
         ])
         .status()?;
@@ -886,7 +853,7 @@ fn acquire_git(repository: &str, revision: &str, stage: &Path, extracted: &Path)
     }
     extract(
         File::open(stage.join("source.tar"))?,
-        ArchiveOutput::new(extracted, &[]),
+        ArchiveOutput::new(context.source),
         Some(revision),
     )?;
     Ok(())
@@ -953,43 +920,6 @@ fn file_hash(path: &Path) -> Result<String> {
         .collect())
 }
 
-// Hash the exported names and file bytes independently of tar headers and gzip encoding.
-fn tree_hash(root: &Path) -> Result<String> {
-    fn visit(path: &Path, prefix: &str, hash: &mut Sha256) -> Result<()> {
-        let mut entries = fs::read_dir(path)?
-            .map(|entry| {
-                let entry = entry?;
-                let name = entry
-                    .file_name()
-                    .into_string()
-                    .map_err(|_| "source name must use UTF-8")?;
-                Ok((name, entry))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
-        for (name, entry) in entries {
-            let relative = format!("{prefix}{name}");
-            let kind = entry.file_type()?;
-            if kind.is_dir() {
-                visit(&entry.path(), &format!("{relative}/"), hash)?;
-            } else {
-                hash.update((relative.len() as u64).to_le_bytes());
-                hash.update(relative.as_bytes());
-                hash.update(file_hash(&entry.path())?.as_bytes());
-            }
-        }
-        Ok(())
-    }
-
-    let mut hash = Sha256::new();
-    visit(root, "", &mut hash)?;
-    Ok(hash
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
-}
-
 fn extract<Input: Read>(
     input: Input,
     mut output: ArchiveOutput<'_>,
@@ -1021,6 +951,17 @@ fn extract<Input: Read>(
         }
         let bytes = entry.path_bytes().into_owned();
         let path = std::str::from_utf8(&bytes)?;
+        if kind.is_symlink() {
+            let target = entry
+                .link_name_bytes()
+                .ok_or("archive link has no target")?;
+            output.write(
+                path,
+                ArchiveMember::Symlink(std::str::from_utf8(&target)?),
+                &mut io::empty(),
+            )?;
+            continue;
+        }
         let kind = if kind.is_dir() {
             ArchiveMember::Directory
         } else if kind.is_file() {
@@ -1048,7 +989,15 @@ fn extract_zip(archive: &Path, mut output: ArchiveOutput<'_>) -> Result<()> {
         let mut entry = archive.by_index(index)?;
         let path = entry.name()?.into_owned();
         let mode = entry.unix_mode().unwrap_or_default();
+        let mut link_target = String::new();
         let kind = match (entry.is_dir(), mode & 0o170000) {
+            (false, 0o120000) => {
+                entry.by_ref().take(4097).read_to_string(&mut link_target)?;
+                if link_target.len() > 4096 {
+                    return Err(format!("archive link target is too long at {path:?}").into());
+                }
+                ArchiveMember::Symlink(&link_target)
+            }
             (true, 0 | 0o040000) => ArchiveMember::Directory,
             (false, 0 | 0o100000) => ArchiveMember::File(mode & 0o111 != 0),
             _ => ArchiveMember::Unsupported,
@@ -1058,42 +1007,31 @@ fn extract_zip(archive: &Path, mut output: ArchiveOutput<'_>) -> Result<()> {
     output.finish()
 }
 
-enum ArchiveMember {
+enum ArchiveMember<'a> {
     Directory,
+    Symlink(&'a str),
     File(bool),
     Unsupported,
 }
 
 struct ArchiveOutput<'a> {
     destination: &'a Path,
-    subdirectories: &'a [PathBuf],
     root: Option<String>,
     has_files: bool,
     strip_top_directory: bool,
 }
 
-fn validate_archive_subdirectories(paths: &[PathBuf]) -> Result<()> {
-    for path in paths {
-        let name = path.to_str().ok_or("archive subdirectory must use UTF-8")?;
-        if !name.split('/').all(valid_component) {
-            return Err(format!("unsupported archive subdirectory {name:?}").into());
-        }
-    }
-    Ok(())
-}
-
 impl<'a> ArchiveOutput<'a> {
-    fn new(destination: &'a Path, subdirectories: &'a [PathBuf]) -> Self {
+    fn new(destination: &'a Path) -> Self {
         Self {
             destination,
-            subdirectories,
             root: None,
             has_files: false,
             strip_top_directory: true,
         }
     }
 
-    fn write(&mut self, path: &str, kind: ArchiveMember, input: &mut impl Read) -> Result<()> {
+    fn write(&mut self, path: &str, kind: ArchiveMember<'_>, input: &mut impl Read) -> Result<()> {
         let path = path.trim_end_matches('/');
         let mut parts = path.split('/');
         if self.strip_top_directory {
@@ -1112,17 +1050,30 @@ impl<'a> ArchiveOutput<'a> {
             }
             member.push(component);
         }
-        if !self.subdirectories.is_empty()
-            && !self
-                .subdirectories
-                .iter()
-                .any(|directory| member.starts_with(directory))
-        {
-            return Ok(());
-        }
-        let output = self.destination.join(member);
+        let output = self.destination.join(&member);
         match kind {
             ArchiveMember::Directory => fs::create_dir_all(output)?,
+            ArchiveMember::Symlink(target) => {
+                // Omit upstream aliases. Reject links that would escape the extracted root.
+                let mut depth = member
+                    .parent()
+                    .ok_or("invalid archive link path")?
+                    .components()
+                    .count();
+                for component in target.split('/') {
+                    match component {
+                        "." => {}
+                        ".." if depth > 0 => depth -= 1,
+                        name if valid_component(name) => depth += 1,
+                        _ => {
+                            return Err(format!(
+                                "unsafe archive link target {target:?} at {path:?}"
+                            )
+                            .into());
+                        }
+                    }
+                }
+            }
             ArchiveMember::File(executable) if output != self.destination => {
                 fs::create_dir_all(output.parent().unwrap())?;
                 let mut file = File::options()
@@ -1183,31 +1134,29 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn zip_archives_select_directories_and_reject_unsafe_members() -> Result<()> {
+    fn zip_archives_extract_all_directories_and_reject_unsafe_members() -> Result<()> {
         let fixture = tempfile::tempdir()?;
         let archive = fixture.path().join("source.zip");
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
         let mut zip = zip::ZipWriter::new(File::create(&archive)?);
+        zip.add_symlink("wrapped/docs/current", "../src/value.h", options)?;
         for name in ["wrapped/src/value.h", "wrapped/docs/readme.txt"] {
             zip.start_file(name, options)?;
             zip.write_all(b"contents")?;
         }
         zip.finish()?;
         let destination = fixture.path().join("source");
-        extract_zip(&archive, ArchiveOutput::new(&destination, &["src".into()]))?;
+        extract_zip(&archive, ArchiveOutput::new(&destination))?;
         assert_eq!(fs::read(destination.join("src/value.h"))?, b"contents");
-        assert!(!destination.join("docs").exists());
+        assert_eq!(fs::read(destination.join("docs/readme.txt"))?, b"contents");
+        assert!(fs::symlink_metadata(destination.join("docs/current")).is_err());
 
         let mut zip = zip::ZipWriter::new(File::create(&archive)?);
         zip.add_symlink("wrapped/link", "../outside", options)?;
         zip.finish()?;
-        let error = extract_zip(&archive, ArchiveOutput::new(&destination, &[])).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("unsupported archive member type")
-        );
+        let error = extract_zip(&archive, ArchiveOutput::new(&destination)).unwrap_err();
+        assert!(error.to_string().contains("unsafe archive link target"));
         assert!(!destination.join("link").exists());
         Ok(())
     }
@@ -1236,7 +1185,7 @@ mod tests {
         fs::write(&archive, bytes)?;
 
         let destination = fixture.path().join("source");
-        let error = extract_zip(&archive, ArchiveOutput::new(&destination, &[])).unwrap_err();
+        let error = extract_zip(&archive, ArchiveOutput::new(&destination)).unwrap_err();
         assert!(error.to_string().contains("duplicate member paths"));
         assert!(!destination.exists());
         Ok(())
@@ -1266,7 +1215,8 @@ mod tests {
             Ok(String::from_utf8(result.stdout)?.trim().into())
         };
         git_command(&["init", "--quiet", "--template=", "--object-format=sha1"])?;
-        fs::write(repository.join("file.h"), "#define VALUE 19\n")?;
+        fs::create_dir(repository.join("include"))?;
+        fs::write(repository.join("include/file.h"), "#define VALUE 19\n")?;
         fs::write(repository.join(".gitattributes"), "ignored export-ignore\n")?;
         fs::write(repository.join("ignored"), "out of export")?;
         git_command(&["add", "."])?;
@@ -1282,7 +1232,7 @@ mod tests {
         ])?;
         let pinned = fs::read(fixture.path().join("archive.tar.gz"))?;
 
-        fs::write(repository.join("file.h"), "#define VALUE 99\n")?;
+        fs::write(repository.join("include/file.h"), "#define VALUE 99\n")?;
         git_command(&["commit", "--quiet", "--no-gpg-sign", "-am", "later"])?;
         git_command(&[
             "archive",
@@ -1300,33 +1250,18 @@ mod tests {
             url: format!("{scheme}{repository}"),
             revision,
         };
-        let expected = fixture.path().join("expected");
-        fs::create_dir(&expected)?;
-        fs::write(expected.join("file.h"), "#define VALUE 19\n")?;
-        fs::write(expected.join(".gitattributes"), "ignored export-ignore\n")?;
-        let pin = tree_hash(&expected)?;
-        let wrong_pin = "0".repeat(64);
-
-        for (response, bytes, checksum, expected_error) in [
-            ("200 OK", pinned.as_slice(), pin.as_str(), None),
-            ("404 Not Found", &[][..], pin.as_str(), None),
+        for (response, bytes, expected_error) in [
+            ("200 OK", pinned.as_slice(), None),
+            ("404 Not Found", &[][..], None),
             (
                 "200 OK",
                 wrong_commit.as_slice(),
-                pin.as_str(),
                 Some("archive commit ID mismatch"),
             ),
             (
                 "200 OK",
-                pinned.as_slice(),
-                wrong_pin.as_str(),
-                Some("source tree SHA-256 mismatch"),
-            ),
-            (
-                "404 Not Found",
-                &[][..],
-                wrong_pin.as_str(),
-                Some("source tree SHA-256 mismatch"),
+                b"invalid archive".as_slice(),
+                Some("extract source archive"),
             ),
         ] {
             let listener = TcpListener::bind("127.0.0.1:0")?;
@@ -1372,19 +1307,18 @@ mod tests {
                     client.write_all(bytes)?;
                     Ok(())
                 });
-                let result = acquire_github(
-                    &format!("http://{address}/archive"),
-                    &git,
-                    Some(checksum),
-                    &context,
-                );
+                let result = acquire_github(&format!("http://{address}/archive"), &git, &context);
                 server.join().expect("HTTP fixture panicked")?;
                 if let Some(error) = expected_error {
                     let diagnostic = result.unwrap_err().to_string();
                     assert!(diagnostic.contains(error), "{diagnostic}");
                 } else {
                     result?;
-                    assert_eq!(tree_hash(&source)?, pin);
+                    assert_eq!(
+                        fs::read(source.join("include/file.h"))?,
+                        b"#define VALUE 19\n"
+                    );
+                    assert!(source.join(".gitattributes").is_file());
                     assert!(!source.join("ignored").exists());
                 }
                 Ok(())

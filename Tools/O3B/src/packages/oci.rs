@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -15,8 +15,7 @@ use ureq::http::{HeaderValue, Response, StatusCode, header};
 use url::{Host, Position, Url};
 
 use super::{
-    ArchiveOutput, ResolveFiles, SourceContext, SourceStep, extract_tar, file_hash,
-    validate_archive_subdirectories, validate_sha256,
+    ArchiveOutput, ResolveFiles, SourceContext, SourceStep, extract_tar, file_hash, validate_sha256,
 };
 use crate::{Result, frontend::BuildContext, ninja::digest, toolchain::Architecture};
 
@@ -33,8 +32,6 @@ struct Oci {
     reference: String,
     platform: Option<String>,
     layer: Option<usize>,
-    #[serde(default)]
-    subdirectories: Vec<PathBuf>,
     #[serde(default)]
     strip_top_directory: bool,
     #[serde(skip)]
@@ -67,7 +64,6 @@ impl SourceStep for Oci {
                 );
             }
         }
-        validate_archive_subdirectories(&self.subdirectories)?;
         self.index_platform = self.platform.clone().unwrap_or_else(|| {
             let os = match build.target.platform {
                 "Mac" => "macos".into(),
@@ -128,7 +124,7 @@ impl SourceStep for Oci {
             .get(index)
             .ok_or_else(|| format!("OCI layer {index} is out of range"))?;
         let archive = context.stage.join("oci-layer");
-        let mut output = ArchiveOutput::new(context.source, &self.subdirectories);
+        let mut output = ArchiveOutput::new(context.source);
         output.strip_top_directory = self.strip_top_directory;
         match layer.media_type.as_str() {
             "application/vnd.oci.image.layer.v1.tar"

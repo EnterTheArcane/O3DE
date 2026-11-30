@@ -18,7 +18,6 @@ library = new Library {
         new GitHub {
             repository = "lz4/lz4"
             revision = "aa4647fad575d01a874aaaadcdbe8e6a40e072f5"
-            tree_sha256 = "fe084045dc09ca7df9354613c8585557bc259aa262c041e70cf19d980c7bfa7b"
         }
     }
 

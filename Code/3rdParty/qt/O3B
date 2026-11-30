@@ -5,6 +5,8 @@ local qt_version = "6.12.1"
 local windows = build.target.platform == "Windows"
 local linux = build.target.platform == "Linux"
 local mac = build.target.platform == "Mac"
+// Public headers under include on Mac forward to the framework headers.
+local headers = if (mac) "framework_headers" else "include"
 local mac_frameworks = List("Core", "Gui", "Widgets", "Svg", "SvgWidgets", "Xml")
 local function framework_directory(component: String): String = "Qt\(component).framework/Versions/A"
 local desktop: Compatibility = new {
@@ -21,81 +23,16 @@ local desktop_with_mac = if (mac) new Compatibility {
         Platform.MAC
     }
 } else desktop
-local linked_libraries = List(
-    "Core",
-    "Gui",
-    "Widgets",
-    "OpenGL",
-    "OpenGLWidgets",
-    "Svg",
-    "SvgWidgets",
-    "Xml",
-    "Concurrent",
-    "Network",
-    "Test",
-    "UiTools"
-)
-local linux_libraries = linked_libraries + List("DBus", "XcbQpa", "WaylandClient", "WlShellIntegration")
 local sdk: Source = new {
     new Oci {
         reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
-
-        subdirectories {
-            when (!mac) {
-                "include"
-            }
-            "plugins"
-            "translations"
-            "licenses/qtbase/LGPL-3.0-only.txt"
-            when (mac) {
-                for (component in mac_frameworks) {
-                    "lib/\(framework_directory(component))"
-                }
-                for (tool in List("moc", "rcc", "uic")) {
-                    "libexec/\(tool)"
-                }
-            }
-
-            when (windows) {
-                for (suffix in List("", "d")) {
-                    for (component in linked_libraries) {
-                        "lib/Qt6\(component)\(suffix).lib"
-                        "bin/Qt6\(component)\(suffix).dll"
-                    }
-                    "lib/Qt6EntryPoint\(suffix).lib"
-                }
-                for (tool in List("moc", "rcc", "uic", "lrelease")) {
-                    "bin/\(tool).exe"
-                }
-            }
-
-            when (linux) {
-                for (component in linux_libraries) {
-                    "lib/libQt6\(component).so.\(qt_version)"
-                }
-                for (tool in List("moc", "rcc", "uic")) {
-                    "libexec/\(tool)"
-                }
-                "bin/lrelease"
-            }
-        }
-    }
-
-    // Keep the SONAME files next to the host tools without extracting archive symlinks.
-    when (linux) {
-        for (component in linux_libraries) {
-            new Move {
-                from = "lib/libQt6\(component).so.\(qt_version)"
-                to = "lib/libQt6\(component).so.6"
-            }
-        }
     }
 
     when (mac) {
         for (component in mac_frameworks) {
             new Move {
                 from = "lib/\(framework_directory(component))/Headers"
-                to = "include/Qt\(component)"
+                to = "\(headers)/Qt\(component)"
             }
         }
     }
@@ -212,8 +149,8 @@ core = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtCore"
-            "include"
+            "\(headers)/QtCore"
+            headers
         }
     }
 
@@ -339,8 +276,8 @@ gui = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtGui"
-            "include"
+            "\(headers)/QtGui"
+            headers
         }
     }
 
@@ -518,8 +455,8 @@ widgets = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtWidgets"
-            "include"
+            "\(headers)/QtWidgets"
+            headers
         }
     }
 
@@ -653,8 +590,8 @@ svg = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtSvg"
-            "include"
+            "\(headers)/QtSvg"
+            headers
         }
     }
 
@@ -700,8 +637,8 @@ svg_widgets = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtSvgWidgets"
-            "include"
+            "\(headers)/QtSvgWidgets"
+            headers
         }
     }
 
@@ -741,8 +678,8 @@ xml = new ImportedLibrary {
 
     system_include_directories {
         interface {
-            "include/QtXml"
-            "include"
+            "\(headers)/QtXml"
+            headers
         }
     }
 

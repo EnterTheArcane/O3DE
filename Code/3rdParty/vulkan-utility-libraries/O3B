@@ -10,10 +10,6 @@ library = new Library {
         new Archive {
             url = "https://github.com/KhronosGroup/Vulkan-Utility-Libraries/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz"
             sha256 = "a5308b62e3bac84cf45c4d7dd5b830aabace4847fdb71f4fd7db3be034c2bebf"
-            subdirectories {
-                "include"
-                "src"
-            }
         }
         when (build.target.platform == "Linux") {
             patch("xrandr.patch")
