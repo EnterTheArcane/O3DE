@@ -7,21 +7,11 @@ local desktop: Compatibility = new {
     }
 }
 
-local particle_runtime: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-}
-
-local host_tools: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local host_tools: Compatibility = (desktop) {
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -117,7 +107,7 @@ runtime_library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = particle_runtime
+    compatibility = desktop
 
     sources {
         "Code/Source/OpenParticleSystemBus.h"
@@ -156,7 +146,7 @@ runtime = new Library {
     name = "OpenParticleSystem"
     namespace = "Gem"
 
-    compatibility = particle_runtime
+    compatibility = desktop
 
     sources {
         "Code/Source/OpenParticleSystemModule.cpp"
@@ -269,7 +259,11 @@ editor_tool = new Library {
     runtime_dependencies {
         "Gem/Atom_RHI_Null.Private"
         "Gem/Atom_RHI_DX12.Private"
-        "Gem/Atom_RHI_Vulkan.Private"
+        when (build.target.platform == Platform.MAC) {
+            "Gem/Atom_RHI_Metal.Private"
+        } else {
+            "Gem/Atom_RHI_Vulkan.Private"
+        }
         "Gem/Atom_RHI.Private"
         "Gem/Atom_Component_DebugCamera"
         "Gem/Atom_RPI.Editor"

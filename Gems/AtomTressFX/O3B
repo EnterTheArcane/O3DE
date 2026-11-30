@@ -2,20 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local desktop_compatibility: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
+    requires {
+        build.target.traits.desktop
     }
 }
 
-local host_tools_compatibility: Compatibility = new {
-    platforms {
-        Platform.WINDOWS
-        Platform.LINUX
-    }
-
+local host_tools_compatibility: Compatibility = (desktop_compatibility) {
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -25,9 +21,9 @@ local host_tools_compatibility: Compatibility = new {
     }
 }
 
-local desktop = List("Windows", "Linux").contains(build.target.platform) &&
-    build.target.architecture == Architecture.X64
-local host_tools = desktop && build.target.platform == build.host.platform && !build.monolithic
+local host_tools = build.target.traits.desktop &&
+    (build.target.platform == Platform.MAC || build.target.architecture == Architecture.X64) &&
+    build.target.platform == build.host.platform && !build.monolithic
 local hair_includes = new Listing {
     "Code"
     "External"
