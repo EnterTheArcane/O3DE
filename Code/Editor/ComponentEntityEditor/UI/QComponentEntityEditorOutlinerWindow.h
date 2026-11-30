@@ -9,7 +9,7 @@
 
 #include <QMainWindow>
 
-#include <Legacy/CryCommon/ISystem.h>
+#include <CryCommon/ISystem.h>
 #include <AzToolsFramework/Entity/EditorEntityContextBus.h>
 
 class QObjectPropertyModel;

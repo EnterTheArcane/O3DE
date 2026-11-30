@@ -8,6 +8,14 @@
 
 o3de_pal_dir(pal_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
 
+set(pal_include_dirs "")
+if(IS_DIRECTORY "${pal_dir}/Include")
+    list(APPEND pal_include_dirs "${pal_dir}/Include" "${pal_dir}/Include/CryCommon")
+elseif(NOT pal_dir STREQUAL "${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME}")
+    # Restricted platform files may still use the previous layout.
+    list(APPEND pal_include_dirs "${pal_dir}")
+endif()
+
 ly_add_target(
     NAME CryCommon STATIC
     NAMESPACE Legacy
@@ -18,9 +26,13 @@ ly_add_target(
         ${pal_dir}/crycommon_${PAL_PLATFORM_NAME_LOWERCASE}.cmake # Required for restricted platforms
     INCLUDE_DIRECTORIES
         PUBLIC
-            .         # Lots of code without CryCommon/
-            ..        # Dangerous since exports Legacy's path (client code can do CrySystem/ without depending on that target)
-            ${pal_dir} # Required for restricted platforms
+            Include
+            Include/CryCommon # Preserve unprefixed legacy includes.
+            Platform/Common/Include
+            Platform/Common/Include/CryCommon
+            ${pal_include_dirs}
+        PRIVATE
+            Source
     BUILD_DEPENDENCIES
         PUBLIC
             AZ::AzCore
@@ -36,7 +48,7 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
             crycommon_testing_files.cmake
         INCLUDE_DIRECTORIES
             INTERFACE
-                Mocks
+                Include/CryCommon/Mocks
     )
 
 endif()

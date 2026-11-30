@@ -7,8 +7,8 @@
 #
 
 set(FILES
-    Mocks/IConsoleMock.h
-    Mocks/ICryPakMock.h
-    Mocks/ISystemMock.h
-    Mocks/ICVarMock.h
+    Include/CryCommon/Mocks/IConsoleMock.h
+    Include/CryCommon/Mocks/ICryPakMock.h
+    Include/CryCommon/Mocks/ISystemMock.h
+    Include/CryCommon/Mocks/ICVarMock.h
 )
