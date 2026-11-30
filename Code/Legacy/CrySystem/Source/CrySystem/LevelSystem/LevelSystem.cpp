@@ -10,7 +10,7 @@
 // [LYN-2376] Remove the entire file once legacy slice support is removed
 
 #include "CrySystem_precompiled.h"
-#include "LevelSystem.h"
+#include <CrySystem/LevelSystem/LevelSystem.h>
 #include "IMovieSystem.h"
 #include <ILocalizationManager.h>
 #include "CryPath.h"

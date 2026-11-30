@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    DllMain.cpp
+    Source/CrySystem/DllMain.cpp
 )

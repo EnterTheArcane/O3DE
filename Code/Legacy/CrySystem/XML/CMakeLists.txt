@@ -13,7 +13,10 @@ ly_add_target(
         crysystem_xmlbinary_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
-            .
+            ../Include
+            ../Include/CrySystem/XML
+        PRIVATE
+            ../Source
     BUILD_DEPENDENCIES
         PUBLIC
             Legacy::CryCommon

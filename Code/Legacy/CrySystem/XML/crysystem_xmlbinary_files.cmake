@@ -7,8 +7,8 @@
 #
 
 set(FILES
-    XMLBinaryNode.cpp
-    XMLBinaryNode.h
-    XMLBinaryReader.cpp
-    XMLBinaryReader.h
+    ../Source/CrySystem/XML/XMLBinaryNode.cpp
+    ../Include/CrySystem/XML/XMLBinaryNode.h
+    ../Source/CrySystem/XML/XMLBinaryReader.cpp
+    ../Include/CrySystem/XML/XMLBinaryReader.h
 )

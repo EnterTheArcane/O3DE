@@ -8,10 +8,10 @@
 
 
 #include "CrySystem_precompiled.h"
-#include "RemoteConsole.h"
+#include <CrySystem/RemoteConsole/RemoteConsole.h>
 
 #ifdef USE_REMOTE_CONSOLE
-    #include "RemoteConsole_impl.inl"
+    #include <CrySystem/RemoteConsole/RemoteConsole_impl.inl>
 #else
-    #include "RemoteConsole_none.inl"
+    #include <CrySystem/RemoteConsole/RemoteConsole_none.inl>
 #endif

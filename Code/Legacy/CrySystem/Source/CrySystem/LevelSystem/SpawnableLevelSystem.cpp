@@ -7,7 +7,7 @@
  */
 
 #include "CrySystem_precompiled.h"
-#include "SpawnableLevelSystem.h"
+#include <CrySystem/LevelSystem/SpawnableLevelSystem.h>
 #include "IMovieSystem.h"
 
 #include <CryCommon/LoadScreenBus.h>
