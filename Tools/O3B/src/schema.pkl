@@ -126,6 +126,30 @@ class StringsByVisibility {
     interface: Listing<String> = new {}
 }
 
+class SystemLibrary {
+    system: String
+}
+
+class AppleFramework {
+    framework: String
+}
+
+typealias Dependency = String | SystemLibrary | AppleFramework
+
+local function system(name: String): SystemLibrary = new SystemLibrary {
+    system = name
+}
+
+local function framework(name: String): AppleFramework = new AppleFramework {
+    framework = name
+}
+
+class DependenciesByVisibility {
+    private: Listing<Dependency> = new {}
+    public: Listing<Dependency> = new {}
+    interface: Listing<Dependency> = new {}
+}
+
 class Glob {
     include: Listing<String> = new {}
     exclude: Listing<String> = new {}
@@ -271,7 +295,7 @@ open class TargetSettings {
     attribution: Attribution?
     attribution_manifest: String?
     sources: Listing<FileSelection> = new {}
-    dependencies: StringsByVisibility = new {}
+    dependencies: DependenciesByVisibility = new {}
     include_directories: StringsByVisibility = new {}
     system_include_directories: StringsByVisibility = new {}
     hidden compile_definitions: CompileDefinitionsByVisibility = new {}
@@ -282,7 +306,6 @@ open class TargetSettings {
     }
     compile_options: StringsByVisibility = new {}
     compile_c_as_cpp: Boolean = false
-    system_libraries: StringsByVisibility = new {}
     link_options: StringsByVisibility = new {}
     export_file: String? = null
     unity: UnitySettings = new {}

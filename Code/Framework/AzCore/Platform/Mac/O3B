@@ -96,12 +96,10 @@ extension = new TargetExtension {
         }
     }
 
-    link_options {
+    dependencies {
         public {
-            "-framework"
-            "AppKit"
-            "-framework"
-            "Foundation"
+            framework("AppKit")
+            framework("Foundation")
         }
     }
 }

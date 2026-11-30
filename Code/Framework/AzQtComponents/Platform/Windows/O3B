@@ -11,10 +11,10 @@ widgets = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "gdi32"
-            "Magnification"
+            system("gdi32")
+            system("Magnification")
         }
     }
 

@@ -1144,9 +1144,7 @@ facade = new Library {
     let through_facade: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
     assert_eq!(through_facade["packages"], document["packages"]);
 
-    let system_interface = facade
-        .replace("dependencies {", "system_libraries {")
-        .replace("3rdParty/fixture", "GL");
+    let system_interface = facade.replace(r#""3rdParty/fixture""#, r#"system("GL")"#);
     fs::write(&definition, format!("{base}\n{system_interface}"))?;
     successful(&generate("3rdParty/Facade")?);
     let system_document: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;

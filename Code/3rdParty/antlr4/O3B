@@ -46,19 +46,13 @@ library = new Library {
         }
     }
 
-    when (build.target.platform == "Linux") {
-        system_libraries {
-            public {
-                "pthread"
+    dependencies {
+        public {
+            when (build.target.platform == "Linux") {
+                system("pthread")
             }
-        }
-    }
-
-    when (build.target.platform == "Mac") {
-        link_options {
-            public {
-                "-framework"
-                "CoreFoundation"
+            when (build.target.platform == "Mac") {
+                framework("CoreFoundation")
             }
         }
     }

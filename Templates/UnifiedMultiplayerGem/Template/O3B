@@ -81,7 +81,7 @@ local module_sources: Listing<FileSelection> = new {
     "Code/Source/Unified/${Name}Module.cpp"
 }
 
-local module_dependencies: StringsByVisibility = new {
+local module_dependencies: DependenciesByVisibility = new {
     public {
         "Gem/${Name}.API"
     }
@@ -101,7 +101,7 @@ local implementation_include_directories: StringsByVisibility = new {
     }
 }
 
-local function implementation_dependencies(multiplayer: String, support: String): StringsByVisibility = new {
+local function implementation_dependencies(multiplayer: String, support: String): DependenciesByVisibility = new {
     public {
         "AZ/AzCore"
         "AZ/AzFramework"

@@ -236,11 +236,11 @@ core = new ImportedLibrary {
 
     qt_tools_directory = if (windows) "bin" else "libexec"
 
-    system_libraries {
+    dependencies {
         interface {
             when (windows) {
-                "mpr"
-                "userenv"
+                system("mpr")
+                system("userenv")
             }
         }
     }
@@ -354,18 +354,15 @@ gui = new ImportedLibrary {
         public {
             "3rdParty/Qt/Core"
         }
-    }
-
-    system_libraries {
         interface {
             when (windows) {
-                "d3d11"
-                "dxgi"
-                "dxguid"
-                "d3d12"
+                system("d3d11")
+                system("dxgi")
+                system("dxguid")
+                system("d3d12")
             }
             when (linux) {
-                "GL"
+                system("GL")
             }
         }
     }
@@ -448,12 +445,7 @@ gui_private = new ImportedLibrary {
     dependencies {
         interface {
             "3rdParty/Qt/Gui"
-        }
-    }
-
-    system_libraries {
-        interface {
-            "xkbcommon"
+            system("xkbcommon")
         }
     }
 }
@@ -503,12 +495,9 @@ wayland_client = new ImportedLibrary {
             "3rdParty/Qt/Core"
             "3rdParty/Qt/Gui"
         }
-    }
-
-    system_libraries {
         interface {
-            "wayland-client"
-            "wayland-cursor"
+            system("wayland-client")
+            system("wayland-cursor")
         }
     }
 }
@@ -836,9 +825,9 @@ entry_point = new ImportedLibrary {
 
     library_file = "lib/Qt6EntryPoint\(suffix).lib"
 
-    system_libraries {
+    dependencies {
         interface {
-            "shell32"
+            system("shell32")
         }
     }
 }
@@ -874,12 +863,9 @@ network = new ImportedLibrary {
         public {
             "3rdParty/Qt/Core"
         }
-    }
-
-    system_libraries {
         interface {
             when (windows) {
-                "ws2_32"
+                system("ws2_32")
             }
         }
     }

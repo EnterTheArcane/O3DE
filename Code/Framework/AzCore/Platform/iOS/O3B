@@ -85,13 +85,11 @@ extension = new TargetExtension {
         }
     }
 
-    link_options {
+    dependencies {
         public {
-            "-framework"
-            "Foundation"
+            framework("Foundation")
             when (!build.monolithic) {
-                "-framework"
-                "UIKit"
+                framework("UIKit")
             }
         }
     }

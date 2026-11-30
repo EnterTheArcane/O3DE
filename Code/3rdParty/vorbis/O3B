@@ -58,12 +58,9 @@ library = new Library {
         public {
             "3rdParty/ogg"
         }
-    }
-
-    when (build.target.platform != "Windows") {
-        system_libraries {
-            private {
-                "m"
+        private {
+            when (build.target.platform != "Windows") {
+                system("m")
             }
         }
     }

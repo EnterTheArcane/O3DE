@@ -14,15 +14,11 @@ local metal_compile_options: Listing<String> = new {
     "-xobjective-c++"
     "-Wno-c++11-narrowing"
 }
-local metal_frameworks: Listing<String> = new {
-    "-framework"
-    "Metal"
-    "-framework"
-    "CoreGraphics"
-    "-framework"
-    "CoreServices"
-    "-framework"
-    "QuartzCore"
+local metal_frameworks: Listing<Dependency> = new {
+    framework("Metal")
+    framework("CoreGraphics")
+    framework("CoreServices")
+    framework("QuartzCore")
 }
 
 reflect = new Library {
@@ -140,9 +136,6 @@ runtime = new Library {
         compile_options {
             private = metal_compile_options
         }
-        link_options {
-            public = metal_frameworks
-        }
     }
 
     dependencies {
@@ -154,6 +147,9 @@ runtime = new Library {
                 "Gem/Atom_RHI_Metal.Reflect"
                 "Gem/Atom_RHI_Metal.Private.Static"
             }
+        }
+        when (mac) {
+            public = metal_frameworks
         }
     }
 }
@@ -228,10 +224,6 @@ tests = new Library {
         private = metal_compile_options
     }
 
-    link_options {
-        public = metal_frameworks
-    }
-
     dependencies {
         private {
             "AZ/AzTest"
@@ -239,6 +231,7 @@ tests = new Library {
             "Gem/Atom_RHI_Metal.Reflect"
             "Gem/Atom_RHI_Metal.Private.Static"
         }
+        public = metal_frameworks
     }
 
     tests {

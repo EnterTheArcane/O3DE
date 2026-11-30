@@ -44,13 +44,10 @@ library = new Library {
         public {
             "3rdParty/directx-headers"
         }
-    }
-
-    system_libraries {
         private {
-            "d3d12"
-            "dxgi"
-            "dxguid"
+            system("d3d12")
+            system("dxgi")
+            system("dxguid")
         }
     }
 

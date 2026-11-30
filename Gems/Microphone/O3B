@@ -40,9 +40,16 @@ library = new Library {
             when (build.target.platform != "Linux") {
                 "3rdParty/libsamplerate"
             }
+            when (build.target.platform == "Mac") {
+                framework("AudioToolbox")
+                framework("CoreAudio")
+            }
         }
         private {
             "AZ/AzFramework"
+            when (build.target.platform == "Windows") {
+                system("ole32")
+            }
         }
     }
 
@@ -50,25 +57,6 @@ library = new Library {
         compile_definitions {
             public {
                 "USE_LIBSAMPLERATE"
-            }
-        }
-    }
-
-    when (build.target.platform == "Windows") {
-        system_libraries {
-            private {
-                "ole32"
-            }
-        }
-    }
-
-    when (build.target.platform == "Mac") {
-        link_options {
-            public {
-                "-framework"
-                "AudioToolbox"
-                "-framework"
-                "CoreAudio"
             }
         }
     }

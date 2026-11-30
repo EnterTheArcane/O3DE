@@ -68,24 +68,24 @@ crypto = new ImportedLibrary {
         }
     }
 
-    system_libraries {
+    dependencies {
         interface {
             when (windows) {
-                "crypt32"
-                "ws2_32"
-                "advapi32"
-                "user32"
-                "bcrypt"
+                system("crypt32")
+                system("ws2_32")
+                system("advapi32")
+                system("user32")
+                system("bcrypt")
             }
 
             when (build.target.platform == Platform.LINUX) {
-                "dl"
-                "rt"
-                "pthread"
+                system("dl")
+                system("rt")
+                system("pthread")
             }
 
             when (build.target.platform == Platform.ANDROID) {
-                "dl"
+                system("dl")
             }
         }
     }

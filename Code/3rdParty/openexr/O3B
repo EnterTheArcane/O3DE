@@ -174,13 +174,8 @@ thread = new ImportedLibrary {
         interface {
             "3rdParty/IlmThreadConfig"
             "3rdParty/Iex"
-        }
-    }
-
-    system_libraries {
-        interface {
             when (!windows) {
-                "pthread"
+                system("pthread")
             }
         }
     }
@@ -205,13 +200,8 @@ core = new ImportedLibrary {
         interface {
             "3rdParty/IlmThreadConfig"
             "3rdParty/zlib"
-        }
-    }
-
-    system_libraries {
-        interface {
             when (!windows) {
-                "m"
+                system("m")
             }
         }
     }

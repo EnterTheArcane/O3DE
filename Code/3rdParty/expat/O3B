@@ -74,10 +74,10 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         public {
             when (linux) {
-                "m"
+                system("m")
             }
         }
     }

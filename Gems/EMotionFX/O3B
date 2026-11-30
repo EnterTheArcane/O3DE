@@ -225,13 +225,10 @@ editor_library = new Library {
             "Gem/AtomToolsFramework.Editor"
             "Gem/GraphCanvasWidgets"
         }
-    }
-
-    system_libraries {
         private {
             when (build.target.platform == "Windows") {
-                "dinput8"
-                "dxguid"
+                system("dinput8")
+                system("dxguid")
             }
         }
     }

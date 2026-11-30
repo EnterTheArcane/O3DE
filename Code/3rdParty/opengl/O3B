@@ -14,13 +14,16 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         interface {
             when (build.target.platform == Platform.WINDOWS) {
-                "opengl32"
+                system("opengl32")
             }
             when (build.target.platform == Platform.LINUX) {
-                "GL"
+                system("GL")
+            }
+            when (build.target.platform == Platform.MAC) {
+                framework("OpenGL")
             }
         }
     }
@@ -29,12 +32,6 @@ library = new Library {
         compile_definitions {
             interface {
                 "GL_SILENCE_DEPRECATION"
-            }
-        }
-        link_options {
-            interface {
-                "-framework"
-                "OpenGL"
             }
         }
     }

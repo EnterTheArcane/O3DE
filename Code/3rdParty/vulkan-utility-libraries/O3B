@@ -35,12 +35,9 @@ library = new Library {
         public {
             "3rdParty/vulkan-headers"
         }
-    }
-
-    when (build.target.platform == "Windows") {
-        system_libraries {
-            private {
-                "advapi32"
+        private {
+            when (build.target.platform == "Windows") {
+                system("advapi32")
             }
         }
     }

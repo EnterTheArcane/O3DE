@@ -28,7 +28,6 @@ library = new Library {
 
     compatibility = supported
 
-
     source {
         new Archive {
             url = "https://gitlab.com/libtiff/libtiff/-/archive/v4.7.2/libtiff-v4.7.2.tar.gz"
@@ -125,18 +124,13 @@ library = new Library {
         }
     }
 
-    system_libraries {
-        private {
-            when (linux || build.target.platform == Platform.ANDROID) {
-                "m"
-            }
-        }
-    }
-
     dependencies {
         private {
             "3rdParty/zlib"
             "3rdParty/zstd"
+            when (linux || build.target.platform == Platform.ANDROID) {
+                system("m")
+            }
         }
     }
 

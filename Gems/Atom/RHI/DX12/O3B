@@ -133,15 +133,10 @@ backend = new Library {
         }
         private {
             "Gem/OpenSSL_md5"
-        }
-    }
-
-    system_libraries {
-        private {
-            "d3d12"
-            "dxgi"
-            "dxguid"
-            "version"
+            system("d3d12")
+            system("dxgi")
+            system("dxguid")
+            system("version")
         }
     }
 }

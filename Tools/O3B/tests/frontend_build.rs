@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use o3b::Result;
 use o3b::frontend::{BuildContext, PlatformInfo, evaluate};
-use o3b::model::Kind;
+use o3b::model::{Dependency, Kind};
 use o3b::ninja::Configuration;
 use o3b::toolchain::{Architecture, Compiler, ToolchainInfo};
 
@@ -296,11 +296,16 @@ fn named_targets_and_conditions() -> Result<()> {
     let targets = evaluate(
         Path::new("O3B"),
         r#"local base = "shared.cpp"
-example = new Library {
+framework = new Library {
   name = "Example"
   namespace = "AZ/Framework"
   dependencies {
-    private { "AZ/Internal" }
+    private {
+        "AZ/Internal"
+        system("same")
+        framework("same")
+        "same"
+    }
     public { "AZ/Public" }
   }
   sources {
@@ -313,12 +318,23 @@ example = new Library {
     )?
     .targets;
     let target = &targets["AZ/Framework/Example"].target;
-    assert!(!targets.contains_key("example"));
+    assert!(!targets.contains_key("framework"));
     assert!(targets["AZ/Framework/Example"].automatic_linkage);
     assert!(targets["AZ/Framework/Example"].source.is_none());
     assert!(target.attribution.is_none());
-    assert_eq!(target.dependencies.private, ["AZ/Internal"]);
-    assert_eq!(target.dependencies.public, ["AZ/Public"]);
+    assert_eq!(
+        target.dependencies.private,
+        [
+            Dependency::Target("AZ/Internal".into()),
+            Dependency::System("same".into()),
+            Dependency::Framework("same".into()),
+            Dependency::Target("same".into()),
+        ]
+    );
+    assert_eq!(
+        target.dependencies.public,
+        [Dependency::Target("AZ/Public".into())]
+    );
     assert_eq!(
         target.sources,
         [Path::new("shared.cpp"), Path::new("windows.cpp")]

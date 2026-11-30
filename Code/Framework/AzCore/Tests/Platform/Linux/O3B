@@ -13,9 +13,9 @@ tests = new TargetExtension {
         "Tests/Memory/AllocatorBenchmarks_Linux.cpp"
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "atomic"
+            system("atomic")
         }
     }
 }

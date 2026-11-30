@@ -18,9 +18,9 @@ launcher = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "user32"
+            system("user32")
         }
     }
 }
@@ -36,9 +36,9 @@ headless_launcher = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "user32"
+            system("user32")
         }
     }
 }

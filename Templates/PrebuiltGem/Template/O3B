@@ -46,7 +46,7 @@ api = new Library {
     }
 }
 
-local host_dependencies: StringsByVisibility = new {
+local host_dependencies: DependenciesByVisibility = new {
     interface {
         "AZ/AzToolsFramework"
     }

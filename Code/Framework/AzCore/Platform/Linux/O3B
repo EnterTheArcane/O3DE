@@ -101,14 +101,14 @@ extension = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "unwind"
-            "atomic"
+            system("unwind")
+            system("atomic")
         }
         public {
-            "pthread"
-            "dl"
+            system("pthread")
+            system("dl")
         }
     }
 

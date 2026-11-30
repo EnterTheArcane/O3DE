@@ -17,10 +17,10 @@ extension = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "shell32"
-            "ole32"
+            system("shell32")
+            system("ole32")
         }
     }
 }

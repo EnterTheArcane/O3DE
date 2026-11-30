@@ -44,10 +44,10 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         public {
             when (build.target.platform == "Linux") {
-                "pthread"
+                system("pthread")
             }
         }
     }

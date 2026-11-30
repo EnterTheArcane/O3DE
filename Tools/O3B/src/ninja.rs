@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Result;
 use crate::ispc;
-use crate::model::{Kind, Optimization, SourceOptions, Workspace};
+use crate::model::{Dependency, Kind, Optimization, SourceOptions, Workspace};
 use crate::toolchain::{Family, Toolchain};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -136,15 +136,8 @@ struct Product {
 enum LinkInput<'a> {
     File(&'a PathBuf),
     ArchiveGroup(&'a [PathBuf]),
-}
-
-impl<'a> LinkInput<'a> {
-    fn files(self) -> &'a [PathBuf] {
-        match self {
-            Self::File(path) => std::slice::from_ref(path),
-            Self::ArchiveGroup(paths) => paths,
-        }
-    }
+    System(&'a str),
+    Framework(&'a str),
 }
 
 #[derive(Clone, Copy)]
@@ -218,7 +211,8 @@ impl BuildPlan {
                 let header_source = target
                     .dependencies
                     .own()
-                    .find(|name| name.as_str() == "3rdParty/spirv-headers")
+                    .filter_map(Dependency::target)
+                    .find(|name| *name == "3rdParty/spirv-headers")
                     .and_then(|name| workspace.targets[name].source.as_ref())
                     .ok_or(
                         "SPIRV-Tools tables require an acquired 3rdParty/spirv-headers dependency",
@@ -743,8 +737,19 @@ impl BuildPlan {
             let mut included_objects = BTreeSet::new();
             let mut order_only = Vec::new();
             for (dependency, include_objects) in &dependencies {
-                let archives = &workspace.targets[*dependency].static_archives;
-                let dependency = &products[dependency];
+                let name = match dependency {
+                    Dependency::System(name) => {
+                        link_inputs.push(LinkInput::System(name));
+                        continue;
+                    }
+                    Dependency::Framework(name) => {
+                        link_inputs.push(LinkInput::Framework(name));
+                        continue;
+                    }
+                    Dependency::Target(name) => name.as_str(),
+                };
+                let archives = &workspace.targets[name].static_archives;
+                let dependency = &products[name];
                 if !archives.is_empty() {
                     link_inputs.push(LinkInput::ArchiveGroup(archives));
                 } else if let Some(input) = &dependency.link_input {
@@ -840,9 +845,8 @@ impl BuildPlan {
                             let direct_archives = target
                                 .dependencies
                                 .own()
-                                .filter_map(|dependency| {
-                                    products[dependency.as_str()].link_input.as_ref()
-                                })
+                                .filter_map(Dependency::target)
+                                .filter_map(|name| products[name].link_input.as_ref())
                                 .filter(|path| {
                                     path.extension().is_some_and(|extension| extension == "a")
                                 })
@@ -872,13 +876,38 @@ impl BuildPlan {
                         }
                         let mut inputs = Vec::new();
                         let mut seen = BTreeSet::new();
+                        let mut seen_libraries = BTreeSet::new();
+                        let mut seen_frameworks = BTreeSet::new();
                         for input in link_inputs {
                             let rescan = matches!(input, LinkInput::ArchiveGroup(_))
                                 && !linker_rescans_archives;
                             if rescan {
                                 args.push("-Wl,--start-group".into());
                             }
-                            for path in input.files() {
+                            let paths = match input {
+                                LinkInput::System(library) => {
+                                    if !linker_rescans_archives || seen_libraries.insert(library) {
+                                        args.push(if msvc {
+                                            format!("{library}.lib")
+                                        } else {
+                                            format!("-l{library}")
+                                        });
+                                    }
+                                    continue;
+                                }
+                                LinkInput::Framework(framework) => {
+                                    if !apple_linker {
+                                        return Err(format!("{name}: framework {framework:?} requires an Apple linker").into());
+                                    }
+                                    if seen_frameworks.insert(framework) {
+                                        args.extend(["-framework".into(), framework.into()]);
+                                    }
+                                    continue;
+                                }
+                                LinkInput::File(path) => std::slice::from_ref(path),
+                                LinkInput::ArchiveGroup(paths) => paths,
+                            };
+                            for path in paths {
                                 if linker_rescans_archives && !seen.insert(path) {
                                     continue;
                                 }
@@ -889,32 +918,9 @@ impl BuildPlan {
                                 args.push("-Wl,--end-group".into());
                             }
                         }
-                        let mut system_libraries = BTreeSet::new();
-                        for library in
-                            target
-                                .system_libraries
-                                .own()
-                                .chain(dependencies.iter().flat_map(|(name, _)| {
-                                    let dep = &workspace.targets[*name];
-                                    if dep.is_static_library() || dep.kind == Kind::Object {
-                                        dep.system_libraries.all().collect::<Vec<_>>()
-                                    } else {
-                                        dep.system_libraries.exported().collect()
-                                    }
-                                }))
-                        {
-                            if linker_rescans_archives && !system_libraries.insert(library) {
-                                continue;
-                            }
-                            args.push(if msvc {
-                                format!("{library}.lib")
-                            } else {
-                                format!("-l{library}")
-                            });
-                        }
-                        for (dependency, _) in &dependencies {
+                        for dependency in dependencies.iter().filter_map(|(dep, _)| dep.target()) {
                             args.extend(
-                                workspace.targets[*dependency]
+                                workspace.targets[dependency]
                                     .link_options
                                     .exported()
                                     .cloned(),
@@ -1002,12 +1008,19 @@ impl BuildPlan {
             let mut pending: Vec<_> = target
                 .dependencies
                 .own()
-                .chain(target.runtime_targets())
+                .filter_map(Dependency::target)
+                .chain(target.runtime_targets().map(String::as_str))
                 .collect();
             let mut dependencies = BTreeSet::new();
             while let Some(dependency) = pending.pop() {
                 if dependencies.insert(dependency) {
-                    pending.extend(&workspace.targets[dependency].dependencies.interface);
+                    pending.extend(
+                        workspace.targets[dependency]
+                            .dependencies
+                            .interface
+                            .iter()
+                            .filter_map(Dependency::target),
+                    );
                 }
             }
             selected.extend(dependencies.into_iter().map(|dependency| alias(dependency)));

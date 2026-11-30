@@ -61,13 +61,13 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         public {
             when (List("Linux", "Android").contains(build.target.platform)) {
-                "dl"
+                system("dl")
             }
             when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target.platform)) {
-                "m"
+                system("m")
             }
         }
     }

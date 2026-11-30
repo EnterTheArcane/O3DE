@@ -375,20 +375,15 @@ editor_lib = new Library {
                 "3rdParty/Qt/GuiPrivate"
                 "3rdParty/Qt/WaylandClient"
             }
+            when (build.target.platform == "Windows") {
+                system("version")
+                system("ole32")
+                system("oleaut32")
+            }
         }
         public {
             "3rdParty/Qt/Network"
             "Legacy/EditorCore"
-        }
-    }
-
-    system_libraries {
-        private {
-            when (build.target.platform == "Windows") {
-                "version"
-                "ole32"
-                "oleaut32"
-            }
         }
     }
 

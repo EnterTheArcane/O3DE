@@ -83,10 +83,10 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
             when (build.target.platform == "Windows") {
-                "advapi32"
+                system("advapi32")
             }
         }
     }

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Result;
 use crate::install::{copy_into, imported_shared_filename, runtime_files};
-use crate::model::{Kind, Target, Workspace, definition_arguments};
+use crate::model::{Dependency, Kind, Target, Workspace, definition_arguments};
 use crate::ninja::{BuildDirectory, BuildPlan, Configuration, Operation, reparse_point};
 use crate::toolchain::Architecture;
 
@@ -36,9 +36,14 @@ pub(crate) fn stage(
             if decl.kind == Kind::Interface && decl.qt_tools_directory.is_some() {
                 return Err(format!("{name}: Qt SDK host tools require a link library").into());
             }
-            pending.extend(decl.dependencies.exported().map(String::as_str));
+            pending.extend(decl.dependencies.exported().filter_map(Dependency::target));
             if decl.is_static_library() {
-                pending.extend(decl.dependencies.private.iter().map(String::as_str));
+                pending.extend(
+                    decl.dependencies
+                        .private
+                        .iter()
+                        .filter_map(Dependency::target),
+                );
             }
         }
     }
@@ -197,13 +202,13 @@ pub(crate) fn stage(
         list_scope(
             &mut dependencies,
             "interface",
-            decl.dependencies.exported().map(|v| string(v)),
+            decl.dependencies.exported().map(dependency_literal),
         )?;
         if decl.is_static_library() {
             list_scope(
                 &mut dependencies,
                 "private",
-                decl.dependencies.private.iter().map(|v| string(v)),
+                decl.dependencies.private.iter().map(dependency_literal),
             )?;
         }
         if !dependencies.is_empty() {
@@ -218,16 +223,6 @@ pub(crate) fn stage(
             &mut catalog,
             "link_options",
             decl.link_options.exported().map(|v| string(v)),
-        )?;
-        let libraries: Vec<_> = if decl.is_static_library() {
-            decl.system_libraries.all().collect()
-        } else {
-            decl.system_libraries.exported().collect()
-        };
-        list(
-            &mut catalog,
-            "system_libraries",
-            libraries.into_iter().map(|v| string(v)),
         )?;
         if decl.compile_definitions.exported().next().is_some() {
             writeln!(catalog, "    compile_definitions {{\n        interface {{")?;
@@ -451,6 +446,14 @@ fn path_string(path: &Path) -> Result<String> {
             .ok_or("SDK catalog requires UTF-8 paths")?
             .replace(std::path::MAIN_SEPARATOR, "/"),
     )
+}
+
+fn dependency_literal(dependency: &Dependency) -> Result<String> {
+    match dependency {
+        Dependency::Target(name) => string(name),
+        Dependency::System(name) => Ok(format!("system({})", string(name)?)),
+        Dependency::Framework(name) => Ok(format!("framework({})", string(name)?)),
+    }
 }
 
 fn string(value: &str) -> Result<String> {

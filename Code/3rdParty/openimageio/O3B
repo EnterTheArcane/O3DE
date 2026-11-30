@@ -228,13 +228,8 @@ library = new ImportedLibrary {
         interface {
             "3rdParty/OpenImageIO_Util"
             "3rdParty/OpenColorIO"
-        }
-    }
-
-    system_libraries {
-        interface {
             when (!windows) {
-                "dl"
+                system("dl")
             }
         }
     }

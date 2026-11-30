@@ -32,10 +32,10 @@ runtime = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "ole32"
-            "oleaut32"
+            system("ole32")
+            system("oleaut32")
         }
     }
 }
@@ -65,9 +65,9 @@ native_ui = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "gdi32"
+            system("gdi32")
         }
     }
 }

@@ -243,16 +243,11 @@ xcb_tests = new Library {
             "AZ/AzTest"
             "AZ/AzTestShared"
             "AZ/AzFrameworkTestShared"
-        }
-    }
-
-    system_libraries {
-        private {
-            "xcb"
-            "xcb-xkb"
-            "xcb-xfixes"
-            "xcb-xinput"
-            "xcb-keysyms"
+            system("xcb")
+            system("xcb-xkb")
+            system("xcb-xfixes")
+            system("xcb-xinput")
+            system("xcb-keysyms")
         }
     }
 }

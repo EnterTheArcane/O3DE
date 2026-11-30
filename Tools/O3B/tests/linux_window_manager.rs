@@ -51,10 +51,9 @@ fn linux_native_ui_selects_backends_independently() -> Result<()> {
                 enabled
             );
             assert_eq!(
-                ui.system_libraries
-                    .private
-                    .iter()
-                    .any(|name| name == library),
+                ui.dependencies.private.iter().any(
+                    |dep| matches!(dep, o3b::model::Dependency::System(name) if name == library)
+                ),
                 enabled
             );
             assert_eq!(
@@ -86,7 +85,7 @@ protocol = new Library {
     name = "Protocol"
     linkage = "static"
     wayland_protocols { "stable/xdg-shell/xdg-shell.xml" }
-    system_libraries { private { "wayland-client" } }
+    dependencies { private { system("wayland-client") } }
 }
 client = new Application {
     name = "Client"

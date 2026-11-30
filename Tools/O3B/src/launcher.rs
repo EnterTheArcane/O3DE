@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 
 use crate::Result;
 use crate::model::{
-    CompileDefinition, Kind, MacOSAssetCatalog, MacOSBundle, SourceOptions, Target, Workspace,
+    CompileDefinition, Dependency, Kind, MacOSAssetCatalog, MacOSBundle, SourceOptions, Target,
+    Workspace,
 };
 use crate::project::Resolution;
 
@@ -203,17 +204,20 @@ pub(crate) fn add_launchers(
         target
             .dependencies
             .private
-            .extend([platform_support.into(), launcher.into()]);
+            .extend([platform_support, launcher].map(|name| Dependency::Target(name.into())));
         if resolution.project.is_some() {
             modules.select(workspace, resolution, Some(role), &[])?;
         }
-        let link_products = if monolithic {
-            &mut target.dependencies.private
+        let products = std::iter::once("Legacy/CrySystem".to_owned())
+            .chain(modules.products.iter().map(|(_, product)| product.clone()));
+        if monolithic {
+            target
+                .dependencies
+                .private
+                .extend(products.map(Dependency::Target));
         } else {
-            &mut target.runtime_dependencies
-        };
-        link_products.push("Legacy/CrySystem".into());
-        link_products.extend(modules.products.iter().map(|(_, product)| product.clone()));
+            target.runtime_dependencies.extend(products);
+        }
         workspace.targets.insert(name.clone(), target);
         workspace.module_loads.insert(name, modules);
     }

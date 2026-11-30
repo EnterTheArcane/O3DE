@@ -11,7 +11,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::Result;
-use crate::model::{Kind, Target, Workspace};
+use crate::model::{Dependency, Kind, Target, Workspace};
 use crate::ninja::{digest, write_changed};
 
 const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
@@ -292,15 +292,12 @@ pub(crate) fn write_for<'a>(
 
 fn is_link_interface(workspace: &Workspace, target: &Target) -> bool {
     let valid_provider = match target.dependencies.interface.as_slice() {
-        [provider] => {
-            target.system_libraries.all().next().is_none()
-                && (workspace.targets[provider].attribution.is_some()
-                    || workspace.targets[provider].attribution_manifest.is_some())
+        [Dependency::Target(provider)] => {
+            workspace.targets[provider].attribution.is_some()
+                || workspace.targets[provider].attribution_manifest.is_some()
         }
-        [] => {
-            !target.system_libraries.interface.is_empty()
-                && target.system_libraries.own().next().is_none()
-                && target.compile_definitions.all().next().is_none()
+        providers if !providers.is_empty() && providers.iter().all(|p| p.target().is_none()) => {
+            target.compile_definitions.all().next().is_none()
         }
         _ => false,
     };

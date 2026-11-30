@@ -50,17 +50,12 @@ runtime = new Library {
             "Legacy/CryCommon"
             "Gem/Atom_RHI.Reflect"
             "Gem/Atom_RPI.Public"
+            when (build.target.platform == "Windows") {
+                system("shell32")
+            }
         }
         public {
             "Gem/Atom_AtomBridge.Static"
-        }
-    }
-
-    when (build.target.platform == "Windows") {
-        system_libraries {
-            private {
-                "shell32"
-            }
         }
     }
 }

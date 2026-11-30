@@ -21,9 +21,9 @@ library = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "ws2_32"
+            system("ws2_32")
         }
     }
 }

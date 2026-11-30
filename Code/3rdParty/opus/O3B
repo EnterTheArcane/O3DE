@@ -170,10 +170,10 @@ library = new Library {
         }
     }
 
-    when (build.target.platform != "Windows") {
-        system_libraries {
-            private {
-                "m"
+    dependencies {
+        private {
+            when (build.target.platform != "Windows") {
+                system("m")
             }
         }
     }

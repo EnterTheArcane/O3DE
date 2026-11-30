@@ -106,10 +106,10 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
             when (use_threads && List("Linux", "Mac", "iOS").contains(build.target.platform)) {
-                "pthread"
+                system("pthread")
             }
         }
     }

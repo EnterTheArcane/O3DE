@@ -49,10 +49,9 @@ headless_launcher = new TargetExtension {
         }
     }
 
-    link_options {
+    dependencies {
         private {
-            "-framework"
-            "AppKit"
+            framework("AppKit")
         }
     }
 }

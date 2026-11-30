@@ -11,13 +11,13 @@ implementation = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "version"
-            "shell32"
-            "user32"
-            "advapi32"
-            "ole32"
+            system("version")
+            system("shell32")
+            system("user32")
+            system("advapi32")
+            system("ole32")
         }
     }
 }

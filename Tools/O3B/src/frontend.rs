@@ -31,7 +31,7 @@ const BUILD_INPUT: &str = "__o3b_build_input";
 const MAX_DEFINITION_BYTES: u64 = 1024 * 1024;
 const WORKER_MEMORY_BYTES: usize = 512 * 1024 * 1024;
 const EVALUATION_TIMEOUT: Duration = Duration::from_secs(10);
-static SCHEMA_NAMES: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
+static SCHEMA_NAMES: LazyLock<BTreeMap<String, TokenKind>> = LazyLock::new(|| {
     let tokens = lex_named(SCHEMA, "O3B schema").expect("O3B schema must tokenize");
     tokens
         .windows(2)
@@ -42,7 +42,7 @@ static SCHEMA_NAMES: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
                 | TokenKind::KwFunction
                 | TokenKind::KwConst,
                 TokenKind::Ident(name),
-            ) => Some(name.clone()),
+            ) => Some((name.clone(), pair[0].kind.clone())),
             _ => None,
         })
         .collect()
@@ -1150,19 +1150,25 @@ fn constructors(path: &Path, tokens: &[Token]) -> Result<BTreeMap<String, String
             TokenKind::KwLocal if depth == 0 => local = true,
             TokenKind::KwFunction if depth == 0 => local = false,
             TokenKind::Ident(name) if depth == 0 => {
+                let is_function =
+                    index > 0 && matches!(tokens[index - 1].kind, TokenKind::KwFunction);
                 if index > 0 && matches!(tokens[index - 1].kind, TokenKind::Colon) {
                     continue;
                 }
                 let tail = &tokens[index + 1..];
-                if !matches!(
-                    tail.first().map(|token| &token.kind),
-                    Some(TokenKind::Equals | TokenKind::Colon)
-                ) {
+                if !is_function
+                    && !matches!(
+                        tail.first().map(|token| &token.kind),
+                        Some(TokenKind::Equals | TokenKind::Colon)
+                    )
+                {
                     continue;
                 }
-                if !properties.insert(name)
+                if (!is_function && !properties.insert(name))
                     || matches!(name.as_str(), "build" | "output")
-                    || SCHEMA_NAMES.contains(name)
+                    || SCHEMA_NAMES
+                        .get(name)
+                        .is_some_and(|kind| matches!(kind, TokenKind::KwFunction) == is_function)
                 {
                     return Err(format!(
                         "{}:{}:{}: reserved or duplicate declaration {name}",
@@ -1171,6 +1177,9 @@ fn constructors(path: &Path, tokens: &[Token]) -> Result<BTreeMap<String, String
                         token.col
                     )
                     .into());
+                }
+                if is_function {
+                    continue;
                 }
                 if !local {
                     if let [

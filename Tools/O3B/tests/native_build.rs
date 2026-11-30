@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use o3b::Result;
+use o3b::model::Dependency;
 use o3b::model::{
     CompileDefinition, GeneratedHeader, Kind, SourceOptions, Target, Visibility, Workspace,
 };
@@ -94,7 +95,7 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
                 ..Default::default()
             },
             dependencies: Visibility {
-                private: vec!["Qt".into()],
+                private: vec![Dependency::Target("Qt".into())],
                 ..Default::default()
             },
             qt: o3b::generators::Qt {
@@ -110,7 +111,7 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
         Target {
             kind: Kind::Executable,
             dependencies: Visibility {
-                private: vec!["Widgets".into()],
+                private: vec![Dependency::Target("Widgets".into())],
                 ..Default::default()
             },
             ..Target::default()
@@ -269,9 +270,16 @@ second = new Library { name = "Second"; linkage = Linkage.STATIC; sources { "bri
 sdk = new ImportedLibrary {{
     name = "Pair"
     static_archives {{ "{}"; "{}" }}
-    system_libraries {{
+    dependencies {{
         private {{
-            when (build.target.platform == "Windows") {{ "version" }} else {{ "m" }}
+            when (build.target.platform == Platform.WINDOWS) {{
+                system("version")
+            }} else {{
+                system("m")
+            }}
+            when (build.target.platform == Platform.MAC) {{
+                framework("Cocoa")
+            }}
         }}
     }}
 }}
@@ -323,6 +331,18 @@ probe = new Application {{
         ],
     )?;
     assert!(installed.status.success(), "{installed:?}");
+    let catalog = fs::read_to_string(exported.join("O3B"))?;
+    let system = if cfg!(windows) {
+        r#"system("version")"#
+    } else {
+        r#"system("m")"#
+    };
+    assert!(catalog.contains(system), "{catalog}");
+    if cfg!(target_os = "macos") {
+        assert!(catalog.contains(r#"framework("Cocoa")"#), "{catalog}");
+        assert_eq!(arguments.matches("-framework").count(), 1, "{arguments}");
+    }
+
     fs::write(
         consumer.join(&archives[1]),
         fs::read(consumer.join(&archives[0]))?,
@@ -440,7 +460,7 @@ fn graph_rejects_missing_targets_and_cycles() {
         "AZ/A".into(),
         Target {
             dependencies: Visibility {
-                private: vec!["AZ/B".into()],
+                private: vec![Dependency::Target("AZ/B".into())],
                 ..Visibility::default()
             },
             ..Target::default()
@@ -457,7 +477,7 @@ fn graph_rejects_missing_targets_and_cycles() {
         "AZ/B".into(),
         Target {
             dependencies: Visibility {
-                public: vec!["AZ/A".into()],
+                public: vec![Dependency::Target("AZ/A".into())],
                 ..Visibility::default()
             },
             ..Target::default()
@@ -691,16 +711,12 @@ application = new Application {
     dependencies {
         private {
             "Sibling"
+            when (build.target.platform == Platform.LINUX) {
+                system("dl")
+            }
         }
         public {
             "Primary"
-        }
-    }
-    system_libraries {
-        private {
-            when (build.target.platform == "Linux") {
-                "dl"
-            }
         }
     }
 }
@@ -775,7 +791,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         Target {
             sources: vec![function],
             dependencies: Visibility {
-                private: vec!["AZ/Object".into()],
+                private: vec![Dependency::Target("AZ/Object".into())],
                 ..Visibility::default()
             },
             ..Target::default()
@@ -785,7 +801,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         kind: Kind::Executable,
         sources: vec![main],
         dependencies: Visibility {
-            private: vec!["AZ/Archive".into()],
+            private: vec![Dependency::Target("AZ/Archive".into())],
             ..Visibility::default()
         },
         generated_headers: vec![GeneratedHeader {
@@ -824,7 +840,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         ..SourceOptions::default()
     });
     target.sources.push(defined);
-    let unicode = source.join("source 文.cpp");
+    let unicode = source.join("source æ–‡.cpp");
     fs::write(&unicode, "int unicode_path() { return 42; }\n")?;
     target.unity.excluded_sources.push(unicode.clone());
     target.sources.push(unicode);
@@ -889,7 +905,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         .get_mut("AZ/Example")
         .unwrap()
         .dependencies
-        .private = vec!["3rdParty/Prebuilt".into()];
+        .private = vec![Dependency::Target("3rdParty/Prebuilt".into())];
     let consumer = BuildDirectory::open(&root.path().join("consumer"))?;
     let plan = BuildPlan::lower(
         &workspace,

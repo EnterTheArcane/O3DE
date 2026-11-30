@@ -49,10 +49,10 @@ test_library = new Library {
 
     compile_options = upstream_compile_options
 
-    system_libraries {
+    dependencies {
         public {
             when (build.target.platform == "Linux") {
-                "pthread"
+                system("pthread")
             }
         }
     }

@@ -61,6 +61,9 @@ library = new Library {
             "3rdParty/spirv-tools"
             "3rdParty/vulkan-memory-allocator"
             "3rdParty/vulkan-utility-libraries"
+            when (linux) {
+                system("dl")
+            }
         }
     }
 
@@ -96,11 +99,6 @@ library = new Library {
     export_file = if (windows) "layers/VkLayer_khronos_validation.def" else "layers/VkLayer_khronos_validation.map"
 
     when (linux) {
-        system_libraries {
-            private {
-                "dl"
-            }
-        }
         link_options {
             private {
                 "-pthread"

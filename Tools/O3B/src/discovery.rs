@@ -1186,7 +1186,6 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
         &mut base.system_include_directories,
         extension.system_include_directories,
     );
-    append(&mut base.system_libraries, extension.system_libraries);
     append(&mut base.link_options, extension.link_options);
     append(&mut base.compile_definitions, extension.compile_definitions);
     append(&mut base.compile_options, extension.compile_options);

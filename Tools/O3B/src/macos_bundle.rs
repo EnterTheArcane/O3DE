@@ -395,7 +395,7 @@ mod tests {
             .unwrap()
             .dependencies
             .private
-            .push("Library".into());
+            .push(crate::model::Dependency::Target("Library".into()));
         workspace
             .targets
             .get_mut("Library")

@@ -146,13 +146,8 @@ library = new Library {
             "3rdParty/tinyusdz"
             "3rdParty/utf8cpp"
             "3rdParty/zip"
-        }
-    }
-
-    when (build.target.platform == "Linux") {
-        system_libraries {
-            private {
-                "rt"
+            when (build.target.platform == "Linux") {
+                system("rt")
             }
         }
     }

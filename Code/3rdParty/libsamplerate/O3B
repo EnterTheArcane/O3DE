@@ -54,10 +54,10 @@ library = new Library {
         }
     }
 
-    when (build.target.platform == "Linux") {
-        system_libraries {
-            private {
-                "m"
+    dependencies {
+        private {
+            when (build.target.platform == "Linux") {
+                system("m")
             }
         }
     }

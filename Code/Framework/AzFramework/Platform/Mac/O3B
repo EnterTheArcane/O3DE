@@ -52,18 +52,13 @@ native_ui = new TargetExtension {
         }
     }
 
-    link_options {
+    dependencies {
         public {
-            "-framework"
-            "AppKit"
-            "-framework"
-            "GameController"
-            "-framework"
-            "Carbon"
-            "-framework"
-            "CoreServices"
-            "-framework"
-            "CoreGraphics"
+            framework("AppKit")
+            framework("GameController")
+            framework("Carbon")
+            framework("CoreServices")
+            framework("CoreGraphics")
         }
     }
 }

@@ -65,14 +65,14 @@ library = new Library {
         }
     }
 
-    system_libraries {
+    dependencies {
         public {
             when (linux) {
-                "pthread"
+                system("pthread")
             }
             when (linux || android) {
-                "dl"
-                "m"
+                system("dl")
+                system("m")
             }
         }
     }

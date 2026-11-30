@@ -28,6 +28,24 @@ pub enum Kind {
     Executable,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dependency {
+    System(String),
+    Framework(String),
+    #[serde(untagged)]
+    Target(String),
+}
+
+impl Dependency {
+    pub(crate) fn target(&self) -> Option<&str> {
+        match self {
+            Self::Target(name) => Some(name),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Visibility<T> {
@@ -142,13 +160,12 @@ pub struct Target {
     pub sources: Vec<PathBuf>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub file_selections: BTreeMap<FileList, Vec<FileSelection>>,
-    pub dependencies: Visibility<String>,
+    pub dependencies: Visibility<Dependency>,
     pub include_directories: Visibility<PathBuf>,
     pub system_include_directories: Visibility<PathBuf>,
     pub compile_definitions: Visibility<CompileDefinition>,
     pub compile_options: Visibility<String>,
     pub compile_c_as_cpp: bool,
-    pub system_libraries: Visibility<String>,
     pub link_options: Visibility<String>,
     pub export_file: Option<PathBuf>,
     pub unity: Unity,
@@ -538,11 +555,17 @@ impl Workspace {
                 target
                     .dependencies
                     .own()
-                    .chain(&target.runtime_dependencies)
-                    .map(String::as_str),
+                    .filter_map(Dependency::target)
+                    .chain(target.runtime_dependencies.iter().map(String::as_str)),
             );
             if name != owner || include_owner_interface {
-                pending.extend(target.dependencies.interface.iter().map(String::as_str));
+                pending.extend(
+                    target
+                        .dependencies
+                        .interface
+                        .iter()
+                        .filter_map(Dependency::target),
+                );
             }
         }
         closure
@@ -615,7 +638,21 @@ impl Workspace {
                 format!("{name}: export_file requires an executable or loadable library").into(),
             );
         }
-        for dependency in target.dependencies.all().chain(target.runtime_targets()) {
+        for dependency in target.dependencies.all() {
+            match dependency {
+                Dependency::Target(target) => self.visit(target, path, visited, ordered)?,
+                Dependency::System(library) | Dependency::Framework(library) => {
+                    if library.is_empty()
+                        || library.starts_with(['-', '@'])
+                        || library.contains(['/', '\\', ':'])
+                        || library.chars().any(char::is_control)
+                    {
+                        return Err(format!("{name}: invalid link dependency {library:?}").into());
+                    }
+                }
+            }
+        }
+        for dependency in target.runtime_targets() {
             self.visit(dependency, path, visited, ordered)?;
         }
         for (suite, test) in &target.tests {
@@ -731,7 +768,11 @@ impl Workspace {
             usage
                 .options
                 .extend(target.compile_options.exported().cloned());
-            for dependency in target.dependencies.exported() {
+            for dependency in target
+                .dependencies
+                .exported()
+                .filter_map(Dependency::target)
+            {
                 self.collect_usage(dependency, true, seen, usage, definitions);
             }
         } else {
@@ -743,14 +784,14 @@ impl Workspace {
                 .extend(target.include_directories.own().cloned());
             definitions.extend(target.compile_definitions.own());
             usage.options.extend(target.compile_options.own().cloned());
-            for dependency in target.dependencies.own() {
+            for dependency in target.dependencies.own().filter_map(Dependency::target) {
                 self.collect_usage(dependency, true, seen, usage, definitions);
             }
         }
     }
 
     // Keep repeated archives and declaration order for linkers that scan left to right.
-    pub fn link_dependencies(&self, name: &str) -> Vec<(&str, bool)> {
+    pub fn link_dependencies(&self, name: &str) -> Vec<(&Dependency, bool)> {
         let mut ordered = Vec::new();
         for dependency in self.targets[name].dependencies.own() {
             self.collect_link(dependency, true, &mut ordered);
@@ -760,11 +801,14 @@ impl Workspace {
 
     fn collect_link<'a>(
         &'a self,
-        name: &'a str,
+        dependency: &'a Dependency,
         include_objects: bool,
-        ordered: &mut Vec<(&'a str, bool)>,
+        ordered: &mut Vec<(&'a Dependency, bool)>,
     ) {
-        ordered.push((name, include_objects));
+        ordered.push((dependency, include_objects));
+        let Some(name) = dependency.target() else {
+            return;
+        };
         let target = &self.targets[name];
         let static_library = target.is_static_library();
         let include_objects = include_objects && !static_library;

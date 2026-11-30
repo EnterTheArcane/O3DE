@@ -76,13 +76,8 @@ library = new Library {
     dependencies {
         public {
             "3rdParty/zlib"
-        }
-    }
-
-    system_libraries {
-        public {
             when (List("Linux", "Android").contains(build.target.platform)) {
-                "m"
+                system("m")
             }
         }
     }

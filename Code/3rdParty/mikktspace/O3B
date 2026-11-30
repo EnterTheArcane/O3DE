@@ -29,10 +29,10 @@ library = new Library {
         "mikktspace.h"
     }
 
-    system_libraries {
+    dependencies {
         public {
             when (List("Linux", "Mac", "Android", "iOS", "Emscripten").contains(build.target.platform)) {
-                "m"
+                system("m")
             }
         }
     }

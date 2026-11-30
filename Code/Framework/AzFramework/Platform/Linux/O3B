@@ -100,23 +100,23 @@ native_ui = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
             when (build.target.traits.xcb) {
-                "xcb"
-                "xcb-xkb"
-                "xcb-xfixes"
-                "xcb-randr"
+                system("xcb")
+                system("xcb-xkb")
+                system("xcb-xfixes")
+                system("xcb-randr")
             }
-            "xkbcommon"
+            system("xkbcommon")
             when (build.target.traits.xcb) {
-                "xkbcommon-x11"
-                "xcb-xinput"
-                "xcb-keysyms"
+                system("xkbcommon-x11")
+                system("xcb-xinput")
+                system("xcb-keysyms")
             }
             when (build.target.traits.wayland) {
-                "wayland-client"
-                "wayland-cursor"
+                system("wayland-client")
+                system("wayland-cursor")
             }
         }
     }

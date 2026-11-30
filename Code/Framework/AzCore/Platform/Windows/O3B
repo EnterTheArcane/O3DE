@@ -109,18 +109,18 @@ extension = new TargetExtension {
         }
     }
 
-    system_libraries {
+    dependencies {
         private {
-            "kernel32"
-            "user32"
-            "gdi32"
-            "winspool"
-            "shell32"
-            "ole32"
-            "oleaut32"
-            "uuid"
-            "comdlg32"
-            "advapi32"
+            system("kernel32")
+            system("user32")
+            system("gdi32")
+            system("winspool")
+            system("shell32")
+            system("ole32")
+            system("oleaut32")
+            system("uuid")
+            system("comdlg32")
+            system("advapi32")
         }
     }
 
