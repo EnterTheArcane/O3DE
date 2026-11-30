@@ -106,6 +106,10 @@ impl AppleBundle {
                     if !file.starts_with("_CodeSignature") {
                         add("Frameworks", destination, input)?;
                     }
+                } else if let Ok(resource) = destination.strip_prefix("Resources")
+                    && !resource.as_os_str().is_empty()
+                {
+                    add("Resources", resource, input)?;
                 } else if is_dylib(input) {
                     let directory = if destination.components().count() == 1 {
                         "Frameworks"

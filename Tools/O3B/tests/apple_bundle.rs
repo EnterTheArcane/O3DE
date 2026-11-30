@@ -263,6 +263,7 @@ fn check_framework_install(payload: &str, versioned: bool) -> Result<()> {
         workspace.join("framework-license.txt"),
         "MIT test fixture\n",
     )?;
+    fs::write(workspace.join("module.py"), "answer = 42\n")?;
     assert!(
         Command::new("/usr/bin/clang")
             .current_dir(workspace)
@@ -302,6 +303,10 @@ imported_framework = new ImportedLibrary {
             input = "ProbeFramework.framework/Versions/A"
             destination = "ProbeFramework.framework/Versions/A"
         }
+        new {
+            input = "module.py"
+            destination = "Resources/python/lib/python3.15/module.py"
+        }
     }
 }
 "#,
@@ -326,6 +331,10 @@ imported_framework = new ImportedLibrary {
     let verify = |app: &Path| -> Result<()> {
         let framework = app.join("Contents/Frameworks/ProbeFramework.framework");
         assert!(app.join("Contents/Resources/qt.conf").is_file());
+        assert_eq!(
+            fs::read_to_string(app.join("Contents/Resources/python/lib/python3.15/module.py"))?,
+            "answer = 42\n"
+        );
         if versioned {
             assert_eq!(
                 fs::read_link(framework.join("Versions/Current"))?,
