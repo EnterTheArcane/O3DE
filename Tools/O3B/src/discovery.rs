@@ -203,6 +203,20 @@ pub fn load_with_session(
             )
             .into());
         }
+        if files
+            .entries(base)?
+            .iter()
+            .any(|entry| !entry.directory && entry.name == crate::spdx::SDK_ATTRIBUTION_FILE)
+        {
+            let path = base.join(crate::spdx::SDK_ATTRIBUTION_FILE);
+            let data = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+            let attribution: crate::spdx::SdkAttribution = serde_json::from_slice(&data)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+            if let Some(name) = attribution.keys().find(|name| !targets.contains_key(*name)) {
+                return Err(format!("{}: unknown SDK target {name}", path.display()).into());
+            }
+            workspace.sdk_attribution.extend(attribution);
+        }
         for target in targets.values_mut() {
             target.target.incompatibility = incompatibility(&target.compatibility, build);
         }
@@ -776,7 +790,6 @@ fn resolve_path_fields(
         .chain(&mut target.staged_sources)
         .chain(&mut target.windows_resource_inputs)
         .chain(&mut target.export_file)
-        .chain(&mut target.attribution_manifest)
         .chain(&mut target.unity.excluded_sources)
         .chain(&mut target.qt.meta_objects)
         .chain(&mut target.qt.user_interfaces)
@@ -1229,9 +1242,6 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     }
     if extension.system_header_directory.is_some() {
         base.system_header_directory = extension.system_header_directory;
-    }
-    if extension.attribution_manifest.is_some() {
-        base.attribution_manifest = extension.attribution_manifest;
     }
     if extension.attribution.is_some() {
         base.attribution = extension.attribution;

@@ -295,7 +295,6 @@ open class TargetSettings {
     compatibility: Compatibility = new {}
     output_name: String? = null
     attribution: Attribution?
-    attribution_manifest: String?
     sources: Listing<String | Glob | *SourceSet> = new {}
     dependencies: DependenciesByVisibility = new {}
     includes: StringsByVisibility = new {}

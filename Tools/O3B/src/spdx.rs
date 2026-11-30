@@ -15,10 +15,11 @@ use crate::model::{Dependency, Kind, Target, Workspace};
 use crate::ninja::{digest, write_changed};
 
 const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
+pub(crate) const SDK_ATTRIBUTION_FILE: &str = "O3B.sdk-attribution.json";
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Package {
+pub(crate) struct Package {
     name: String,
     version: Option<String>,
     license: String,
@@ -28,30 +29,23 @@ struct Package {
     source_info: String,
 }
 
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AttributionManifest {
-    owner: String,
-    packages: BTreeMap<String, Package>,
-}
+pub(crate) type SdkAttribution = BTreeMap<String, BTreeMap<String, Package>>;
 
-pub(crate) fn export_manifest(workspace: &Workspace, owner: &str, path: &Path) -> Result<bool> {
-    let packages = collect(workspace, workspace.deployment_closure(owner, true))?;
-    if packages.is_empty() {
-        return Ok(false);
+pub(crate) fn write_sdk(workspace: &Workspace, names: &BTreeSet<&str>, stage: &Path) -> Result<()> {
+    let mut attribution = SdkAttribution::new();
+    for &name in names {
+        let packages = collect(workspace, workspace.deployment_closure(name, true))?;
+        if !packages.is_empty() {
+            attribution.insert(name.into(), packages);
+        }
     }
-    fs::create_dir_all(
-        path.parent()
-            .ok_or("manifest requires a parent directory")?,
-    )?;
-    fs::write(
-        path,
-        serde_json::to_vec_pretty(&AttributionManifest {
-            owner: owner.into(),
-            packages,
-        })?,
-    )?;
-    Ok(true)
+    if !attribution.is_empty() {
+        fs::write(
+            stage.join(SDK_ATTRIBUTION_FILE),
+            serde_json::to_vec_pretty(&attribution)?,
+        )?;
+    }
+    Ok(())
 }
 
 fn collect<'a>(
@@ -61,30 +55,19 @@ fn collect<'a>(
     let mut packages = BTreeMap::new();
     for name in names {
         let target = &workspace.targets[name];
-        if let Some(path) = &target.attribution_manifest {
+        if let Some(exported) = workspace.sdk_attribution.get(name) {
             if target.attribution.is_some()
                 || target.source.is_some()
                 || !matches!(target.kind, Kind::Interface | Kind::Imported)
-            {
-                return Err(format!("{name}: attribution_manifest requires an interface or imported library without a source or local attribution").into());
-            }
-            let data = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
-            let manifest: AttributionManifest = serde_json::from_slice(&data)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            if manifest.owner != name
-                || manifest.packages.is_empty()
+                || exported.is_empty()
                 || (name.starts_with("3rdParty/")
-                    && !manifest.packages.contains_key(name)
+                    && !exported.contains_key(name)
                     && !is_link_interface(workspace, target))
             {
-                return Err(format!(
-                    "{name}: invalid exported attribution manifest {}",
-                    path.display()
-                )
-                .into());
+                return Err(format!("{name}: invalid exported SDK attribution").into());
             }
-            for (owner, package) in manifest.packages {
-                insert(&mut packages, owner, package)?;
+            for (owner, package) in exported {
+                insert(&mut packages, owner.clone(), package.clone())?;
             }
         } else if let Some(attribution) = &target.attribution {
             if !attribution.source_license_files.is_empty() {
@@ -294,7 +277,7 @@ fn is_link_interface(workspace: &Workspace, target: &Target) -> bool {
     let valid_provider = match target.dependencies.interface.as_slice() {
         [Dependency::Target(provider)] => {
             workspace.targets[provider].attribution.is_some()
-                || workspace.targets[provider].attribution_manifest.is_some()
+                || workspace.sdk_attribution.contains_key(provider)
         }
         providers if !providers.is_empty() && providers.iter().all(|p| p.target().is_none()) => {
             target.compile_definitions.all().next().is_none()

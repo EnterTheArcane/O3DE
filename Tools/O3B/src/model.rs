@@ -156,7 +156,6 @@ pub struct Target {
     pub output_name: Option<String>,
     pub output_subdirectory: Option<PathBuf>,
     pub attribution: Option<Attribution>,
-    pub attribution_manifest: Option<PathBuf>,
     pub sources: Vec<PathBuf>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub file_selections: BTreeMap<FileList, Vec<FileSelection>>,
@@ -418,6 +417,7 @@ pub struct Workspace {
     pub(crate) source_workspace: PathBuf,
     pub(crate) engine_root: Option<PathBuf>,
     pub(crate) origins: BTreeMap<String, PathBuf>,
+    pub(crate) sdk_attribution: crate::spdx::SdkAttribution,
     pub(crate) gem_products: BTreeMap<PathBuf, GemProducts>,
     pub(crate) module_loads: BTreeMap<String, crate::launcher::Modules>,
     pub(crate) unported_launcher_gems: Vec<String>,

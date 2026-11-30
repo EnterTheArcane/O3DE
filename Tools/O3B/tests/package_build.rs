@@ -1271,6 +1271,8 @@ int sdk_value(void) { return value(); }
     )?);
     let sdk = root.join("relocated");
     fs::rename(root.join("published"), &sdk)?;
+    assert!(sdk.join("O3B.sdk-attribution.json").is_file());
+    assert!(!fs::read_to_string(sdk.join("O3B"))?.contains("attribution"));
     fs::rename(producer, root.join("original-now-unavailable"))?;
     fs::write(
         consumer.join("project.json"),

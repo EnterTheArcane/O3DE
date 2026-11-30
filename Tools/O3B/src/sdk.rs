@@ -61,6 +61,7 @@ pub(crate) fn stage(
     );
     let bin = Path::new("bin").join(config.name());
     let mut include_bases = BTreeMap::new();
+    crate::spdx::write_sdk(workspace, &names, stage)?;
     for (index, name) in names.into_iter().enumerate() {
         let decl = &workspace.targets[name];
         let class = if decl.kind == Kind::Interface {
@@ -78,14 +79,6 @@ pub(crate) fn stage(
             writeln!(catalog, "    linkage = \"interface\"")?;
         }
         writeln!(catalog, "\n    compatibility = sdk_compatibility\n")?;
-        let provenance = PathBuf::from(format!("sdk/attribution/{index}.json"));
-        if crate::spdx::export_manifest(workspace, name, &stage.join(&provenance))? {
-            writeln!(
-                catalog,
-                "    attribution_manifest = {}",
-                path_string(&provenance)?
-            )?;
-        }
         let library_dir = PathBuf::from(format!("sdk/lib/{index}"));
         if decl.kind == Kind::Imported {
             if let Some(library) = &decl.library_file {
