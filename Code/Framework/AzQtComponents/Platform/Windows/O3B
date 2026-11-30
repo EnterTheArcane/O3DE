@@ -13,6 +13,7 @@ widgets = new TargetExtension {
 
     system_libraries {
         private {
+            "gdi32"
             "Magnification"
         }
     }
