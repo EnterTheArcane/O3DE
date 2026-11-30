@@ -5,6 +5,7 @@ local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 }
 
@@ -53,10 +54,13 @@ editor = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform != Platform.MAC) {
+                Architecture.X64
+            }
         }
 
         monolithic = false
@@ -173,6 +177,7 @@ tests = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.MAC
         }
 
         monolithic = false
