@@ -383,6 +383,11 @@ function(ly_add_target)
             set_property(TARGET ${ly_add_target_NAME} APPEND PROPERTY
                 LINK_DEPENDS ${CMAKE_BINARY_DIR}/runtime_dependencies/$<CONFIG>/${ly_add_target_NAME}.cmake
             )
+            if(is_macos_bundle)
+                set_property(TARGET ${ly_add_target_NAME} APPEND PROPERTY
+                    LINK_DEPENDS "$<GENEX_EVAL:$<TARGET_PROPERTY:${ly_add_target_NAME},RUNTIME_DEPENDENCIES_DEPENDS>>"
+                )
+            endif()
 
         else()
 
