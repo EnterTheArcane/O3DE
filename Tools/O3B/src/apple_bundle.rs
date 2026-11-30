@@ -36,12 +36,7 @@ impl AppleBundle {
         let info_plist = match &self.info_plist {
             Some(path) => path.clone(),
             None => {
-                let directory = if self.asset_catalog.is_some() {
-                    intermediate
-                } else {
-                    &contents
-                };
-                let path = directory.join("Info.plist");
+                let path = intermediate.join("Info.plist");
                 plan.files.insert(
                     path.clone(),
                     default_info_plist(owner, path_text(Path::new(name))?),
@@ -71,8 +66,16 @@ impl AppleBundle {
             }
             Ok(())
         };
-        if self.asset_catalog.is_none() && self.info_plist.is_some() {
+        if self.asset_catalog.is_none() {
             add("", Path::new("Info.plist"), &info_plist)?;
+        }
+        if let Some(modules) = workspace
+            .module_loads
+            .get(owner)
+            .filter(|modules| !modules.monolithic)
+        {
+            let registry = modules.registry_path();
+            add("Resources", &registry, &intermediate.join(&registry))?;
         }
         for resource in &self.resources {
             add("Resources", &resource.destination, &resource.input)?;
@@ -171,24 +174,20 @@ impl AppleBundle {
         }
 
         if uses_qt {
-            let config = contents.join("Resources/qt.conf");
-            if !files.contains_key(&config) {
-                plan.files.entry(config.clone()).or_insert_with(|| {
-                    b"[Paths]\nPrefix = .\nPlugins = PlugIns\nTranslations = Resources/translations\n".to_vec()
-                });
+            files.entry(contents.join("Resources/qt.conf")).or_insert_with(|| {
+                let config = intermediate.join("qt.conf");
+                plan.files.insert(
+                    config.clone(),
+                    b"[Paths]\nPrefix = .\nPlugins = PlugIns\nTranslations = Resources/translations\n".to_vec(),
+                );
                 plan.artifacts
                     .entry(owner.into())
                     .or_default()
-                    .insert(config);
-            }
+                    .insert(config.clone());
+                config
+            });
         }
         let mut seal_inputs = vec![raw.clone()];
-        seal_inputs.extend(
-            plan.files
-                .keys()
-                .filter(|path| path.starts_with(&contents))
-                .cloned(),
-        );
         if let Some(catalog) = &self.asset_catalog {
             let outputs = asset_catalog_outputs(&catalog.icon).map(|path| contents.join(path));
             let mut inputs = BTreeSet::from([info_plist.clone(), catalog.directory.clone()]);
@@ -867,8 +866,6 @@ mod tests {
             });
         plan.targets.insert("Probe".into(), vec![]);
         let contents = Path::new("bin/Profile/Probe.app/Contents");
-        let registry = contents.join("Resources/Registry/o3b_dependencies.probe.setreg");
-        plan.files.insert(registry.clone(), b"{}\n".to_vec());
         let project = tempfile::tempdir()?;
         let catalog = project.path().join("Images.xcassets");
         let icon_set = catalog.join("ProbeAppIcon.appiconset");
@@ -931,7 +928,6 @@ mod tests {
                 .contains(&contents.join("Resources/icons/logo"))
         );
         assert!(outer.inputs.contains(&PathBuf::from("app.entitlements")));
-        assert!(outer.inputs.contains(&registry));
         let icon_action = plan
             .actions
             .iter()

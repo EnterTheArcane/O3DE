@@ -182,20 +182,46 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     assert!(module.status.success(), "{module:?}");
     assert!(String::from_utf8_lossy(&module.stdout).contains("BUNDLE"));
     let registry = app.join("Contents/Resources/Registry/o3b_dependencies.probe.setreg");
-    let document: serde_json::Value = serde_json::from_slice(&fs::read(registry)?)?;
+    let original_registry = fs::read(&registry)?;
+    let document: serde_json::Value = serde_json::from_slice(&original_registry)?;
     assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
     verify(&app)?;
     assert!(check()?.contains("no work to do"));
 
     let recipe = workspace.join("O3B");
-    let source = fs::read_to_string(&recipe)?.replace(
-        r#"resources { new { input = "message.txt"; destination = "copy/message.txt" } }"#,
-        r#"resources {
+    let source = fs::read_to_string(&recipe)?
+        .replace(
+            r#"resources { new { input = "message.txt"; destination = "copy/message.txt" } }"#,
+            r#"resources {
             new { input = "message.txt"; destination = "copy/message.txt" }
             new { input = "message.txt"; destination = "added/message.txt" }
         }"#,
-    );
-    fs::write(recipe, source)?;
+        )
+        .replace(
+            "    application = app\n    role = BUILDER",
+            r#"    application = app
+    role = BUILDER
+    modules {
+        "Plugin"
+    }"#,
+        );
+    fs::write(
+        recipe,
+        format!(
+            "{source}\n{}",
+            r#"gem = new Gem {
+    name = "BundleFixture"
+
+    modules {
+        plugin
+    }
+}"#
+        ),
+    )?;
+    fs::write(
+        workspace.join("gem.json"),
+        r#"{"gem_name":"BundleFixture","version":"1.0.0"}"#,
+    )?;
     let generation = Command::new(env!("CARGO_BIN_EXE_O3B"))
         .current_dir(workspace)
         .arg("generate")
@@ -207,11 +233,17 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
     );
     let added = app.join("Contents/Resources/added");
     assert!(!added.exists(), "generation modified the signed bundle");
+    assert_eq!(fs::read(&registry)?, original_registry);
     verify(&app)?;
 
     fs::write(workspace.join("message.txt"), "second")?;
     assert!(check()?.contains("SIGN"));
     assert_eq!(fs::read_to_string(added.join("message.txt"))?, "second");
+    let document: serde_json::Value = serde_json::from_slice(&fs::read(&registry)?)?;
+    assert_eq!(
+        document["O3DE"]["Gems"]["BundleFixture"]["Targets"]["Plugin"]["Modules"],
+        serde_json::json!(["libPlugin.dylib"])
+    );
     assert_eq!(
         fs::read_to_string(app.join("Contents/Resources/copy/message.txt"))?,
         "second"

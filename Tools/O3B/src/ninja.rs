@@ -957,16 +957,16 @@ impl BuildPlan {
 
             let mut selected = product.outputs.clone();
             if let Some(modules) = modules.filter(|modules| !modules.monolithic) {
-                let mut directory = bin.join(
-                    target
-                        .output_subdirectory
-                        .as_deref()
-                        .unwrap_or(Path::new("")),
-                );
-                if cfg!(target_os = "macos") && target.apple_bundle.is_some() {
-                    directory.push(format!("{stem}.app"));
-                    directory.push("Contents/Resources");
-                }
+                let directory = if cfg!(target_os = "macos") && target.apple_bundle.is_some() {
+                    intermediate
+                } else {
+                    bin.join(
+                        target
+                            .output_subdirectory
+                            .as_deref()
+                            .unwrap_or(Path::new("")),
+                    )
+                };
                 let output = directory.join(modules.registry_path());
                 let contents = modules.registry(|module| {
                     products.get(module)?.outputs.first().map(PathBuf::as_path)
