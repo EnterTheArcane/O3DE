@@ -10,7 +10,7 @@
 
 #include <AzTest/AzTest.h>
 
-#include <AzCore/std/sort.h>
+#include <AzCore/std/algorithm.h>
 #include <AzCore/Component/ComponentApplication.h>
 
 #include <Source/Pipeline/PrimitiveShapeFitter/AbstractShapeParameterization.h>
@@ -630,18 +630,18 @@ namespace PhysX::Pipeline
         // Sanity check.
         ASSERT_EQ(expectedVertices.size(), actualVertices.size());
 
-        // Sort both sets of vertices so that we can compare them element by element. We sort them by x-coordinate
-        // first, then y-coordinate and finally z-cooridnate.
-        auto comparator = [] (const AZ::Vector3& lhs, const AZ::Vector3& rhs) {
-            return lhs(0) < rhs(0) || (lhs(0) == rhs(0) && lhs(1) < rhs(1) || (lhs(1) == rhs(1) && lhs(2) < rhs(2)));
-        };
-
-        AZStd::sort(expectedVertices.begin(), expectedVertices.end(), comparator);
-        AZStd::sort(actualVertices.begin(), actualVertices.end(), comparator);
-
-        for (AZ::u32 i = 0; i < actualVertices.size(); ++i)
+        // Small fitting errors can change the sort order of vertices that share a coordinate.
+        for (const AZ::Vector3& expectedVertex : expectedVertices)
         {
-            ExpectNear(expectedVertices[i], actualVertices[i], FitterTolerance);
+            const auto match = AZStd::find_if(
+                actualVertices.begin(),
+                actualVertices.end(),
+                [&expectedVertex](const AZ::Vector3& actualVertex)
+                {
+                    return actualVertex.IsClose(expectedVertex, FitterTolerance);
+                });
+            ASSERT_NE(match, actualVertices.end()) << "Missing fitted corner " << ::testing::PrintToString(expectedVertex);
+            actualVertices.erase(match);
         }
     }
 
