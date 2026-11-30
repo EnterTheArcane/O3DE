@@ -7,5 +7,5 @@
 #
 
 set(FILES
-    source/DeltaCataloger.rc
+    Source/DeltaCataloger.rc
 )

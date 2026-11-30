@@ -16,7 +16,7 @@ ly_add_target(
     NAMESPACE AZ
     FILES_CMAKE
         deltacataloger_files.cmake
-        deltacataloger_win_files.cmake
+        Platform/Windows/deltacataloger_win_files.cmake
     BUILD_DEPENDENCIES
         PRIVATE
             AZ::AzCore
