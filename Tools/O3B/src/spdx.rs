@@ -15,7 +15,7 @@ use crate::model::{Dependency, Kind, Target, Workspace};
 use crate::ninja::{digest, write_changed};
 
 const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
-pub(crate) const SDK_ATTRIBUTION_FILE: &str = "sdk-attribution.json";
+pub(crate) const SDK_ATTRIBUTION_FILE: &str = "SdkAttribution.json";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -271,7 +271,7 @@ pub(crate) fn write_for<'a>(
     write_changed(&output.join(NOTICES), notices.as_bytes())?;
     let mut manifest = serde_json::to_vec_pretty(&document)?;
     manifest.push(b'\n');
-    write_changed(&output.join("licenses.spdx.json"), &manifest)?;
+    write_changed(&output.join("Licenses.spdx.json"), &manifest)?;
     Ok(())
 }
 

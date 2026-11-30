@@ -258,7 +258,7 @@ fn architecture_aliases_expose_only_canonical_names_to_pkl() -> Result<()> {
         r#"
 library = new Library {
     name = build.target.architecture
-    linkage = "interface"
+    linkage = Linkage.INTERFACE
 }
 "#,
     )?;
@@ -269,16 +269,16 @@ library = new Library {
     );
 
     for (input, name) in [
-        ("x64", "x64"),
-        ("x86_64", "x64"),
-        ("AMD64", "x64"),
-        ("a64", "a64"),
-        ("aarch64", "a64"),
-        ("ARM64", "a64"),
-        ("w32", "w32"),
-        ("wasm32", "w32"),
-        ("w64", "w64"),
-        ("wasm64", "w64"),
+        ("x64", "X64"),
+        ("x86_64", "X64"),
+        ("AMD64", "X64"),
+        ("a64", "A64"),
+        ("aarch64", "A64"),
+        ("ARM64", "A64"),
+        ("w32", "W32"),
+        ("wasm32", "W32"),
+        ("w64", "W64"),
+        ("wasm64", "W64"),
     ] {
         let output = run(root.path(), &["targets", "--arch", input]);
         assert_eq!(String::from_utf8(output.stdout)?.trim(), name, "{input}");
@@ -288,7 +288,7 @@ library = new Library {
         .args(["targets", "--arch", "invalid"])
         .output()?;
     assert!(!invalid.status.success());
-    assert!(String::from_utf8(invalid.stderr)?.contains("x64, a64, w32, w64"));
+    assert!(String::from_utf8(invalid.stderr)?.contains("X64, A64, W32, W64"));
     Ok(())
 }
 
@@ -401,10 +401,10 @@ gem = new Gem {
     assert_eq!(descriptor["modules"], serde_json::json!(["Example"]));
 
     let literal_source = source
-        .replace("Linkage.STATIC", "\"static\"")
-        .replace("Optimization.SPEED", "\"speed\"")
-        .replace("Optimization.SIZE", "\"size\"")
-        .replace("Architecture.X64", "\"x64\"")
+        .replace("Linkage.STATIC", "\"Static\"")
+        .replace("Optimization.SPEED", "\"Speed\"")
+        .replace("Optimization.SIZE", "\"Size\"")
+        .replace("Architecture.X64", "\"X64\"")
         .replace("Configuration.PROFILE", "\"Profile\"")
         .replace("HEADLESS_SERVER", "\"headless_server\"");
     assert_eq!(
@@ -575,7 +575,7 @@ excluded = new Library {
             "--platform",
             "Windows",
         ],
-        "architecture w32 is outside [a64, x64]",
+        "architecture W32 is outside [A64, X64]",
     )?;
     expect_error(
         &[
@@ -1131,7 +1131,7 @@ fn check_rejects_conflicting_definitions_inherited_from_dependencies() -> Result
         r#"
 library = new Library {
   name = "Upstream"
-  linkage = "interface"
+  linkage = Linkage.INTERFACE
   compile_definitions { interface { VALUE = 1 } }
 }
 application = new Application {
@@ -1168,7 +1168,7 @@ fn source_sets_merge_without_leaking_into_unity_batches_or_precompiled_headers()
         r#"
 application = new Application {
     name = "SourceOptionsProbe"
-    optimization = "speed"
+    optimization = Optimization.SPEED
     sources {
         "main.cpp"
         "plain.cpp"
@@ -1189,7 +1189,7 @@ application = new Application {
                 if (build.target.platform == "Windows") "/DOPTION_FLAG=7" else "-DOPTION_FLAG=7"
             }
             when (build.configuration == "Debug") {
-                optimization = "none"
+                optimization = Optimization.NONE
             }
         }
         when (build.configuration == "Debug") {
@@ -1279,7 +1279,7 @@ application = new Application {
     for (configuration, cli_config) in [("Profile", "pRoFiLe"), ("Debug", "dEbUg")] {
         let debug = configuration == "Debug";
         let output = String::from_utf8(run(root.path(), &["test", "--config", cli_config]).stdout)?;
-        assert!(output.contains("unity_0.cpp"), "{output}");
+        assert!(output.contains("Unity_0.cpp"), "{output}");
         assert!(
             output.replace('\\', "/").contains("src/special.cpp"),
             "{output}"
@@ -1290,14 +1290,14 @@ application = new Application {
             if debug { 3 } else { 2 },
             "{output}"
         );
-        let architecture = Architecture::host()?.name().to_ascii_uppercase();
-        let directory = fs::read_dir(root.path().join("build/native"))?
+        let architecture = Architecture::host()?.name();
+        let directory = fs::read_dir(root.path().join("Build/Native"))?
             .filter_map(std::result::Result::ok)
             .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())
             .map(|entry| entry.path())
             .find(|path| {
                 path.to_string_lossy()
-                    .ends_with(&format!("-{architecture}-{configuration}-Unity"))
+                    .ends_with(&format!("_{architecture}_{configuration}_Unity"))
             })
             .expect("configuration build directory");
         let commands: Vec<serde_json::Value> =
@@ -1347,7 +1347,7 @@ application = new Application {
             files {
                 "unlisted.cpp"
             }
-            optimization = "none"
+            optimization = Optimization.NONE
         }
     }
 }
@@ -1465,7 +1465,7 @@ extension = new TargetExtension {
     run(root.path(), &["check"]);
     fs::write(
         new.join("O3B"),
-        "added = new Library { name = \"Added\"; namespace = \"AZ\"; linkage = \"interface\" }\n",
+        "added = new Library { name = \"Added\"; namespace = \"AZ\"; linkage = Linkage.INTERFACE }\n",
     )?;
     assert!(String::from_utf8_lossy(&run(root.path(), &["targets"]).stdout).contains("AZ/Added"));
     Ok(())
@@ -1543,7 +1543,7 @@ standalone = new Application {
 fn packet_manifest(workspace: &Path) -> Result<std::path::PathBuf> {
     let path = glob::Pattern::escape(&workspace.to_string_lossy().replace('\\', "/"));
     let mut matches = glob::glob(&format!(
-        "{path}/build/native/*/*/generated/*/packet_inputs.json"
+        "{path}/Build/Native/*/*/Generated/*/PacketInputs.json"
     ))?;
     let manifest = matches
         .next()
@@ -1791,7 +1791,7 @@ fn renders_shipped_aznetworking_packet_templates() -> Result<()> {
         r#"
 library = new Library {
     name = "NetworkingPackets"
-    linkage = "static"
+    linkage = Linkage.STATIC
     auto_packets {
         inputs { "AzNetworking/AutoGen/CorePackets.AutoPackets.xml" }
         template_directory = "AzNetworking/AutoGen"
@@ -1803,7 +1803,7 @@ library = new Library {
     let manifest = packet_manifest(root)?;
     let target_directory = manifest.parent().unwrap();
     let build = target_directory.parent().unwrap().parent().unwrap();
-    let output = target_directory.join("packets/AzNetworking/AutoGen");
+    let output = target_directory.join("Packets/AzNetworking/AutoGen");
     let header = output.join("CorePackets.AutoPackets.h");
     // Build the generated header's Ninja edge without compiling the whole networking library.
     let generation = Command::new(o3b::toolchain::find_program("ninja")?)
@@ -2015,9 +2015,9 @@ fn restricted_contribution_extends_the_same_target() -> Result<()> {
     fs::write(
         root.path().join("Code/O3B"),
         r#"
-optional = new Library { name = "Optional"; namespace = "AZ"; linkage = "interface" }
+optional = new Library { name = "Optional"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 unavailable = new Library { name = "Unavailable"; namespace = "AZ"; compatibility { requires { false } }; sources { "missing.cpp" } }
-always = new Library { name = "Always"; namespace = "AZ"; linkage = "interface" }
+always = new Library { name = "Always"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 "#,
     )?;
     let private = root.path().join("restricted/ExampleConsole/Code");
@@ -2063,17 +2063,17 @@ library = new Library {
 "#,
     )?;
     run(root.path(), &["configure", "--offline"]);
-    let project_dir = fs::read_dir(root.path().join("build/native"))?
+    let project_dir = fs::read_dir(root.path().join("Build/Native"))?
         .collect::<std::io::Result<Vec<_>>>()?
         .into_iter()
-        .find(|entry| entry.file_name() != "definitions")
+        .find(|entry| entry.file_name() != "Definitions")
         .ok_or("missing project build directory")?;
     let build_dir = fs::read_dir(project_dir.path())?
         .next()
         .ok_or("missing native build directory")??;
     let lock = o3b::ninja::BuildDirectory::open(&build_dir.path())?;
     let cache_lock =
-        o3b::ninja::BuildDirectory::open(&root.path().join("build/native/definitions"))?;
+        o3b::ninja::BuildDirectory::open(&root.path().join("Build/Native/Definitions"))?;
 
     let (done, result) = std::sync::mpsc::channel();
     std::thread::scope(|scope| -> Result<()> {
@@ -2112,7 +2112,7 @@ fn configure_reuses_evaluated_definitions_when_a_cache_file_is_locked() -> Resul
         r#"library = new Library { name = "Headers"; linkage = Linkage.INTERFACE }"#,
     )?;
     run(root.path(), &["configure", "--offline"]);
-    let entry = fs::read_dir(root.path().join("build/native/definitions"))?
+    let entry = fs::read_dir(root.path().join("Build/Native/Definitions"))?
         .next()
         .ok_or("missing cached definition")??;
     let _locked = fs::OpenOptions::new()
@@ -2146,7 +2146,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
         .current_dir(root.path())
         .arg("watch")
         .spawn()?;
-    let cache = root.path().join("build/native/definitions");
+    let cache = root.path().join("Build/Native/Definitions");
     let count = || {
         fs::read_dir(&cache)
             .ok()
@@ -2179,9 +2179,9 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
         if !wait_for(2) {
             return Err("watch did not index the atomically replaced definition".into());
         }
-        for tuple in fs::read_dir(root.path().join("build/native"))? {
+        for tuple in fs::read_dir(root.path().join("Build/Native"))? {
             let tuple = tuple?;
-            if tuple.file_name() != "definitions" {
+            if tuple.file_name() != "Definitions" {
                 assert!(
                     fs::read_dir(tuple.path())?.all(|directory| {
                         !directory.unwrap().path().join("build.ninja").exists()
@@ -2240,13 +2240,13 @@ components = new Library {
     run(root, &["configure", "--offline"]);
     let path = glob::Pattern::escape(&root.to_string_lossy().replace('\\', "/"));
     let manifest = glob::glob(&format!(
-        "{path}/build/native/*/*/generated/*/component_inputs.json"
+        "{path}/Build/Native/*/*/Generated/*/ComponentInputs.json"
     ))?
     .next()
     .expect("generated AutoComponents manifest")?;
     let target = manifest.parent().unwrap();
     let build = target.parent().unwrap().parent().unwrap();
-    let components = target.join("components");
+    let components = target.join("Components");
     let registry = components.join("AutoComponentTypes.cpp");
     let generate = || {
         Command::new(o3b::toolchain::find_program("ninja").unwrap())

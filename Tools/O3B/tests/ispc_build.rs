@@ -22,7 +22,7 @@ fn build(root: &Path) -> Result<String> {
 
 fn artifact(root: &Path, pattern: &str) -> Result<PathBuf> {
     let root = glob::Pattern::escape(root.to_str().unwrap());
-    let paths = glob::glob(&format!("{root}/build/native/{pattern}"))?
+    let paths = glob::glob(&format!("{root}/Build/Native/{pattern}"))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     assert_eq!(paths.len(), 1, "expected one {pattern}, found {paths:?}");
     Ok(paths.into_iter().next().unwrap())
@@ -38,17 +38,17 @@ fn native_ispc_library_tracks_transitive_headers_and_dispatch_objects() -> Resul
         root.join("O3B"),
         r#"kernel = new Library {
     name = "Kernel"
-    linkage = "static"
+    linkage = Linkage.STATIC
     sources {
         "kernel.ispc"
     }
     ispc {
         instruction_sets {
-            when (build.target.architecture == "x64") {
+            when (build.target.architecture == Architecture.X64) {
                 "sse2-i32x4"
                 "avx2-i32x8"
             }
-            when (build.target.architecture == "a64") {
+            when (build.target.architecture == Architecture.A64) {
                 "neon-i32x4"
             }
         }

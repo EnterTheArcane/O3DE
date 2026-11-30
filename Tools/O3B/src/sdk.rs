@@ -11,7 +11,7 @@ use crate::model::{Dependency, Kind, Target, Workspace, definition_arguments};
 use crate::ninja::{BuildDirectory, BuildPlan, Configuration, Operation, reparse_point};
 use crate::toolchain::Architecture;
 
-pub(crate) const TARGETS_FILE: &str = "sdk-targets.pkl";
+pub(crate) const TARGETS_FILE: &str = "SdkTargets.pkl";
 
 #[tracing::instrument(name = "sdk.stage", skip_all)]
 pub(crate) fn stage(
@@ -78,7 +78,7 @@ pub(crate) fn stage(
             writeln!(catalog, "    namespace = {}", string(namespace)?)?;
         }
         if decl.kind == Kind::Interface {
-            writeln!(catalog, "    linkage = \"interface\"")?;
+            writeln!(catalog, "    linkage = Linkage.INTERFACE")?;
         }
         writeln!(catalog, "\n    compatibility = sdk_compatibility\n")?;
         let library_dir = PathBuf::from(format!("sdk/lib/{index}"));
@@ -165,18 +165,19 @@ pub(crate) fn stage(
         let generated_headers: Vec<_> = plan.artifacts[name]
             .iter()
             .filter(|path| {
-                path.starts_with("generated") && (header(path) || copied_headers.contains(path))
+                path.starts_with(crate::ninja::GENERATED_DIRECTORY)
+                    && (header(path) || copied_headers.contains(path))
             })
             .collect();
         for path in &generated_headers {
             copy_into(&build.checked(path)?, stage, &Path::new("sdk").join(path))?;
         }
         for path in &plan.includes[name] {
-            if path.starts_with("generated")
+            if path.starts_with(crate::ninja::GENERATED_DIRECTORY)
                 && generated_headers.iter().any(|file| file.starts_with(path))
             {
                 let entry = Path::new("sdk").join(path);
-                if path.ends_with("system") {
+                if path.ends_with("SystemHeaders") {
                     system.push(entry);
                 } else {
                     includes.push(entry);

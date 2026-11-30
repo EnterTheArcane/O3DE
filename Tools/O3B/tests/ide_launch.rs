@@ -43,7 +43,7 @@ runner = new Application {
 
 suite = new Library {
     name = "Suite"
-    linkage = "module"
+    linkage = Linkage.MODULE
     sources { "module.cpp" }
     tests {
         ["main"] {
@@ -141,7 +141,7 @@ suite = new Library {
         .unwrap();
     if cfg!(windows) {
         for config in ["Debug", "Profile", "Release"] {
-            for (platform, architecture) in [("x64", "x64"), ("ARM64", "a64")] {
+            for (platform, architecture) in [("x64", "X64"), ("ARM64", "A64")] {
                 let variant = runner
                     .split_once(&format!(
                         "'$(Configuration)|$(Platform)' == '{config}|{platform}'"
@@ -208,7 +208,7 @@ fn ide_resolves_transitive_generated_headers_and_lists_their_staged_paths() -> R
 provider = new Library {
     name = "Provider"
     namespace = "3rdParty/Formats"
-    linkage = "static"
+    linkage = Linkage.STATIC
     staged_sources { "src/provider.cpp" }
     generated_headers {
         new { input = "api.in"; name = "answer.hpp" }
@@ -308,8 +308,8 @@ app = new Application {
     for xml in [&provider, &filters] {
         let release = generated_item_group(xml, "Release", platform);
         assert!(release.contains("release_only.hpp"));
-        assert!(release.contains("-Release-"));
-        assert!(!release.contains("-Profile-"));
+        assert!(release.contains("_Release_"));
+        assert!(!release.contains("_Profile_"));
         assert!(!generated_item_group(xml, "Profile", platform).contains("release_only.hpp"));
     }
     let paths = consumer
@@ -329,7 +329,7 @@ app = new Application {
         .0;
     let staged_source = paths
         .split(';')
-        .map(|directory| Path::new(directory).join("sources").join("provider.cpp"))
+        .map(|directory| Path::new(directory).join("Sources").join("provider.cpp"))
         .find(|candidate| candidate.is_file())
         .expect("staged translation unit");
     let item = format!(
@@ -372,7 +372,7 @@ qtCore = new ImportedLibrary {
 }
 widgets = new Library {
     name = "Widgets"
-    linkage = "static"
+    linkage = Linkage.STATIC
     sources {
         "widget.cpp"
         "widget.hpp"
@@ -428,9 +428,9 @@ widgets = new Library {
         ("icons.qrc", "None", ""),
         ("theme.qss", "None", "assets"),
         ("example.cpp", "None", ""),
-        ("moc_widget.cpp", "ClCompile", r"Generated\qt"),
-        ("ui_window.h", "ClInclude", r"Generated\qt"),
-        ("qrc_icons.cpp", "ClCompile", r"Generated\qt"),
+        ("moc_widget.cpp", "ClCompile", r"Generated\Qt"),
+        ("ui_window.h", "ClInclude", r"Generated\Qt"),
+        ("qrc_icons.cpp", "ClCompile", r"Generated\Qt"),
     ] {
         let leaf = format!("{}{file}\"", std::path::MAIN_SEPARATOR);
         let (items, filters) = if folder.starts_with("Generated") {

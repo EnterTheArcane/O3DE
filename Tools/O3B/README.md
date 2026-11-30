@@ -56,7 +56,7 @@ Pass `--feature NAME` to enable an optional workspace feature. Definitions can c
 
 On Linux, O3B searches `PATH` for the highest versioned `clang` with a companion `clang++` in the same directory. It prefers a matching version suffix and also accepts unversioned `clang++`. The remaining choices are unversioned Clang, GCC and the system `cc`/`c++`. Set `CC` and `CXX` to override discovery. With one override, O3B uses its sibling frontend when available.
 
-`build.target.architecture` is one of `x64`, `a64`, `w32`, and `w64`. `--arch` accepts those values and normalizes `x86_64` and `amd64` to `x64`, `aarch64` and `arm64` to `a64`, and `wasm32` and `wasm64` to `w32` and `w64`. Architecture names are case insensitive at the CLI.
+`build.target.architecture` is one of `X64`, `A64`, `W32`, and `W64`. `--arch` accepts those values and normalizes `x86_64` and `amd64` to `X64`, `aarch64` and `arm64` to `A64`, and `wasm32` and `wasm64` to `W32` and `W64`. Architecture names are case insensitive at the CLI.
 
 `build.host` and `build.target` each expose `platform`, `architecture`, and read-only `traits`. The target is the platform configured for that graph. A separate host-tool build in a cross-platform workspace uses the host tuple as its target. `build.cross_compiling` compares the platform, architecture, and known ABI or environment of the two.
 
@@ -64,7 +64,7 @@ Platform traits include `desktop`, `mobile`, `console`, `unix`, `posix`, and `ap
 
 `build.toolchain.compiler` reports the selected C++ compiler as `Compiler.MSVC`, `Compiler.CLANG`, `Compiler.GCC`, or `Compiler.UNKNOWN`. `build.toolchain.compiler_version` is the version reported by that compiler, or `null` when unavailable.
 
-`generate` prints the path to a solution with `Debug`, `Profile`, and `Release`. Windows solutions expose `X64` and `A64` and pass the selected architecture and configuration to O3B. Cross-compilation requires the Visual Studio C++ tools and Windows SDK libraries for the selected target. O3B organizes project items by their paths relative to the declaring O3B file and puts generated files under `Generated`. The solution and per-configuration compilation databases are generated under `build/native`. `watch` updates the definition cache after edits. `watch build` also runs Ninja when changes settle. Ordinary builds validate the workspace independently of the watcher.
+`generate` prints the path to a solution with `Debug`, `Profile`, and `Release`. Windows solutions expose `X64` and `A64` and pass the selected architecture and configuration to O3B. Cross-compilation requires the Visual Studio C++ tools and Windows SDK libraries for the selected target. O3B organizes project items by their paths relative to the declaring O3B file and puts generated files under `Generated`. The solution and per-configuration compilation databases are generated under `Build/Native`. `watch` updates the definition cache after edits. `watch build` also runs Ninja when changes settle. Ordinary builds validate the workspace independently of the watcher.
 
 Online generation prepares packages for each configuration and architecture. With `--offline`, O3B warns when a secondary combination needs packages that are missing from the local cache.
 
@@ -86,13 +86,13 @@ Use `--project <path-or-registered-name>` from an engine workspace, or run from 
 
 An MSBuild smoke test verified a generated Windows solution's aggregate build and no-op, plus direct project Clean and Rebuild.
 
-Source lists live in `O3B`. Use a `TargetExtension` in `Platform/<platform>/O3B` to add sources and requirements to an existing logical target. Sources are package-relative and unity batches are enabled by default. Set `enabled = false` in the `unity` block to opt a target out. Build directories use names such as `Windows-X64-Profile-Unity`. Use `--no-unity` to select the `Individual` directory for separate translation units.
+Source lists live in `O3B`. Use a `TargetExtension` in `Platform/<platform>/O3B` to add sources and requirements to an existing logical target. Sources are package-relative and unity batches are enabled by default. Set `enabled = false` in the `unity` block to opt a target out. Build variants use names such as `Windows_X64_Profile_Unity` under `Build/Native`. Use `--no-unity` to select the `Individual` variant for separate translation units.
 
 Indent O3B files with four spaces. Keep the opening brace on the declaration line and put each member of a nonempty block on its own line, including members of `when` blocks. Keep related properties together and separate target settings blocks with one blank line.
 
 Libraries default to automatic linkage. Native libraries are shared in modular builds and static in monolithic builds. Third-party and source-backed libraries default to static, as do libraries built for Emscripten. A library with a test runner defaults to a loadable module. Set `linkage` explicitly for exceptions, such as a support archive or a header-only library. O3B defines `AZ_MONOLITHIC_BUILD` automatically in monolithic builds.
 
-Use scoped constants such as `Linkage.STATIC` and `Optimization.SPEED` for enum values. Compare `build.configuration` and `build.target.architecture` with constants such as `Configuration.DEBUG` and `Architecture.X64`. Existing string values remain valid.
+Use scoped constants such as `Linkage.STATIC` and `Optimization.SPEED` for enum values. Compare `build.configuration` and `build.target.architecture` with constants such as `Configuration.DEBUG` and `Architecture.X64`. The equivalent string values are `"Static"`, `"Speed"`, `"Debug"`, and `"X64"`.
 
 ## Target compatibility
 
@@ -379,7 +379,7 @@ Run `O3B fetch --target 3rdParty/mikktspace` to prepare sources without compilin
 
 Give each third-party library an `attribution` block with an SPDX license expression and repository-relative `license_files`. Place attribution immediately after the target's name, namespace, and linkage, with a blank line between the two groups. The files should contain the license terms and copyright notices that must accompany redistribution. Vendored libraries can declare a `source_url` for provenance. Source-backed libraries derive their upstream provenance from the acquisition step. A compatibility interface that only forwards an attributed library uses the provider's package record.
 
-Run `O3B licenses --target <product> --output <installation-staging-directory>` to generate `licenses.spdx.json` and `THIRD-PARTY-NOTICES.txt` for the selected product's dependencies. Run it without `--target` for all targets in the selected configuration. To include notices from a prepared source tree, list paths or globs in `attribution.source_license_files`. The command acquires those packages if needed and accepts `--offline` to use cached sources. Set `SOURCE_DATE_EPOCH` for reproducible creation timestamps.
+Run `O3B licenses --target <product> --output <installation-staging-directory>` to generate `Licenses.spdx.json` and `THIRD-PARTY-NOTICES.txt` for the selected product's dependencies. Run it without `--target` for all targets in the selected configuration. To include notices from a prepared source tree, list paths or globs in `attribution.source_license_files`. The command acquires those packages if needed and accepts `--offline` to use cached sources. Set `SOURCE_DATE_EPOCH` for reproducible creation timestamps.
 
 ## Runtime installation
 
@@ -395,7 +395,7 @@ On macOS, set `relocate_apple_rpath` to the existing loader-relative rpath of a 
 
 Add `--archive` and give `--output` a `.zip` or `.tar.gz` suffix to package the installation, including its SPDX manifest and notices. Extract the archive into a directory to use the runtime or SDK. Set `SOURCE_DATE_EPOCH` to fix the attribution timestamp when reproducing an archive from the same build outputs.
 
-`install --sdk` also exports public headers, link files, and a target catalog in `sdk-targets.pkl` for a supported shared, static, or imported library. The catalog exposes public dependencies, preserves ordered archive groups and their private link dependencies, and records the runtime files each target needs. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Match the SDK's platform, architecture, configuration, modular or monolithic build mode, and C++ toolchain. When dependencies have attribution, the SDK preserves upstream provenance and license text in `sdk-attribution.json` so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.
+`install --sdk` also exports public headers, link files, and a target catalog in `SdkTargets.pkl` for a supported shared, static, or imported library. The catalog exposes public dependencies, preserves ordered archive groups and their private link dependencies, and records the runtime files each target needs. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Match the SDK's platform, architecture, configuration, modular or monolithic build mode, and C++ toolchain. When dependencies have attribution, the SDK preserves upstream provenance and license text in `SdkAttribution.json` so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.
 
 SDKs using supported Qt packages on Windows, Linux, and macOS include the Qt public headers and the `moc`, `uic`, and `rcc` host tools with their QtCore runtime. Consumers run the tools from the relocated SDK.
 

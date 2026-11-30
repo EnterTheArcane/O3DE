@@ -32,7 +32,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
     let define = |project: &Path, target| {
         fs::write(
             project.join("O3B"),
-            format!("lib = new Library {{ name = \"{target}\"; linkage = \"interface\" }}\n"),
+            format!("lib = new Library {{ name = \"{target}\"; linkage = Linkage.INTERFACE }}\n"),
         )
     };
     for (project, name) in [(&first, "FirstProbe"), (&second, "SecondProbe")] {
@@ -70,7 +70,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         .stderr(output.try_clone()?)
         .stdout(output)
         .spawn()?;
-    let cache = root.join("build/native/definitions");
+    let cache = root.join("Build/Native/Definitions");
     let evaluated = |name: &str| -> Result<()> {
         if wait_for(Duration::from_secs(8), || {
             fs::read_dir(&cache)
@@ -149,7 +149,7 @@ application = new Application {
         r#"
 library = new Library {
     name = "External"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { glob("Assets/Runtime/*.cpp") }
     link_options { private { when (build.target.platform == "Linux") { "-Wl,--no-undefined" } } }
 }"#,
@@ -179,7 +179,7 @@ extern "C" EXPORT int version() {{ return {value}; }}
     let result = (|| -> Result<()> {
         let name = format!("WatchProbe{}", std::env::consts::EXE_SUFFIX);
         let executable = || {
-            fs::read_dir(root.join("build/native"))
+            fs::read_dir(root.join("Build/Native"))
                 .ok()?
                 .flatten()
                 .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())

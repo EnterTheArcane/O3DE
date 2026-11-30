@@ -422,7 +422,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     // Definition entries are content-addressed and published atomically.
     let cache_path = BuildDirectory::prepare_workspace_directory(
         &root,
-        &Path::new(BUILD_ROOT).join("definitions"),
+        &Path::new(BUILD_ROOT).join("Definitions"),
     )?;
     let mut discovery_session = matches!(command, Commands::Generate)
         .then(|| discovery::Session::for_variants(&root, project.as_deref()))
@@ -784,19 +784,19 @@ fn tuple_directory(
     let key: String = key[..8].iter().map(|byte| format!("{byte:02x}")).collect();
     let unity = if no_unity { "Individual" } else { "Unity" };
     let linkage = if context.monolithic {
-        "-Monolithic"
+        "_Monolithic"
     } else {
         ""
     };
     path.join(key).join(format!(
-        "{}-{}-{}-{unity}{linkage}{}",
+        "{}_{}_{}_{unity}{linkage}{}",
         context.target.platform,
-        context.target.architecture.name().to_ascii_uppercase(),
+        context.target.architecture.name(),
         context.configuration,
         match context.target.linux_window_manager {
             LinuxWindowManager::Xcb => "",
-            LinuxWindowManager::Wayland => "-wayland",
-            LinuxWindowManager::Both => "-xcb-wayland",
+            LinuxWindowManager::Wayland => "_Wayland",
+            LinuxWindowManager::Both => "_XCB_Wayland",
         },
     ))
 }

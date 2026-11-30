@@ -792,7 +792,7 @@ fn evaluate_with(
                 let linkage = fields
                     .remove("linkage")
                     .ok_or("library is missing linkage")?;
-                automatic_linkage = linkage == "automatic";
+                automatic_linkage = linkage == "Automatic";
                 if automatic_linkage {
                     Kind::Static
                 } else {

@@ -92,7 +92,7 @@ impl PreparedSource {
 
         Ok(Self {
             steps,
-            cache_key: Path::new(BUILD_ROOT).join("packages").join(directory),
+            cache_key: Path::new(BUILD_ROOT).join("Packages").join(directory),
             package: package.map(str::to_owned),
         })
     }

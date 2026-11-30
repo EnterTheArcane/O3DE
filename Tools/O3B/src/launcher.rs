@@ -447,10 +447,7 @@ impl Modules {
     }
 
     pub(crate) fn registry_path(&self) -> PathBuf {
-        Path::new("Registry").join(format!(
-            "module_dependencies.{}.setreg",
-            self.specialization.to_ascii_lowercase()
-        ))
+        Path::new("Registry").join(format!("ModuleDependencies.{}.setreg", self.specialization))
     }
 
     pub fn registry<'a>(&self, output: impl Fn(&str) -> Option<&'a Path>) -> Result<Vec<u8>> {

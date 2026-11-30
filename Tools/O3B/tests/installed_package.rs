@@ -27,7 +27,7 @@ fn selected_import_checks_the_registered_package_identity() -> Result<()> {
     fs::write(
         workspace.join("O3B"),
         r#"
-plain = new Library { name = "Plain"; linkage = "interface" }
+plain = new Library { name = "Plain"; linkage = Linkage.INTERFACE }
 sdk = new ImportedLibrary {
     name = "Core"
     namespace = "3rdParty/Test"

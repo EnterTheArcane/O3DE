@@ -56,7 +56,7 @@ fn replacing_the_selected_compiler_invalidates_the_toolchain_stamp() -> Result<(
             Path::new(env!("CARGO_BIN_EXE_O3B")),
             None,
         )?;
-        Ok(plan.files[Path::new("toolchain.stamp")].clone())
+        Ok(plan.files[Path::new("Toolchain.stamp")].clone())
     };
     fs::write(&tools.cpp, "first")?;
     let initial = stamp()?;
@@ -253,9 +253,11 @@ second = new Library { name = "Second"; linkage = Linkage.STATIC; sources { "bri
         } else {
             format!("lib{name}.a")
         };
-        let file = glob::glob(&format!("{root}/build/native/*/*/obj/{name}-*/{filename}"))?
-            .next()
-            .ok_or("missing fixture archive")??;
+        let file = glob::glob(&format!(
+            "{root}/Build/Native/*/*/Intermediate/{name}_*/{filename}"
+        ))?
+        .next()
+        .ok_or("missing fixture archive")??;
         fs::copy(file, consumer.join(&filename))?;
         archives.push(filename);
     }
@@ -301,7 +303,7 @@ probe = new Application {{
     let passed = run(&consumer, &["test", "--target", "Probe"])?;
     assert!(passed.status.success(), "{passed:?}");
     let root = glob::Pattern::escape(&consumer.to_string_lossy().replace('\\', "/"));
-    let manifest = glob::glob(&format!("{root}/build/native/*/*/build.ninja"))?
+    let manifest = glob::glob(&format!("{root}/Build/Native/*/*/build.ninja"))?
         .next()
         .ok_or("missing consumer manifest")??;
     let manifest = fs::read_to_string(manifest)?;
@@ -331,7 +333,7 @@ probe = new Application {{
         ],
     )?;
     assert!(installed.status.success(), "{installed:?}");
-    let catalog = fs::read_to_string(exported.join("sdk-targets.pkl"))?;
+    let catalog = fs::read_to_string(exported.join("SdkTargets.pkl"))?;
     let system = if cfg!(windows) {
         r#"system("version")"#
     } else {
@@ -677,7 +679,7 @@ int main()
         r#"
 library = new Library {
     name = "Sibling"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources {
         "library.cpp"
         "internal.c"
@@ -695,7 +697,7 @@ library = new Library {
 
 primary = new Library {
     name = "Primary"
-    linkage = "static"
+    linkage = Linkage.STATIC
     sources {
         "primary.c"
     }
@@ -731,7 +733,7 @@ application = new Application {
         String::from_utf8_lossy(&output.stderr)
     );
     let configurations =
-        fs::read_dir(workspace.join("build/native"))?.collect::<std::io::Result<Vec<_>>>()?;
+        fs::read_dir(workspace.join("Build/Native"))?.collect::<std::io::Result<Vec<_>>>()?;
     for configuration in configurations {
         if !configuration.file_type()?.is_dir() {
             continue;

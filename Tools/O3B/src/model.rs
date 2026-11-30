@@ -16,7 +16,6 @@ use crate::packages::PreparedSource;
 use crate::toolchain::Architecture;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Kind {
     #[default]
     Static,
@@ -235,7 +234,6 @@ impl Target {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Optimization {
     None,
     Size,

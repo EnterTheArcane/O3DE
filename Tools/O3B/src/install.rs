@@ -82,7 +82,7 @@ pub fn runtime(
         .ok_or("install destination requires a parent directory")?;
     fs::create_dir_all(parent)?;
     let stage = tempfile::Builder::new()
-        .prefix(".install-")
+        .prefix(".Install_")
         .tempdir_in(parent)?;
     let stage_root = fs::canonicalize(stage.path())?;
     let prefix = if project.is_some() {

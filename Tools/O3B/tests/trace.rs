@@ -200,7 +200,7 @@ library = new Library {
     let stdout = String::from_utf8(output.stdout)?;
     let variants = Path::new(stdout.trim()).ancestors().nth(3).unwrap();
     for configuration in ["Debug", "Profile", "Release"] {
-        let marker = format!("-{configuration}-");
+        let marker = format!("_{configuration}_");
         let mut found = false;
         for entry in fs::read_dir(variants)? {
             let entry = entry?;

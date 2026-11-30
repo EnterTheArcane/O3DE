@@ -36,7 +36,7 @@ fn build(root: &Path) -> Result<String> {
 
 fn definition_cache(root: &Path) -> Result<BTreeMap<OsString, SystemTime>> {
     let mut entries = BTreeMap::new();
-    for entry in fs::read_dir(root.join("build/native/definitions"))? {
+    for entry in fs::read_dir(root.join("Build/Native/Definitions"))? {
         let entry = entry?;
         if entry.path().extension().is_some_and(|ext| ext == "json") {
             entries.insert(entry.file_name(), entry.metadata()?.modified()?);
@@ -48,7 +48,7 @@ fn definition_cache(root: &Path) -> Result<BTreeMap<OsString, SystemTime>> {
 
 fn executable(root: &Path) -> Result<PathBuf> {
     let pattern = format!(
-        "{}/build/native/*/*/bin/Profile/GlobProbe{}",
+        "{}/Build/Native/*/*/bin/Profile/GlobProbe{}",
         glob::Pattern::escape(root.to_str().unwrap()),
         std::env::consts::EXE_SUFFIX
     );
@@ -122,7 +122,7 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
     write(
         root,
         "Source/Owned/O3B",
-        "child = new Library {\n    name = \"Child\"\n    linkage = \"interface\"\n}\n",
+        "child = new Library {\n    name = \"Child\"\n    linkage = Linkage.INTERFACE\n}\n",
     )?;
     write(
         root,

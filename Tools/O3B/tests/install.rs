@@ -54,7 +54,7 @@ int main()
 provider = new Library {
     name = "Provider"
     namespace = "3rdParty"
-    linkage = "static"
+    linkage = Linkage.STATIC
 
     sources {
         "provider.cpp"
@@ -71,7 +71,7 @@ provider = new Library {
 
 shared = new Library {
     name = "Shared"
-    linkage = "shared"
+    linkage = Linkage.SHARED
 
     sources {
         "shared.cpp"
@@ -107,7 +107,7 @@ application = new Application {
 
 facade = new Library {
     name = "Facade"
-    linkage = "interface"
+    linkage = Linkage.INTERFACE
 
     dependencies {
         interface {
@@ -166,7 +166,7 @@ other = new Application {
         );
         assert_eq!(fs::read_to_string(bin.join("Data/runtime.txt"))?, "payload");
         let attribution: serde_json::Value =
-            serde_json::from_slice(&fs::read(directory.join("licenses.spdx.json"))?)?;
+            serde_json::from_slice(&fs::read(directory.join("Licenses.spdx.json"))?)?;
         assert_eq!(attribution["packages"].as_array().unwrap().len(), 1);
         assert_eq!(
             attribution["packages"][0]["name"],

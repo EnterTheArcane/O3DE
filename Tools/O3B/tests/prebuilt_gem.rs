@@ -18,7 +18,7 @@ fn run(root: &Path, arguments: &[&str]) -> Result<()> {
 
 fn product(root: &Path, pattern: &str) -> Result<PathBuf> {
     let pattern = format!(
-        "{}/build/native/{pattern}",
+        "{}/Build/Native/{pattern}",
         glob::Pattern::escape(root.to_str().unwrap())
     );
     Ok(glob::glob(&pattern)?
@@ -89,7 +89,10 @@ AZ::Module* CreateModuleClass_Gem_Supplied()
     )?;
     let archive = product(
         &producer,
-        &format!("*/*/obj/*/{}", archive_name.replace("Supplied", "Archive")),
+        &format!(
+            "*/*/Intermediate/*/{}",
+            archive_name.replace("Supplied", "Archive")
+        ),
     )?;
 
     let module_dir = gem.join(format!("bin/{platform}/Default/release"));
@@ -176,7 +179,7 @@ int main()
         deployed
             .parent()
             .unwrap()
-            .join("Registry/module_dependencies.demo_gamelauncher.setreg"),
+            .join("Registry/ModuleDependencies.Demo_GameLauncher.setreg"),
     )?)?;
     assert_eq!(
         registry["O3DE"]["Gems"]["Supplied"]["Targets"]["Supplied"]["Modules"][0],

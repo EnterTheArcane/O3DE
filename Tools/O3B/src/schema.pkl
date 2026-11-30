@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-typealias ArchitectureValue = "a64" | "w32" | "w64" | "x64"
+typealias ArchitectureValue = "A64" | "W32" | "W64" | "X64"
 
 local const Architecture = new {
-    A64 = "a64"
-    W32 = "w32"
-    W64 = "w64"
-    X64 = "x64"
+    A64 = "A64"
+    W32 = "W32"
+    W64 = "W64"
+    X64 = "X64"
 }
 
 typealias ConfigurationValue = "Debug" | "Profile" | "Release"
@@ -28,13 +28,13 @@ local const Platform = new {
     IOS = "iOS"
 }
 
-typealias CompilerValue = "msvc" | "clang" | "gcc" | "unknown"
+typealias CompilerValue = "MSVC" | "Clang" | "GCC" | "Unknown"
 
 local const Compiler = new {
-    MSVC = "msvc"
-    CLANG = "clang"
-    GCC = "gcc"
-    UNKNOWN = "unknown"
+    MSVC = "MSVC"
+    CLANG = "Clang"
+    GCC = "GCC"
+    UNKNOWN = "Unknown"
 }
 
 class PlatformTraits {
@@ -209,12 +209,12 @@ class PrecompiledHeaderSettings {
     disabled: Boolean? = null
 }
 
-typealias OptimizationValue = "none" | "size" | "speed"
+typealias OptimizationValue = "None" | "Size" | "Speed"
 
 local const Optimization = new {
-    NONE = "none"
-    SIZE = "size"
-    SPEED = "speed"
+    NONE = "None"
+    SIZE = "Size"
+    SPEED = "Speed"
 }
 
 class SourceSet {
@@ -336,15 +336,15 @@ open class TargetSettings {
     wayland_protocols: Listing<String> = new {}
 }
 
-typealias LinkageValue = "automatic" | "interface" | "module" | "object" | "shared" | "static"
+typealias LinkageValue = "Automatic" | "Interface" | "Module" | "Object" | "Shared" | "Static"
 
 local const Linkage = new {
-    AUTOMATIC = "automatic"
-    INTERFACE = "interface"
-    MODULE = "module"
-    OBJECT = "object"
-    SHARED = "shared"
-    STATIC = "static"
+    AUTOMATIC = "Automatic"
+    INTERFACE = "Interface"
+    MODULE = "Module"
+    OBJECT = "Object"
+    SHARED = "Shared"
+    STATIC = "Static"
 }
 
 class Library extends TargetSettings {

@@ -14,15 +14,14 @@ mod linux;
 mod windows;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
-#[serde(rename_all = "lowercase")]
 pub enum Architecture {
-    #[value(alias = "X86_64", alias = "AMD64")]
+    #[value(name = "X64", alias = "X86_64", alias = "AMD64")]
     X64,
-    #[value(alias = "AARCH64", alias = "ARM64")]
+    #[value(name = "A64", alias = "AARCH64", alias = "ARM64")]
     A64,
-    #[value(alias = "WASM32")]
+    #[value(name = "W32", alias = "WASM32")]
     W32,
-    #[value(alias = "WASM64")]
+    #[value(name = "W64", alias = "WASM64")]
     W64,
 }
 
@@ -35,10 +34,10 @@ impl Architecture {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::X64 => "x64",
-            Self::A64 => "a64",
-            Self::W32 => "w32",
-            Self::W64 => "w64",
+            Self::X64 => "X64",
+            Self::A64 => "A64",
+            Self::W32 => "W32",
+            Self::W64 => "W64",
         }
     }
 }
@@ -50,10 +49,11 @@ pub enum Family {
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
 pub enum Compiler {
+    #[serde(rename = "MSVC")]
     Msvc,
     Clang,
+    #[serde(rename = "GCC")]
     Gcc,
     #[default]
     Unknown,
@@ -62,10 +62,10 @@ pub enum Compiler {
 impl Compiler {
     pub fn name(self) -> &'static str {
         match self {
-            Self::Msvc => "msvc",
-            Self::Clang => "clang",
-            Self::Gcc => "gcc",
-            Self::Unknown => "unknown",
+            Self::Msvc => "MSVC",
+            Self::Clang => "Clang",
+            Self::Gcc => "GCC",
+            Self::Unknown => "Unknown",
         }
     }
 }

@@ -147,7 +147,7 @@ number_source = new Library {
 numbers = new Library {
     name = "Numbers"
     namespace = "3rdParty"
-    linkage = "static"
+    linkage = Linkage.STATIC
     sources { "number.cpp" }
     system_include_directories { public { "vendor" } }
     dependencies {
@@ -164,13 +164,13 @@ numbers = new Library {
 support = new Library {
     name = "Support"
     namespace = "AZ"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { "support.cpp" }
 }
 provider = new Library {
     name = "Provider"
     namespace = "AZ"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { "provider.cpp" }
     dependencies { private { "AZ/Support" } }
     includes { public { "runtime" } }
@@ -179,7 +179,7 @@ provider = new Library {
 surface = new Library {
     name = "Surface"
     namespace = "AZ"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { "surface.cpp" }
     generated_headers {
         new {
@@ -241,7 +241,7 @@ surface = new Library {
     fs::rename(&original, &moved)?;
     fs::rename(&numbers, temporary.path().join("relocated numbers"))?;
     fs::rename(&producer, temporary.path().join("hidden producer"))?;
-    let catalog = fs::read_to_string(moved.join("sdk-targets.pkl"))?;
+    let catalog = fs::read_to_string(moved.join("SdkTargets.pkl"))?;
     assert!(catalog.contains(r#"["SDK_MAJOR"] = raw_tokens("7")"#));
     assert!(!catalog.contains("SURFACE_EXPORTS"));
     assert!(!catalog.contains(r#"name = "Support""#));

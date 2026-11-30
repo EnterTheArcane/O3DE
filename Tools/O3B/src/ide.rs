@@ -92,7 +92,7 @@ pub fn generate(
         writeln!(
             solution,
             "    <Platform Name=\"{}\" />",
-            architecture.name().to_ascii_uppercase()
+            architecture.name()
         )?;
     }
     writeln!(solution, "  </Configurations>")?;
@@ -127,7 +127,7 @@ pub fn generate(
             writeln!(
                 entries,
                 "{indent}  <Platform Solution=\"*|{}\" Project=\"{}\" />",
-                architecture.name().to_ascii_uppercase(),
+                architecture.name(),
                 project_platform(architecture)
             )?;
         }
@@ -169,7 +169,7 @@ pub fn generate(
         if cfg!(windows) {
             writeln!(
                 project,
-                "    <TargetName>$(MSBuildProjectName)</TargetName>\n    <OutDir>$(MSBuildProjectDirectory)\\msbuild\\$(MSBuildProjectName)\\out\\</OutDir>\n    <IntDir>$(MSBuildProjectDirectory)\\msbuild\\$(MSBuildProjectName)\\int\\</IntDir>"
+                "    <TargetName>$(MSBuildProjectName)</TargetName>\n    <OutDir>$(MSBuildProjectDirectory)\\MSBuild\\$(MSBuildProjectName)\\Output\\</OutDir>\n    <IntDir>$(MSBuildProjectDirectory)\\MSBuild\\$(MSBuildProjectName)\\Intermediate\\</IntDir>"
             )?;
         }
         writeln!(project, "  </PropertyGroup>")?;
@@ -302,7 +302,7 @@ pub fn generate(
                         let path = directory.join(relative);
                         generated_variants.insert(path.clone(), (configuration.name(), platform));
                         sources.insert(path.clone());
-                        let relative = relative.strip_prefix("generated")?;
+                        let relative = relative.strip_prefix(crate::ninja::GENERATED_DIRECTORY)?;
                         let mut components = relative.components();
                         components.next();
                         let tail = components.as_path();

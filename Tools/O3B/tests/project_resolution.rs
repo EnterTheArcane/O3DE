@@ -16,7 +16,7 @@ fn library(root: &Path, name: &str) -> Result<()> {
     Ok(fs::write(
         root.join("O3B"),
         format!(
-            "lib = new Library {{ namespace = \"AZ\"; name = \"{name}\"; linkage = \"interface\" }}\n"
+            "lib = new Library {{ namespace = \"AZ\"; name = \"{name}\"; linkage = Linkage.INTERFACE }}\n"
         ),
     )?)
 }
@@ -161,7 +161,7 @@ fn registered_project_selects_compatible_transitive_gems_and_engine() -> Result<
     )?;
     fs::write(
         engine.join("O3B"),
-        r#"lib = new Library { namespace = "AZ"; name = "Engine"; linkage = "interface"; dependencies { interface { "AZ/Disabled.API" } } }"#,
+        r#"lib = new Library { namespace = "AZ"; name = "Engine"; linkage = Linkage.INTERFACE; dependencies { interface { "AZ/Disabled.API" } } }"#,
     )?;
     descriptor(
         &engine.join("Disabled"),
@@ -263,10 +263,10 @@ fn launcher_registers_and_installs_transitive_gem_modules_in_dependency_order() 
     fs::write(
         engine.join("O3B"),
         r#"
-launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = "interface" }
-game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = "interface" }
-cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = "interface" }
-payload = new Library { name = "Payload"; linkage = "module"; sources { "payload.cpp" } }
+launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.INTERFACE }
+payload = new Library { name = "Payload"; linkage = Linkage.MODULE; sources { "payload.cpp" } }
 tool = new Application {
     name = "FixtureBuilder"
     compatibility {
@@ -430,7 +430,7 @@ gem = new Gem {{
         .output()?;
     assert!(result.status.success(), "{result:?}");
     let registry = fs::read_to_string(
-        stage.join("Project/bin/Profile/Registry/module_dependencies.demo_gamelauncher.setreg"),
+        stage.join("Project/bin/Profile/Registry/ModuleDependencies.Demo_GameLauncher.setreg"),
     )?;
     let gems = &serde_json::from_str::<Value>(&registry)?["O3DE"]["Gems"];
     let mut previous = None;
@@ -477,7 +477,7 @@ gem = new Gem {{
         .output()?;
     assert!(result.status.success(), "{result:?}");
     let registry = fs::read_to_string(
-        tool_stage.join("bin/Profile/Tools/Registry/module_dependencies.fixturebuilder.setreg"),
+        tool_stage.join("bin/Profile/Tools/Registry/ModuleDependencies.FixtureBuilder.setreg"),
     )?;
     let gems = &serde_json::from_str::<Value>(&registry)?["O3DE"]["Gems"];
     assert_eq!(gems.as_object().unwrap().len(), 5);
@@ -528,7 +528,7 @@ gem = new Gem {{
         .output()?;
     assert!(result.status.success(), "{result:?}");
     let registry = fs::read_to_string(
-        standalone_stage.join("bin/Profile/Registry/module_dependencies.fixturestandalone.setreg"),
+        standalone_stage.join("bin/Profile/Registry/ModuleDependencies.FixtureStandalone.setreg"),
     )?;
     let gems = &serde_json::from_str::<Value>(&registry)?["O3DE"]["Gems"];
     assert_eq!(gems.as_object().unwrap().len(), 2, "{registry}");
@@ -548,7 +548,7 @@ gem = new Gem {{
         .output()?;
     assert!(result.status.success(), "{result:?}");
     let registry: Value = serde_json::from_slice(&fs::read(
-        assets_stage.join("bin/Profile/Registry/module_dependencies.fixtureassettool.setreg"),
+        assets_stage.join("bin/Profile/Registry/ModuleDependencies.FixtureAssetTool.setreg"),
     )?)?;
     let gems = &registry["O3DE"]["Gems"];
     assert_eq!(gems.as_object().map(|gems| gems.len()), Some(2));
@@ -569,7 +569,7 @@ gem = new Gem {{
     assert!(result.status.success(), "{result:?}");
     let build = glob::Pattern::escape(engine.to_str().unwrap());
     let header = glob::glob(&format!(
-        "{build}/build/native/*/*Monolithic/generated/*/StaticModules.inl"
+        "{build}/Build/Native/*/*Monolithic/Generated/*/StaticModules.inl"
     ))?
     .next()
     .ok_or("missing monolithic module list")??;

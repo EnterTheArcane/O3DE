@@ -86,7 +86,7 @@ fn builds_and_consumes_a_generated_wayland_protocol() -> Result<()> {
         r#"
 protocol = new Library {
     name = "Protocol"
-    linkage = "static"
+    linkage = Linkage.STATIC
     wayland_protocols { "stable/xdg-shell/xdg-shell.xml" }
     dependencies { private { system("wayland-client") } }
 }
@@ -118,7 +118,7 @@ client = new Application {
     assert!(build()?.contains("no work to do"));
     let outputs = root
         .path()
-        .join("build/native/*/*/generated/*/wayland/xdg-shell-client-protocol.h");
+        .join("Build/Native/*/*/Generated/*/Wayland/xdg-shell-client-protocol.h");
     let header = glob::glob(outputs.to_str().unwrap())?.next().unwrap()?;
     std::fs::remove_file(header)?;
     assert_eq!(build()?.matches("WAYLAND ").count(), 1);

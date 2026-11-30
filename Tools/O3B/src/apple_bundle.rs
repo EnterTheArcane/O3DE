@@ -230,7 +230,7 @@ impl AppleBundle {
                     .map(|(path, _)| path.clone()),
             );
             let manifest = intermediate
-                .join("framework-signing-inputs")
+                .join("FrameworkSigningInputs")
                 .join(framework.file_name().unwrap())
                 .with_extension("txt");
             let inputs = track_signing_inputs(plan, owner, manifest, inputs)?;
@@ -311,7 +311,7 @@ impl AppleBundle {
         let seal_inputs = track_signing_inputs(
             plan,
             owner,
-            intermediate.join("bundle-signing-inputs.txt"),
+            intermediate.join("BundleSigningInputs.txt"),
             seal_inputs,
         )?;
         let outputs = vec![main, contents.join("_CodeSignature/CodeResources")];
@@ -817,7 +817,7 @@ mod tests {
         let mut workspace = Workspace::default();
         let mut plan = BuildPlan::default();
         for (name, kind, output) in [
-            ("Probe", Kind::Executable, "obj/Probe"),
+            ("Probe", Kind::Executable, "Intermediate/Probe"),
             ("Library", Kind::Shared, "bin/Profile/libLibrary.dylib"),
             ("Plugin", Kind::Module, "bin/Profile/libPlugin.dylib"),
         ] {

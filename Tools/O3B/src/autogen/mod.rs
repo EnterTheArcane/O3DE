@@ -41,9 +41,9 @@ pub(crate) enum AutogenFamily {
 impl AutogenFamily {
     pub(crate) fn output_directory(self) -> &'static str {
         match self {
-            Self::AutoPackets => "packets",
-            Self::AutoComponents => "components",
-            Self::ScriptCanvas => "script_canvas",
+            Self::AutoPackets => "Packets",
+            Self::AutoComponents => "Components",
+            Self::ScriptCanvas => "ScriptCanvas",
         }
     }
 }
@@ -191,9 +191,9 @@ impl AutoGen {
         executable: &Path,
     ) -> Result<(Action, PathBuf, Vec<u8>)> {
         let list = root.join(match family {
-            AutogenFamily::AutoPackets => "packet_inputs.json",
-            AutogenFamily::AutoComponents => "component_inputs.json",
-            AutogenFamily::ScriptCanvas => "script_canvas_inputs.json",
+            AutogenFamily::AutoPackets => "PacketInputs.json",
+            AutogenFamily::AutoComponents => "ComponentInputs.json",
+            AutogenFamily::ScriptCanvas => "ScriptCanvasInputs.json",
         });
         let mut templates = BTreeMap::new();
         for file in FileIndex::default().files(&self.template_directory, true, false)? {

@@ -36,7 +36,7 @@ fn built_executable(workspace: &Path, name: &str) -> Result<Option<PathBuf>> {
     } else {
         name.into()
     };
-    Ok(fs::read_dir(workspace.join("build/native"))?
+    Ok(fs::read_dir(workspace.join("Build/Native"))?
         .filter_map(std::result::Result::ok)
         .flat_map(|entry| fs::read_dir(entry.path()).into_iter().flatten().flatten())
         .map(|entry| entry.path().join("bin/Profile").join(&name))
@@ -195,7 +195,7 @@ example = new ImportedLibrary {{
     )?);
     let source = workspace
         .path()
-        .join(format!("build/native/packages/zip-v1-{digest}-flat/source"));
+        .join(format!("Build/Native/Packages/zip-v1-{digest}-flat/source"));
     for (name, contents) in files {
         assert_eq!(fs::read_to_string(source.join(name))?, contents);
     }
@@ -260,7 +260,7 @@ tools = new ImportedLibrary {{
         &["fetch", "--target", "Archive"],
     )?);
     let extracted = workspace.path().join(format!(
-        "build/native/packages/tar-bz2-v1-{digest}/source/LICENSE.txt"
+        "Build/Native/Packages/tar-bz2-v1-{digest}/source/LICENSE.txt"
     ));
     assert_eq!(fs::read(extracted)?, contents);
 
@@ -271,7 +271,7 @@ tools = new ImportedLibrary {{
     )?);
     let output = workspace.path().join("notices");
     let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(output.join("licenses.spdx.json"))?)?;
+        serde_json::from_slice(&fs::read(output.join("Licenses.spdx.json"))?)?;
     assert_eq!(manifest["packages"].as_array().unwrap().len(), 1);
     assert_eq!(manifest["documentDescribes"].as_array().unwrap().len(), 1);
     let notices = fs::read_to_string(output.join("THIRD-PARTY-NOTICES.txt"))?;
@@ -375,7 +375,7 @@ consumer = new Application {{
 
     let executable = built_executable(workspace.path(), "RuntimeConsumer")?.unwrap();
     let output_bin = executable.parent().unwrap();
-    let manifest = output_bin.join("../../build-outputs.json");
+    let manifest = output_bin.join("../../BuildOutputs.json");
     let mut ownership: BTreeMap<String, BTreeSet<PathBuf>> =
         serde_json::from_slice(&fs::read(&manifest)?)?;
     ownership.entry(String::new()).or_default().extend([
@@ -449,7 +449,7 @@ application = new Application {
   sources { "main.c" }
   dependencies { private { "3rdParty/fixture" } }
 }
-unrelated = new Library { name = "Unrelated"; namespace = "AZ"; linkage = "interface" }
+unrelated = new Library { name = "Unrelated"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 "#,
     )?;
     fs::write(workspace.join("LICENSE.txt"), "Fixture notice\n")?;
@@ -461,7 +461,7 @@ unrelated = new Library { name = "Unrelated"; namespace = "AZ"; linkage = "inter
     let archive_path = legacy
         .join("fixture")
         .join(format!("{digest}-fixture.tar.gz"));
-    let cache = workspace.join(format!("build/native/packages/tar-gz-v1-{digest}/source"));
+    let cache = workspace.join(format!("Build/Native/Packages/tar-gz-v1-{digest}/source"));
     Ok((archive_path, cache))
 }
 
@@ -592,7 +592,7 @@ library = new Library {{
     successful(&fetch?);
     server.join().expect("HTTP fixture server panicked")?;
     let source = root.join(format!(
-        "build/native/packages/tar-gz-v1-{sha256}/source/value.c"
+        "Build/Native/Packages/tar-gz-v1-{sha256}/source/value.c"
     ));
     assert!(source.is_file());
     successful(&command(root, root, &["fetch", "--target", "Archive"])?);
@@ -662,7 +662,7 @@ library = new Library {{
         fs::read_dir(variants)?
             .filter_map(std::result::Result::ok)
             .any(|variant| {
-                variant.file_name().to_string_lossy().contains("-Debug-")
+                variant.file_name().to_string_lossy().contains("_Debug_")
                     && variant.path().join("build.ninja").is_file()
             })
     );
@@ -881,7 +881,7 @@ package = new ImportedLibrary {{
     )?);
     let notices = fs::read_to_string(root.join("notices/THIRD-PARTY-NOTICES.txt"))?;
     assert!(notices.contains("Nested upstream notice"));
-    let source_roots: Vec<_> = fs::read_dir(root.join("build/native/packages"))?
+    let source_roots: Vec<_> = fs::read_dir(root.join("Build/Native/Packages"))?
         .map(|entry| entry.unwrap().path().join("source"))
         .filter(|path| path.is_dir())
         .collect();
@@ -1064,7 +1064,7 @@ application = new Application {{
         .args(["fetch", "--target", "AZ/GitConsumer"])
         .output()?;
     successful(&first);
-    let staged = fs::read_dir(root.join("build/native/packages"))?
+    let staged = fs::read_dir(root.join("Build/Native/Packages"))?
         .next()
         .expect("materialized package")?
         .path()
@@ -1126,7 +1126,7 @@ library = new Library {{
     let fetch = || command(root, &legacy, &["fetch", "--target", "3rdParty/fixture"]);
     let prepared_headers = || -> Result<Vec<String>> {
         let mut headers = Vec::new();
-        for entry in fs::read_dir(root.join("build/native/packages"))? {
+        for entry in fs::read_dir(root.join("Build/Native/Packages"))? {
             let source = entry?.path().join("source");
             if source.is_dir() {
                 assert!(source.join("moved/value.c").is_file());
@@ -1170,7 +1170,7 @@ fn stages_notices_and_spdx_for_the_selected_dependencies_without_fetching() -> R
             .output()
     };
     successful(&generate(Some("AZ/Consumer"))?);
-    let manifest = root.join("stage/licenses.spdx.json");
+    let manifest = root.join("stage/Licenses.spdx.json");
     let bytes = fs::read(&manifest)?;
     let document: serde_json::Value = serde_json::from_slice(&bytes)?;
     let packages = document["packages"].as_array().unwrap();
@@ -1208,7 +1208,7 @@ fn stages_notices_and_spdx_for_the_selected_dependencies_without_fetching() -> R
 facade = new Library {
     name = "Facade"
     namespace = "3rdParty"
-    linkage = "interface"
+    linkage = Linkage.INTERFACE
 
     dependencies {
         interface {
@@ -1285,7 +1285,7 @@ fn detached_sdk_preserves_private_and_public_package_provenance() -> Result<()> 
     fs::write(
         fixture_path,
         definition
-            .replace("    source {", "    linkage = \"static\"\n    source {")
+            .replace("    source {", "    linkage = Linkage.STATIC\n    source {")
             .replace(
                 "    attribution {",
                 "    attribution {\n        source_license_files { glob(\"**/COPYING\"); \"lib/COPYING\" }",
@@ -1311,7 +1311,7 @@ fn detached_sdk_preserves_private_and_public_package_provenance() -> Result<()> 
 public_provider = new Library {
     name = "Public"
     namespace = "3rdParty"
-    linkage = "interface"
+    linkage = Linkage.INTERFACE
     attribution {
         name = "Public provider"
         license = "LicenseRef-Fixture"
@@ -1320,7 +1320,7 @@ public_provider = new Library {
 }
 shared = new Library {
     name = "SDK"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { "shared.c" }
     dependencies {
         private { "3rdParty/fixture" }
@@ -1355,9 +1355,9 @@ int sdk_value(void) { return value(); }
     )?);
     let sdk = root.join("relocated");
     fs::rename(root.join("published"), &sdk)?;
-    assert!(sdk.join("sdk-attribution.json").is_file());
+    assert!(sdk.join("SdkAttribution.json").is_file());
     assert!(!sdk.join("O3B").exists());
-    assert!(!fs::read_to_string(sdk.join("sdk-targets.pkl"))?.contains("attribution"));
+    assert!(!fs::read_to_string(sdk.join("SdkTargets.pkl"))?.contains("attribution"));
     fs::rename(producer, root.join("original-now-unavailable"))?;
     fs::write(
         consumer.join("project.json"),
@@ -1379,7 +1379,7 @@ app = new Application {
 local_provider = new Library {
     namespace = "3rdParty"
     name = "Local"
-    linkage = "interface"
+    linkage = Linkage.INTERFACE
     attribution { name = "Detached dependency"; license = "MIT"; license_files { "LOCAL.txt" } }
 }
 "#,
@@ -1391,7 +1391,7 @@ local_provider = new Library {
     )?);
     let manifest = |dir: &Path| -> Result<serde_json::Value> {
         Ok(serde_json::from_slice(&fs::read(
-            dir.join("licenses.spdx.json"),
+            dir.join("Licenses.spdx.json"),
         )?)?)
     };
     let original = manifest(&sdk)?;

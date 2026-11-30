@@ -16,8 +16,10 @@ use crate::ispc;
 use crate::model::{Dependency, Kind, Optimization, SourceOptions, Workspace};
 use crate::toolchain::{Family, Toolchain};
 
-pub const BUILD_ROOT: &str = "build/native";
-const OUTPUT_MANIFEST: &str = "build-outputs.json";
+pub const BUILD_ROOT: &str = "Build/Native";
+pub(crate) const GENERATED_DIRECTORY: &str = "Generated";
+const INTERMEDIATE_DIRECTORY: &str = "Intermediate";
+const OUTPUT_MANIFEST: &str = "BuildOutputs.json";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Configuration {
@@ -180,7 +182,7 @@ impl BuildPlan {
         let mut header_compilers = BTreeMap::<PathBuf, HeaderCompiler>::new();
         let order = workspace.order()?;
         plan.files
-            .insert("toolchain.stamp".into(), fingerprint(tools)?);
+            .insert("Toolchain.stamp".into(), fingerprint(tools)?);
 
         for name in order {
             let _target = tracing::debug_span!("ninja.lower_target", target = %name).entered();
@@ -200,7 +202,8 @@ impl BuildPlan {
                 return Err(format!("invalid artifact name for {name}").into());
             }
             let identity = digest(name.as_bytes());
-            let intermediate = PathBuf::from("obj").join(format!("{stem}-{}", &identity[..12]));
+            let intermediate =
+                PathBuf::from(INTERMEDIATE_DIRECTORY).join(format!("{stem}_{}", &identity[..12]));
             let mut product = Product::default();
             let usage = workspace.compile_usage_for(name, configuration)?;
             let mut includes = usage.includes;
@@ -220,9 +223,9 @@ impl BuildPlan {
                     .ok_or(
                         "SPIRV-Tools tables require an acquired 3rdParty/spirv-headers dependency",
                     )?;
-                let directory = PathBuf::from("generated")
+                let directory = PathBuf::from(GENERATED_DIRECTORY)
                     .join(&identity[..16])
-                    .join("spirv");
+                    .join("SPIRV");
                 let action = crate::spirv_tools::action(
                     name,
                     executable,
@@ -239,7 +242,7 @@ impl BuildPlan {
             }
             let modules = workspace.module_loads.get(name);
             if let Some(modules) = modules.filter(|modules| modules.monolithic) {
-                let directory = PathBuf::from("generated").join(&identity[..16]);
+                let directory = PathBuf::from(GENERATED_DIRECTORY).join(&identity[..16]);
                 let header = directory.join("StaticModules.inl");
                 plan.files.insert(header.clone(), modules.static_header()?);
                 plan.artifacts
@@ -251,9 +254,9 @@ impl BuildPlan {
             }
             let mut individual = Vec::new();
             let mut staged_inputs = BTreeMap::new();
-            let stage = PathBuf::from("generated")
+            let stage = PathBuf::from(GENERATED_DIRECTORY)
                 .join(&identity[..16])
-                .join("sources");
+                .join("Sources");
             for original in &target.staged_sources {
                 let source = stage.join(staged_filename(original)?);
                 plan.actions
@@ -277,7 +280,7 @@ impl BuildPlan {
             }
 
             for (family, generation) in target.autogen() {
-                let root = PathBuf::from("generated").join(&identity[..16]);
+                let root = PathBuf::from(GENERATED_DIRECTORY).join(&identity[..16]);
                 let (action, inputs, contents) =
                     generation.action_for(family, name, &root, executable)?;
                 plan.files.insert(inputs.clone(), contents);
@@ -304,9 +307,9 @@ impl BuildPlan {
                 plan.actions.push(action);
             }
             if !target.wayland_protocols.is_empty() {
-                let root = PathBuf::from("generated")
+                let root = PathBuf::from(GENERATED_DIRECTORY)
                     .join(&identity[..16])
-                    .join("wayland");
+                    .join("Wayland");
                 for action in
                     crate::generators::wayland_actions(name, &target.wayland_protocols, &root)?
                 {
@@ -328,7 +331,9 @@ impl BuildPlan {
                 }
             }
             if !target.qt.is_empty() {
-                let root = PathBuf::from("generated").join(&identity[..16]).join("qt");
+                let root = PathBuf::from(GENERATED_DIRECTORY)
+                    .join(&identity[..16])
+                    .join("Qt");
                 if usage.qt_tools.len() > 1 {
                     return Err(format!(
                         "{name}: dependencies provide conflicting Qt tool directories"
@@ -375,9 +380,9 @@ impl BuildPlan {
                     )
                     .into());
                 }
-                let headers = PathBuf::from("generated")
+                let headers = PathBuf::from(GENERATED_DIRECTORY)
                     .join(&identity[..16])
-                    .join("ispc");
+                    .join("ISPC");
                 let outputs = target.ispc.outputs(
                     source,
                     &intermediate,
@@ -403,7 +408,7 @@ impl BuildPlan {
             }
             for generator_owner in usage.generated_by {
                 let generator_digest = digest(generator_owner.as_bytes());
-                let include = PathBuf::from("generated").join(&generator_digest[..16]);
+                let include = PathBuf::from(GENERATED_DIRECTORY).join(&generator_digest[..16]);
                 includes.push(include.clone());
                 if let Some(outputs) = generated_outputs.get(&generator_owner) {
                     let target = &workspace.targets[&generator_owner];
@@ -411,7 +416,7 @@ impl BuildPlan {
                         includes.push(include.join(family.output_directory()));
                     }
                     if !target.qt.is_empty() {
-                        let qt = include.join("qt");
+                        let qt = include.join("Qt");
                         includes.push(qt.clone());
                         if let Some(base) = &target.qt.ui_include_root {
                             // Mirror visible source include roots that contain generated UI headers.
@@ -432,10 +437,10 @@ impl BuildPlan {
                         }
                     }
                     if !target.wayland_protocols.is_empty() {
-                        includes.push(include.join("wayland"));
+                        includes.push(include.join("Wayland"));
                     }
                     if target.has_ispc_sources() {
-                        includes.push(include.join("ispc"));
+                        includes.push(include.join("ISPC"));
                     }
                     generated.extend(
                         outputs
@@ -455,7 +460,7 @@ impl BuildPlan {
                     }
                 }
                 if !generator.system_headers.is_empty() {
-                    let system = include.join("system");
+                    let system = include.join("SystemHeaders");
                     let directory = header_directory(
                         system.clone(),
                         generator.system_header_directory.as_deref(),
@@ -545,7 +550,7 @@ impl BuildPlan {
             for (index, sources) in batches.into_iter().enumerate() {
                 let (language, operation) = [("c", Operation::C), ("cpp", Operation::Cxx)][index];
                 for (batch, members) in sources.chunks(8).enumerate() {
-                    let source = intermediate.join(format!("unity_{batch}.{language}"));
+                    let source = intermediate.join(format!("Unity_{batch}.{language}"));
                     let mut contents = String::new();
                     for member in members {
                         let path = path_text(member)?.replace('\\', "/");
@@ -621,7 +626,7 @@ impl BuildPlan {
                         path_text(&source)?.to_owned(),
                     ]);
                     let mut implicit = generated.clone();
-                    implicit.push("toolchain.stamp".into());
+                    implicit.push("Toolchain.stamp".into());
                     implicit.extend(target.windows_resource_inputs.iter().cloned());
                     plan.actions.push(Action {
                         owner: name.into(),
@@ -681,7 +686,7 @@ impl BuildPlan {
                     arguments.push(optimization_argument(tools.family, optimization).into());
                 }
                 let mut implicit = generated.clone();
-                implicit.push("toolchain.stamp".into());
+                implicit.push("Toolchain.stamp".into());
                 let program = if operation.is_cpp() {
                     &tools.cpp
                 } else {
@@ -796,7 +801,7 @@ impl BuildPlan {
                 }
                 product.link_input = target.library_file.clone();
             } else if !matches!(target.kind, Kind::Interface | Kind::Object) {
-                let mut implicit = vec!["toolchain.stamp".into()];
+                let mut implicit = vec!["Toolchain.stamp".into()];
                 let (operation, program, arguments, outputs, link_input, inputs) = match target.kind
                 {
                     Kind::Static => {
@@ -987,9 +992,9 @@ impl BuildPlan {
             }
             selected.extend(staged_inputs.into_keys());
             let system_headers = header_directory(
-                PathBuf::from("generated")
+                PathBuf::from(GENERATED_DIRECTORY)
                     .join(&identity[..16])
-                    .join("system"),
+                    .join("SystemHeaders"),
                 target.system_header_directory.as_deref(),
             )?;
             for header in &target.system_headers {
@@ -1026,7 +1031,7 @@ impl BuildPlan {
             if target.kind == Kind::Object {
                 selected.extend(product.objects.clone());
             }
-            let generated_root = PathBuf::from("generated").join(&identity[..16]);
+            let generated_root = PathBuf::from(GENERATED_DIRECTORY).join(&identity[..16]);
             selected.extend(
                 target
                     .generated_headers
@@ -1192,12 +1197,12 @@ impl BuildPlan {
             .retain(|action| action.operation.has_linked_output());
         self.actions.shrink_to_fit();
         for paths in self.targets.values_mut() {
-            paths.retain(|path| path.starts_with("generated"));
+            paths.retain(|path| path.starts_with(GENERATED_DIRECTORY));
             paths.shrink_to_fit();
         }
         for paths in self.artifacts.values_mut() {
             paths.retain(|path| {
-                path.starts_with("generated")
+                path.starts_with(GENERATED_DIRECTORY)
                     && matches!(
                         path.extension().and_then(|extension| extension.to_str()),
                         Some("c" | "cc" | "cpp" | "cxx" | "inl")
@@ -1347,7 +1352,7 @@ impl BuildPlan {
             ninja.rule(
                 "elf_shared_link",
                 concat!(
-                    "dir=$$(mktemp -d -- \"$$(dirname -- $out)/.link.XXXXXX\") && ",
+                    "dir=$$(mktemp -d -- \"$$(dirname -- $out)/.Link_XXXXXX\") && ",
                     "trap 'rm -f -- \"$$dir/product\"; rmdir -- \"$$dir\"' EXIT && ",
                     "$program @$response -o \"$$dir/product\" && mv -fT -- \"$$dir/product\" $out",
                 ),
@@ -1553,7 +1558,7 @@ fn description(action: &Action) -> Result<String> {
 }
 
 pub fn alias(name: &str) -> PathBuf {
-    PathBuf::from(format!("target-{}", &digest(name.as_bytes())[..20]))
+    PathBuf::from(format!("Target_{}", &digest(name.as_bytes())[..20]))
 }
 
 fn copy_action(owner: &str, executable: &Path, input: &Path, output: PathBuf) -> Result<Action> {
@@ -1997,7 +2002,7 @@ fn validate_artifact(path: &Path) -> Result<()> {
     validate_owned(path)?;
     let mut components = path.components();
     if !components.next().is_some_and(|part| {
-        ["obj", "generated", "bin"]
+        [INTERMEDIATE_DIRECTORY, GENERATED_DIRECTORY, "bin"]
             .iter()
             .any(|root| part.as_os_str() == *root)
     }) || components.next().is_none()
@@ -2070,10 +2075,10 @@ impl BuildDirectory {
 
     #[tracing::instrument(name = "ide.write", skip_all, fields(count = files.len()))]
     pub fn write_ide(&self, files: BTreeMap<PathBuf, String>) -> Result<PathBuf> {
-        let directory = self.checked(Path::new("ide"))?;
+        let directory = self.checked(Path::new("IDE"))?;
         fs::create_dir_all(&directory)?;
         for (relative, contents) in files {
-            let path = self.checked(&Path::new("ide").join(relative))?;
+            let path = self.checked(&Path::new("IDE").join(relative))?;
             write_changed(&path, contents.as_bytes())?;
         }
         Ok(directory.join("Workspace.slnx"))
@@ -2082,7 +2087,7 @@ impl BuildDirectory {
     pub fn open(path: &Path) -> Result<Self> {
         fs::create_dir_all(path)?;
         let path = fs::canonicalize(path)?;
-        let lock = path.join(".build-lock");
+        let lock = path.join(".BuildLock");
         if let Ok(metadata) = fs::symlink_metadata(&lock)
             && (reparse_point(&metadata) || !metadata.is_file())
         {

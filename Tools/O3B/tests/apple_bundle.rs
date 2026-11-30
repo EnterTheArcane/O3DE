@@ -19,12 +19,12 @@ fn fixture() -> Result<tempfile::TempDir> {
         r#"
 library = new Library {
     name = "Answer"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { "answer.c" }
 }
 plugin = new Library {
     name = "Plugin"
-    linkage = "module"
+    linkage = Linkage.MODULE
     sources { "answer.c" }
 }
 helper = new Application {
@@ -167,13 +167,13 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
                 .status()?
                 .success()
         );
-        let registry = app.join("Contents/Resources/Registry/module_dependencies.helper.setreg");
+        let registry = app.join("Contents/Resources/Registry/ModuleDependencies.Helper.setreg");
         let document: serde_json::Value = serde_json::from_slice(&fs::read(registry)?)?;
         assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
         Ok(())
     };
     assert!(check()?.contains("SIGN"));
-    let pattern = workspace.join("build/native/*/*/bin/Profile/Probe.app");
+    let pattern = workspace.join("Build/Native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
     let module = Command::new("/usr/bin/otool")
         .arg("-hv")
@@ -181,7 +181,7 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
         .output()?;
     assert!(module.status.success(), "{module:?}");
     assert!(String::from_utf8_lossy(&module.stdout).contains("BUNDLE"));
-    let registry = app.join("Contents/Resources/Registry/module_dependencies.probe.setreg");
+    let registry = app.join("Contents/Resources/Registry/ModuleDependencies.Probe.setreg");
     let original_registry = fs::read(&registry)?;
     let document: serde_json::Value = serde_json::from_slice(&original_registry)?;
     assert_eq!(document["O3DE"]["Gems"], serde_json::json!({}));
@@ -279,7 +279,7 @@ fn cleaning_an_app_preserves_unowned_files_and_prunes_empty_directories() -> Res
     fs::write(resources.join("owned.txt"), "built")?;
     fs::write(resources.join("local.txt"), "unowned")?;
     fs::write(
-        root.path().join("build-outputs.json"),
+        root.path().join("BuildOutputs.json"),
         r#"{"Probe":["bin/Profile/Probe.app/Contents/Resources/owned.txt"]}"#,
     )?;
     build.clean(Some("Probe"))?;
@@ -313,7 +313,7 @@ fn installs_companion_bundles_beside_the_application() -> Result<()> {
             "{source}\n{}",
             r#"child_library = new Library {
     name = "HelperOnly"
-    linkage = "shared"
+    linkage = Linkage.SHARED
     sources { "answer.c" }
 }"#
         ),
@@ -440,7 +440,7 @@ tool = new ImportedLibrary {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let pattern = workspace.join("build/native/*/*/bin/Profile/Probe.app");
+    let pattern = workspace.join("Build/Native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
     for tool in [
         app.with_file_name("UpstreamTool"),
@@ -599,7 +599,7 @@ imported_framework = new ImportedLibrary {
         Ok(())
     };
     run(&["build"])?;
-    let pattern = workspace.join("build/native/*/*/bin/Profile/Probe.app");
+    let pattern = workspace.join("Build/Native/*/*/bin/Profile/Probe.app");
     let app = glob::glob(pattern.to_str().unwrap())?.next().unwrap()?;
     verify(&app)?;
     assert!(run(&["build"])?.contains("no work to do"));
@@ -718,7 +718,7 @@ cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.
     );
     assert!(
         app.join(
-            "Contents/Resources/Registry/module_dependencies.bundleproject_gamelauncher.setreg"
+            "Contents/Resources/Registry/ModuleDependencies.BundleProject_GameLauncher.setreg"
         )
         .is_file()
     );
