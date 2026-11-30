@@ -35,9 +35,6 @@ pub(crate) fn stage(
             ) {
                 return Err(format!("{name}: SDK dependencies require libraries").into());
             }
-            if decl.kind == Kind::Interface && decl.qt_tools_directory.is_some() {
-                return Err(format!("{name}: Qt SDK host tools require a link library").into());
-            }
             pending.extend(decl.dependencies.exported().filter_map(Dependency::target));
             if decl.is_static_library() {
                 pending.extend(
@@ -66,7 +63,8 @@ pub(crate) fn stage(
     crate::spdx::write_sdk(workspace, &names, stage)?;
     for (index, name) in names.into_iter().enumerate() {
         let decl = &workspace.targets[name];
-        let class = if decl.kind == Kind::Interface {
+        let interface = decl.kind == Kind::Interface && decl.qt_tools_directory.is_none();
+        let class = if interface {
             "Library"
         } else {
             "ImportedLibrary"
@@ -77,7 +75,7 @@ pub(crate) fn stage(
         if !namespace.is_empty() {
             writeln!(catalog, "    namespace = {}", string(namespace)?)?;
         }
-        if decl.kind == Kind::Interface {
+        if interface {
             writeln!(catalog, "    linkage = Linkage.INTERFACE")?;
         }
         writeln!(catalog, "\n    compatibility = sdk_compatibility\n")?;

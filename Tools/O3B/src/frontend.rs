@@ -848,8 +848,9 @@ fn evaluate_with(
                 && target.installed_package.is_none()
                 && target.library_file.is_none()
                 && target.static_archives.is_empty()
+                && target.qt_tools_directory.is_none()
             {
-                return Err(format!("{canonical}: imported library requires a source, installed package or library file").into());
+                return Err(format!("{canonical}: imported library requires a source, installed package, library file or Qt tool directory").into());
             }
         }
         target.kind = kind;

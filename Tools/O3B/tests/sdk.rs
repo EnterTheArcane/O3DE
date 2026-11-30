@@ -29,6 +29,20 @@ fn relocated_sdk_builds_and_runs_a_detached_consumer() -> Result<()> {
     ] {
         fs::create_dir_all(producer.join(subdir))?;
     }
+    let (tool_dir, tool_runtime) = match std::env::consts::OS {
+        "windows" => ("qt/bin", "qt/bin/Qt6Core.dll"),
+        "linux" => ("qt/libexec", "qt/lib/libQt6Core.so.6"),
+        "macos" => ("qt/libexec", "qt/lib/QtCore.framework/Versions/A/QtCore"),
+        other => return Err(format!("unexpected SDK host {other}").into()),
+    };
+    fs::create_dir_all(producer.join(tool_dir))?;
+    let runtime = producer.join(tool_runtime);
+    fs::create_dir_all(runtime.parent().unwrap())?;
+    fs::write(runtime, "Qt tool runtime")?;
+    for tool in ["moc", "uic", "rcc"] {
+        let filename = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
+        fs::write(producer.join(tool_dir).join(filename), tool)?;
+    }
     for (file, contents) in [
         ("project.json", r#"{"project_name":"SdkProducer"}"#),
         ("vendor/number.h", "#include \"number.hh\""),
@@ -176,6 +190,10 @@ provider = new Library {
     includes { public { "runtime" } }
     compile_definitions { private { "PROVIDER_EXPORTS" } }
 }
+qt_tools = new ImportedLibrary {
+    name = "QtHostTools"
+    qt_tools_directory = if (build.host.platform == Platform.WINDOWS) "qt/bin" else "qt/libexec"
+}
 surface = new Library {
     name = "Surface"
     namespace = "AZ"
@@ -202,6 +220,7 @@ surface = new Library {
         public {
             "3rdParty/Numbers"
             "AZ/Provider"
+            "QtHostTools"
         }
     }
 }
@@ -242,6 +261,7 @@ surface = new Library {
     fs::rename(&numbers, temporary.path().join("relocated numbers"))?;
     fs::rename(&producer, temporary.path().join("hidden producer"))?;
     let catalog = fs::read_to_string(moved.join("SdkTargets.pkl"))?;
+    assert!(catalog.contains("qt_tools_directory"));
     assert!(catalog.contains(r#"["SDK_MAJOR"] = raw_tokens("7")"#));
     assert!(!catalog.contains("SURFACE_EXPORTS"));
     assert!(!catalog.contains(r#"name = "Support""#));
