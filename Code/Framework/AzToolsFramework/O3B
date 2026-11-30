@@ -5,13 +5,19 @@ local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 }
-local python_site_packages = if (build.target.platform == "Windows") "Lib/site-packages" else "lib/python/site-packages"
+local python_site_packages =
+    if (build.target.platform == Platform.WINDOWS) "Lib/site-packages"
+    else if (build.target.platform == Platform.MAC) "lib/python3.15/site-packages"
+    else "lib/python/site-packages"
 
 framework_static = new Library {
     name = "AzToolsFramework.Static"
