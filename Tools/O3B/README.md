@@ -64,6 +64,8 @@ Platform traits include `desktop`, `mobile`, `console`, `unix`, `posix`, and `ap
 
 `generate` prints the path to a solution with `Debug`, `Profile`, and `Release`. Windows solutions expose `X64` and `A64` and pass the selected architecture and configuration to O3B. Cross-compilation requires the Visual Studio C++ tools and Windows SDK libraries for the selected target. O3B organizes project items by their paths relative to the declaring O3B file and puts generated files under `Generated`. The solution and per-configuration compilation databases are generated under `build/o3b`. `watch` updates the definition cache after edits. `watch build` also runs Ninja when changes settle. Ordinary builds validate the workspace independently of the watcher.
 
+Online generation prepares packages for each configuration and architecture. With `--offline`, O3B warns when a secondary combination needs packages that are missing from the local cache.
+
 ## Tracing
 
 Pass `--trace <file>` to any command to record its wall-clock timeline in Chrome Trace Event format.

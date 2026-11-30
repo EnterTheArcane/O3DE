@@ -599,6 +599,76 @@ library = new Library {{
     Ok(())
 }
 
+#[test]
+fn generate_fetches_pending_packages_for_secondary_configurations() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let bytes = archive(false)?;
+    let sha256 = checksum(&bytes);
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let address = listener.local_addr()?;
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"DebugPackage"}"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        format!(
+            r#"
+library = new Library {{
+    name = "DebugPackage"
+    linkage = Linkage.STATIC
+
+    compatibility {{
+        configurations {{
+            Configuration.DEBUG
+        }}
+    }}
+
+    source {{
+        new Archive {{
+            url = "http://{address}/debug.tar.gz"
+            sha256 = "{sha256}"
+        }}
+    }}
+
+    sources {{
+        "value.c"
+    }}
+}}
+"#
+        ),
+    )?;
+    let offline = command(root, root, &["generate"])?;
+    successful(&offline);
+    assert!(String::from_utf8_lossy(&offline.stderr).contains("IDE metadata for Debug"));
+
+    let server = std::thread::spawn(move || {
+        oci_response(&listener, "/debug.tar.gz", None, "200 OK", "", &bytes)
+    });
+    let generated = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(root)
+        .env("NO_PROXY", "127.0.0.1")
+        .arg("generate")
+        .output()?;
+    successful(&generated);
+    let stderr = String::from_utf8_lossy(&generated.stderr);
+    assert!(!stderr.contains("IDE metadata for Debug"), "{stderr}");
+    server.join().expect("HTTP fixture server panicked")?;
+
+    let solution = String::from_utf8(generated.stdout)?;
+    let variants = Path::new(solution.trim()).ancestors().nth(3).unwrap();
+    assert!(
+        fs::read_dir(variants)?
+            .filter_map(std::result::Result::ok)
+            .any(|variant| {
+                variant.file_name().to_string_lossy().contains("-Debug-")
+                    && variant.path().join("build.ninja").is_file()
+            })
+    );
+    Ok(())
+}
+
 fn oci_fetch(root: &Path, offline: bool) -> Result<Output> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_O3B"));
     command

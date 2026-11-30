@@ -649,8 +649,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                                 .is_some_and(|target| target.incompatibility.is_none())
                         });
                         discovery::validate_installed(&workspace, target)?;
-                        // A build can fetch missing packages when the user selects this variant.
-                        o3b::packages::prepare(&root, &workspace, target, true)?;
+                        o3b::packages::prepare(&root, &workspace, target, cli.offline)?;
                         discovery::resolve_acquired_files(&mut workspace, &root)?;
                         let directory =
                             tuple_directory(&path, label, &variant_context, cli.no_unity);
