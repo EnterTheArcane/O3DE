@@ -1,0 +1,14 @@
+--- a/OpenImageIO/include/OpenImageIO/detail/fmt/format-inl.h
++++ b/OpenImageIO/include/OpenImageIO/detail/fmt/format-inl.h
+@@ -2513,9 +2513,9 @@
+       auto value = n.bigits_[i - 1u];
+       if (first) {
+-        out = format_to(out, FMT_STRING("{:x}"), value);
++        out = format_to(out, fmt::runtime("{:x}"), value);
+         first = false;
+         continue;
+       }
+-      out = format_to(out, FMT_STRING("{:08x}"), value);
++      out = format_to(out, fmt::runtime("{:08x}"), value);
+     }
+     if (n.exp_ > 0)

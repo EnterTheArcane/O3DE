@@ -1,18 +1,34 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local windows = build.target.platform == "Windows"
+local windows = build.target.platform == Platform.WINDOWS
+local mac = build.target.platform == Platform.MAC
+local apple_silicon = mac && build.target.architecture == Architecture.A64
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
     architectures {
         Architecture.X64
+        when (mac) {
+            Architecture.A64
+        }
+    }
+}
+local legacy_python = (desktop) {
+    requires {
+        // The CDN bindings target CPython 3.10. The Mac runtime uses CPython 3.15.
+        !mac
     }
 }
 local debug = windows && build.configuration == Configuration.DEBUG
-local package = if (windows) "openimageio-opencolorio-2.3.17-rev4-windows" else "openimageio-opencolorio-2.3.17-rev2-linux"
+local package =
+    if (windows) "openimageio-opencolorio-2.3.17-rev4-windows"
+    else if (apple_silicon) "openimageio-opencolorio-2.3.17-rev3-mac-arm64"
+    else if (mac) "openimageio-opencolorio-2.3.17-rev3-mac"
+    else "openimageio-opencolorio-2.3.17-rev2-linux"
 local image_suffix = if (debug) "_d" else ""
 local color_suffix = if (debug) "d" else ""
 local executable_suffix = if (windows) ".exe" else ""
@@ -25,12 +41,19 @@ local archive: Source = new {
         url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
         sha256 = if (windows)
             "d542198653b33640268a999de542c9c5adf4a29322ed04858c730bc82eb34b09"
+        else if (apple_silicon)
+            "9cbbf7e66f3890af8eadac23076fe26d644f67d79f8fd5823678dde1d3af98bb"
+        else if (mac)
+            "bc322f9e28d519ab5959a638b38ee3b773fefb868802823fad2396ab4f7bcbc8"
         else
             "c8a9f1d9d6c9f8c3defdbc3761ba391d175b1cb62a70473183af1eaeaef70c36"
         strip_top_directory = false
     }
     when (windows) {
         patch("fmt-msvc-iterator.patch")
+    }
+    when (mac) {
+        patch("fmt-apple-clang.patch")
     }
 }
 local image_license = new Attribution {
@@ -50,7 +73,19 @@ local color_license = new Attribution {
     }
 }
 
-// Linux archives ship two symlinks for each shared library. Stage the same binary under each ABI name.
+local function shared_name(name: String, suffix: String): String =
+    if (mac) "lib\(name)\(suffix).dylib" else "lib\(name).so\(suffix)"
+
+local function shared_path(component: String, name: String, version: String): String =
+    "\(component)/lib/\(shared_name(name, ".\(version)"))"
+
+local function mac_tool(component: String, name: String): RuntimeFile = new {
+    input = "\(component)/bin/\(name)"
+    destination = name
+    relocate_apple_rpath = "@loader_path"
+}
+
+// Stage the regular library under each ABI name.
 local function shared_files(component: String, name: String, windows_name: String, abi: String, version: String): Listing<RuntimeFile> = new {
     when (windows) {
         new {
@@ -60,8 +95,8 @@ local function shared_files(component: String, name: String, windows_name: Strin
     } else {
         for (suffix in List("", ".\(abi)", ".\(version)")) {
             new {
-                input = "\(component)/lib/lib\(name).so.\(version)"
-                destination = "lib\(name).so\(suffix)"
+                input = shared_path(component, name, version)
+                destination = shared_name(name, suffix)
             }
         }
     }
@@ -83,7 +118,7 @@ color = new ImportedLibrary {
     compatibility = desktop
 
     source = archive
-    library_file = if (windows) "OpenColorIO/lib/OpenColorIO\(color_suffix).lib" else "OpenColorIO/lib/libOpenColorIO.so.2.1.1"
+    library_file = if (windows) "OpenColorIO/lib/OpenColorIO\(color_suffix).lib" else shared_path("OpenColorIO", "OpenColorIO", "2.1.1")
 
     system_include_directories {
         interface {
@@ -144,8 +179,18 @@ color_binaries = new ImportedLibrary {
     }
 
     runtime_files {
-        for (tool in color_tools) {
-            "OpenColorIO/bin/\(tool)\(executable_suffix)"
+        when (!mac) {
+            for (tool in color_tools) {
+                "OpenColorIO/bin/\(tool)\(executable_suffix)"
+            }
+        }
+    }
+
+    runtime_data {
+        when (mac) {
+            for (tool in color_tools) {
+                mac_tool("OpenColorIO", tool)
+            }
         }
     }
 }
@@ -158,7 +203,7 @@ color_python = new ImportedLibrary {
         name = "OpenColorIO Python bindings"
     }
 
-    compatibility = desktop
+    compatibility = legacy_python
 
     source = archive
 
@@ -185,7 +230,7 @@ utilities = new ImportedLibrary {
 
     source = archive
 
-    library_file = if (windows) "OpenImageIO/lib/OpenImageIO_Util\(image_suffix).lib" else "OpenImageIO/lib/libOpenImageIO_Util.so.2.3.17"
+    library_file = if (windows) "OpenImageIO/lib/OpenImageIO_Util\(image_suffix).lib" else shared_path("OpenImageIO", "OpenImageIO_Util", "2.3.17")
     runtime_data = shared_files("OpenImageIO", "OpenImageIO_Util", "OpenImageIO_Util\(image_suffix)", "2.3", "2.3.17")
 }
 
@@ -198,7 +243,7 @@ library = new ImportedLibrary {
     compatibility = desktop
 
     source = archive
-    library_file = if (windows) "OpenImageIO/lib/OpenImageIO\(image_suffix).lib" else "OpenImageIO/lib/libOpenImageIO.so.2.3.17"
+    library_file = if (windows) "OpenImageIO/lib/OpenImageIO\(image_suffix).lib" else shared_path("OpenImageIO", "OpenImageIO", "2.3.17")
 
     system_include_directories {
         interface {
@@ -210,7 +255,7 @@ library = new ImportedLibrary {
         interface {
             "3rdParty/OpenImageIO_Util"
             "3rdParty/OpenColorIO"
-            when (!windows) {
+            when (build.target.platform == Platform.LINUX) {
                 system("dl")
             }
         }
@@ -238,12 +283,20 @@ image_binaries = new ImportedLibrary {
     }
 
     runtime_files {
-        for (tool in image_tools) {
-            "OpenImageIO/bin/\(tool)\(executable_suffix)"
+        when (!mac) {
+            for (tool in image_tools) {
+                "OpenImageIO/bin/\(tool)\(executable_suffix)"
+            }
         }
     }
 
-    runtime_data = release_images
+    runtime_data = (release_images) {
+        when (mac) {
+            for (tool in image_tools) {
+                mac_tool("OpenImageIO", tool)
+            }
+        }
+    }
 }
 
 image_python = new ImportedLibrary {
@@ -254,7 +307,7 @@ image_python = new ImportedLibrary {
         name = "OpenImageIO Python bindings"
     }
 
-    compatibility = desktop
+    compatibility = legacy_python
 
     source = archive
 

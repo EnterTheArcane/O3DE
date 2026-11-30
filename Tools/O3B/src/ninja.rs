@@ -1059,7 +1059,8 @@ impl BuildPlan {
                     let action = if let Some(rpath) = apple_rpath {
                         if !cfg!(target_os = "macos")
                             || elf_runpath.is_some()
-                            || !(rpath.starts_with("@loader_path/")
+                            || !(rpath == "@loader_path"
+                                || rpath.starts_with("@loader_path/")
                                 || rpath.starts_with("@executable_path/"))
                             || output.parent() != Some(bin.as_path())
                         {
