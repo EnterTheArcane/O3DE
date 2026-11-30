@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -235,6 +235,7 @@ pub(crate) struct FileIndex {
     directories: BTreeMap<PathBuf, Arc<[Entry]>>,
     trees: BTreeMap<(PathBuf, bool, bool), Vec<PathBuf>>,
     excluded: BTreeSet<PathBuf>,
+    known_files: HashSet<OsString>,
 }
 
 impl FileIndex {
@@ -243,6 +244,17 @@ impl FileIndex {
             excluded,
             ..Self::default()
         }
+    }
+
+    pub(crate) fn is_file(&mut self, path: &Path) -> bool {
+        if self.known_files.contains(path.as_os_str()) {
+            return true;
+        }
+        if !path.is_file() {
+            return false;
+        }
+        self.known_files.insert(path.as_os_str().to_owned());
+        true
     }
 
     pub(crate) fn entries(&mut self, directory: &Path) -> Result<Arc<[Entry]>> {

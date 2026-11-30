@@ -95,6 +95,10 @@ impl Operation {
         )
     }
 
+    fn has_linked_output(self) -> bool {
+        matches!(self, Self::Link | Self::Bundle | Self::PrebuiltModule)
+    }
+
     fn is_cpp(self) -> bool {
         matches!(self, Self::Cxx | Self::ObjectiveCxx)
     }
@@ -1147,14 +1151,15 @@ impl BuildPlan {
         self.actions
             .iter()
             .rev()
-            .find(|action| {
-                action.owner == name
-                    && matches!(
-                        action.operation,
-                        Operation::Link | Operation::Bundle | Operation::PrebuiltModule
-                    )
-            })
+            .find(|action| action.owner == name && action.operation.has_linked_output())
             .map(|action| action.outputs[0].as_path())
+    }
+
+    pub(crate) fn retain_ide_metadata(&mut self) {
+        self.actions
+            .retain(|action| action.operation.has_linked_output());
+        self.actions.shrink_to_fit();
+        self.files.clear();
     }
 
     fn use_precompiled_header(

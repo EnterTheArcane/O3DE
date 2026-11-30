@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -61,16 +63,85 @@ pub fn source_roots(root: &Path, project: Option<&Path>) -> Result<BTreeSet<Path
     Ok(crate::project::resolve(root, project)?.roots)
 }
 
-#[tracing::instrument(
-    name = "workspace.load",
-    skip_all,
-    fields(platform = %build.target.platform, architecture = %build.target.architecture.name(), configuration = %build.configuration)
-)]
 pub fn load(
     root: &Path,
     project: Option<&Path>,
     build: &BuildContext<'_>,
     cache: Option<&Path>,
+) -> Result<Workspace> {
+    let mut session = Session::scan(root, project, frontend::Session::default())?;
+    load_with_session(build, cache, &mut session)
+}
+
+pub struct Session<'a> {
+    root: &'a Path,
+    resolution: crate::project::Resolution,
+    packages: BTreeSet<PathBuf>,
+    overlays: BTreeSet<PathBuf>,
+    files: FileIndex,
+    paths: SourcePaths,
+    frontend: frontend::Session,
+}
+
+impl<'a> Session<'a> {
+    pub fn for_variants(root: &'a Path, project: Option<&Path>) -> Result<Self> {
+        Self::scan(root, project, frontend::Session::for_variants())
+    }
+
+    #[tracing::instrument(name = "workspace.discover", skip_all)]
+    fn scan(root: &'a Path, project: Option<&Path>, frontend: frontend::Session) -> Result<Self> {
+        let resolution = crate::project::resolve(root, project)?;
+        let mut packages = BTreeSet::new();
+        let mut overlays = BTreeSet::new();
+        let mut visited = resolution.excluded.clone();
+        let mut files = FileIndex::excluding(resolution.excluded.clone());
+        for directory in &resolution.roots {
+            let _scan =
+                tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
+                    .entered();
+            walk(
+                directory,
+                directory,
+                &mut visited,
+                &mut packages,
+                &mut overlays,
+                &mut files,
+            )?;
+        }
+        for overlay in &overlays {
+            if !overlay
+                .ancestors()
+                .nth(3)
+                .is_some_and(|package| packages.contains(&package.join("O3B")))
+            {
+                return Err(format!(
+                    "{}: platform contribution has no base O3B",
+                    overlay.display()
+                )
+                .into());
+            }
+        }
+        Ok(Self {
+            root,
+            resolution,
+            packages,
+            overlays,
+            files,
+            paths: SourcePaths::default(),
+            frontend,
+        })
+    }
+}
+
+#[tracing::instrument(
+    name = "workspace.load",
+    skip_all,
+    fields(platform = %build.target.platform, architecture = %build.target.architecture.name(), configuration = %build.configuration)
+)]
+pub fn load_with_session(
+    build: &BuildContext<'_>,
+    cache: Option<&Path>,
+    session: &mut Session<'_>,
 ) -> Result<Workspace> {
     if build.target.platform.is_empty()
         || !build
@@ -81,42 +152,22 @@ pub fn load(
     {
         return Err(format!("invalid target platform {:?}", build.target.platform).into());
     }
-    let resolution = crate::project::resolve(root, project)?;
+    let Session {
+        root,
+        resolution,
+        packages,
+        overlays,
+        files,
+        paths,
+        frontend,
+    } = session;
+    let root = *root;
     let resolved_build = BuildContext {
         engine_build_version: resolution.engine_build_version,
         ..build.clone()
     };
     let build = &resolved_build;
     let roots = &resolution.roots;
-    let mut packages = BTreeSet::new();
-    let mut overlays = BTreeSet::<PathBuf>::new();
-    let mut visited = resolution.excluded.clone();
-    let mut files = FileIndex::excluding(resolution.excluded.clone());
-    for directory in roots {
-        let _scan = tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
-            .entered();
-        walk(
-            directory,
-            directory,
-            &mut visited,
-            &mut packages,
-            &mut overlays,
-            &mut files,
-        )?;
-    }
-    for overlay in &overlays {
-        if !overlay
-            .ancestors()
-            .nth(3)
-            .is_some_and(|package| packages.contains(&package.join("O3B")))
-        {
-            return Err(format!(
-                "{}: platform contribution has no base O3B",
-                overlay.display()
-            )
-            .into());
-        }
-    }
     let mut workspace = Workspace {
         source_workspace: root.to_owned(),
         engine_root: resolution.engine.clone(),
@@ -126,16 +177,16 @@ pub fn load(
     let mut declared_gems = BTreeSet::new();
     let mut installed_packages = None;
     let mut gem_loading = BTreeMap::new();
-    let mut frontend = frontend::Session::default();
-    for definition in packages {
+    for definition in packages.iter() {
         let _definition =
             tracing::debug_span!("workspace.definition", path = %definition.display()).entered();
         let base = definition.parent().unwrap();
+        let resolve = |path: &Path| paths.resolve(path, base, roots);
         let Declarations {
             mut targets,
             gem,
             gem_loading: bindings,
-        } = frontend.load(&definition, build, cache)?;
+        } = frontend.load(definition, build, cache)?;
         let gem_root = base.ancestors().find(|parent| {
             roots.iter().any(|root| parent.starts_with(root)) && parent.join("gem.json").is_file()
         });
@@ -227,10 +278,10 @@ pub fn load(
                     base.file_name().and_then(|name| name.to_str()),
                     |selection| {
                         selection
-                            .select(&mut files, base, true)?
+                            .select(files, base, true)?
                             .into_iter()
                             .map(|path| {
-                                let resolved = resolve_source(&path, base, roots)?;
+                                let resolved = resolve(&path)?;
                                 Ok((path, resolved))
                             })
                             .collect()
@@ -268,16 +319,14 @@ pub fn load(
                 {
                     *library = crate::packages::relative_path(library, &source_path)?;
                 }
-                resolve_attribution(&mut target.target, base, roots)?;
+                resolve_attribution(&mut target.target, resolve)?;
                 if let Some(selectors) = target
                     .target
                     .file_selections
                     .remove(&FileList::LicenseFiles)
                 {
                     *FileList::LicenseFiles.paths(&mut target.target)? =
-                        select_files(&selectors, &mut files, base, true, |path| {
-                            resolve_source(path, base, roots)
-                        })?;
+                        select_files(&selectors, files, base, true, resolve)?;
                 }
                 target.target.source = Some(Arc::new(source));
             } else if let Some(package) = &target.target.installed_package {
@@ -295,9 +344,9 @@ pub fn load(
                     installed_packages = Some(crate::project::installed_packages_root()?);
                 }
                 let directory = installed_packages.as_ref().unwrap().join(package);
-                resolve_installed(&mut target.target, &directory, &mut files)?;
+                resolve_installed(&mut target.target, &directory, files)?;
             } else {
-                resolve_paths(&mut target.target, base, roots, &mut files)
+                resolve_paths(&mut target.target, base, roots, files, paths)
                     .map_err(|error| format!("{}: {name}: {error}", definition.display()))?;
             }
         }
@@ -312,7 +361,8 @@ pub fn load(
                         &mut extension.target,
                         overlay.parent().unwrap(),
                         &allowed_roots,
-                        &mut files,
+                        files,
+                        paths,
                     )?;
                     merge(&mut receiver.target, extension.target, &name, overlay)?;
                 }
@@ -330,7 +380,7 @@ pub fn load(
                 gem,
                 gem_root,
                 base,
-                roots,
+                resolve,
                 build.monolithic,
                 &mut targets,
                 &mut workspace,
@@ -345,20 +395,20 @@ pub fn load(
                 &mut origins,
                 name,
                 target.target,
-                &definition,
+                definition,
             )?;
         }
     }
     crate::launcher::add_launchers(
         &mut workspace,
-        &resolution,
+        resolution,
         &declared_gems,
         build.target.platform,
         build.monolithic,
     )?;
     crate::launcher::add_tool_registries(
         &mut workspace,
-        &resolution,
+        resolution,
         build.monolithic,
         gem_loading,
     )?;
@@ -372,7 +422,7 @@ pub fn load(
             }
         }
     }
-    resolve_prepared_files(&mut workspace, root, &mut files)?;
+    resolve_prepared_files(&mut workspace, root, files)?;
     workspace.order()?;
     workspace.origins = origins;
     Ok(workspace)
@@ -490,7 +540,7 @@ fn configure_gem(
     mut products: GemProducts,
     gem_root: &Path,
     base: &Path,
-    roots: &BTreeSet<PathBuf>,
+    resolve: impl Fn(&Path) -> Result<PathBuf>,
     monolithic: bool,
     targets: &mut BTreeMap<String, Declaration>,
     workspace: &mut Workspace,
@@ -531,7 +581,7 @@ fn configure_gem(
         ]);
         for (path, publicly) in [("Code/Include", true), ("Code/Source", false)] {
             if target.prebuilt_file.is_none() && base.join(path).is_dir() {
-                let include = resolve_source(Path::new(path), base, roots)?;
+                let include = resolve(Path::new(path))?;
                 if publicly {
                     target.include_directories.public.push(include);
                 } else {
@@ -798,7 +848,7 @@ fn select_files(
     for selection in selections {
         for path in selection.select(files, root, project)? {
             let path = resolve(&path)?;
-            if !path.is_file() {
+            if !files.is_file(&path) {
                 return Err(format!(
                     "selected file is missing or is not a file: {}",
                     path.display()
@@ -905,10 +955,11 @@ fn resolve_paths(
     base: &Path,
     allowed: &BTreeSet<PathBuf>,
     files: &mut FileIndex,
+    paths: &SourcePaths,
 ) -> Result<()> {
-    let resolve = |path: &Path| resolve_source(path, base, allowed);
+    let resolve = |path: &Path| paths.resolve(path, base, allowed);
     resolve_path_fields(target, base, resolve)?;
-    resolve_attribution(target, base, allowed)?;
+    resolve_attribution(target, resolve)?;
     resolve_file_lists(target, files, base, true, resolve)?;
     for collection in &target.qt.resources {
         let mut inputs = Vec::new();
@@ -1044,36 +1095,54 @@ pub fn validate_installed(workspace: &Workspace, target: Option<&str>) -> Result
     Ok(())
 }
 
-fn resolve_source(path: &Path, base: &Path, allowed: &BTreeSet<PathBuf>) -> Result<PathBuf> {
-    if path.is_absolute()
-        || matches!(
-            path.components().next(),
-            Some(Component::Prefix(_) | Component::RootDir)
-        )
-    {
-        return Err(format!(
-            "use a package-relative path in {}: {}",
-            base.display(),
-            path.display()
-        )
-        .into());
+#[derive(Default)]
+struct SourcePaths(RefCell<HashMap<OsString, PathBuf>>);
+
+impl SourcePaths {
+    fn resolve(&self, path: &Path, base: &Path, allowed: &BTreeSet<PathBuf>) -> Result<PathBuf> {
+        if path.is_absolute()
+            || matches!(
+                path.components().next(),
+                Some(Component::Prefix(_) | Component::RootDir)
+            )
+        {
+            return Err(format!(
+                "use a package-relative path in {}: {}",
+                base.display(),
+                path.display()
+            )
+            .into());
+        }
+        // Keep the spelling intact because path separators can affect filesystem resolution.
+        let input = base.join(path).into_os_string();
+        let mut paths = self.0.borrow_mut();
+        let canonical = match paths.entry(input) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                let path = Path::new(entry.key());
+                let canonical = fs::canonicalize(path)
+                    .map_err(|error| format!("{}: {error}", path.display()))?;
+                entry.insert(canonical)
+            }
+        };
+        if !allowed.iter().any(|root| canonical.starts_with(root)) {
+            return Err(format!(
+                "source path escapes all admitted roots: {}",
+                canonical.display()
+            )
+            .into());
+        }
+        Ok(crate::ninja::native_path(canonical.to_owned()))
     }
-    let path = fs::canonicalize(base.join(path))
-        .map_err(|error| format!("{}: {error}", base.join(path).display()))?;
-    if !allowed.iter().any(|root| path.starts_with(root)) {
-        return Err(format!("source path escapes all admitted roots: {}", path.display()).into());
-    }
-    Ok(crate::ninja::native_path(path))
 }
 
 fn resolve_attribution(
     target: &mut Target,
-    base: &Path,
-    allowed: &BTreeSet<PathBuf>,
+    resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<()> {
     if let Some(attribution) = &mut target.attribution {
         for file in &mut attribution.license_files {
-            *file = resolve_source(file, base, allowed)?;
+            *file = resolve(file)?;
         }
     }
     Ok(())

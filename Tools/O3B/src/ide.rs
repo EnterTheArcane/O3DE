@@ -20,11 +20,30 @@ const OPERATIONS: [(&str, &str); 3] = [
 ];
 
 pub struct Variant {
-    pub architecture: Architecture,
-    pub configuration: Configuration,
-    pub workspace: Workspace,
-    pub plan: BuildPlan,
-    pub directory: PathBuf,
+    architecture: Architecture,
+    configuration: Configuration,
+    workspace: Workspace,
+    plan: BuildPlan,
+    directory: PathBuf,
+}
+
+impl Variant {
+    pub fn new(
+        architecture: Architecture,
+        configuration: Configuration,
+        workspace: Workspace,
+        mut plan: BuildPlan,
+        directory: PathBuf,
+    ) -> Self {
+        plan.retain_ide_metadata();
+        Self {
+            architecture,
+            configuration,
+            workspace,
+            plan,
+            directory,
+        }
+    }
 }
 
 pub fn architectures() -> Result<Vec<Architecture>> {

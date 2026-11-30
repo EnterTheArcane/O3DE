@@ -1,10 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::fs::{self, File};
+use std::path::Path;
 use std::process::Command;
 
 use o3b::Result;
 use serde_json::Value;
+
+fn worker_events(trace: &Path) -> Result<Vec<Value>> {
+    let prefix = format!("{}.pkl-", trace.file_name().unwrap().to_string_lossy());
+    let mut events = Vec::new();
+    for entry in fs::read_dir(trace.parent().unwrap())? {
+        let entry = entry?;
+        if entry.file_name().to_string_lossy().starts_with(&prefix) {
+            let worker: Vec<Value> = serde_json::from_reader(File::open(entry.path())?)?;
+            events.extend(worker);
+        }
+    }
+    Ok(events)
+}
+
+fn span_count(events: &[Value], name: &str) -> usize {
+    events
+        .iter()
+        .filter(|event| event["ph"] == "B" && event["name"] == name)
+        .count()
+}
 
 #[test]
 fn traces_commands_and_flushes_when_a_command_fails() -> Result<()> {
@@ -64,22 +85,11 @@ application = new Application {
             "{command} did not include phase {phase}"
         );
         if command == "check" && target == "TraceFixture" {
-            let mut worker_events = Vec::new();
-            for entry in fs::read_dir(root)? {
-                let entry = entry?;
-                if entry
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with("trace.json.pkl-")
-                {
-                    let events: Vec<Value> = serde_json::from_reader(File::open(entry.path())?)?;
-                    worker_events.extend(events);
-                }
-            }
+            let worker_events = worker_events(&trace)?;
             for phase in [
                 "pkl.lex",
                 "pkl.parse",
-                "pkl.eval_source",
+                "pkl.eval_prepared",
                 "pkl.eval_module",
                 "pkl.to_json",
             ] {
@@ -105,5 +115,111 @@ application = new Application {
     let stderr = String::from_utf8_lossy(&timed.stderr);
     assert!(stderr.contains("graph.validate"));
     assert!(stderr.contains("time.busy"));
+    Ok(())
+}
+
+#[test]
+fn generate_reads_and_prepares_a_recipe_once_across_variants() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let root = workspace.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"VariantFixture"}"#,
+    )?;
+    fs::write(root.join("main.cpp"), "int main() { return 0; }\n")?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+application = new Application {
+    name = "VariantFixture"
+
+    sources {
+        "main.cpp"
+    }
+
+    compile_definitions {
+        private {
+            CONFIGURATION_NAME = "\(build.configuration)"
+        }
+    }
+}
+"#,
+    )?;
+    fs::create_dir(root.join("PlatformSupport"))?;
+    fs::write(
+        root.join("PlatformSupport/O3B"),
+        r#"
+library = new Library {
+    name = "PlatformSupport"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        requires {
+            build.target.traits.desktop
+        }
+    }
+}
+"#,
+    )?;
+    fs::create_dir(root.join("ContextAlias"))?;
+    fs::write(
+        root.join("ContextAlias/O3B"),
+        r#"
+local context = build
+
+library = new Library {
+    name = "ContextAlias" + context.configuration
+    linkage = Linkage.INTERFACE
+}
+"#,
+    )?;
+    let trace = root.join("generate.json");
+    let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(root)
+        .args(["generate", "--offline", "--trace"])
+        .arg(&trace)
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let events: Vec<Value> = serde_json::from_reader(File::open(&trace)?)?;
+    let evaluations = span_count(&events, "pkl.evaluate_worker");
+    let variants = span_count(&events, "workspace.load");
+    assert!(variants >= 3, "expected all build configurations");
+    // The three configurations, one platform result, and one result per variant for the alias.
+    assert_eq!(evaluations, 4 + variants);
+    assert_eq!(span_count(&events, "workspace.scan_definitions"), 1);
+    assert_eq!(span_count(&events, "pkl.read_source"), 3);
+    assert_eq!(span_count(&events, "pkl.start_worker"), 1);
+    let worker = worker_events(&trace)?;
+    assert_eq!(span_count(&worker, "pkl.prepare_module"), 3);
+    assert_eq!(span_count(&worker, "pkl.eval_prepared"), evaluations);
+
+    let stdout = String::from_utf8(output.stdout)?;
+    let variants = Path::new(stdout.trim()).ancestors().nth(3).unwrap();
+    for configuration in ["Debug", "Profile", "Release"] {
+        let marker = format!("-{configuration}-");
+        let mut found = false;
+        for entry in fs::read_dir(variants)? {
+            let entry = entry?;
+            if !entry.file_name().to_string_lossy().contains(&marker) {
+                continue;
+            }
+            let commands: Vec<Value> =
+                serde_json::from_reader(File::open(entry.path().join("compile_commands.json"))?)?;
+            let expected = format!("CONFIGURATION_NAME=\"{configuration}\"");
+            assert!(
+                commands[0]["arguments"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|arg| { arg.as_str().is_some_and(|arg| arg.ends_with(&expected)) })
+            );
+            found = true;
+        }
+        assert!(found, "missing {configuration} compile commands");
+    }
     Ok(())
 }

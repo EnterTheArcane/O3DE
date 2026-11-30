@@ -380,7 +380,14 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     // Definition entries are content-addressed and published atomically.
     let cache_path =
         BuildDirectory::prepare_workspace_directory(&root, Path::new("build/o3b/definitions"))?;
-    let mut workspace = discovery::load(&root, project.as_deref(), &context, Some(&cache_path))?;
+    let mut discovery_session = matches!(command, Commands::Generate)
+        .then(|| discovery::Session::for_variants(&root, project.as_deref()))
+        .transpose()?;
+    let mut workspace = if let Some(session) = &mut discovery_session {
+        discovery::load_with_session(&context, Some(&cache_path), session)?
+    } else {
+        discovery::load(&root, project.as_deref(), &context, Some(&cache_path))?
+    };
     if workspace.targets.is_empty() {
         return Err(format!("no O3B targets found in {}", root.display()).into());
     }
@@ -501,6 +508,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
     if matches!(command, Commands::Generate) {
         let _generation = tracing::info_span!("cli.generate").entered();
+        let mut discovery_session = discovery_session.unwrap();
         let mut arguments = vec![
             "--workspace".into(),
             native_path(root.clone())
@@ -536,77 +544,22 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             arguments.push(format!("--mac-sign-identity={identity}"));
         }
         let executable = std::env::current_exe()?;
-        let mut variants = vec![o3b::ide::Variant {
-            architecture: context.target.architecture,
+        let mut variants = vec![o3b::ide::Variant::new(
+            context.target.architecture,
             configuration,
             workspace,
             plan,
-            directory: output.path().to_owned(),
-        }];
+            output.path().to_owned(),
+        )];
         drop(output);
-        for architecture in o3b::ide::architectures()? {
-            for config in Configuration::ALL {
-                if architecture == context.target.architecture && config == configuration {
-                    continue;
-                }
-                let _variant = tracing::info_span!(
-                    "ide.variant",
-                    architecture = %architecture.name(),
-                    configuration = %config.name()
-                )
-                .entered();
-                let load_variant = || -> Result<o3b::ide::Variant> {
-                    let tools = Toolchain::for_architecture(architecture)?;
-                    let variant_context = BuildContext {
-                        target: PlatformInfo {
-                            architecture,
-                            ..context.target.clone()
-                        },
-                        toolchain: tools.metadata(),
-                        configuration: config.name(),
-                        ..context.clone()
-                    };
-                    let mut workspace = {
-                        let _cache =
-                            BuildDirectory::open_workspace(&root, cache_path.strip_prefix(&root)?)?;
-                        discovery::load(
-                            &root,
-                            project.as_deref(),
-                            &variant_context,
-                            Some(&cache_path),
-                        )?
-                    };
-                    let target = cli.target.as_deref().filter(|name| {
-                        workspace
-                            .targets
-                            .get(*name)
-                            .is_some_and(|target| target.incompatibility.is_none())
-                    });
-                    discovery::validate_installed(&workspace, target)?;
-                    // A build can fetch missing packages when the user selects this variant.
-                    o3b::packages::prepare(&root, &workspace, target, true)?;
-                    discovery::resolve_acquired_files(&mut workspace, &root)?;
-                    let plan = BuildPlan::lower(
-                        &workspace,
-                        &tools,
-                        config,
-                        !cli.no_unity,
-                        &executable,
-                        cli.mac_sign_identity.as_deref(),
-                    )?;
-                    let directory = tuple_directory(&path, label, &variant_context, cli.no_unity);
-                    let variant_output =
-                        BuildDirectory::open_workspace(&root, directory.strip_prefix(&root)?)?;
-                    variant_output.publish(&plan, tools.family)?;
-                    Ok(o3b::ide::Variant {
-                        architecture,
-                        configuration: config,
-                        workspace,
-                        plan,
-                        directory: variant_output.path().to_owned(),
-                    })
-                };
-                match load_variant() {
+        std::thread::scope(|scope| -> Result<()> {
+            let mut pending = std::collections::VecDeque::<(
+                Architecture,
+                Configuration,
+                std::thread::ScopedJoinHandle<'_, Result<o3b::ide::Variant>>,
+            )>::new();
+            let mut finish =
+                |architecture: Architecture, config: Configuration, result| match result {
                     Ok(variant) => variants.push(variant),
                     Err(error) => {
                         tracing::warn!("IDE variant unavailable");
@@ -616,9 +569,109 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             architecture.name()
                         );
                     }
+                };
+            let publishers =
+                std::thread::available_parallelism().map_or(1, |count| count.get().min(2));
+            for architecture in o3b::ide::architectures()? {
+                for config in Configuration::ALL {
+                    if architecture == context.target.architecture && config == configuration {
+                        continue;
+                    }
+                    let variant = tracing::info_span!(
+                        "ide.variant",
+                        architecture = %architecture.name(),
+                        configuration = %config.name()
+                    );
+                    let input = variant.in_scope(|| -> Result<_> {
+                        let tools = Toolchain::for_architecture(architecture)?;
+                        let variant_context = BuildContext {
+                            target: PlatformInfo {
+                                architecture,
+                                ..context.target.clone()
+                            },
+                            toolchain: tools.metadata(),
+                            configuration: config.name(),
+                            ..context.clone()
+                        };
+                        let mut workspace = {
+                            let _cache = BuildDirectory::open_workspace(
+                                &root,
+                                cache_path.strip_prefix(&root)?,
+                            )?;
+                            discovery::load_with_session(
+                                &variant_context,
+                                Some(&cache_path),
+                                &mut discovery_session,
+                            )?
+                        };
+                        let target = cli.target.as_deref().filter(|name| {
+                            workspace
+                                .targets
+                                .get(*name)
+                                .is_some_and(|target| target.incompatibility.is_none())
+                        });
+                        discovery::validate_installed(&workspace, target)?;
+                        // A build can fetch missing packages when the user selects this variant.
+                        o3b::packages::prepare(&root, &workspace, target, true)?;
+                        discovery::resolve_acquired_files(&mut workspace, &root)?;
+                        let directory =
+                            tuple_directory(&path, label, &variant_context, cli.no_unity);
+                        Ok((workspace, tools, directory))
+                    });
+                    let (workspace, tools, directory) = match input {
+                        Ok(input) => input,
+                        Err(error) => {
+                            finish(architecture, config, Err(error));
+                            continue;
+                        }
+                    };
+                    if pending.len() == publishers {
+                        let (architecture, config, task) = pending.pop_front().unwrap();
+                        finish(
+                            architecture,
+                            config,
+                            task.join().expect("IDE publisher panicked"),
+                        );
+                    }
+                    let root = &root;
+                    let executable = &executable;
+                    let task = scope.spawn(move || {
+                        variant.in_scope(|| {
+                            let plan = BuildPlan::lower(
+                                &workspace,
+                                &tools,
+                                config,
+                                !cli.no_unity,
+                                executable,
+                                cli.mac_sign_identity.as_deref(),
+                            )?;
+                            let output = BuildDirectory::open_workspace(
+                                root,
+                                directory.strip_prefix(root)?,
+                            )?;
+                            output.publish(&plan, tools.family)?;
+                            Ok(o3b::ide::Variant::new(
+                                architecture,
+                                config,
+                                workspace,
+                                plan,
+                                output.path().to_owned(),
+                            ))
+                        })
+                    });
+                    pending.push_back((architecture, config, task));
                 }
             }
-        }
+            for (architecture, config, task) in pending {
+                finish(
+                    architecture,
+                    config,
+                    task.join().expect("IDE publisher panicked"),
+                );
+            }
+            Ok(())
+        })?;
+        drop(discovery_session);
         let files = o3b::ide::generate(&variants, &executable, &arguments)?;
         let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
         println!("{}", native_path(output.write_ide(files)?).display());
