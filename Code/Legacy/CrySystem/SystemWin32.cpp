@@ -538,8 +538,14 @@ AZ_POP_DISABLE_WARNING
 
 #endif //#if defined(WIN32) && !defined(WIN64)
 
-#ifdef WIN32
-    _mm_setcsr(_mm_getcsr() & ~0x280 | (type > 0 ? 0 : 0x280));
+#if defined(WIN32) && !defined(_M_ARM64)
+    constexpr unsigned int exceptions = _MM_MASK_INVALID | _MM_MASK_DIV_ZERO;
+    unsigned int csr = _mm_getcsr() & ~exceptions;
+    if (type <= 0)
+    {
+        csr |= exceptions;
+    }
+    _mm_setcsr(csr);
 #endif
 
     #endif //_RELEASE

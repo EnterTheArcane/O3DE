@@ -57,6 +57,7 @@ AZ_DEFINE_BUDGET(CrySystem);
 
 #ifdef WIN32
 #include <AzCore/PlatformIncl.h>
+#include <float.h>
 
 LRESULT WINAPI WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -538,9 +539,25 @@ bool CSystem::UpdatePreTickBus(int updateFlags, int nPauseMode)
 #endif //EXCLUDE_UPDATE_ON_CONSOLE
 
 #ifdef WIN32
-    // enable/disable SSE fp exceptions (#nan and /0)
-    // need to do it each frame since sometimes they are being reset
-    _mm_setcsr(_mm_getcsr() & ~0x280 | (g_cvars.sys_float_exceptions > 0 ? 0 : 0x280));
+    // Restore the invalid operation and divide-by-zero masks each frame because they can be reset.
+#if defined(_M_ARM64)
+    constexpr unsigned int exceptions = _EM_INVALID | _EM_ZERODIVIDE;
+    unsigned int mask = exceptions;
+    if (g_cvars.sys_float_exceptions > 0)
+    {
+        mask = 0;
+    }
+    unsigned int currentControl;
+    _controlfp_s(&currentControl, mask, exceptions);
+#else
+    constexpr unsigned int exceptions = _MM_MASK_INVALID | _MM_MASK_DIV_ZERO;
+    unsigned int csr = _mm_getcsr() & ~exceptions;
+    if (g_cvars.sys_float_exceptions <= 0)
+    {
+        csr |= exceptions;
+    }
+    _mm_setcsr(csr);
+#endif
 #endif //WIN32
 
     AZ_PROFILE_FUNCTION(CrySystem);

@@ -43,6 +43,21 @@ AZStd::spin_mutex g_lockThreadDumpList;
 
 static bool IsFloatingPointException(EXCEPTION_POINTERS* pex);
 
+#if defined(_M_ARM64)
+static constexpr DWORD Arm64InvalidAndDivideByZeroTraps = (1u << 8) | (1u << 9);
+static constexpr DWORD Arm64FloatingPointTraps = (1u << 15) | (0x1Fu << 8);
+static constexpr DWORD Arm64FloatingPointStatus = (1u << 7) | 0x1Fu;
+#endif
+
+static void FormatExceptionAddress(char* buffer, size_t size, const EXCEPTION_POINTERS& exception)
+{
+#if defined(_M_ARM64)
+    sprintf_s(buffer, size, "0x%p", exception.ExceptionRecord->ExceptionAddress);
+#else
+    sprintf_s(buffer, size, "0x%04X:0x%p", exception.ContextRecord->SegCs, exception.ExceptionRecord->ExceptionAddress);
+#endif
+}
+
 extern LONG WINAPI CryEngineExceptionFilterWER(struct _EXCEPTION_POINTERS* pExceptionPointers);
 extern LONG WINAPI
 CryEngineExceptionFilterMiniDump(struct _EXCEPTION_POINTERS* pExceptionPointers, const char* szDumpPath, MINIDUMP_TYPE mdumpValue);
@@ -181,7 +196,9 @@ void UnmarkThisThreadFromDebugging()
 
 void UpdateFPExceptionsMaskForThreads()
 {
+#if !defined(_M_ARM64)
     int mask = -iszero(g_cvars.sys_float_exceptions);
+#endif
     CONTEXT ctx;
     for (int i = 0; i < g_nDebugThreads; i++)
     {
@@ -191,7 +208,13 @@ void UpdateFPExceptionsMaskForThreads()
             ctx.ContextFlags = CONTEXT_ALL;
             SuspendThread(hThread);
             GetThreadContext(hThread, &ctx);
-#ifndef WIN64
+#if defined(_M_ARM64)
+            ctx.Fpcr &= ~Arm64InvalidAndDivideByZeroTraps;
+            if (g_cvars.sys_float_exceptions != 0)
+            {
+                ctx.Fpcr |= Arm64InvalidAndDivideByZeroTraps;
+            }
+#elif !defined(WIN64)
             (ctx.FloatSave.ControlWord |= 7) &= ~5 | mask;
             (*(WORD*)(ctx.ExtendedRegisters + 24) |= 0x280) &= ~0x280 | mask;
 #else
@@ -271,7 +294,7 @@ int DebugCallStack::handleException(EXCEPTION_POINTERS* exception_pointer)
         char excCode[80];
         char excAddr[80];
         WriteLineToLog("<CRITICAL EXCEPTION>");
-        sprintf_s(excAddr, "0x%04X:0x%p", exception_pointer->ContextRecord->SegCs, exception_pointer->ExceptionRecord->ExceptionAddress);
+        FormatExceptionAddress(excAddr, sizeof(excAddr), *exception_pointer);
         sprintf_s(excCode, "0x%08lX", exception_pointer->ExceptionRecord->ExceptionCode);
         WriteLineToLog("Exception: %s, at Address: %s", excCode, excAddr);
     }
@@ -305,7 +328,10 @@ int DebugCallStack::handleException(EXCEPTION_POINTERS* exception_pointer)
     }
     else if (ret == UserPostExceptionChoice::Recover)
     {
-#ifndef WIN64
+#if defined(_M_ARM64)
+        exception_pointer->ContextRecord->Fpsr &= ~Arm64FloatingPointStatus;
+        exception_pointer->ContextRecord->Fpcr &= ~Arm64FloatingPointTraps;
+#elif !defined(WIN64)
         exception_pointer->ContextRecord->FloatSave.StatusWord &= ~31;
         exception_pointer->ContextRecord->FloatSave.ControlWord |= 7;
         (*(WORD*)(exception_pointer->ContextRecord->ExtendedRegisters + 24) &= 31) |= 0x1F80;
@@ -428,7 +454,7 @@ void DebugCallStack::SaveExceptionInfoAndShowUserReportDialogs(EXCEPTION_POINTER
     }
     else
     {
-        sprintf_s(excAddr, "0x%04X:0x%p", pex->ContextRecord->SegCs, pex->ExceptionRecord->ExceptionAddress);
+        FormatExceptionAddress(excAddr, sizeof(excAddr), *pex);
         sprintf_s(excCode, "0x%08lX", pex->ExceptionRecord->ExceptionCode);
         excName = TranslateExceptionCode(pex->ExceptionRecord->ExceptionCode);
         azstrcpy(desc, AZ_ARRAY_SIZE(desc), "");
