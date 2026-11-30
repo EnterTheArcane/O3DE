@@ -1191,6 +1191,19 @@ impl BuildPlan {
         self.actions
             .retain(|action| action.operation.has_linked_output());
         self.actions.shrink_to_fit();
+        for paths in self.targets.values_mut() {
+            paths.retain(|path| path.starts_with("generated"));
+            paths.shrink_to_fit();
+        }
+        for paths in self.artifacts.values_mut() {
+            paths.retain(|path| {
+                path.starts_with("generated")
+                    && matches!(
+                        path.extension().and_then(|extension| extension.to_str()),
+                        Some("c" | "cc" | "cpp" | "cxx" | "inl")
+                    )
+            });
+        }
         self.files.clear();
     }
 

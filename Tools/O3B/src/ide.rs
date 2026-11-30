@@ -298,17 +298,7 @@ pub fn generate(
                         }
                     }
                     // Include generated translation units and configure-time inline headers as well as selected products.
-                    let generated_code = plan.artifacts[target].iter().filter(|path| {
-                        matches!(
-                            path.extension().and_then(|extension| extension.to_str()),
-                            Some("c" | "cc" | "cpp" | "cxx" | "inl")
-                        )
-                    });
-                    for relative in plan.targets[target]
-                        .iter()
-                        .chain(generated_code)
-                        .filter(|path| path.starts_with("generated"))
-                    {
+                    for relative in plan.targets[target].iter().chain(&plan.artifacts[target]) {
                         let path = directory.join(relative);
                         generated_variants.insert(path.clone(), (configuration.name(), platform));
                         sources.insert(path.clone());
