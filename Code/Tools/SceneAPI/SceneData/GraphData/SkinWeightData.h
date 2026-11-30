@@ -20,7 +20,7 @@ namespace AZ
     {
         namespace GraphData
         {
-            class SkinWeightData
+            class SCENE_DATA_CLASS SkinWeightData
                 : public SceneAPI::DataTypes::ISkinWeightData
             {
             public:

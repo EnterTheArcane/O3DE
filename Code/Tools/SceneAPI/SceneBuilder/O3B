@@ -5,10 +5,13 @@ local host_tools: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
+        Platform.MAC
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform != Platform.MAC) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -40,16 +43,10 @@ implementation = new Library {
             "../SceneCore/Events/AssetImportRequest.h"
             "../SceneCore/Events/CallProcessorBinder.cpp"
             "../SceneCore/Events/CallProcessorBinder.h"
-            "../SceneData/GraphData/MeshVertexUVData.h"
-            "../SceneData/GraphData/MeshVertexUVData.cpp"
-            "../SceneData/GraphData/MeshVertexColorData.h"
-            "../SceneData/GraphData/MeshVertexColorData.cpp"
             "../SceneData/GraphData/BoneData.h"
             "../SceneData/GraphData/BoneData.cpp"
             "../SceneData/GraphData/MeshData.h"
             "../SceneData/GraphData/MeshData.cpp"
-            "../SceneData/GraphData/SkinWeightData.h"
-            "../SceneData/GraphData/SkinWeightData.cpp"
             "../SceneData/GraphData/MaterialData.h"
             "../SceneData/GraphData/MaterialData.cpp"
             "../SceneData/GraphData/AnimationData.h"

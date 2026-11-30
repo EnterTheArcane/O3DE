@@ -18,7 +18,7 @@ namespace AZ
     {
         namespace GraphData
         {
-            class MeshVertexColorData
+            class SCENE_DATA_CLASS MeshVertexColorData
                 : public AZ::SceneAPI::DataTypes::IMeshVertexColorData
             {
             public:

@@ -20,7 +20,7 @@ namespace AZ
     {
         namespace GraphData
         {
-            class MeshVertexUVData
+            class SCENE_DATA_CLASS MeshVertexUVData
                 : public AZ::SceneAPI::DataTypes::IMeshVertexUVData
             {
             public:
