@@ -11,6 +11,7 @@
 
 #include <AzCore/Serialization/EditContext.h>
 #include <AzCore/Serialization/SerializeContext.h>
+#include <AzCore/Utils/Utils.h>
 #include <AzFramework/StringFunc/StringFunc.h>
 #include <Atom_RHI_Traits_Platform.h>
 
@@ -32,7 +33,16 @@ namespace AZ::RHI
     void RenderDocSystemComponent::Activate()
     {
         bool loadRenderDoc = RHI::ShouldLoadProfiler("RenderDoc");
+#if defined(AZ_PLATFORM_WINDOWS) && !defined(ATOM_RENDERDOC_RUNTIME_PATH)
+        AZStd::string filePath;
+        char programFiles[AZ::IO::MaxPathLength];
+        if (auto path = AZ::Utils::GetEnv(programFiles, "ProgramFiles"); path)
+        {
+            AzFramework::StringFunc::Path::Join(path.GetValue().data(), "RenderDoc", filePath);
+        }
+#else
         AZStd::string filePath = ATOM_RENDERDOC_RUNTIME_PATH;
+#endif
         if (!filePath.empty())
         {
             AzFramework::StringFunc::Path::AppendSeparator(filePath);

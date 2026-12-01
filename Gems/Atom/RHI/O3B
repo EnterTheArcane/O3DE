@@ -39,6 +39,58 @@ profiler = new Library {
     }
 }
 
+local renderdoc_enabled = build.features.contains("renderdoc") && (
+    build.target.platform == Platform.ANDROID ||
+    (!build.monolithic && List(Platform.WINDOWS, Platform.LINUX).contains(build.target.platform))
+)
+
+renderdoc = new Library {
+    name = "Atom_RHI.Profiler.RenderDoc"
+    namespace = "Gem"
+
+    compatibility {
+        requires {
+            renderdoc_enabled
+        }
+    }
+
+    sources {
+        glob("Code/Source/RHI.Profiler/RenderDoc/*.{cpp,h}")
+    }
+
+    includes {
+        private {
+            "Code/Source"
+            "Code/Source/Platform/\(build.target.platform)"
+        }
+
+        public {
+            "Code/Include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            when (build.target.platform == Platform.LINUX) {
+                ATOM_RENDERDOC_RUNTIME_PATH = "/usr/local/lib"
+            }
+
+            when (build.target.platform == Platform.ANDROID) {
+                ATOM_RENDERDOC_RUNTIME_PATH = ""
+            }
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Profiler"
+            "3rdParty/renderdoc"
+        }
+    }
+}
+
 reflect = new Library {
     name = "Atom_RHI.Reflect"
     namespace = "Gem"
@@ -545,6 +597,12 @@ runtime = new Library {
             "Gem/Atom_RHI.Private.Implementation"
         }
     }
+
+    runtime_dependencies {
+        when (renderdoc_enabled) {
+            "Gem/Atom_RHI.Profiler.RenderDoc"
+        }
+    }
 }
 
 runtime_implementation = new Library {
@@ -684,5 +742,9 @@ gem = new Gem {
 
     modules {
         runtime
+
+        when (renderdoc_enabled) {
+            renderdoc
+        }
     }
 }

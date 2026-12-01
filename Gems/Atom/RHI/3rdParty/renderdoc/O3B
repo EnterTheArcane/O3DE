@@ -1,0 +1,48 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+library = new Library {
+    name = "renderdoc"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+            Platform.ANDROID
+        }
+
+        requires {
+            build.features.contains("renderdoc")
+            !build.monolithic || build.target.platform == Platform.ANDROID
+        }
+    }
+
+    attribution {
+        name = "RenderDoc"
+        version = "1.47"
+        license = "MIT"
+
+        source_license_files {
+            "LICENSE.md"
+        }
+    }
+
+    source {
+        new GitHub {
+            repository = "baldurk/renderdoc"
+            revision = "b0e1370309f7d7bf986a73830446ca39d9b8c1fd"
+        }
+    }
+
+    system_headers {
+        "renderdoc/api/app/renderdoc_app.h"
+    }
+
+    compile_definitions {
+        interface {
+            "USE_RENDERDOC"
+        }
+    }
+}
