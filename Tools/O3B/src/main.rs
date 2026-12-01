@@ -755,8 +755,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 }
                 Ok(())
             };
+            // A single-architecture solution only has three variants and needs two plans in flight.
+            let limit = if architectures.len() > 1 { 3 } else { 2 };
             let publishers =
-                std::thread::available_parallelism().map_or(1, |count| count.get().min(2));
+                std::thread::available_parallelism().map_or(1, |count| count.get().min(limit));
             for (architecture, config) in std::iter::once(primary).chain(secondary) {
                 let variant = tracing::info_span!(
                     "ide.variant",
@@ -850,6 +852,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 });
                 pending.push_back((architecture, config, task));
             }
+            drop(discovery_session);
             for (architecture, config, task) in pending {
                 finish(
                     architecture,
@@ -859,7 +862,6 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             }
             Ok(())
         })?;
-        drop(discovery_session);
         let files = o3b::ide::generate(&variants, architectures, &executable, &arguments)?;
         let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
         println!("{}", native_path(output.write_ide(files)?).display());

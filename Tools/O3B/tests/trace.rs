@@ -243,6 +243,21 @@ library = new Library {
 }
 "#,
     )?;
+    for index in 0..32 {
+        let directory = root.join(format!("Package{index:02}"));
+        fs::create_dir(&directory)?;
+        fs::write(
+            directory.join("O3B"),
+            format!(
+                r#"
+library = new Library {{
+    name = "Package{index:02}"
+    linkage = Linkage.INTERFACE
+}}
+"#
+            ),
+        )?;
+    }
     let trace = root.join("generate.json");
     let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
         .current_dir(root)
@@ -258,13 +273,14 @@ library = new Library {
     let evaluations = span_count(&events, "pkl.evaluate_worker");
     let variants = span_count(&events, "workspace.load");
     assert!(variants >= 3, "expected all build configurations");
-    // The three configurations, one platform result, and one result per variant for the alias.
-    assert_eq!(evaluations, 4 + variants);
+    // Each constant package evaluates once, each configuration and aliased context separately.
+    assert_eq!(evaluations, 36 + variants);
     assert_eq!(span_count(&events, "workspace.scan_definitions"), 1);
-    assert_eq!(span_count(&events, "pkl.read_source"), 3);
-    assert_eq!(span_count(&events, "pkl.start_worker"), 1);
+    assert_eq!(span_count(&events, "pkl.read_source"), 35);
+    let workers = std::thread::available_parallelism()?.get().min(2);
+    assert_eq!(span_count(&events, "pkl.start_worker"), workers);
     let worker = worker_events(&trace)?;
-    assert_eq!(span_count(&worker, "pkl.prepare_module"), 3);
+    assert_eq!(span_count(&worker, "pkl.prepare_module"), 35);
     assert_eq!(span_count(&worker, "pkl.eval_prepared"), evaluations);
 
     let stdout = String::from_utf8(output.stdout)?;
@@ -291,5 +307,25 @@ library = new Library {
         }
         assert!(found, "missing {configuration} compile commands");
     }
+    fs::write(
+        root.join("O3B"),
+        r#"
+application = new Application {
+    name = "MissingSource"
+
+    sources {
+        "missing_source.cpp"
+    }
+}
+"#,
+    )?;
+    fs::write(root.join("Package31/O3B"), "invalid = new MissingType {}")?;
+    let failed = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(root)
+        .args(["generate", "--offline"])
+        .output()?;
+    assert!(!failed.status.success());
+    let diagnostic = String::from_utf8(failed.stderr)?;
+    assert!(diagnostic.contains("missing_source.cpp"), "{diagnostic}");
     Ok(())
 }

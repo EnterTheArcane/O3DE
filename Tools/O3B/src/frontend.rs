@@ -182,7 +182,7 @@ impl Session {
         context: &BuildContext<'_>,
         cache: Option<&Path>,
     ) -> Result<Declarations> {
-        let retain_prepared = self.sources.is_some();
+        let multiple_variants = self.sources.is_some();
         let transient;
         let source = if let Some(sources) = &mut self.sources {
             match sources.entry(path.to_owned()) {
@@ -215,6 +215,9 @@ impl Session {
         }
         drop(lookup);
 
+        // A variant-independent result can serve the remaining IDE variants from the definition cache.
+        let retain_prepared =
+            multiple_variants && (cache.is_none() || source.axes.varies_between_ide_variants());
         if self.worker.is_none() {
             self.worker = Some(Worker::start()?);
         }
@@ -243,11 +246,52 @@ struct RecipeSource {
     axes: ContextAxes,
 }
 
+/// Keep each package on the same evaluator across variants so its parse tree stays reusable.
+pub(crate) fn load_batches(
+    sessions: &mut [Session],
+    packages: &[PathBuf],
+    context: &BuildContext<'_>,
+    cache: Option<&Path>,
+) -> Vec<Vec<Result<Declarations>>> {
+    if sessions.len() < 2 {
+        return Vec::new();
+    }
+    let batch_size = packages.len().div_ceil(sessions.len());
+    let parent = tracing::Span::current();
+    std::thread::scope(|scope| {
+        let tasks: Vec<_> = packages
+            .chunks(batch_size)
+            .zip(sessions)
+            .map(|(batch, session)| {
+                let span = tracing::debug_span!(parent: &parent, "pkl.definition_batch", definitions = batch.len());
+                scope.spawn(move || {
+                    let _batch = span.entered();
+                    let mut results = Vec::with_capacity(batch.len());
+                    for path in batch {
+                        let declaration = session.load(path, context, cache);
+                        let failed = declaration.is_err();
+                        results.push(declaration);
+                        if failed {
+                            break;
+                        }
+                    }
+                    results
+                })
+            })
+            .collect();
+        tasks
+            .into_iter()
+            .map(|task| task.join().expect("definition worker panicked"))
+            .collect()
+    })
+}
+
 #[derive(Default)]
 struct ContextAxes {
     configuration: bool,
     architecture: bool,
     features: bool,
+    toolchain: bool,
 }
 
 impl ContextAxes {
@@ -255,7 +299,12 @@ impl ContextAxes {
         configuration: true,
         architecture: true,
         features: true,
+        toolchain: true,
     };
+
+    fn varies_between_ide_variants(&self) -> bool {
+        self.configuration || self.architecture || self.features || self.toolchain
+    }
 
     fn for_source(source: &str, path: &Path) -> Self {
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
@@ -311,7 +360,8 @@ impl ContextAxes {
                                 self.architecture = true;
                             }
                         }
-                        "host" | "toolchain" | "monolithic" | "engine_build_version" => {}
+                        "toolchain" => self.toolchain = true,
+                        "host" | "monolithic" | "engine_build_version" => {}
                         _ => return None,
                     }
                 }
@@ -713,6 +763,7 @@ struct PreparedRecipe {
 }
 
 impl PreparedRecipe {
+    #[tracing::instrument(name = "pkl.prepare_recipe", level = "debug", skip_all, fields(path = %path.display()))]
     fn parse(path: &Path, source: &str) -> Result<Self> {
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
         let name = path.display().to_string();

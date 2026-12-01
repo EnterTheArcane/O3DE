@@ -76,16 +76,24 @@ pub fn load(
 pub struct Session<'a> {
     root: &'a Path,
     resolution: crate::project::Resolution,
-    packages: BTreeSet<PathBuf>,
+    packages: Vec<PathBuf>,
     overlays: BTreeSet<PathBuf>,
     files: FileIndex,
     paths: SourcePaths,
-    frontend: frontend::Session,
+    frontends: Vec<frontend::Session>,
 }
 
 impl<'a> Session<'a> {
     pub fn for_variants(root: &'a Path, project: Option<&Path>) -> Result<Self> {
-        Self::scan(root, project, frontend::Session::for_variants())
+        let mut session = Self::scan(root, project, frontend::Session::for_variants())?;
+        let workers = std::thread::available_parallelism()
+            .map_or(1, |n| n.get().min(3))
+            .min(session.packages.len().div_ceil(32))
+            .max(1);
+        session
+            .frontends
+            .resize_with(workers, frontend::Session::for_variants);
+        Ok(session)
     }
 
     #[tracing::instrument(name = "workspace.discover", skip_all)]
@@ -124,11 +132,11 @@ impl<'a> Session<'a> {
         Ok(Self {
             root,
             resolution,
-            packages,
+            packages: packages.into_iter().collect(),
             overlays,
             files,
             paths: SourcePaths::default(),
-            frontend,
+            frontends: vec![frontend],
         })
     }
 }
@@ -159,7 +167,7 @@ pub fn load_with_session(
         overlays,
         files,
         paths,
-        frontend,
+        frontends,
     } = session;
     let root = *root;
     let resolved_build = BuildContext {
@@ -177,6 +185,10 @@ pub fn load_with_session(
     let mut declared_gems = BTreeSet::new();
     let mut installed_packages = None;
     let mut gem_loading = BTreeMap::new();
+    let mut prepared = frontend::load_batches(frontends, packages, build, cache)
+        .into_iter()
+        .flatten();
+    let frontend = &mut frontends[0];
     for definition in packages.iter() {
         let _definition =
             tracing::debug_span!("workspace.definition", path = %definition.display()).entered();
@@ -186,7 +198,10 @@ pub fn load_with_session(
             mut targets,
             gem,
             gem_loading: bindings,
-        } = frontend.load(definition, build, cache)?;
+        } = match prepared.next() {
+            Some(result) => result?,
+            None => frontend.load(definition, build, cache)?,
+        };
         let gem_root = base.ancestors().find(|parent| {
             roots.iter().any(|root| parent.starts_with(root)) && parent.join("gem.json").is_file()
         });
