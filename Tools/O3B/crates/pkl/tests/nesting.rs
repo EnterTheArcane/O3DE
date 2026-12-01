@@ -175,7 +175,7 @@ fn eval_on_small_stack(src: String) -> Result<usize, String> {
             let value = eval_source(&src).map_err(|err| err.to_string())?;
             let mut depth = 0;
             let mut cursor = &value["x"];
-            while let Some(inner) = cursor.as_array().and_then(|items| items.first()) {
+            while let Some(inner) = cursor.get(0).or_else(|| cursor.get("a")) {
                 depth += 1;
                 cursor = inner;
             }
@@ -191,7 +191,10 @@ fn eval_on_small_stack(src: String) -> Result<usize, String> {
 fn a_deep_result_is_freed_on_a_small_caller_stack() {
     // Release frames are small enough to reach the large stack's limits; debug
     // frames are not, so the depth that reaches it there is lower.
-    let depth = if cfg!(debug_assertions) {
+    let depth = if cfg!(any(windows, target_os = "linux")) {
+        // The enclosing module and the innermost scalar account for two levels.
+        if cfg!(debug_assertions) { 1_022 } else { 5_998 }
+    } else if cfg!(debug_assertions) {
         3_000
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         11_000
@@ -199,6 +202,15 @@ fn a_deep_result_is_freed_on_a_small_caller_stack() {
         19_000
     };
     assert_eq!(eval_on_small_stack(nested_lists(depth)), Ok(depth));
+    if cfg!(any(windows, target_os = "linux")) {
+        let maps = format!("x = {}1{}", "Map(\"a\", ".repeat(depth), ")".repeat(depth));
+        assert_eq!(eval_on_small_stack(maps), Ok(depth));
+        assert!(
+            eval_on_small_stack(nested_lists(depth + 1))
+                .unwrap_err()
+                .contains("nested more than")
+        );
+    }
 }
 
 #[test]
