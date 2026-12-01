@@ -216,40 +216,48 @@ fn host_tag() -> Result<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        model::{Kind, Target, Workspace},
+        ninja::{BuildPlan, Configuration, Operation},
+    };
+
+    fn write_ndk(ndk: &Path, revision: &str, minimum: u32) -> Result<()> {
+        let tools = ndk.join("toolchains/llvm/prebuilt").join(host_tag()?);
+        fs::create_dir_all(tools.join("sysroot/usr/lib/aarch64-linux-android"))?;
+        fs::write(
+            tools.join("sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"),
+            "",
+        )?;
+        fs::create_dir_all(tools.join("bin"))?;
+        for name in ["clang", "clang++", "ld.lld", "llvm-ar"] {
+            fs::write(
+                tools
+                    .join("bin")
+                    .join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+                "",
+            )?;
+        }
+        fs::create_dir_all(ndk.join("meta"))?;
+        let glue = ndk.join("sources/android/native_app_glue");
+        fs::create_dir_all(&glue)?;
+        fs::write(glue.join("android_native_app_glue.c"), "")?;
+        fs::write(
+            ndk.join("meta/platforms.json"),
+            format!(r#"{{"min":{minimum},"max":37}}"#),
+        )?;
+        fs::write(
+            ndk.join("source.properties"),
+            format!("Pkg.Revision = {revision}\n"),
+        )?;
+        Ok(())
+    }
 
     #[test]
     fn selects_the_newest_usable_sdk_ndk_and_honors_an_explicit_override() -> Result<()> {
         let sdk = tempfile::tempdir()?;
         let packages = sdk.path().join("ndk");
         for (revision, minimum) in [("9.1.0", 21), ("30.0.4", 24), ("30.0.12", 26)] {
-            let ndk = packages.join(revision);
-            let tools = ndk.join("toolchains/llvm/prebuilt").join(host_tag()?);
-            fs::create_dir_all(tools.join("sysroot/usr/lib/aarch64-linux-android"))?;
-            fs::write(
-                tools.join("sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"),
-                "",
-            )?;
-            fs::create_dir_all(tools.join("bin"))?;
-            for name in ["clang", "clang++", "ld.lld", "llvm-ar"] {
-                fs::write(
-                    tools
-                        .join("bin")
-                        .join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
-                    "",
-                )?;
-            }
-            fs::create_dir_all(ndk.join("meta"))?;
-            let glue = ndk.join("sources/android/native_app_glue");
-            fs::create_dir_all(&glue)?;
-            fs::write(glue.join("android_native_app_glue.c"), "")?;
-            fs::write(
-                ndk.join("meta/platforms.json"),
-                format!(r#"{{"min":{minimum},"max":37}}"#),
-            )?;
-            fs::write(
-                ndk.join("source.properties"),
-                format!("Pkg.Revision = {revision}\n"),
-            )?;
+            write_ndk(&packages.join(revision), revision, minimum)?;
         }
         fs::create_dir(packages.join("31.0.0"))?;
 
@@ -270,6 +278,50 @@ mod tests {
             [9, 1, 0]
         );
         assert!(discover(Some(sdk.path()), Some(&packages.join("30.0.12")), 24).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn native_activity_links_as_a_shared_library_and_console_apps_stay_executable() -> Result<()> {
+        let ndk = tempfile::tempdir()?;
+        write_ndk(ndk.path(), "30.0.4", 24)?;
+        let tools = discover(None, Some(ndk.path()), 24)?;
+        let mut workspace = Workspace::default();
+        for (name, android_native_activity) in [("Runner", true), ("Console", false)] {
+            workspace.targets.insert(
+                name.into(),
+                Target {
+                    kind: Kind::Executable,
+                    android_native_activity,
+                    ..Target::default()
+                },
+            );
+        }
+        let plan = BuildPlan::lower(
+            &workspace,
+            &tools,
+            Configuration::Profile,
+            true,
+            Path::new("O3B"),
+            None,
+        )?;
+        for (name, filename, native_activity) in [
+            ("Runner", "libRunner.so", true),
+            ("Console", "Console", false),
+        ] {
+            let link = plan
+                .actions
+                .iter()
+                .find(|action| action.owner == name && action.operation == Operation::Link)
+                .unwrap();
+            assert_eq!(link.outputs[0].file_name().unwrap(), filename);
+            assert_eq!(
+                link.arguments
+                    .iter()
+                    .any(|arg| arg == "-Wl,-u,ANativeActivity_onCreate"),
+                native_activity
+            );
+        }
         Ok(())
     }
 }

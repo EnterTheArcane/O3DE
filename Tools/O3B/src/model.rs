@@ -154,6 +154,8 @@ pub struct Target {
     pub prebuilt_file: Option<PathBuf>,
     pub output_name: Option<String>,
     pub output_subdirectory: Option<PathBuf>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub android_native_activity: bool,
     pub attribution: Option<Attribution>,
     pub sources: Vec<PathBuf>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]

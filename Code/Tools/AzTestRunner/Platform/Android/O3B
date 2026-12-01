@@ -1,0 +1,21 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+extension = new TargetExtension {
+    name = "AzTestRunner"
+    namespace = "AZ"
+
+    sources {
+        "platform_android.cpp"
+        "native_app_glue_include.c"
+    }
+
+    dependencies {
+        private {
+            "AZ/AzFramework"
+            system("android")
+            system("dl")
+            system("log")
+        }
+    }
+}

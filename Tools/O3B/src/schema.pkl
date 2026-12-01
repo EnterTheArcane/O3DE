@@ -422,6 +422,7 @@ class Application extends TargetSettings {
     namespace: String? = null
     source: Source?
     output_subdirectory: String?
+    android_native_activity: Boolean = false
 }
 
 class ImportedLibrary extends TargetSettings {

@@ -853,8 +853,18 @@ impl BuildPlan {
                                 output_dir.push(directory);
                             }
                         }
+                        let android_activity =
+                            tools.android.is_some() && target.android_native_activity;
+                        let output_kind = if android_activity {
+                            Kind::Module
+                        } else {
+                            target.kind
+                        };
                         let (outputs, mut args, link_input) =
-                            link_outputs(tools, configuration, target.kind, &output_dir, stem)?;
+                            link_outputs(tools, configuration, output_kind, &output_dir, stem)?;
+                        if android_activity {
+                            args.push("-Wl,-u,ANativeActivity_onCreate".into());
+                        }
                         if apple_target && target.kind == Kind::Executable {
                             // Nested helpers share the binary directory or the bundle's Frameworks.
                             let depth = target

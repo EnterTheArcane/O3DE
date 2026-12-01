@@ -60,6 +60,8 @@ Use `O3B build --platform Android --project AutomatedTesting --target AZ/Automat
 
 Android defaults to API 24 and uses the newest installed side-by-side NDK that supports the requested API. O3B looks for the SDK in `ANDROID_HOME` and the standard Android Studio install directory for the host. Set `ANDROID_NDK_HOME` for a standalone NDK, or pass `--android-sdk`, `--android-ndk`, or `--android-api` to override discovery and the API level.
 
+An `Application` with `android_native_activity = true` links as a shared library for Android. Include the NativeActivity glue in the Android sources to provide `ANativeActivity_onCreate`.
+
 `build.target.architecture` is one of `X64`, `A64`, `W32`, and `W64`. `--arch` accepts those values and normalizes `x86_64` and `amd64` to `X64`, `aarch64` and `arm64` to `A64`, and `wasm32` and `wasm64` to `W32` and `W64`. Architecture names are case insensitive at the CLI.
 
 `build.host` and `build.target` each expose `platform`, `architecture`, and read-only `traits`. The target is the platform configured for that graph. `build.target.android_api` gives the selected native API level for Android and is nullable. A separate host-tool build in a cross-platform workspace uses the host tuple as its target. `build.cross_compiling` compares the platform, architecture, and known ABI or environment of the two.

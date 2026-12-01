@@ -10,10 +10,13 @@ application = new Application {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
 
         monolithic = false
     }
+
+    android_native_activity = true
 
     sources {
         "src/aztestrunner.h"
@@ -49,6 +52,7 @@ tests = new Library {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
 
         monolithic = false
