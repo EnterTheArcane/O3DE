@@ -16,6 +16,94 @@ fn run(workspace: &Path, args: &[&str]) -> Result<Output> {
 }
 
 #[test]
+fn interface_sdk_root_exports_headers_and_builds_its_link_dependencies() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let producer = fixture.path().join("producer");
+    fs::create_dir_all(producer.join("include"))?;
+    fs::write(
+        producer.join("project.json"),
+        r#"{"project_name":"Producer"}"#,
+    )?;
+    fs::write(producer.join("value.cpp"), "int value() { return 42; }")?;
+    fs::write(producer.join("include/value.h"), "int value();")?;
+    fs::write(
+        producer.join("O3B"),
+        r#"implementation = new Library {
+    name = "Implementation"
+    linkage = Linkage.STATIC
+
+    sources {
+        "value.cpp"
+    }
+}
+
+api = new Library {
+    name = "Api"
+    linkage = Linkage.INTERFACE
+
+    includes {
+        interface {
+            "include"
+        }
+    }
+
+    dependencies {
+        interface {
+            "Implementation"
+        }
+    }
+}"#,
+    )?;
+    let sdk = fixture.path().join("SDK");
+    let install = run(
+        &producer,
+        &[
+            "install",
+            "--sdk",
+            "--target",
+            "Api",
+            "--output",
+            sdk.to_str().unwrap(),
+        ],
+    )?;
+    assert!(install.status.success(), "{install:?}");
+    fs::rename(producer, fixture.path().join("unused producer"))?;
+    let consumer = fixture.path().join("consumer");
+    fs::create_dir(&consumer)?;
+    fs::write(
+        consumer.join("project.json"),
+        r#"{"project_name":"Consumer","external_subdirectories":["../SDK"]}"#,
+    )?;
+    fs::write(
+        consumer.join("main.cpp"),
+        "#include <value.h>\nint main() { return value() - 42; }",
+    )?;
+    fs::write(
+        consumer.join("O3B"),
+        r#"probe = new Application {
+    name = "Probe"
+
+    sources {
+        "main.cpp"
+    }
+
+    dependencies {
+        private {
+            "Api"
+        }
+    }
+
+    tests {
+        ["main"] {}
+    }
+}"#,
+    )?;
+    let test = run(&consumer, &["test", "--target", "Probe"])?;
+    assert!(test.status.success(), "{test:?}");
+    Ok(())
+}
+
+#[test]
 fn relocated_sdk_builds_and_runs_a_detached_consumer() -> Result<()> {
     let temporary = tempfile::tempdir()?;
     let producer = temporary.path().join("producer");

@@ -30,10 +30,7 @@ pub(crate) fn stage(
     while let Some(name) = pending.pop() {
         if names.insert(name) {
             let decl = &workspace.targets[name];
-            if !matches!(
-                decl.kind,
-                Kind::Interface | Kind::Static | Kind::Shared | Kind::Imported
-            ) {
+            if !decl.kind.supports_sdk_export() {
                 return Err(format!("{name}: SDK dependencies require libraries").into());
             }
             pending.extend(decl.dependencies.exported().filter_map(Dependency::target));

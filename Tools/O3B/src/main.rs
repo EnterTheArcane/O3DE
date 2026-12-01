@@ -587,12 +587,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         };
         let kind = workspace.targets[target].kind;
         if *sdk {
-            if !matches!(
-                kind,
-                o3b::model::Kind::Shared | o3b::model::Kind::Static | o3b::model::Kind::Imported
-            ) {
+            if !kind.supports_sdk_export() {
                 return Err(format!(
-                    "{target}: SDK export requires a library with a link artifact"
+                    "{target}: SDK export requires an interface, static, shared, or imported library"
                 )
                 .into());
             }

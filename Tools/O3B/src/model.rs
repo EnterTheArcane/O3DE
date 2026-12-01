@@ -27,6 +27,15 @@ pub enum Kind {
     Executable,
 }
 
+impl Kind {
+    pub fn supports_sdk_export(self) -> bool {
+        matches!(
+            self,
+            Self::Interface | Self::Static | Self::Shared | Self::Imported
+        )
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Dependency {
