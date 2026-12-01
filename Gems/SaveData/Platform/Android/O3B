@@ -1,0 +1,19 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+extension = new TargetExtension {
+    name = "SaveData.Static"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Source/Platform/Android/SaveData_SystemComponent_Android.cpp"
+        "../../Code/Source/Platform/Android/SaveData_Traits_Platform.h"
+        "../../Code/Source/Platform/Android/SaveData_Traits_Android.h"
+    }
+
+    includes {
+        public {
+            "../../Code/Source/Platform/Android"
+        }
+    }
+}
