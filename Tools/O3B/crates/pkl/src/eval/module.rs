@@ -756,24 +756,6 @@ impl Evaluator {
         let requested_output_fields = requested_fields
             .as_ref()
             .map(|fields| expand_requested_fields(&module.body, fields, &inherited_builtins));
-        let mut analysis_entries =
-            analysis_entries_for_requested_fields(&module.body, requested_output_fields.as_ref());
-        // What the annotations of a class or type alias read counts as used.
-        analysis_entries.extend(self.declaration_annotation_entries(module));
-        // A renderer applies the annotations of the module's own properties,
-        // whether or not the requested fields reach those properties, so
-        // what they name and read counts as used.
-        for entry in module.body.iter() {
-            if let Entry::Property(prop) = entry {
-                for annotation in &prop.annotations {
-                    analysis_entries.push(Entry::Elem(annotation_instance(annotation)));
-                }
-            }
-        }
-        let mut referenced_imports = referenced_roots(&analysis_entries);
-        referenced_imports.extend(inherited_references);
-        let import_field_uses = import_field_uses(&analysis_entries);
-
         let mut inherited_local_paths: Vec<PathBuf> = Vec::new();
         for uri in module.amends.iter().chain(module.extends.iter()) {
             // A relative reference from a module path module is a `modulepath:`
@@ -795,8 +777,8 @@ impl Evaluator {
             depth,
             evaluated_as_base,
             &mut scope,
-            &referenced_imports,
-            &import_field_uses,
+            inherited_references,
+            requested_output_fields.as_ref(),
             &inherited_local_paths,
         )?;
 
@@ -1109,7 +1091,7 @@ impl Evaluator {
             late_bound_names.insert(composed.name.clone());
             late_child_properties.push(composed);
         }
-        loop {
+        while !late_bound_names.is_empty() {
             let mut added = false;
             for prop in &child_candidates {
                 if late_child_properties
@@ -1120,11 +1102,9 @@ impl Evaluator {
                 }
                 let refs = property_reference_names(prop);
                 if refs.iter().any(|name| late_bound_names.contains(name))
-                    || (refs.contains(DYNAMIC_SIBLING_REF) && !late_bound_names.is_empty())
+                    || refs.contains(DYNAMIC_SIBLING_REF)
                     // A member read through `super` may be late bound too.
-                    || (super_bound
-                        && !late_bound_names.is_empty()
-                        && property_reads_module_super(prop))
+                    || (super_bound && property_reads_module_super(prop))
                 {
                     late_bound_names.insert(prop.name.clone());
                     late_child_properties.push(*prop);
@@ -2817,10 +2797,27 @@ impl Evaluator {
         depth: usize,
         evaluated_as_base: bool,
         scope: &mut Scope,
-        referenced_imports: &HashSet<Name>,
-        import_field_uses: &HashMap<String, ImportUse>,
+        mut referenced_imports: HashSet<Name>,
+        requested_output_fields: Option<&HashSet<Name>>,
         inherited_local_paths: &[PathBuf],
     ) -> Result<Vec<(String, PathBuf)>> {
+        if module.imports.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut analysis_entries =
+            analysis_entries_for_requested_fields(&module.body, requested_output_fields);
+        // What the annotations of a class or type alias read counts as used.
+        analysis_entries.extend(self.declaration_annotation_entries(module));
+        // A renderer applies property annotations even when the requested fields do not reach them.
+        for entry in module.body.iter() {
+            if let Entry::Property(prop) = entry {
+                for annotation in &prop.annotations {
+                    analysis_entries.push(Entry::Elem(annotation_instance(annotation)));
+                }
+            }
+        }
+        referenced_imports.extend(referenced_roots(&analysis_entries));
+        let import_field_uses = &import_field_uses(&analysis_entries);
         let mut deferred_inherited_imports = Vec::new();
 
         // Process imports
