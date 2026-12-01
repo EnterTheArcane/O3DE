@@ -2183,20 +2183,71 @@ pub struct BuildDirectory {
     _lock: File,
 }
 
+#[test]
+fn ide_publication_keeps_the_previous_solution_if_a_project_write_fails() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let directory = BuildDirectory::open(root.path())?;
+    let mut files: BTreeMap<_, _> = (0..256)
+        .map(|i| (PathBuf::from(format!("Project{i}.vcxproj")), i.to_string()))
+        .collect();
+    let solution = PathBuf::from("Workspace.slnx");
+    files.insert(solution.clone(), "first".into());
+    let published = directory.write_ide(files.clone())?;
+    for (relative, content) in &files {
+        assert_eq!(
+            fs::read_to_string(root.path().join("IDE").join(relative))?,
+            *content
+        );
+    }
+    fs::create_dir(root.path().join("IDE/Blocked.vcxproj"))?;
+    files.insert("Blocked.vcxproj".into(), "project".into());
+    files.insert(solution, "second".into());
+    assert!(directory.write_ide(files).is_err());
+    assert_eq!(fs::read_to_string(published)?, "first");
+    Ok(())
+}
+
 impl BuildDirectory {
     pub fn path(&self) -> &Path {
         &self.path
     }
 
     #[tracing::instrument(name = "ide.write", skip_all, fields(count = files.len()))]
-    pub fn write_ide(&self, files: BTreeMap<PathBuf, String>) -> Result<PathBuf> {
+    pub fn write_ide(&self, mut files: BTreeMap<PathBuf, String>) -> Result<PathBuf> {
         let directory = self.checked(Path::new("IDE"))?;
         fs::create_dir_all(&directory)?;
-        for (relative, contents) in files {
-            let path = self.checked(&Path::new("IDE").join(relative))?;
+        let solution = files.remove(Path::new("Workspace.slnx"));
+        self.write_files(Path::new("IDE"), &files, &mut HashSet::new())?;
+        let path = self.checked(Path::new("IDE/Workspace.slnx"))?;
+        if let Some(contents) = solution {
             write_changed(&path, contents.as_bytes())?;
         }
-        Ok(directory.join("Workspace.slnx"))
+        Ok(path)
+    }
+
+    fn write_files(
+        &self,
+        prefix: &Path,
+        files: &BTreeMap<PathBuf, impl AsRef<[u8]>>,
+        directories: &mut HashSet<PathBuf>,
+    ) -> Result<()> {
+        let mut writes = Vec::with_capacity(files.len());
+        for (relative, contents) in files {
+            let path = self.checked_with_directories(&prefix.join(relative), Some(directories))?;
+            let parent = path.parent().unwrap();
+            if !directories.contains(parent) {
+                fs::create_dir_all(parent)?;
+                directories.insert(parent.into());
+            }
+            writes.push((path, contents.as_ref()));
+        }
+        crate::parallel_batches(&writes, 128, |batch| {
+            for (path, contents) in batch {
+                write_changed(path, contents)?;
+            }
+            Ok(())
+        })?;
+        Ok(())
     }
 
     pub fn open(path: &Path) -> Result<Self> {
@@ -2384,11 +2435,7 @@ impl BuildDirectory {
         }
         drop(outputs);
         let files = tracing::info_span!("ninja.write_generated_files").entered();
-        for (relative, bytes) in &plan.files {
-            let path = self.checked(relative)?;
-            fs::create_dir_all(path.parent().unwrap())?;
-            write_changed(&path, bytes)?;
-        }
+        self.write_files(Path::new(""), &plan.files, &mut checked_directories)?;
         drop(files);
         let current: BTreeSet<_> = plan.artifacts.values().flatten().collect();
         for output in self

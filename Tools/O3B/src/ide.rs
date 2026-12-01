@@ -67,11 +67,6 @@ pub fn generate(
     let mut configurations = Configuration::ALL;
     configurations.sort_by_key(|configuration| *configuration != primary.configuration);
     architectures.sort_by_key(|architecture| *architecture != primary.architecture);
-    let variants_by_combination = |configuration, architecture| {
-        variants.iter().find(|variant| {
-            variant.configuration == configuration && variant.architecture == architecture
-        })
-    };
     let mut files = BTreeMap::new();
     let mut solution = String::from("<Solution>\n  <Configurations>\n");
     for configuration in configurations {
@@ -99,7 +94,60 @@ pub fn generate(
                 .map(|(name, _)| name.as_str())
         })
         .collect();
-    for selection in std::iter::once(None).chain(targets.into_iter().map(Some)) {
+    let selections: Vec<_> = std::iter::once(None)
+        .chain(targets.into_iter().map(Some))
+        .collect();
+    for batch in crate::parallel_batches(&selections, 32, |batch| {
+        render_projects(
+            batch,
+            variants,
+            &architectures,
+            &configurations,
+            executable,
+            arguments,
+        )
+    })? {
+        files.extend(batch.files);
+        for (namespace, entries) in batch.folders {
+            folders.entry(namespace).or_default().push_str(&entries);
+        }
+    }
+    for (namespace, projects) in folders {
+        if namespace.is_empty() {
+            solution.push_str(&projects);
+        } else {
+            writeln!(solution, "  <Folder Name=\"/{}/\">", escape(namespace))?;
+            solution.push_str(&projects);
+            writeln!(solution, "  </Folder>")?;
+        }
+    }
+    writeln!(solution, "</Solution>")?;
+    files.insert("Workspace.slnx".into(), solution);
+    Ok(files)
+}
+
+#[derive(Default)]
+struct ProjectFiles<'a> {
+    files: BTreeMap<PathBuf, String>,
+    folders: BTreeMap<&'a str, String>,
+}
+
+fn render_projects<'a>(
+    selections: &[Option<&'a str>],
+    variants: &[Variant],
+    architectures: &[Architecture],
+    configurations: &[Configuration],
+    executable: &Path,
+    arguments: &[String],
+) -> Result<ProjectFiles<'a>> {
+    let primary = &variants[0];
+    let variants_by_combination = |configuration, architecture| {
+        variants.iter().find(|variant| {
+            variant.configuration == configuration && variant.architecture == architecture
+        })
+    };
+    let mut output = ProjectFiles::default();
+    for &selection in selections {
         let name = selection.unwrap_or("Build Workspace");
         let _project = tracing::debug_span!("ide.render_project", target = %name).entered();
         let (namespace, short_name) = name.rsplit_once('/').unwrap_or(("", name));
@@ -111,12 +159,12 @@ pub fn generate(
         let guid = guid(name);
         let file_name = project_file.to_str().ok_or("invalid IDE project name")?;
         let indent = if namespace.is_empty() { "  " } else { "    " };
-        let entries = folders.entry(namespace).or_default();
+        let entries = output.folders.entry(namespace).or_default();
         writeln!(
             entries,
             "{indent}<Project Path=\"{file_name}\" Id=\"{guid}\">"
         )?;
-        for &architecture in &architectures {
+        for &architecture in architectures {
             writeln!(
                 entries,
                 "{indent}  <Platform Solution=\"*|{}\" Project=\"{}\" />",
@@ -137,8 +185,8 @@ pub fn generate(
             primary.configuration.name(),
             project_platform(primary.architecture)
         )?;
-        for configuration in configurations.map(Configuration::name) {
-            for &architecture in &architectures {
+        for configuration in configurations.iter().copied().map(Configuration::name) {
+            for &architecture in architectures {
                 let platform = project_platform(architecture);
                 writeln!(
                     project,
@@ -170,8 +218,8 @@ pub fn generate(
         let mut resources = BTreeSet::new();
         let mut links = BTreeMap::new();
         let mut generated_variants = BTreeMap::new();
-        for configuration in configurations {
-            for &architecture in &architectures {
+        for &configuration in configurations {
+            for &architecture in architectures {
                 let platform = project_platform(architecture);
                 writeln!(
                     project,
@@ -385,21 +433,12 @@ pub fn generate(
         }
         writeln!(project, "</Project>")?;
         writeln!(filters, "</Project>")?;
-        files.insert(project_file.with_extension("vcxproj.filters"), filters);
-        files.insert(project_file, project);
+        output
+            .files
+            .insert(project_file.with_extension("vcxproj.filters"), filters);
+        output.files.insert(project_file, project);
     }
-    for (namespace, projects) in folders {
-        if namespace.is_empty() {
-            solution.push_str(&projects);
-        } else {
-            writeln!(solution, "  <Folder Name=\"/{}/\">", escape(namespace))?;
-            solution.push_str(&projects);
-            writeln!(solution, "  </Folder>")?;
-        }
-    }
-    writeln!(solution, "</Solution>")?;
-    files.insert("Workspace.slnx".into(), solution);
-    Ok(files)
+    Ok(output)
 }
 
 fn authored_link(workspace: &Workspace, name: &str, source: &Path) -> PathBuf {
