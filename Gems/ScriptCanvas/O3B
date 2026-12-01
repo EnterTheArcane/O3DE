@@ -9,6 +9,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 local host_tools: Compatibility = (desktop) {
     architectures {
         when (build.target.platform == Platform.LINUX) {
@@ -28,7 +34,7 @@ extensions = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/ScriptCanvas/AutoGen/ScriptCanvasFunction.xsd"
@@ -64,7 +70,7 @@ debugger = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/ScriptCanvas/Debugger/API.h"
@@ -142,7 +148,7 @@ api = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         api_xml
@@ -313,7 +319,7 @@ runtime = new Library {
     name = "ScriptCanvas"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/ScriptCanvasGem.cpp"

@@ -7,6 +7,12 @@ local desktop_compatibility: Compatibility = new {
     }
 }
 
+local runtime_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 local host_tools_compatibility: Compatibility = (desktop_compatibility) {
     architectures {
         when (build.target.platform != Platform.MAC) {
@@ -45,7 +51,7 @@ implementation = new Library {
         }
     }
 
-    compatibility = desktop_compatibility
+    compatibility = runtime_platforms
 
     sources {
         "Code/HairModule.h"
@@ -103,7 +109,7 @@ runtime = new Library {
     name = "AtomTressFX"
     namespace = "Gem"
 
-    compatibility = desktop_compatibility
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/HairModule.{cpp,h}")

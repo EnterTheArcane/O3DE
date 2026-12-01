@@ -7,6 +7,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 local host_tools: Compatibility = (desktop) {
     architectures {
         when (build.target.platform != Platform.MAC) {
@@ -26,7 +32,7 @@ simucore = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/SimuCore/core/include/**/*.h")
@@ -59,7 +65,7 @@ simucore_particle_modules = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/SimuCore/modules/particle/core/include/**/*.h")
@@ -107,7 +113,7 @@ runtime_library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/OpenParticleSystemBus.h"
@@ -146,7 +152,7 @@ runtime = new Library {
     name = "OpenParticleSystem"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/OpenParticleSystemModule.cpp"
