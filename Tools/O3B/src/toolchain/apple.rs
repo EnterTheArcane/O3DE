@@ -256,7 +256,7 @@ const SYSTEM_VERSION: &str = "System/Library/CoreServices/SystemVersion.plist";
 fn read_sdk(
     path: PathBuf,
     resolved_path: PathBuf,
-    platform: Option<String>,
+    installation_platform: Option<String>,
 ) -> Result<Option<AppleSdk>> {
     let settings: Settings = match read_metadata(&path.join("SDKSettings.plist"))? {
         Some(value) => value,
@@ -308,7 +308,10 @@ fn read_sdk(
             .or_else(|| name_parts(&canonical_name).and_then(|(_, version, _)| version)),
         canonical_name,
         product_build_version: system.product_build_version,
-        platform: platform.or(settings.default_properties.platform_name),
+        platform: settings
+            .default_properties
+            .platform_name
+            .or(installation_platform),
         aliases: settings.aliases,
         path_aliases: BTreeSet::new(),
         cohort_platforms: settings.cohort_platforms,
@@ -598,7 +601,7 @@ impl AppleSdks {
         }
         let mut sdks = BTreeMap::<String, AppleSdk>::new();
         for (resolved, paths) in bundles {
-            // Retain the first platform's ownership. Within its SDK directory, prefer the first sorted link.
+            // Within the first installation directory, prefer the first sorted link.
             let directory = paths[0].0.parent();
             let (path, platform) = paths
                 .iter()

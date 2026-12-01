@@ -104,6 +104,34 @@ fn xcode_uses_metadata_for_platforms_variants_and_llvm_targets() -> Result<()> {
 }
 
 #[test]
+fn sdk_platform_comes_from_its_settings_when_installed_under_another_platform() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let platform = temp.path().join("Platforms/MacOSX.platform");
+    plist_file(
+        &platform.join("Info.plist"),
+        &json!({"Name":"macosx","Identifier":"com.apple.platform.macosx"}),
+        false,
+    )?;
+    let sdks = platform.join("Developer/SDKs");
+    json_sdk(
+        &sdks,
+        "iPhoneOS.sdk",
+        json!({"CanonicalName":"iphoneos27.2","DefaultProperties":{"PLATFORM_NAME":"iphoneos"}}),
+    )?;
+    json_sdk(&sdks, "MacOSX.sdk", json!({"CanonicalName":"macosx27.2"}))?;
+    let inventory = AppleSdks::discover(Some(temp.path()))?;
+    assert_eq!(
+        inventory.resolve("iphoneos")?.platform.as_deref(),
+        Some("iphoneos")
+    );
+    assert_eq!(
+        inventory.resolve("macosx")?.platform.as_deref(),
+        Some("macosx")
+    );
+    Ok(())
+}
+
+#[test]
 fn platform_deployment_flags_follow_swift_build_plist_values() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     json_sdk(
@@ -407,16 +435,23 @@ fn sdk_and_platform_symlinks_resolve_to_one_physical_entry() -> Result<()> {
         &json!({"Name":"tools","Identifier":"com.example.tools"}),
         false,
     )?;
-    fs::create_dir_all(other.join("Developer/SDKs"))?;
-    let shared = json_sdk(&dir, "Shared.sdk", json!({"CanonicalName":"shared2.0"}))?;
-    symlink(shared, other.join("Developer/SDKs/Borrowed.sdk"))?;
+    let shared = json_sdk(
+        &other.join("Developer/SDKs"),
+        "Shared.sdk",
+        json!({
+            "CanonicalName":"shared2.0","DefaultProperties":{"PLATFORM_NAME":"tools"},
+            "SupportedTargets":{"tools":{"Archs":["arm64"]}}
+        }),
+    )?;
+    symlink(&shared, dir.join("Borrowed.sdk"))?;
     symlink(&app, temp.path().join("selected"))?;
     let inventory = AppleSdks::discover(Some(&temp.path().join("selected")))?;
     assert_eq!((inventory.platforms.len(), inventory.sdks.len()), (2, 2));
-    assert_eq!(
-        inventory.resolve("borrowed")?.platform.as_deref(),
-        Some("device")
-    );
+    let borrowed = inventory.resolve("borrowed")?;
+    assert_eq!(borrowed.platform.as_deref(), Some("tools"));
+    assert_eq!(borrowed.path, fs::canonicalize(&dir)?.join("Borrowed.sdk"));
+    assert_eq!(borrowed.resolved_path, fs::canonicalize(&shared)?);
+    assert_eq!(borrowed.variant(None)?.architectures, ["arm64"]);
     let sdk = inventory.resolve("device23")?;
     assert!(sdk.path.ends_with("Device23.2.sdk"));
     assert_eq!(sdk.resolved_path, fs::canonicalize(&physical)?);
