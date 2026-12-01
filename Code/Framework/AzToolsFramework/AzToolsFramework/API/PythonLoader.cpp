@@ -70,7 +70,11 @@ namespace AzToolsFramework::EmbeddedPython
         {
             if (const auto executableDirectory = AZ::Utils::GetExecutableDirectory(); !executableDirectory.empty())
             {
+#if defined(O3DE_PACKAGED_PYTHON_STDLIB_SUBPATH)
+                constexpr AZ::IO::PathView standardLibrary(O3DE_PACKAGED_PYTHON_STDLIB_SUBPATH);
+#else
                 const auto standardLibrary = AZ::IO::PathView(O3DE_PYTHON_SITE_PACKAGE_SUBPATH).ParentPath();
+#endif
                 const AZ::IO::PathView runtimeHomes[] = {
                     "python",
 #if defined(AZ_PLATFORM_MAC)

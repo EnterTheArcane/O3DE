@@ -3,8 +3,7 @@
 
 local python_site_packages =
     if (build.target.platform == Platform.WINDOWS) "Lib/site-packages"
-    else if (build.target.platform == Platform.MAC) "lib/python3.15/site-packages"
-    else "lib/python/site-packages"
+    else "lib/python3.15/site-packages"
 
 framework_tests = new Library {
     name = "AzToolsFramework.Tests"

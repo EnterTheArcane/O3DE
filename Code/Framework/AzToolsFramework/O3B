@@ -16,8 +16,7 @@ local desktop: Compatibility = new {
 }
 local python_site_packages =
     if (build.target.platform == Platform.WINDOWS) "Lib/site-packages"
-    else if (build.target.platform == Platform.MAC) "lib/python3.15/site-packages"
-    else "lib/python/site-packages"
+    else "lib/python3.15/site-packages"
 
 framework_static = new Library {
     name = "AzToolsFramework.Static"
@@ -72,6 +71,9 @@ framework = new Library {
         private {
             "AZTF_EXPORTS"
             O3DE_PYTHON_SITE_PACKAGE_SUBPATH = python_site_packages
+            when (build.target.platform == Platform.LINUX) {
+                O3DE_PACKAGED_PYTHON_STDLIB_SUBPATH = "lib/python"
+            }
             when (build.configuration == Configuration.DEBUG) {
                 "ENABLE_UNDOCACHE_CONSISTENCY_CHECKS"
             }
