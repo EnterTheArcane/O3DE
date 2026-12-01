@@ -735,7 +735,7 @@ fn evaluate_with(
     context: &BuildContext<'_>,
 ) -> Result<Declarations> {
     let inputs = build_inputs(context)?;
-    let module = tracing::debug_span!("pkl.interpret").in_scope(|| {
+    let mut module = tracing::debug_span!("pkl.interpret").in_scope(|| {
         evaluator
             .eval_prepared(
                 &recipe.module,
@@ -751,8 +751,8 @@ fn evaluate_with(
     let mut bindings = BTreeMap::new();
     for (name, constructor) in &recipe.constructors {
         let mut value = module
-            .get(name)
-            .cloned()
+            .get_mut(name)
+            .map(Value::take)
             .ok_or_else(|| format!("{}: {name} did not evaluate", path.display()))?;
         if constructor == "Gem" {
             if gem.is_some() {

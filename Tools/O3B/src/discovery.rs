@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -893,7 +893,7 @@ fn select_files(
     require_file: bool,
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
-    let mut seen = BTreeSet::new();
+    let mut seen = HashSet::new();
     let mut selected = Vec::new();
     for selection in selections {
         for path in selection.select(files, root, project)? {
@@ -935,6 +935,10 @@ fn resolve_source_sets(
     {
         return Ok(());
     }
+    // Each source set already contains unique paths. Only combined lists can overlap.
+    let combine = target.source_sets.len() > 1
+        || !target.sources.is_empty()
+        || !target.staged_sources.is_empty();
     let mut sources = Vec::new();
     let mut options = BTreeMap::<PathBuf, SourceOptions>::new();
     for set in std::mem::take(&mut target.source_sets) {
@@ -953,12 +957,14 @@ fn resolve_source_sets(
         options.entry(path).or_default().merge(&overlay);
     }
     target.source_options = options;
-    deduplicate_sources(target);
+    if combine {
+        deduplicate_sources(target);
+    }
     Ok(())
 }
 
 fn deduplicate_sources(target: &mut Target) {
-    let mut seen = BTreeSet::new();
+    let mut seen = HashSet::new();
     target
         .staged_sources
         .retain(|path| seen.insert(path.clone()));
@@ -975,9 +981,11 @@ fn resolve_file_lists(
     for (list, selections) in std::mem::take(&mut target.file_selections) {
         let mut selected = select_files(&selections, files, root, project, true, &resolve)?;
         let paths = list.paths(target)?;
-        selected.append(paths);
-        let mut seen = BTreeSet::new();
-        selected.retain(|path| seen.insert(path.clone()));
+        if !paths.is_empty() {
+            selected.append(paths);
+            let mut seen = HashSet::new();
+            selected.retain(|path| seen.insert(path.clone()));
+        }
         *paths = selected;
     }
     resolve_source_sets(target, files, root, project, &resolve)?;
