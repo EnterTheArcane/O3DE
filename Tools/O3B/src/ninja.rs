@@ -1969,8 +1969,26 @@ fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {
         let metadata = fs::metadata(tool)?;
         stamp.push_str(&format!("{} {:?}\n", metadata.len(), metadata.modified()?));
     }
+    // Unix drivers can find their linker or assembler through PATH. The first occurrence sets its priority.
+    // MSVC tool paths and their file metadata are already in this stamp.
+    if tools.family != Family::Msvc {
+        let search_path = std::env::var_os("PATH").map(|path| {
+            let entries: Vec<_> = std::env::split_paths(&path).collect();
+            let mut seen = HashSet::new();
+            let unique: Vec<_> = entries
+                .iter()
+                .map(|entry| entry.as_os_str())
+                .filter(|entry| seen.insert(*entry))
+                .collect();
+            if unique.len() == entries.len() {
+                path
+            } else {
+                std::env::join_paths(unique).unwrap_or(path)
+            }
+        });
+        stamp.push_str(&format!("PATH={search_path:?}\n"));
+    }
     for variable in [
-        "PATH",
         "CPATH",
         "C_INCLUDE_PATH",
         "CPLUS_INCLUDE_PATH",
@@ -1978,11 +1996,6 @@ fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {
         "SDKROOT",
         "DEVELOPER_DIR",
     ] {
-        // Unix compiler drivers can find their linker or assembler via PATH.
-        // MSVC tool paths and their file metadata are already in this stamp.
-        if variable == "PATH" && tools.family == Family::Msvc {
-            continue;
-        }
         stamp.push_str(&format!("{variable}={:?}\n", std::env::var_os(variable)));
     }
     Ok(stamp.into_bytes())

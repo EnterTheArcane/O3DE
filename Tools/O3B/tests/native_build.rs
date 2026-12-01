@@ -123,23 +123,42 @@ application = new Application {
     Ok(())
 }
 
-#[cfg(windows)]
 #[test]
-fn adding_an_unrelated_path_entry_preserves_msvc_outputs() -> Result<()> {
+fn compiler_outputs_follow_tool_search_order_and_ignore_repeated_directories() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
     fs::write(root.join("project.json"), r#"{"project_name":"PathProbe"}"#)?;
     fs::write(
         root.join("O3B"),
-        r#"probe = new Application { name = "Probe"; sources { "main.cpp" } }"#,
+        r#"
+probe = new Application {
+    name = "Probe"
+
+    sources {
+        "main.cpp"
+    }
+}
+"#,
     )?;
     fs::write(root.join("main.cpp"), "int main() { return 0; }\n")?;
-    let extra = root.join("extra-tools");
-    fs::create_dir(&extra)?;
+    let first = root.join("first");
+    let second = root.join("second");
+    fs::create_dir(&first)?;
+    fs::create_dir(&second)?;
     let path = std::env::var_os("PATH").unwrap();
-    let augmented =
-        std::env::join_paths(std::iter::once(extra).chain(std::env::split_paths(&path)))?;
-    for (environment, initial) in [(path, true), (augmented, false)] {
+    let cases: &[(&[&Path], bool)] = &[
+        (&[], true),
+        (&[&first, &second], cfg!(unix)),
+        (&[&first, &second, &first, &second], false),
+        (&[&second, &first], cfg!(unix)),
+    ];
+    for &(prefix, rebuild) in cases {
+        let environment = std::env::join_paths(
+            prefix
+                .iter()
+                .map(|p| p.to_path_buf())
+                .chain(std::env::split_paths(&path)),
+        )?;
         let result = Command::new(env!("CARGO_BIN_EXE_O3B"))
             .current_dir(root)
             .env("PATH", environment)
@@ -147,8 +166,8 @@ fn adding_an_unrelated_path_entry_preserves_msvc_outputs() -> Result<()> {
             .output()?;
         assert!(result.status.success(), "{result:?}");
         let stdout = String::from_utf8(result.stdout)?;
-        assert_eq!(stdout.contains("CXX"), initial, "{stdout}");
-        assert_eq!(stdout.contains("LINK"), initial, "{stdout}");
+        assert_eq!(stdout.contains("CXX"), rebuild, "{prefix:?}: {stdout}");
+        assert_eq!(stdout.contains("LINK"), rebuild, "{prefix:?}: {stdout}");
     }
     Ok(())
 }
