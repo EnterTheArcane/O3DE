@@ -101,7 +101,7 @@ impl Operation {
         )
     }
 
-    fn has_linked_output(self) -> bool {
+    pub(crate) fn has_linked_output(self) -> bool {
         matches!(self, Self::Link | Self::Bundle | Self::PrebuiltModule)
     }
 
@@ -1240,26 +1240,6 @@ impl BuildPlan {
             .rev()
             .find(|action| action.owner == name && action.operation.has_linked_output())
             .map(|action| action.outputs[0].as_path())
-    }
-
-    pub(crate) fn retain_ide_metadata(&mut self) {
-        self.actions
-            .retain(|action| action.operation.has_linked_output());
-        self.actions.shrink_to_fit();
-        for paths in self.targets.values_mut() {
-            paths.retain(|path| path.starts_with(GENERATED_DIRECTORY));
-            paths.shrink_to_fit();
-        }
-        for paths in self.artifacts.values_mut() {
-            paths.retain(|path| {
-                path.starts_with(GENERATED_DIRECTORY)
-                    && matches!(
-                        path.extension().and_then(|extension| extension.to_str()),
-                        Some("c" | "cc" | "cpp" | "cxx" | "inl")
-                    )
-            });
-        }
-        self.files.clear();
     }
 
     fn use_precompiled_header(

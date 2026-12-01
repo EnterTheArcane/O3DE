@@ -53,16 +53,14 @@ pub fn select<'a>(
     Ok(tests)
 }
 
-pub(crate) fn launch_command(
-    plan: &BuildPlan,
+pub(crate) fn launch_command<'a>(
+    linked_output: impl Fn(&str) -> Option<&'a Path>,
     build: &Path,
     name: &str,
     test: Option<&TestInvocation>,
 ) -> Result<Command> {
     let binary = |name| -> Result<PathBuf> {
-        let path = plan
-            .linked_output(name)
-            .ok_or_else(|| format!("{name} has no linked output"))?;
+        let path = linked_output(name).ok_or_else(|| format!("{name} has no linked output"))?;
         Ok(native_path(build.join(path)))
     };
     let product = binary(name)?;
@@ -90,7 +88,7 @@ pub fn run(
 ) -> Result<bool> {
     let mut all_passed = true;
     for (name, test) in tests {
-        let mut command = launch_command(plan, build, name, Some(test))?;
+        let mut command = launch_command(|name| plan.linked_output(name), build, name, Some(test))?;
         command.args(arguments);
         println!("[TEST] {name} ({suite})");
         match run_with_timeout(&mut command, test.timeout_seconds) {

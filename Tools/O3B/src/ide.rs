@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -24,8 +24,11 @@ pub struct Variant {
     architecture: Architecture,
     configuration: Configuration,
     workspace: Workspace,
-    plan: BuildPlan,
     directory: PathBuf,
+    generated: BTreeMap<String, Vec<PathBuf>>,
+    includes: BTreeMap<String, Vec<PathBuf>>,
+    compile_definitions: BTreeMap<String, Vec<String>>,
+    linked_outputs: BTreeMap<String, PathBuf>,
 }
 
 impl Variant {
@@ -36,13 +39,36 @@ impl Variant {
         mut plan: BuildPlan,
         directory: PathBuf,
     ) -> Self {
-        plan.retain_ide_metadata();
+        let mut generated = plan.targets;
+        for (name, paths) in &mut generated {
+            paths.retain(|path| path.starts_with(crate::ninja::GENERATED_DIRECTORY));
+            if let Some(artifacts) = plan.artifacts.remove(name) {
+                paths.extend(artifacts.into_iter().filter(|path| {
+                    path.starts_with(crate::ninja::GENERATED_DIRECTORY)
+                        && matches!(
+                            path.extension().and_then(|extension| extension.to_str()),
+                            Some("c" | "cc" | "cpp" | "cxx" | "inl")
+                        )
+                }));
+            }
+            paths.shrink_to_fit();
+        }
+        // Later bundle actions can replace the executable as the launch product.
+        let mut linked_outputs = BTreeMap::new();
+        for mut action in plan.actions {
+            if action.operation.has_linked_output() {
+                linked_outputs.insert(action.owner, action.outputs.swap_remove(0));
+            }
+        }
         Self {
             architecture,
             configuration,
             workspace,
-            plan,
             directory,
+            generated,
+            includes: plan.includes,
+            compile_definitions: plan.compile_definitions,
+            linked_outputs,
         }
     }
 }
@@ -132,6 +158,14 @@ struct ProjectFiles<'a> {
     folders: BTreeMap<&'a str, String>,
 }
 
+#[derive(Default)]
+struct ProjectItem {
+    link: PathBuf,
+    source: bool,
+    resource: bool,
+    variant: Option<(&'static str, &'static str)>,
+}
+
 fn render_projects<'a>(
     selections: &[Option<&'a str>],
     variants: &[Variant],
@@ -214,10 +248,7 @@ fn render_projects<'a>(
             )?;
         }
         writeln!(project, "  </PropertyGroup>")?;
-        let mut sources = BTreeSet::new();
-        let mut resources = BTreeSet::new();
-        let mut links = BTreeMap::new();
-        let mut generated_variants = BTreeMap::new();
+        let mut items = HashMap::<Cow<'_, Path>, ProjectItem>::new();
         for &configuration in configurations {
             for &architecture in architectures {
                 let platform = project_platform(architecture);
@@ -255,17 +286,13 @@ fn render_projects<'a>(
                     && let Some(declaration) = variant.workspace.targets.get(target)
                     && declaration.incompatibility.is_none()
                 {
-                    let Variant {
-                        workspace,
-                        plan,
-                        directory,
-                        ..
-                    } = variant;
-                    let include_dirs = plan.includes[target]
+                    let workspace = &variant.workspace;
+                    let directory = &variant.directory;
+                    let include_dirs = variant.includes[target]
                         .iter()
                         .map(|path| display_path(&directory.join(path)).map(msbuild_literal))
                         .collect::<Result<Vec<_>>>()?;
-                    let definitions: Vec<_> = plan.compile_definitions[target]
+                    let definitions: Vec<_> = variant.compile_definitions[target]
                         .iter()
                         .map(msbuild_literal)
                         .collect();
@@ -284,7 +311,9 @@ fn render_projects<'a>(
                         project,
                         "    <AdditionalOptions>{language}</AdditionalOptions>"
                     )?;
-                    if let Some(output) = plan.linked_output(target) {
+                    let linked_output =
+                        |name: &str| variant.linked_outputs.get(name).map(PathBuf::as_path);
+                    if let Some(output) = linked_output(target) {
                         let path = directory.join(output);
                         writeln!(
                             project,
@@ -293,8 +322,12 @@ fn render_projects<'a>(
                         )?;
                         let test = declaration.tests.get("main");
                         if declaration.kind == Kind::Executable || test.is_some() {
-                            let mut launch =
-                                crate::testing::launch_command(plan, directory, target, test)?;
+                            let mut launch = crate::testing::launch_command(
+                                linked_output,
+                                directory,
+                                target,
+                                test,
+                            )?;
                             if let Some(path) = workspace
                                 .module_loads
                                 .get(target)
@@ -305,51 +338,51 @@ fn render_projects<'a>(
                             write_debugger(&mut project, &launch)?;
                         }
                     }
-                    for (items, group) in [
-                        (
-                            declaration
-                                .sources
-                                .iter()
-                                .chain(&declaration.staged_sources)
-                                .chain(&declaration.system_headers)
-                                .chain(&declaration.qt.meta_objects)
-                                .collect::<Vec<_>>(),
-                            &mut sources,
-                        ),
-                        (
-                            declaration
-                                .qt
-                                .user_interfaces
-                                .iter()
-                                .chain(&declaration.qt.resources)
-                                .chain(declaration.qt.resource_inputs.values().flatten())
-                                .collect::<Vec<_>>(),
-                            &mut resources,
-                        ),
-                    ] {
-                        for path in items {
-                            group.insert(path.clone());
-                            links
-                                .entry(path.clone())
-                                .or_insert_with(|| authored_link(workspace, target, path));
-                        }
+                    let sources = declaration
+                        .sources
+                        .iter()
+                        .chain(&declaration.staged_sources)
+                        .chain(&declaration.system_headers)
+                        .chain(&declaration.qt.meta_objects);
+                    let resources = declaration
+                        .qt
+                        .user_interfaces
+                        .iter()
+                        .chain(&declaration.qt.resources)
+                        .chain(declaration.qt.resource_inputs.values().flatten());
+                    for (path, is_source) in sources
+                        .map(|p| (p, true))
+                        .chain(resources.map(|p| (p, false)))
+                    {
+                        let item =
+                            items
+                                .entry(Cow::Borrowed(path.as_path()))
+                                .or_insert_with(|| ProjectItem {
+                                    link: authored_link(workspace, target, path),
+                                    ..ProjectItem::default()
+                                });
+                        item.source |= is_source;
+                        item.resource |= !is_source;
                     }
                     // Include generated translation units and configure-time inline headers as well as selected products.
-                    for relative in plan.targets[target].iter().chain(&plan.artifacts[target]) {
+                    for relative in &variant.generated[target] {
                         let path = directory.join(relative);
-                        generated_variants.insert(path.clone(), (configuration.name(), platform));
-                        sources.insert(path.clone());
                         let relative = relative.strip_prefix(crate::ninja::GENERATED_DIRECTORY)?;
-                        let mut components = relative.components();
-                        components.next();
-                        let tail = components.as_path();
-                        links.entry(path).or_insert_with(|| {
-                            Path::new("Generated").join(if tail.as_os_str().is_empty() {
-                                relative
-                            } else {
-                                tail
-                            })
+                        let item = items.entry(Cow::Owned(path)).or_insert_with(|| {
+                            let mut components = relative.components();
+                            components.next();
+                            let tail = components.as_path();
+                            ProjectItem {
+                                link: Path::new("Generated").join(if tail.as_os_str().is_empty() {
+                                    relative
+                                } else {
+                                    tail
+                                }),
+                                ..ProjectItem::default()
+                            }
                         });
+                        item.source = true;
+                        item.variant = Some((configuration.name(), platform));
                     }
                 }
                 writeln!(project, "  </PropertyGroup>")?;
@@ -358,9 +391,9 @@ fn render_projects<'a>(
         let mut filters = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Project xmlns=\"{MSBUILD}\">\n  <ItemGroup>"
         );
-        let directories: BTreeSet<_> = links
+        let directories: BTreeSet<_> = items
             .values()
-            .flat_map(|path| path.ancestors().skip(1))
+            .flat_map(|item| item.link.ancestors().skip(1))
             .filter(|path| !path.as_os_str().is_empty())
             .collect();
         for directory in directories {
@@ -372,13 +405,11 @@ fn render_projects<'a>(
         }
         writeln!(filters, "\n  </ItemGroup>")?;
         let mut groups = BTreeMap::<_, Vec<_>>::new();
-        for source in sources.union(&resources) {
-            groups
-                .entry(generated_variants.get(source).copied())
-                .or_default()
-                .push(source);
+        for (path, item) in items {
+            groups.entry(item.variant).or_default().push((path, item));
         }
-        for (variant, items) in groups {
+        for (variant, mut items) in groups {
+            items.sort_unstable_by(|left, right| left.0.cmp(&right.0));
             let condition = variant.map_or_else(String::new, |(configuration, platform)| {
                 format!(
                     " Condition=\"'$(Configuration)|$(Platform)' == '{configuration}|{platform}'\""
@@ -386,20 +417,16 @@ fn render_projects<'a>(
             });
             writeln!(project, "  <ItemGroup{condition}>")?;
             writeln!(filters, "  <ItemGroup{condition}>")?;
-            for source in items {
+            for (source, item) in items {
                 let kind = match source.extension().and_then(|value| value.to_str()) {
-                    Some("c" | "cpp" | "cxx" | "cc" | "C") if sources.contains(source) => {
-                        "ClCompile"
-                    }
-                    Some("h" | "hh" | "hpp" | "hxx" | "inl") if sources.contains(source) => {
-                        "ClInclude"
-                    }
+                    Some("c" | "cpp" | "cxx" | "cc" | "C") if item.source => "ClCompile",
+                    Some("h" | "hh" | "hpp" | "hxx" | "inl") if item.source => "ClInclude",
                     Some(ext) if crate::files::is_asset_extension(ext) => "None",
-                    _ if resources.contains(source) => "None",
+                    _ if item.resource => "None",
                     _ => "ClInclude",
                 };
-                let path = escape(msbuild_literal(display_path(source)?));
-                let link = &links[source];
+                let path = escape(msbuild_literal(display_path(&source)?));
+                let link = &item.link;
                 let linked = escape(msbuild_literal(filter_path(link)?));
                 writeln!(
                     project,
@@ -467,35 +494,21 @@ fn filter_path(path: &Path) -> Result<String> {
 
 // MSBuild expands references, wildcards and item separators before passing literals to consumers.
 fn msbuild_literal<'a>(value: impl Into<Cow<'a, str>>) -> Cow<'a, str> {
-    let value = value.into();
-    let mut replacements = value
-        .bytes()
-        .enumerate()
-        .filter_map(|(index, byte)| {
-            let escaped = match byte {
-                b'%' => "%25",
-                b'$' => "%24",
-                b'@' => "%40",
-                b';' => "%3B",
-                b'*' => "%2A",
-                b'?' => "%3F",
-                _ => return None,
-            };
-            Some((index, escaped))
-        })
-        .peekable();
-    if replacements.peek().is_none() {
-        return value;
+    let mut value = value.into();
+    // Escape existing percent signs before introducing percent escapes.
+    for (character, replacement) in [
+        ('%', "%25"),
+        ('$', "%24"),
+        ('@', "%40"),
+        (';', "%3B"),
+        ('*', "%2A"),
+        ('?', "%3F"),
+    ] {
+        if value.contains(character) {
+            value = Cow::Owned(value.replace(character, replacement));
+        }
     }
-    let mut escaped = String::with_capacity(value.len());
-    let mut start = 0;
-    for (index, replacement) in replacements {
-        escaped.push_str(&value[start..index]);
-        escaped.push_str(replacement);
-        start = index + 1;
-    }
-    escaped.push_str(&value[start..]);
-    Cow::Owned(escaped)
+    value
 }
 
 fn write_debugger(project: &mut String, command: &Command) -> Result<()> {
@@ -538,10 +551,16 @@ fn guid(value: &str) -> String {
 }
 
 fn display_path(path: &Path) -> Result<String> {
-    let path = crate::ninja::native_path(path.into());
-    let path = path.to_str().ok_or("IDE requires a UTF-8 path")?;
-    if path.contains(['\r', '\n', '\0']) || (cfg!(windows) && path.contains(['%', '!'])) {
+    let path = native_path(path.into())
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "IDE requires a UTF-8 path")?;
+    if path.contains('\r')
+        || path.contains('\n')
+        || path.contains('\0')
+        || (cfg!(windows) && (path.contains('%') || path.contains('!')))
+    {
         return Err(format!("unsupported IDE path {path:?}").into());
     }
-    Ok(path.into())
+    Ok(path)
 }
