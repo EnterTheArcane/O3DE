@@ -167,12 +167,26 @@ impl Toolchain {
 
     #[tracing::instrument(name = "toolchain.compiler_version", skip_all)]
     pub fn metadata(&self) -> ToolchainInfo {
+        self.metadata_for(&self.cpp)
+    }
+
+    pub(crate) fn compiler_for(&self, program: &Path) -> Compiler {
+        if self.family == Family::Msvc {
+            Compiler::Msvc
+        } else if self.android.is_some() || self.apple_target().is_some() {
+            Compiler::Clang
+        } else {
+            self.metadata_for(program).compiler
+        }
+    }
+
+    fn metadata_for(&self, program: &Path) -> ToolchainInfo {
         let option = match self.family {
             Family::Msvc => "/Bv",
             Family::Unix => "--version",
         };
         let banner = self
-            .command(&self.cpp)
+            .command(program)
             .arg(option)
             .output()
             .ok()
@@ -190,7 +204,10 @@ impl Toolchain {
                 Compiler::Msvc,
                 version_in_banner(&banner, "Compiler Version "),
             )
-        } else if lowercase.contains("clang") {
+        } else if self.android.is_some()
+            || self.apple_target().is_some()
+            || lowercase.contains("clang")
+        {
             (
                 Compiler::Clang,
                 version_in_banner(&banner, "clang version "),
@@ -204,7 +221,7 @@ impl Toolchain {
                     .and_then(|line| line.split_whitespace().last()),
             )
         } else {
-            (Compiler::Unknown, None)
+            (compiler_from_predefines(program), None)
         };
         ToolchainInfo {
             compiler,
@@ -245,6 +262,32 @@ impl Toolchain {
         }
         command
     }
+}
+
+// Wrappers may replace the version banner but forward preprocessing.
+fn compiler_from_predefines(program: &Path) -> Compiler {
+    let Ok(output) = Command::new(program)
+        .args(["-dM", "-E", "-x", "c", "-"])
+        .output()
+    else {
+        return Compiler::Unknown;
+    };
+    if output.status.success() {
+        let macros = String::from_utf8_lossy(&output.stdout);
+        if macros
+            .lines()
+            .any(|line| line.starts_with("#define __clang__ "))
+        {
+            return Compiler::Clang;
+        }
+        if macros
+            .lines()
+            .any(|line| line.starts_with("#define __GNUC__ "))
+        {
+            return Compiler::Gcc;
+        }
+    }
+    Compiler::Unknown
 }
 
 fn version_in_banner<'a>(banner: &'a str, prefix: &str) -> Option<&'a str> {

@@ -5,18 +5,7 @@ use super::{Planner, TargetBuild};
 use crate::Result;
 use crate::model::{Optimization, SourceOptions};
 use crate::ninja::{Action, BuildPlan, Configuration, Operation, digest, path_text};
-use crate::toolchain::Family;
-use std::collections::btree_map::Entry;
-use std::path::Path;
-use std::path::PathBuf;
-use std::process::Command;
-
-#[derive(Clone, Copy)]
-pub(in crate::ninja::lower) enum HeaderCompiler {
-    Msvc,
-    Gcc,
-    Clang,
-}
+use std::path::{Path, PathBuf};
 
 impl Planner<'_> {
     pub(super) fn precompile<D: CompilerDriver>(
@@ -32,17 +21,10 @@ impl Planner<'_> {
             .active()
             .filter(|_| action.operation != Operation::Assembly)
         {
-            let compiler = match self.header_compilers.entry(action.program.clone()) {
-                Entry::Occupied(entry) => *entry.get(),
-                Entry::Vacant(entry) => {
-                    *entry.insert(header_compiler(self.tools.family, &action.program)?)
-                }
-            };
             if let Some(object) = self.plan.use_precompiled_header::<D>(
                 action,
                 header,
                 &build.intermediate,
-                compiler,
                 self.configuration,
                 options.optimization.or(build.target.optimization),
             )? {
@@ -59,7 +41,6 @@ impl BuildPlan {
         compilation: &mut Action,
         header: &Path,
         intermediate: &Path,
-        compiler: HeaderCompiler,
         configuration: Configuration,
         optimization: Option<Optimization>,
     ) -> Result<Option<PathBuf>> {
@@ -76,8 +57,7 @@ impl BuildPlan {
             optimization,
         ))?);
         let stem = intermediate.join(format!("pch-{}", &key[..20]));
-        let msvc = matches!(compiler, HeaderCompiler::Msvc);
-        let wrapper = if msvc {
+        let wrapper = if D::PCH_PRODUCES_OBJECT {
             stem.with_extension(if compilation.operation == Operation::C {
                 "c"
             } else {
@@ -86,10 +66,7 @@ impl BuildPlan {
         } else {
             stem.with_extension("h")
         };
-        let pch = match compiler {
-            HeaderCompiler::Msvc | HeaderCompiler::Clang => stem.with_extension("pch"),
-            HeaderCompiler::Gcc => stem.with_extension("h.gch"),
-        };
+        let pch = stem.with_extension(D::PCH_EXTENSION);
         let pch_name = path_text(&pch)?.to_owned();
         let mut companion = None;
         if let std::collections::btree_map::Entry::Vacant(entry) = self.files.entry(wrapper.clone())
@@ -100,13 +77,13 @@ impl BuildPlan {
                 .or_default()
                 .insert(wrapper.clone());
             let mut outputs = vec![pch.clone()];
-            if msvc {
+            if D::PCH_PRODUCES_OBJECT {
                 let object = stem.with_extension("obj");
                 outputs.insert(0, object.clone());
                 companion = Some(object);
             }
             let mut options = compilation.arguments.clone();
-            if !msvc {
+            if !D::PCH_PRODUCES_OBJECT {
                 options.extend([
                     "-x".into(),
                     format!("{}-header", header_language(compilation)?),
@@ -120,7 +97,7 @@ impl BuildPlan {
                 default_optimization(configuration, optimization),
                 options,
             )?;
-            if msvc {
+            if D::PCH_PRODUCES_OBJECT {
                 arguments.extend([format!("/Yc{header_name}"), format!("/Fp{pch_name}")]);
             }
             self.actions.push(Action {
@@ -135,21 +112,7 @@ impl BuildPlan {
                 order_only: Vec::new(),
             });
         }
-        match compiler {
-            HeaderCompiler::Msvc => compilation.arguments.extend([
-                format!("/FI{header_name}"),
-                format!("/Yu{header_name}"),
-                format!("/Fp{pch_name}"),
-            ]),
-            HeaderCompiler::Clang => compilation
-                .arguments
-                .extend(["-include-pch".into(), pch_name]),
-            HeaderCompiler::Gcc => compilation.arguments.extend([
-                "-include".into(),
-                path_text(&wrapper)?.into(),
-                "-Werror=invalid-pch".into(),
-            ]),
-        }
+        D::use_pch(&mut compilation.arguments, &header_name, &wrapper, pch_name)?;
         compilation.implicit.push(pch);
         Ok(companion)
     }
@@ -176,26 +139,4 @@ fn header_language(compilation: &Action) -> Result<&str> {
         }
     }
     Ok(language)
-}
-
-fn header_compiler(family: Family, program: &Path) -> Result<HeaderCompiler> {
-    if family == Family::Msvc {
-        return Ok(HeaderCompiler::Msvc);
-    }
-    let version = Command::new(program).arg("--version").output()?;
-    if !version.status.success() {
-        return Err(format!(
-            "could not identify the precompiled-header compiler {}",
-            program.display()
-        )
-        .into());
-    }
-    if String::from_utf8_lossy(&version.stdout)
-        .to_ascii_lowercase()
-        .contains("clang")
-    {
-        Ok(HeaderCompiler::Clang)
-    } else {
-        Ok(HeaderCompiler::Gcc)
-    }
 }

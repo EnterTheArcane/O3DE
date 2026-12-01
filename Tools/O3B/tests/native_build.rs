@@ -749,6 +749,86 @@ probe = new Application {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires both GCC and Clang"]
+fn mixed_compilers_use_their_own_pch_and_clang_frontend_options() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let wrapper = root.join("cxx");
+    fs::write(
+        &wrapper,
+        r#"#!/bin/sh
+if [ "$1" = --version ]; then
+    echo 'local compiler wrapper'
+    exit 0
+fi
+exec clang++ "$@"
+"#,
+    )?;
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755))?;
+    fs::write(root.join("project.json"), r#"{"project_name":"Mixed"}"#)?;
+    fs::write(
+        root.join("common.h"),
+        "#include <stddef.h>\n#define ANSWER 42\n",
+    )?;
+    fs::write(root.join("value.c"), "int value(void) { return ANSWER; }\n")?;
+    fs::write(
+        root.join("main.cpp"),
+        r#"
+#include <array>
+extern "C" int value();
+int main() {
+    std::array<int, 1> expected{FRONTEND_VALUE};
+    return value() != expected[0];
+}
+"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+probe = new Application {
+    name = "Mixed"
+
+    sources {
+        "value.c"
+
+        new {
+            files {
+                "main.cpp"
+            }
+
+            compile_options {
+                when (build.toolchain.compiler == Compiler.CLANG) {
+                    "-Xclang"
+                    "-DFRONTEND_VALUE=42"
+                }
+            }
+        }
+    }
+
+    precompiled_header {
+        file = "common.h"
+    }
+
+    tests {
+        ["main"] {}
+    }
+}
+"#,
+    )?;
+    let result = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(root)
+        .env("CC", find_program("gcc")?)
+        .env("CXX", wrapper)
+        .args(["test", "--target", "Mixed", "--offline"])
+        .output()?;
+    assert!(result.status.success(), "{result:?}");
+    Ok(())
+}
+
 #[cfg(not(windows))]
 #[test]
 fn loads_a_sibling_shared_library_from_another_working_directory() -> Result<()> {

@@ -9,24 +9,80 @@ use crate::{
 use std::path::Path;
 
 pub(super) trait CompilerDriver {
-    const WARNINGS_OFF: &'static str;
-    const DEFINE: &'static str;
+    const PCH_EXTENSION: &'static str = "pch";
+    const PCH_PRODUCES_OBJECT: bool = false;
+    const WARNINGS_OFF: &'static str = "-w";
+    const DEFINE: &'static str = "-D";
 
-    fn optimization(value: Optimization) -> &'static str;
+    fn use_pch(
+        arguments: &mut Vec<String>,
+        header: &str,
+        wrapper: &Path,
+        pch: String,
+    ) -> Result<()>;
+
+    fn optimization(value: Optimization) -> &'static str {
+        match value {
+            Optimization::None => "-O0",
+            Optimization::Size => "-Os",
+            Optimization::Speed => "-O2",
+        }
+    }
+
     fn includes(
         args: &mut Vec<String>,
         tools: &Toolchain,
         usage: &CompileUsage,
         options: &SourceOptions,
-    ) -> Result<()>;
+    ) -> Result<()> {
+        for path in usage.includes_for(options).chain(&tools.includes) {
+            args.push(format!("-I{}", path_text(path)?));
+        }
+        for path in usage.system_includes_for(options) {
+            args.extend(["-isystem".into(), path_text(path)?.into()]);
+        }
+        Ok(())
+    }
+
     fn command(
-        configuration: Configuration,
+        _configuration: Configuration,
         operation: Operation,
         source: &Path,
         output: &Path,
         default_optimization: Option<Optimization>,
         options: Vec<String>,
-    ) -> Result<Vec<String>>;
+    ) -> Result<Vec<String>> {
+        let force_cpp =
+            operation == Operation::Cxx && source.extension().is_some_and(|ext| ext == "c");
+        let source = path_text(source)?;
+        let output = path_text(output)?;
+        let mut args = vec!["-c".into()];
+        if force_cpp {
+            args.extend(["-x".into(), "c++".into()]);
+        }
+        args.extend([
+            "-o".into(),
+            output.into(),
+            "-MD".into(),
+            "-MF".into(),
+            format!("{output}.d"),
+            "-fPIC".into(),
+            "-g".into(),
+        ]);
+        if operation != Operation::Assembly {
+            args.push("-fvisibility=hidden".into());
+        }
+        if operation.is_cpp() {
+            args.extend(["-std=c++20".into(), "-fvisibility-inlines-hidden".into()]);
+        }
+        if let Some(value) = default_optimization {
+            args.push(Self::optimization(value).into());
+        }
+        args.extend(options);
+        // Unix drivers apply -x to the input files that follow it.
+        args.push(source.into());
+        Ok(args)
+    }
 
     fn options(
         tools: &Toolchain,
@@ -63,11 +119,43 @@ pub(super) trait CompilerDriver {
 }
 
 pub(super) struct Msvc;
-pub(super) struct GnuLike;
+pub(super) struct Gcc;
+pub(super) struct Clang;
+
+impl CompilerDriver for Gcc {
+    const PCH_EXTENSION: &'static str = "h.gch";
+
+    fn use_pch(arguments: &mut Vec<String>, _: &str, wrapper: &Path, _: String) -> Result<()> {
+        arguments.extend([
+            "-include".into(),
+            path_text(wrapper)?.into(),
+            "-Werror=invalid-pch".into(),
+        ]);
+        Ok(())
+    }
+}
+
+impl CompilerDriver for Clang {
+    fn use_pch(arguments: &mut Vec<String>, _: &str, _: &Path, pch: String) -> Result<()> {
+        arguments.extend(["-include-pch".into(), pch]);
+        Ok(())
+    }
+}
 
 impl CompilerDriver for Msvc {
+    const PCH_PRODUCES_OBJECT: bool = true;
     const WARNINGS_OFF: &'static str = "/w";
     const DEFINE: &'static str = "/D";
+
+    fn use_pch(arguments: &mut Vec<String>, header: &str, _: &Path, pch: String) -> Result<()> {
+        arguments.extend([
+            format!("/FI{header}"),
+            format!("/Yu{header}"),
+            format!("/Fp{pch}"),
+        ]);
+        Ok(())
+    }
+
     fn optimization(value: Optimization) -> &'static str {
         match value {
             Optimization::None => "/Od",
@@ -75,6 +163,7 @@ impl CompilerDriver for Msvc {
             Optimization::Speed => "/O2",
         }
     }
+
     fn includes(
         args: &mut Vec<String>,
         tools: &Toolchain,
@@ -97,6 +186,7 @@ impl CompilerDriver for Msvc {
         }
         Ok(())
     }
+
     fn command(
         configuration: Configuration,
         operation: Operation,
@@ -151,71 +241,6 @@ impl CompilerDriver for Msvc {
             args.push(Self::optimization(value).into());
         }
         args.extend(options);
-        Ok(args)
-    }
-}
-
-impl CompilerDriver for GnuLike {
-    const WARNINGS_OFF: &'static str = "-w";
-    const DEFINE: &'static str = "-D";
-    fn optimization(value: Optimization) -> &'static str {
-        match value {
-            Optimization::None => "-O0",
-            Optimization::Size => "-Os",
-            Optimization::Speed => "-O2",
-        }
-    }
-    fn includes(
-        args: &mut Vec<String>,
-        tools: &Toolchain,
-        usage: &CompileUsage,
-        options: &SourceOptions,
-    ) -> Result<()> {
-        for path in usage.includes_for(options).chain(&tools.includes) {
-            args.push(format!("-I{}", path_text(path)?));
-        }
-        for path in usage.system_includes_for(options) {
-            args.extend(["-isystem".into(), path_text(path)?.into()]);
-        }
-        Ok(())
-    }
-    fn command(
-        _configuration: Configuration,
-        operation: Operation,
-        source: &Path,
-        output: &Path,
-        default_optimization: Option<Optimization>,
-        options: Vec<String>,
-    ) -> Result<Vec<String>> {
-        let force_cpp =
-            operation == Operation::Cxx && source.extension().is_some_and(|ext| ext == "c");
-        let source = path_text(source)?;
-        let output = path_text(output)?;
-        let mut args = vec!["-c".into()];
-        if force_cpp {
-            args.extend(["-x".into(), "c++".into()]);
-        }
-        args.extend([
-            "-o".into(),
-            output.into(),
-            "-MD".into(),
-            "-MF".into(),
-            format!("{output}.d"),
-            "-fPIC".into(),
-            "-g".into(),
-        ]);
-        if operation != Operation::Assembly {
-            args.push("-fvisibility=hidden".into());
-        }
-        if operation.is_cpp() {
-            args.extend(["-std=c++20".into(), "-fvisibility-inlines-hidden".into()]);
-        }
-        if let Some(value) = default_optimization {
-            args.push(Self::optimization(value).into());
-        }
-        args.extend(options);
-        // Unix drivers apply -x to the input files that follow it.
-        args.push(source.into());
         Ok(args)
     }
 }

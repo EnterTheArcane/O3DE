@@ -21,7 +21,6 @@ mod generate;
 mod ispc;
 mod link;
 
-use compile::HeaderCompiler;
 use deploy::RuntimeInput;
 
 #[derive(Default)]
@@ -129,7 +128,7 @@ struct Planner<'a> {
     products: BTreeMap<&'a str, Product>,
     generated_outputs: BTreeMap<&'a str, Vec<PathBuf>>,
     deployed: BTreeMap<PathBuf, RuntimeInput<'a>>,
-    header_compilers: BTreeMap<PathBuf, HeaderCompiler>,
+    compilers: [Option<crate::toolchain::Compiler>; 2],
     ispc: OnceCell<io::Result<Option<PathBuf>>>,
     patchelf: OnceCell<Option<PathBuf>>,
     #[cfg(target_os = "linux")]
@@ -161,7 +160,7 @@ impl BuildPlan {
             products: BTreeMap::new(),
             generated_outputs: BTreeMap::new(),
             deployed: BTreeMap::new(),
-            header_compilers: BTreeMap::new(),
+            compilers: [None; 2],
             ispc: OnceCell::new(),
             patchelf: OnceCell::new(),
             #[cfg(target_os = "linux")]

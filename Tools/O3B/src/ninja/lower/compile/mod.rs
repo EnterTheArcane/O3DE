@@ -4,14 +4,13 @@ use super::{CompileInputs, Planner, TargetBuild, TranslationUnit};
 use crate::Result;
 use crate::model::{Kind, SourceOptions};
 use crate::ninja::{Action, Operation, digest, path_text};
-use crate::toolchain::{Family, Toolchain};
+use crate::toolchain::{Compiler, Toolchain};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 mod driver;
 mod pch;
-use driver::{CompilerDriver, GnuLike, Msvc, default_optimization};
-pub(super) use pch::HeaderCompiler;
+use driver::{Clang, CompilerDriver, Gcc, Msvc, default_optimization};
 
 impl Planner<'_> {
     pub(super) fn collect_translation_units(
@@ -94,18 +93,6 @@ impl Planner<'_> {
         inputs: &mut CompileInputs<'_>,
         objects: &mut Vec<PathBuf>,
     ) -> Result<()> {
-        match self.tools.family {
-            Family::Msvc => self.compile_with::<Msvc>(build, inputs, objects),
-            Family::Unix => self.compile_with::<GnuLike>(build, inputs, objects),
-        }
-    }
-
-    fn compile_with<D: CompilerDriver>(
-        &mut self,
-        build: &TargetBuild<'_>,
-        inputs: &mut CompileInputs<'_>,
-        objects: &mut Vec<PathBuf>,
-    ) -> Result<()> {
         let target = build.target;
         let tools = self.tools;
         let inherited = SourceOptions::default();
@@ -144,16 +131,6 @@ impl Planner<'_> {
                 continue;
             }
             let cpp = unit.operation.is_cpp();
-            let arguments = if share_arguments && settings.is_none() {
-                match &mut default_arguments[usize::from(cpp)] {
-                    Some(cached) => cached.clone(),
-                    slot @ None => slot
-                        .insert(D::options(tools, target, &inputs.usage, &inherited, cpp)?)
-                        .clone(),
-                }
-            } else {
-                D::options(tools, target, &inputs.usage, options, cpp)?
-            };
             let output = stem.with_extension(tools.family.object_extension());
             let program = if cpp { &tools.cpp } else { &tools.c };
             let mut implicit = inputs.generated.clone();
@@ -163,28 +140,77 @@ impl Planner<'_> {
                 operation: unit.operation,
                 description: unit.description,
                 program: program.clone(),
-                arguments,
+                arguments: Vec::new(),
                 outputs: vec![output.clone()],
                 inputs: vec![unit.source],
                 implicit,
                 order_only: Vec::new(),
             };
-            self.precompile::<D>(build, options, &mut action, objects)?;
-            action.arguments = D::command(
-                self.configuration,
-                unit.operation,
-                &action.inputs[0],
-                &output,
-                default_optimization(
-                    self.configuration,
-                    options.optimization.or(target.optimization),
-                ),
-                action.arguments,
+            let compiler = *self.compilers[usize::from(cpp)]
+                .get_or_insert_with(|| tools.compiler_for(program));
+            let cached = (share_arguments && settings.is_none())
+                .then_some(&mut default_arguments[usize::from(cpp)]);
+            let compile = match compiler {
+                Compiler::Clang => Self::compile_unit::<Clang>,
+                Compiler::Gcc => Self::compile_unit::<Gcc>,
+                Compiler::Msvc => Self::compile_unit::<Msvc>,
+                Compiler::Unknown => {
+                    return Err(
+                        format!("could not identify C/C++ compiler {}", program.display()).into(),
+                    );
+                }
+            };
+            compile(
+                self,
+                build,
+                &inputs.usage,
+                options,
+                cached,
+                &mut action,
+                objects,
             )?;
             action.implicit.extend(unit.members);
             self.plan.actions.push(action);
             objects.push(output);
         }
+        Ok(())
+    }
+
+    fn compile_unit<D: CompilerDriver>(
+        &mut self,
+        build: &TargetBuild<'_>,
+        usage: &crate::model::CompileUsage,
+        options: &SourceOptions,
+        cached: Option<&mut Option<Vec<String>>>,
+        action: &mut Action,
+        objects: &mut Vec<PathBuf>,
+    ) -> Result<()> {
+        let flags = || {
+            D::options(
+                self.tools,
+                build.target,
+                usage,
+                options,
+                action.operation.is_cpp(),
+            )
+        };
+        action.arguments = match cached {
+            Some(Some(arguments)) => arguments.clone(),
+            Some(slot) => slot.insert(flags()?).clone(),
+            None => flags()?,
+        };
+        self.precompile::<D>(build, options, action, objects)?;
+        action.arguments = D::command(
+            self.configuration,
+            action.operation,
+            &action.inputs[0],
+            &action.outputs[0],
+            default_optimization(
+                self.configuration,
+                options.optimization.or(build.target.optimization),
+            ),
+            std::mem::take(&mut action.arguments),
+        )?;
         Ok(())
     }
 }
