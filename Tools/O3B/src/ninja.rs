@@ -1518,7 +1518,7 @@ impl BuildPlan {
                 .variable("description", description(action)?)
                 .variable(
                     "program",
-                    escape(&command_argument(path_text(&action.program)?)).into_owned(),
+                    command_argument(path_text(&action.program)?).replace('$', "$$"),
                 );
             let arguments = if action.operation == Operation::Archive && fresh_archive.is_some() {
                 edge = edge.variable(
@@ -1537,7 +1537,7 @@ impl BuildPlan {
             };
             // Argument validation rules out line breaks, leaving only dollars to escape.
             let arguments = if arguments.contains('$') {
-                escape(&arguments).into_owned()
+                arguments.replace('$', "$$")
             } else {
                 arguments
             };
@@ -1641,7 +1641,7 @@ fn description(action: &Action) -> Result<String> {
         action.description
     );
     check_text(&description)?;
-    Ok(escape(&description).into_owned())
+    Ok(description.replace('$', "$$"))
 }
 
 pub fn alias(name: &str) -> PathBuf {
@@ -2002,19 +2002,27 @@ fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {
 }
 
 fn arguments(action: &Action, family: Family) -> Result<String> {
-    let mut result = Vec::new();
-    for argument in &action.arguments {
+    let response = action.operation.uses_response_file();
+    let windows = if response {
+        family == Family::Msvc
+    } else {
+        cfg!(windows)
+    };
+    let mut result = String::new();
+    for (index, argument) in action.arguments.iter().enumerate() {
         check_text(argument)?;
-        let quoted = if !action.operation.uses_response_file() {
-            command_argument(argument)
-        } else if family == Family::Msvc {
-            quote_windows(argument)
+        if index != 0 {
+            result.push(' ');
+        }
+        if windows {
+            write_windows_argument(&mut result, argument);
+        } else if response {
+            result.push_str(&quote_unix_response(argument));
         } else {
-            quote_unix_response(argument)
-        };
-        result.push(quoted);
+            result.push_str(&quote_unix(argument));
+        }
     }
-    Ok(result.join(" "))
+    Ok(result)
 }
 
 pub(crate) fn command_argument(value: &str) -> String {
@@ -2034,26 +2042,49 @@ fn quote_unix_response(value: &str) -> String {
 }
 
 fn quote_windows(value: &str) -> String {
-    if !value.contains('"') && !value.ends_with('\\') {
-        return format!("\"{value}\"");
-    }
-    let mut output = String::from("\"");
-    let mut backslashes = 0;
-    for character in value.chars() {
-        if character == '\\' {
-            backslashes += 1;
-            continue;
-        }
-        if character == '"' {
-            output.extend(std::iter::repeat_n('\\', backslashes + 1));
-        }
-        output.extend(std::iter::repeat_n('\\', backslashes));
-        backslashes = 0;
-        output.push(character);
-    }
-    output.extend(std::iter::repeat_n('\\', backslashes * 2));
-    output.push('"');
+    let mut output = String::with_capacity(value.len() + 2);
+    write_windows_argument(&mut output, value);
     output
+}
+
+fn write_windows_argument(output: &mut String, mut value: &str) {
+    output.push('"');
+    // Only backslashes immediately before an embedded or closing quote need doubling.
+    while let Some((before, after)) = value.split_once('"') {
+        output.push_str(before);
+        let backslashes = before.len() - before.trim_end_matches('\\').len();
+        output.extend(std::iter::repeat_n('\\', backslashes + 1));
+        output.push('"');
+        value = after;
+    }
+    output.push_str(value);
+    if value.ends_with('\\') {
+        output.extend(std::iter::repeat_n(
+            '\\',
+            value.len() - value.trim_end_matches('\\').len(),
+        ));
+    }
+    output.push('"');
+}
+
+#[test]
+fn ninja_paths_and_windows_arguments_preserve_special_characters() -> Result<()> {
+    for value in ["", "a", "C:/café.cpp", "a:b:c", "two words", "a$ b:c"] {
+        assert_eq!(tokens(&[value.into()])?, [escape_build(value).as_ref()]);
+    }
+    for invalid in ["line\nbreak", "a|b"] {
+        assert!(tokens(&[invalid.into()]).is_err());
+    }
+    for (value, expected) in [
+        ("", "\"\""),
+        (r"C:\two words\café\", r#""C:\two words\café\\""#),
+        (r#"x\"y"#, r#""x\\\"y""#),
+        (r#""""#, r#""\"\"""#),
+        (r#"/DTITLE="day""#, r#""/DTITLE=\"day\"""#),
+    ] {
+        assert_eq!(quote_windows(value), expected);
+    }
+    Ok(())
 }
 
 fn check_text(text: &str) -> Result<()> {
@@ -2080,7 +2111,12 @@ fn tokens(paths: &[PathBuf]) -> Result<Vec<String>> {
             if text.contains('|') {
                 return Err(format!("Ninja path contains a pipe: {text}").into());
             }
-            Ok(escape_build(text).into_owned())
+            // Most build paths only need a Windows drive colon escaped.
+            if text.contains('$') || text.contains(' ') {
+                Ok(escape_build(text).into_owned())
+            } else {
+                Ok(text.replace(':', "$:"))
+            }
         })
         .collect()
 }
