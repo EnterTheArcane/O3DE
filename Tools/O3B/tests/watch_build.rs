@@ -18,6 +18,27 @@ fn wait_for(limit: Duration, mut ready: impl FnMut() -> bool) -> bool {
     false
 }
 
+fn evaluated(root: &Path, log: &Path, name: &str) -> Result<()> {
+    let cache = root.join("Build/Native/Definitions");
+    if wait_for(Duration::from_secs(8), || {
+        fs::read_dir(&cache)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| {
+                entry.path().extension().is_some_and(|ext| ext == "json")
+                    && fs::read_to_string(entry.path()).is_ok_and(|text| text.contains(name))
+            })
+    }) {
+        return Ok(());
+    }
+    Err(format!(
+        "watch did not evaluate {name}:\n{}",
+        fs::read_to_string(log)?
+    )
+    .into())
+}
+
 #[test]
 fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
     let fixture = tempfile::tempdir()?;
@@ -70,26 +91,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         .stderr(output.try_clone()?)
         .stdout(output)
         .spawn()?;
-    let cache = root.join("Build/Native/Definitions");
-    let evaluated = |name: &str| -> Result<()> {
-        if wait_for(Duration::from_secs(8), || {
-            fs::read_dir(&cache)
-                .into_iter()
-                .flatten()
-                .flatten()
-                .any(|entry| {
-                    entry.path().extension().is_some_and(|ext| ext == "json")
-                        && fs::read_to_string(entry.path()).is_ok_and(|text| text.contains(name))
-                })
-        }) {
-            return Ok(());
-        }
-        Err(format!(
-            "watch did not evaluate {name}:\n{}",
-            fs::read_to_string(&log)?
-        )
-        .into())
-    };
+    let evaluated = |name| evaluated(&root, &log, name);
     let diagnostic = |message: &str| -> Result<()> {
         if wait_for(Duration::from_secs(8), || {
             fs::read_to_string(&log).is_ok_and(|text| text.contains(message))
@@ -115,6 +117,97 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         define(&first, "RegisteredAgain")?;
         register(&first)?;
         evaluated("RegisteredAgain")
+    })();
+    watcher.kill()?;
+    watcher.wait()?;
+    result
+}
+
+#[test]
+fn watches_restricted_overlay_creation_edits_and_registration_changes() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let engine = fixture.path().join("Engine");
+    let home = fixture.path().join("home");
+    let manifest = home.join(".o3de/o3de_manifest.json");
+    fs::create_dir_all(manifest.parent().unwrap())?;
+    fs::create_dir(&engine)?;
+    fs::write(
+        engine.join("engine.json"),
+        r#"{"engine_name":"Engine","restricted":"FixturePAL"}"#,
+    )?;
+    fs::write(
+        engine.join("O3B"),
+        r#"lib = new Library { name = "RestrictedWatchProbe"; linkage = Linkage.INTERFACE }"#,
+    )?;
+    let first = fixture.path().join("FirstRegistration");
+    let second = fixture.path().join("SecondRegistration");
+    let register = |directories: &[&Path]| {
+        o3b::ninja::write_changed(
+            &manifest,
+            &serde_json::to_vec(&serde_json::json!({"restricted": directories}))?,
+        )
+    };
+    for (registration, name) in [(&first, "FixturePAL"), (&second, "OtherPAL")] {
+        fs::create_dir(registration)?;
+        fs::write(
+            registration.join("restricted.json"),
+            serde_json::to_vec(&serde_json::json!({"restricted_name": name}))?,
+        )?;
+    }
+    let overlay = |root: &Path, marker| -> Result<()> {
+        let folder = root.join("ExampleConsole");
+        fs::create_dir_all(&folder)?;
+        fs::write(
+            folder.join("O3B"),
+            format!(
+                r#"extension = new TargetExtension {{
+    name = "RestrictedWatchProbe"
+    compile_definitions {{
+        public {{
+            "{marker}"
+        }}
+    }}
+}}
+"#
+            ),
+        )?;
+        Ok(())
+    };
+    register(&[&first])?;
+    let log = fixture.path().join("watch.log");
+    let output = File::create(&log)?;
+    let mut watcher = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(&engine)
+        .env("USERPROFILE", &home)
+        .env("HOME", &home)
+        .args(["watch", "--platform", "ExampleConsole"])
+        .stderr(output.try_clone()?)
+        .stdout(output)
+        .spawn()?;
+    let result = (|| -> Result<()> {
+        let seen = |name| evaluated(&engine, &log, name);
+        seen("RestrictedWatchProbe")?;
+        overlay(&first, "FIRST_CREATED")?;
+        seen("FIRST_CREATED")?;
+        overlay(&first, "FIRST_EDITED")?;
+        seen("FIRST_EDITED")?;
+        overlay(&second, "SECOND_CREATED")?;
+        let local = engine.join("restricted");
+        overlay(&local, "LOCAL_FALLBACK")?;
+        register(&[&second])?;
+        seen("LOCAL_FALLBACK")?;
+        o3b::ninja::write_changed(
+            &second.join("restricted.json"),
+            br#"{"restricted_name":"FixturePAL"}"#,
+        )?;
+        seen("SECOND_CREATED")?;
+        overlay(&second, "SECOND_EDITED")?;
+        seen("SECOND_EDITED")?;
+        register(&[])?;
+        overlay(&local, "LOCAL_CREATED")?;
+        seen("LOCAL_CREATED")?;
+        overlay(&local, "LOCAL_EDITED")?;
+        seen("LOCAL_EDITED")
     })();
     watcher.kill()?;
     watcher.wait()?;

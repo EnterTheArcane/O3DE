@@ -513,7 +513,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             None => Commands::Check,
         };
         let roots = || discovery::source_roots(&root, cli.project.as_deref());
-        o3b::watch::run(roots, || {
+        o3b::watch::run(target_platform, roots, || {
             let status = execute(cli, &followup)?;
             if status == ExitCode::SUCCESS {
                 Ok(())

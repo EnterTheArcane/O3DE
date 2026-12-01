@@ -718,13 +718,32 @@ pub(crate) fn ignored_directory_name(path: &Path, include_assets: bool) -> bool 
     })
 }
 
-fn restricted_overlay(package: &Path, platform: &str) -> Result<Option<(PathBuf, PathBuf)>> {
+pub(crate) fn restricted_platform(platform: &str) -> Result<Option<&str>> {
     if matches!(
         platform,
         "Windows" | "Linux" | "Mac" | "Android" | "iOS" | "Emscripten"
     ) {
         return Ok(None);
     }
+    if Path::new(platform).file_name() != Some(platform.as_ref()) {
+        return Err(format!("expected a single directory name for platform {platform:?}").into());
+    }
+    Ok(Some(platform))
+}
+
+pub(crate) fn restricted_registrations() -> Result<Vec<PathBuf>> {
+    let Some(path) = crate::project::manifest_path() else {
+        return Ok(Vec::new());
+    };
+    Ok(optional_json::<Manifest>(&path)?
+        .unwrap_or_default()
+        .restricted)
+}
+
+fn restricted_overlay(package: &Path, platform: &str) -> Result<Option<(PathBuf, PathBuf)>> {
+    let Some(platform) = restricted_platform(platform)? else {
+        return Ok(None);
+    };
     let mut location = None;
     for owner in package.ancestors() {
         let Some(descriptor_path) = descriptor(owner) else {
@@ -742,11 +761,8 @@ fn restricted_overlay(package: &Path, platform: &str) -> Result<Option<(PathBuf,
         return Ok(None);
     };
     let mut root = owner.join("restricted");
-    if let Some(name) = name
-        && let Some(path) = crate::project::manifest_path()
-        && let Some(manifest) = optional_json::<Manifest>(&path)?
-    {
-        for directory in manifest.restricted {
+    if let Some(name) = name {
+        for directory in restricted_registrations()? {
             if optional_json::<Restricted>(&directory.join("restricted.json"))?
                 .is_some_and(|marker| marker.restricted_name == name)
             {

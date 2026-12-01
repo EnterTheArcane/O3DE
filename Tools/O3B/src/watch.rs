@@ -13,32 +13,27 @@ use crate::Result;
 
 #[tracing::instrument(name = "watch.run", skip_all)]
 pub fn run(
+    platform: &str,
     source_roots: impl Fn() -> Result<BTreeSet<PathBuf>>,
     mut refresh: impl FnMut() -> Result<()>,
 ) -> Result<()> {
     let (signal, events) = mpsc::sync_channel(1);
     let degraded = Arc::new(AtomicBool::new(false));
     let skipped = degraded.clone();
-    let source_paths = Arc::new(Mutex::new(BTreeSet::new()));
-    let event_roots = source_paths.clone();
-    let manifest = crate::project::manifest_path().map(|path| {
-        // Event paths use the watched directory's canonical spelling.
-        if let Some(parent) = path.ancestors().skip(1).find(|dir| dir.is_dir())
-            && let Ok(parent_path) = std::fs::canonicalize(parent)
-        {
-            return crate::ninja::native_path(parent_path.join(path.strip_prefix(parent).unwrap()));
-        }
-        crate::ninja::native_path(path)
-    });
-    let event_manifest = manifest.clone();
+    let restricted = crate::discovery::restricted_platform(platform)?;
+    let event_platform = restricted.map(str::to_owned);
+    let manifest = crate::project::manifest_path()
+        .map(|path| (watch_path(&path), RecursiveMode::NonRecursive));
+    let inputs = Arc::new(Mutex::new(BTreeMap::from_iter(manifest.clone())));
+    let event_inputs = inputs.clone();
     let mut watcher =
         notify::recommended_watcher(move |event: notify::Result<Event>| match event {
             Ok(event)
                 if event.need_rescan()
                     || relevant(
                         &event,
-                        &event_roots.lock().unwrap(),
-                        event_manifest.as_deref(),
+                        &event_inputs.lock().unwrap(),
+                        event_platform.as_deref(),
                     ) =>
             {
                 let _ = signal.try_send(());
@@ -58,32 +53,34 @@ pub fn run(
             }
             // Watches are rearmed below. Manual builds also validate from disk.
         }
-        match source_roots() {
-            Ok(roots) => {
-                // Recursive watches cover descendants. Event filtering still needs every
-                // declared root, including external sources below an excluded directory.
-                *source_paths.lock().unwrap() = roots;
+        match source_roots().and_then(|roots| {
+            let mut paths = BTreeMap::from_iter(manifest.clone());
+            paths.extend(
+                roots
+                    .into_iter()
+                    .map(|path| (crate::ninja::native_path(path), RecursiveMode::Recursive)),
+            );
+            if let Some(platform) = restricted {
+                for registration in crate::discovery::restricted_registrations()? {
+                    let root = watch_path(&registration);
+                    paths.insert(root.join("restricted.json"), RecursiveMode::NonRecursive);
+                    let directory = root.join(platform);
+                    // Discovery rejects overlays outside their registration. Watch such a link
+                    // through its parent so replacing it with a valid directory still works.
+                    let mode = if watch_path(&directory).starts_with(&root) {
+                        RecursiveMode::Recursive
+                    } else {
+                        RecursiveMode::NonRecursive
+                    };
+                    paths.insert(directory, mode);
+                }
             }
+            Ok(paths)
+        }) {
+            Ok(paths) => *inputs.lock().unwrap() = paths,
             Err(error) => eprintln!("o3b: {error}"),
         }
-        let subscriptions = {
-            let roots = source_paths.lock().unwrap();
-            let mut result: BTreeMap<_, _> = roots
-                .iter()
-                .filter(|root| !root.ancestors().skip(1).any(|path| roots.contains(path)))
-                .map(|root| (root.clone(), RecursiveMode::Recursive))
-                .collect();
-            // The parent receives atomic replacements and recreation of the manifest.
-            if let Some(parent) = manifest
-                .as_deref()
-                .and_then(|path| path.ancestors().skip(1).find(|dir| dir.is_dir()))
-                && let Ok(parent) = std::fs::canonicalize(parent)
-                && !parent.ancestors().any(|dir| result.contains_key(dir))
-            {
-                result.insert(parent, RecursiveMode::NonRecursive);
-            }
-            result
-        };
+        let subscriptions = subscriptions(&inputs.lock().unwrap());
         update(&mut watcher, &mut subscribed, subscriptions);
         if let Err(error) = tracing::info_span!("watch.refresh").in_scope(&mut refresh) {
             eprintln!("o3b: {error}");
@@ -102,6 +99,37 @@ pub fn run(
             }
         }
     }
+}
+
+// Keep future paths and atomic replacements addressable through the nearest existing directory.
+fn watch_path(path: &Path) -> PathBuf {
+    if let Some(directory) = path.ancestors().find(|dir| dir.is_dir())
+        && let Ok(canonical) = std::fs::canonicalize(directory)
+    {
+        return crate::ninja::native_path(canonical.join(path.strip_prefix(directory).unwrap()));
+    }
+    crate::ninja::native_path(path.to_owned())
+}
+
+fn subscriptions(inputs: &BTreeMap<PathBuf, RecursiveMode>) -> BTreeMap<PathBuf, RecursiveMode> {
+    let mut result = BTreeMap::new();
+    for (path, mode) in inputs {
+        let (directory, mode) = if *mode == RecursiveMode::Recursive && path.is_dir() {
+            (path.as_path(), RecursiveMode::Recursive)
+        } else if let Some(parent) = path.ancestors().skip(1).find(|dir| dir.is_dir()) {
+            // File replacement and the first creation of a missing subtree arrive at the parent.
+            (parent, RecursiveMode::NonRecursive)
+        } else {
+            continue;
+        };
+        if !directory
+            .ancestors()
+            .any(|p| result.get(p) == Some(&RecursiveMode::Recursive))
+        {
+            result.insert(directory.to_owned(), mode);
+        }
+    }
+    result
 }
 
 fn update(
@@ -132,21 +160,68 @@ fn update(
     }
 }
 
-fn relevant(event: &Event, roots: &BTreeSet<PathBuf>, manifest: Option<&Path>) -> bool {
+fn relevant(
+    event: &Event,
+    inputs: &BTreeMap<PathBuf, RecursiveMode>,
+    restricted: Option<&str>,
+) -> bool {
     !matches!(event.kind, EventKind::Access(_))
         && event.paths.iter().any(|path| {
-            if manifest.is_some_and(|manifest| {
-                manifest.starts_with(crate::ninja::native_path(path.clone()))
-            }) {
-                return true;
-            }
-            roots.iter().any(|root| {
-                path.strip_prefix(root).is_ok_and(|relative| {
-                    relative == Path::new("user/project.json")
-                        || !relative.iter().any(|name| {
-                            crate::discovery::ignored_directory_name(Path::new(name), true)
-                        })
-                })
+            let path = crate::ninja::native_path(path.clone());
+            inputs.iter().any(|(root, mode)| {
+                root.starts_with(&path)
+                    || (*mode == RecursiveMode::Recursive
+                        && path
+                            .strip_prefix(root)
+                            .is_ok_and(|path| relevant_source(path, restricted)))
             })
         })
+}
+
+fn relevant_source(relative: &Path, restricted: Option<&str>) -> bool {
+    if relative == Path::new("user/project.json") {
+        return true;
+    }
+    let mut components = relative.iter();
+    while let Some(name) = components.next() {
+        if !crate::discovery::ignored_directory_name(Path::new(name), true) {
+            continue;
+        }
+        // Local overlays live under an otherwise excluded restricted/<platform> directory.
+        let Some(platform) = restricted else {
+            return false;
+        };
+        let matches = |name: &std::ffi::OsStr, text: &str| {
+            name == text || (cfg!(windows) && name.eq_ignore_ascii_case(text))
+        };
+        if !matches(name, "restricted")
+            || components
+                .next()
+                .is_some_and(|part| !matches(part, platform))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_selected_local_restricted_tree_wakes_the_watcher() {
+        let path = Path::new("Gems/Example/restricted/ExampleConsole/Code/O3B");
+        assert!(relevant_source(path, Some("ExampleConsole")));
+        assert!(!relevant_source(path, Some("OtherConsole")));
+        assert!(!relevant_source(path, None));
+        assert!(relevant_source(Path::new("Platform/Windows/O3B"), None));
+        assert!(!relevant_source(
+            Path::new("Build/restricted/ExampleConsole/O3B"),
+            Some("ExampleConsole")
+        ));
+        for platform in ["", "..", "../outside", "one/two"] {
+            assert!(crate::discovery::restricted_platform(platform).is_err());
+        }
+    }
 }
