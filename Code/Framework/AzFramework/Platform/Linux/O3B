@@ -6,25 +6,29 @@ runtime = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "AzFramework/AzFramework_Traits_Platform.h"
-        "AzFramework/AzFramework_Traits_Linux.h"
-        "AzFramework/API/ApplicationAPI_Platform.h"
-        "AzFramework/API/ApplicationAPI_Linux.h"
-        "AzFramework/Asset/AssetSystemComponentHelper_Linux.cpp"
-        "AzFramework/Process/ProcessUtils_Linux.cpp"
-        "AzFramework/Process/ProcessWatcher_Linux.cpp"
-        "AzFramework/Process/ProcessCommon.h"
-        "AzFramework/Process/ProcessCommunicator_Linux.cpp"
-        "../Common/UnixLike/AzFramework/Device/DeviceAttributesCommon_UnixLike.cpp"
-        "../Common/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp"
-        "../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp"
-        "../Common/Default/AzFramework/TargetManagement/TargetManagementComponent_Default.cpp"
-        "AzFramework/Input/User/LocalUserId_Platform.h"
-        "../Common/Default/AzFramework/Input/User/LocalUserId_Default.h"
-        "AzFramework/Input/LibEVDevWrapper.h"
-        "AzFramework/Input/LibEVDevWrapper.cpp"
-        "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.cpp"
-        "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.h"
+        new {
+            files {
+                "AzFramework/AzFramework_Traits_Platform.h"
+                "AzFramework/AzFramework_Traits_Linux.h"
+                "AzFramework/API/ApplicationAPI_Platform.h"
+                "AzFramework/API/ApplicationAPI_Linux.h"
+                "AzFramework/Asset/AssetSystemComponentHelper_Linux.cpp"
+                "AzFramework/Process/ProcessUtils_Linux.cpp"
+                "AzFramework/Process/ProcessWatcher_Linux.cpp"
+                "AzFramework/Process/ProcessCommon.h"
+                "AzFramework/Process/ProcessCommunicator_Linux.cpp"
+                "../Common/UnixLike/AzFramework/Device/DeviceAttributesCommon_UnixLike.cpp"
+                "../Common/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp"
+                "../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp"
+                "../Common/Default/AzFramework/TargetManagement/TargetManagementComponent_Default.cpp"
+                "AzFramework/Input/User/LocalUserId_Platform.h"
+                "../Common/Default/AzFramework/Input/User/LocalUserId_Default.h"
+                "AzFramework/Input/LibEVDevWrapper.h"
+                "AzFramework/Input/LibEVDevWrapper.cpp"
+                "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.cpp"
+                "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Linux.h"
+            }
+        }
     }
 
     includes {
@@ -39,41 +43,58 @@ native_ui = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "AzFramework/Components/NativeUISystemComponent_Linux.cpp"
-        when (build.target.traits.xcb) {
-            "../Common/Xcb/AzFramework/XcbApplication.cpp"
-            "../Common/Xcb/AzFramework/XcbApplication.h"
-            "../Common/Xcb/AzFramework/XcbConnectionManager.h"
-            "../Common/Xcb/AzFramework/XcbInputDeviceKeyboard.cpp"
-            "../Common/Xcb/AzFramework/XcbInputDeviceKeyboard.h"
-            "../Common/Xcb/AzFramework/XcbInputDeviceMouse.cpp"
-            "../Common/Xcb/AzFramework/XcbInputDeviceMouse.h"
-            "../Common/Xcb/AzFramework/XcbInterface.h"
-            "../Common/Xcb/AzFramework/XcbNativeWindow.cpp"
-            "../Common/Xcb/AzFramework/XcbNativeWindow.h"
+        new {
+            files {
+                "AzFramework/Components/NativeUISystemComponent_Linux.cpp"
+                when (build.target.traits.xcb) {
+                    "../Common/Xcb/AzFramework/XcbApplication.cpp"
+                    "../Common/Xcb/AzFramework/XcbApplication.h"
+                    "../Common/Xcb/AzFramework/XcbConnectionManager.h"
+                    "../Common/Xcb/AzFramework/XcbInputDeviceKeyboard.cpp"
+                    "../Common/Xcb/AzFramework/XcbInputDeviceKeyboard.h"
+                    "../Common/Xcb/AzFramework/XcbInputDeviceMouse.cpp"
+                    "../Common/Xcb/AzFramework/XcbInputDeviceMouse.h"
+                    "../Common/Xcb/AzFramework/XcbInterface.h"
+                    "../Common/Xcb/AzFramework/XcbNativeWindow.cpp"
+                    "../Common/Xcb/AzFramework/XcbNativeWindow.h"
+                }
+                when (build.target.traits.wayland) {
+                    "../Common/Wayland/AzFramework/WaylandApplication.cpp"
+                    "../Common/Wayland/AzFramework/WaylandApplication.h"
+                    "../Common/Wayland/AzFramework/WaylandConnectionManager.h"
+                    "../Common/Wayland/AzFramework/WaylandNativeWindow.cpp"
+                    "../Common/Wayland/AzFramework/WaylandNativeWindow.h"
+                    "../Common/Wayland/AzFramework/WaylandInputDeviceMouse.cpp"
+                    "../Common/Wayland/AzFramework/WaylandInputDeviceMouse.h"
+                    "../Common/Wayland/AzFramework/WaylandInputDeviceKeyboard.cpp"
+                    "../Common/Wayland/AzFramework/WaylandInputDeviceKeyboard.h"
+                    "../Common/Wayland/AzFramework/Protocols/ProtocolManager.cpp"
+                    "../Common/Wayland/AzFramework/Protocols/ProtocolManager.h"
+                    "../Common/Wayland/AzFramework/Protocols/CursorShapeManager.h"
+                    "../Common/Wayland/AzFramework/Protocols/CursorShapeManager.cpp"
+                    "../Common/Wayland/AzFramework/Protocols/OutputManager.h"
+                    "../Common/Wayland/AzFramework/Protocols/OutputManager.cpp"
+                    "../Common/Wayland/AzFramework/Protocols/SeatManager.h"
+                    "../Common/Wayland/AzFramework/Protocols/SeatManager.cpp"
+                    "../Common/Wayland/AzFramework/Protocols/XdgManager.cpp"
+                    "../Common/Wayland/AzFramework/Protocols/XdgManager.h"
+                    "../Common/Wayland/AzFramework/Protocols/CursorShapeInterface.h"
+                    "../Common/Wayland/AzFramework/Protocols/RelativePointerInterface.h"
+                }
+            }
         }
-        when (build.target.traits.wayland) {
-            "../Common/Wayland/AzFramework/WaylandApplication.cpp"
-            "../Common/Wayland/AzFramework/WaylandApplication.h"
-            "../Common/Wayland/AzFramework/WaylandConnectionManager.h"
-            "../Common/Wayland/AzFramework/WaylandNativeWindow.cpp"
-            "../Common/Wayland/AzFramework/WaylandNativeWindow.h"
-            "../Common/Wayland/AzFramework/WaylandInputDeviceMouse.cpp"
-            "../Common/Wayland/AzFramework/WaylandInputDeviceMouse.h"
-            "../Common/Wayland/AzFramework/WaylandInputDeviceKeyboard.cpp"
-            "../Common/Wayland/AzFramework/WaylandInputDeviceKeyboard.h"
-            "../Common/Wayland/AzFramework/Protocols/ProtocolManager.cpp"
-            "../Common/Wayland/AzFramework/Protocols/ProtocolManager.h"
-            "../Common/Wayland/AzFramework/Protocols/CursorShapeManager.h"
-            "../Common/Wayland/AzFramework/Protocols/CursorShapeManager.cpp"
-            "../Common/Wayland/AzFramework/Protocols/OutputManager.h"
-            "../Common/Wayland/AzFramework/Protocols/OutputManager.cpp"
-            "../Common/Wayland/AzFramework/Protocols/SeatManager.h"
-            "../Common/Wayland/AzFramework/Protocols/SeatManager.cpp"
-            "../Common/Wayland/AzFramework/Protocols/XdgManager.cpp"
-            "../Common/Wayland/AzFramework/Protocols/XdgManager.h"
-            "../Common/Wayland/AzFramework/Protocols/CursorShapeInterface.h"
-            "../Common/Wayland/AzFramework/Protocols/RelativePointerInterface.h"
+
+        new WaylandSources {
+            files {
+                when (build.target.traits.wayland) {
+                    "stable/xdg-shell/xdg-shell.xml"
+                    "unstable/xdg-decoration/xdg-decoration-unstable-v1.xml"
+                    "staging/cursor-shape/cursor-shape-v1.xml"
+                    "stable/tablet/tablet-v2.xml"
+                    "unstable/pointer-constraints/pointer-constraints-unstable-v1.xml"
+                    "unstable/relative-pointer/relative-pointer-unstable-v1.xml"
+                }
+            }
         }
     }
 
@@ -118,17 +139,6 @@ native_ui = new TargetExtension {
                 system("wayland-client")
                 system("wayland-cursor")
             }
-        }
-    }
-
-    wayland_protocols {
-        when (build.target.traits.wayland) {
-            "stable/xdg-shell/xdg-shell.xml"
-            "unstable/xdg-decoration/xdg-decoration-unstable-v1.xml"
-            "staging/cursor-shape/cursor-shape-v1.xml"
-            "stable/tablet/tablet-v2.xml"
-            "unstable/pointer-constraints/pointer-constraints-unstable-v1.xml"
-            "unstable/relative-pointer/relative-pointer-unstable-v1.xml"
         }
     }
 }

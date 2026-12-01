@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/StartingPointInputGem.cpp"
+        new {
+            files {
+                "Code/Source/StartingPointInputGem.cpp"
+            }
+        }
     }
 
     includes {
@@ -52,7 +56,11 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/StartingPointInputGem.cpp"
+        new {
+            files {
+                "Code/Source/StartingPointInputGem.cpp"
+            }
+        }
     }
 
     includes {
@@ -79,18 +87,31 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/StartingPointInput/*.h")
-        "Code/Source/Deprecated/InputNode.h"
-        "Code/Source/Deprecated/InputNode.ScriptCanvasGrammar.xml"
-        "Code/Source/InputConfigurationComponent.h"
-        "Code/Source/InputConfigurationComponent.cpp"
-        "Code/Source/InputEventBindings.h"
-        "Code/Source/InputEventGroup.h"
-        "Code/Source/InputEventMap.h"
-        "Code/Source/InputEventMap.cpp"
-        "Code/Source/InputHandlerNodeable.h"
-        "Code/Source/InputHandlerNodeable.cpp"
-        "Code/Source/InputHandlerNodeable.ScriptCanvasNodeable.xml"
+        new {
+            files {
+                glob("Code/Include/StartingPointInput/*.h")
+                "Code/Source/Deprecated/InputNode.h"
+                "Code/Source/Deprecated/InputNode.ScriptCanvasGrammar.xml"
+                "Code/Source/InputConfigurationComponent.h"
+                "Code/Source/InputConfigurationComponent.cpp"
+                "Code/Source/InputEventBindings.h"
+                "Code/Source/InputEventGroup.h"
+                "Code/Source/InputEventMap.h"
+                "Code/Source/InputEventMap.cpp"
+                "Code/Source/InputHandlerNodeable.h"
+                "Code/Source/InputHandlerNodeable.cpp"
+                "Code/Source/InputHandlerNodeable.ScriptCanvasNodeable.xml"
+            }
+        }
+
+        new ScriptCanvasSources {
+            files {
+                "Code/Source/Deprecated/InputNode.ScriptCanvasGrammar.xml"
+                "Code/Source/InputHandlerNodeable.ScriptCanvasNodeable.xml"
+            }
+            source_root = "Code"
+            template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+        }
     }
 
     includes {
@@ -112,15 +133,6 @@ runtime_implementation = new Library {
             "Gem/ScriptCanvas.Extensions"
         }
     }
-
-    script_canvas {
-        inputs {
-            "Code/Source/Deprecated/InputNode.ScriptCanvasGrammar.xml"
-            "Code/Source/InputHandlerNodeable.ScriptCanvasNodeable.xml"
-        }
-        source_root = "Code"
-        template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
-    }
 }
 
 tests = new Library {
@@ -139,7 +151,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/StartingPointInputTest.cpp"
+        new {
+            files {
+                "Code/Tests/StartingPointInputTest.cpp"
+            }
+        }
     }
 
     includes {

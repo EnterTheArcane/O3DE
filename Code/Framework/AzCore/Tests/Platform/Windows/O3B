@@ -6,11 +6,15 @@ tests = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "../Common/WinAPI/Tests/IO/SystemFileTest_WinAPI.cpp"
-        "../Common/WinAPI/Tests/Process/ProcessInfoTests_WinAPI.cpp"
-        "../Common/WinAPI/Tests/UtilsTests_WinAPI.cpp"
-        "Tests/IO/Streamer/StorageDriveTests_Windows.cpp"
-        "Tests/Memory/AllocatorBenchmarks_Windows.cpp"
-        "Tests/Serialization_Windows.cpp"
+        new {
+            files {
+                "../Common/WinAPI/Tests/IO/SystemFileTest_WinAPI.cpp"
+                "../Common/WinAPI/Tests/Process/ProcessInfoTests_WinAPI.cpp"
+                "../Common/WinAPI/Tests/UtilsTests_WinAPI.cpp"
+                "Tests/IO/Streamer/StorageDriveTests_Windows.cpp"
+                "Tests/Memory/AllocatorBenchmarks_Windows.cpp"
+                "Tests/Serialization_Windows.cpp"
+            }
+        }
     }
 }

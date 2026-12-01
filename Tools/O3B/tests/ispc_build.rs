@@ -40,28 +40,44 @@ fn native_ispc_library_tracks_transitive_headers_and_dispatch_objects() -> Resul
     name = "Kernel"
     linkage = Linkage.STATIC
     sources {
-        "kernel.ispc"
-    }
-    ispc {
-        instruction_sets {
-            when (build.target.architecture == Architecture.X64) {
-                "sse2-i32x4"
-                "avx2-i32x8"
+        new IspcSources {
+            files {
+                "kernel.ispc"
             }
-            when (build.target.architecture == Architecture.A64) {
-                "neon-i32x4"
+
+            instruction_sets {
+                when (build.target.architecture == Architecture.X64) {
+                    "sse2-i32x4"
+                    "avx2-i32x8"
+                }
+                when (build.target.architecture == Architecture.A64) {
+                    "neon-i32x4"
+                }
+            }
+            compile_options {
+                "-DISPC_OFFSET=2"
             }
         }
-        compile_options {
-            "-DISPC_OFFSET=2"
+        new IspcSources {
+            files {
+                "independent.ispc"
+            }
+            compile_options {
+                "-DSECOND_KERNEL"
+            }
         }
+
     }
 }
 
 probe = new Application {
     name = "IspcProbe"
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
     precompiled_header {
         file = "common.h"
@@ -77,6 +93,10 @@ probe = new Application {
     fs::write(
         root.join("kernel.ispc"),
         "#include \"input.isph\"\nexport uniform int probe_value() { return VALUE + ISPC_OFFSET; }\n",
+    )?;
+    fs::write(
+        root.join("independent.ispc"),
+        "#if defined(ISPC_OFFSET) || !defined(SECOND_KERNEL)\n#error wrong source group\n#endif\nexport uniform int independent_value() { return 1; }\n",
     )?;
     fs::write(
         root.join("input.isph"),

@@ -173,7 +173,11 @@ enum Commands {
     #[command(hide = true)]
     InternalAutogen { manifest: PathBuf },
     #[command(hide = true)]
+    InternalScan { manifest: PathBuf },
+    #[command(hide = true)]
     InternalPython {
+        #[arg(long = "output")]
+        outputs: Vec<PathBuf>,
         #[arg(long)]
         interpreter: Option<PathBuf>,
         #[arg(long = "env")]
@@ -291,13 +295,20 @@ fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalPython {
+        outputs,
         interpreter,
         environment,
         script,
         arguments,
     } = &cli.command
     {
-        o3b::python::run(interpreter.as_deref(), environment, script, arguments)?;
+        o3b::python::run(
+            interpreter.as_deref(),
+            environment,
+            script,
+            arguments,
+            outputs,
+        )?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalMacAssetCatalog {
@@ -373,6 +384,10 @@ fn run() -> Result<ExitCode> {
     }
     if let Commands::InternalAutogen { manifest } = &cli.command {
         o3b::autogen::generate(manifest)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalScan { manifest } = &cli.command {
+        o3b::ninja::scan_generated_headers(manifest)?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalArchive {

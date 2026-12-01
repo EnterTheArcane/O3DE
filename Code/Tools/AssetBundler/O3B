@@ -31,10 +31,14 @@ batch_support = new Library {
     compatibility = desktop
 
     sources {
-        "source/utils/utils.h"
-        "source/utils/utils.cpp"
-        "source/utils/applicationManager.h"
-        "source/utils/applicationManager.cpp"
+        new {
+            files {
+                "source/utils/utils.h"
+                "source/utils/utils.cpp"
+                "source/utils/applicationManager.h"
+                "source/utils/applicationManager.cpp"
+            }
+        }
 
         new {
             files {
@@ -43,6 +47,14 @@ batch_support = new Library {
             compile_definitions {
                 O3DE_CMAKE_TARGET = "AssetBundlerBatch"
             }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "source/utils/applicationManager.h"
+            }
+
+            standalone_moc = true
         }
     }
 
@@ -61,13 +73,6 @@ batch_support = new Library {
             "Gem/Archive.Editor.API"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "source/utils/applicationManager.h"
-        }
-    }
 }
 
 batch = new Application {
@@ -77,15 +82,22 @@ batch = new Application {
     compatibility = desktop
 
     sources {
-        "source/main.cpp"
-        when (windows) {
-            "source/AssetBundlerBatch.rc"
+        new {
+            files {
+                "source/main.cpp"
+            }
         }
-    }
 
-    windows_resource_inputs {
         when (windows) {
-            "source/AssetBundlerBatch.ico"
+            new WindowsResourceSources {
+                files {
+                    "source/AssetBundlerBatch.rc"
+                }
+
+                inputs {
+                    "source/AssetBundlerBatch.ico"
+                }
+            }
         }
     }
 
@@ -115,24 +127,24 @@ gui = new Application {
     compatibility = desktop
 
     sources {
-        glob("source/models/*.{cpp,h}")
-        glob("source/ui/*.{cpp,h,ui}")
-        glob("source/ui/style/*.{qrc,qss}")
-        "source/utils/GUIApplicationManager.h"
-        "source/utils/GUIApplicationManager.cpp"
-        "source/main.cpp"
-
-        when (windows) {
-            "source/AssetBundler.rc"
-            "Platform/Windows/source/utils/GUIApplicationManager_Win.cpp"
-        }
-
-        when (mac) {
-            "Platform/Mac/source/utils/GUIApplicationManager_OSX.cpp"
-        }
-
-        when (build.target.platform == Platform.LINUX) {
-            "Platform/Linux/source/utils/GUIApplicationManager_Linux.cpp"
+        new {
+            files {
+                glob("source/models/*.{cpp,h}")
+                glob("source/ui/*.{cpp,h,ui}")
+                glob("source/ui/style/*.{qrc,qss}")
+                "source/utils/GUIApplicationManager.h"
+                "source/utils/GUIApplicationManager.cpp"
+                "source/main.cpp"
+                when (windows) {
+                    "Platform/Windows/source/utils/GUIApplicationManager_Win.cpp"
+                }
+                when (mac) {
+                    "Platform/Mac/source/utils/GUIApplicationManager_OSX.cpp"
+                }
+                when (build.target.platform == Platform.LINUX) {
+                    "Platform/Linux/source/utils/GUIApplicationManager_Linux.cpp"
+                }
+            }
         }
 
         new {
@@ -143,11 +155,40 @@ gui = new Application {
                 O3DE_CMAKE_TARGET = "AssetBundler"
             }
         }
-    }
 
-    windows_resource_inputs {
+        new QtMetaObjectSources {
+            files {
+                glob("source/ui/*.h")
+                "source/utils/GUIApplicationManager.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("source/ui/*.ui")
+            }
+
+            ui_include_root = "."
+        }
+
+        new QtResourceSources {
+            files {
+                "source/ui/style/AssetBundler.qrc"
+            }
+        }
+
         when (windows) {
-            "source/ui/style/AssetBundler-Icon-256x256@x2.ico"
+            new WindowsResourceSources {
+                files {
+                    "source/AssetBundler.rc"
+                }
+
+                inputs {
+                    "source/ui/style/AssetBundler-Icon-256x256@x2.ico"
+                }
+            }
         }
     }
 
@@ -183,21 +224,6 @@ gui = new Application {
     when (mac) {
         apple_bundle = new AppleBundle {}
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "."
-        meta_objects {
-            glob("source/ui/*.h")
-            "source/utils/GUIApplicationManager.h"
-        }
-        user_interfaces {
-            glob("source/ui/*.ui")
-        }
-        resources {
-            "source/ui/style/AssetBundler.qrc"
-        }
-    }
 }
 
 local test_data = List(
@@ -225,7 +251,11 @@ tests = new Application {
     compatibility = desktop
 
     sources {
-        glob("tests/*.{cpp,h}")
+        new {
+            files {
+                glob("tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

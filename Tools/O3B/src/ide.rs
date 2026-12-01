@@ -340,16 +340,30 @@ fn render_projects<'a>(
                     }
                     let sources = declaration
                         .sources
+                        .cxx
                         .iter()
-                        .chain(&declaration.staged_sources)
+                        .chain(declaration.sources.windows_resources.keys())
+                        .chain(declaration.sources.ispc.keys())
+                        .chain(&declaration.sources.staged)
                         .chain(&declaration.system_headers)
-                        .chain(&declaration.qt.meta_objects);
+                        .chain(
+                            declaration
+                                .sources
+                                .qt
+                                .iter()
+                                .flat_map(|qt| &qt.meta_objects),
+                        );
                     let resources = declaration
+                        .sources
                         .qt
-                        .user_interfaces
                         .iter()
-                        .chain(&declaration.qt.resources)
-                        .chain(declaration.qt.resource_inputs.values().flatten());
+                        .flat_map(|qt| {
+                            qt.user_interfaces
+                                .iter()
+                                .chain(&qt.resources)
+                                .chain(qt.resource_inputs.values().flatten())
+                        })
+                        .chain(declaration.sources.windows_resources.values().flatten());
                     for (path, is_source) in sources
                         .map(|p| (p, true))
                         .chain(resources.map(|p| (p, false)))

@@ -36,7 +36,7 @@ local function library_path(component: String): String =
         if (debug) "OpenEXR/lib/\(component)-3_1_d.lib" else "OpenEXR/lib/\(component)-3_1.lib"
     else
         "OpenEXR/lib/lib\(component)-\(library_abi(component)).a"
-local archive: Source = new {
+local archive: SourcePipeline = new {
     when (windows_arm64) {
         new Oci {
             reference = "ghcr.io/enterthearcane/3rdparty/openexr@sha256:b139cf35dff9dbac99a1cd3deba69ca83b0a0417fc5fecc6a60b112388624016"
@@ -56,7 +56,7 @@ local archive: Source = new {
         }
     }
 }
-local imath_archive: Source = new {
+local imath_archive: SourcePipeline = new {
     when (windows_arm64) {
         new Oci {
             reference = "ghcr.io/enterthearcane/3rdparty/imath@sha256:d511d1754cfdbba07c29274b9f43ff137570b17952cef7d3905c325b9e5b5f7b"

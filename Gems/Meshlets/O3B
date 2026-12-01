@@ -29,13 +29,17 @@ support = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/Meshlets/MeshletsBus.h"
-        "Code/Source/MeshletsModuleInterface.h"
-        "Code/Source/MeshletsSystemComponent.cpp"
-        "Code/Source/MeshletsSystemComponent.h"
-        glob("Code/Source/Meshlets/*.{cpp,h}")
-        glob("Assets/Passes/*.{azasset,pass}")
-        glob("Assets/Shaders/*.{azsl,azsli,shader}")
+        new {
+            files {
+                "Code/Include/Meshlets/MeshletsBus.h"
+                "Code/Source/MeshletsModuleInterface.h"
+                "Code/Source/MeshletsSystemComponent.cpp"
+                "Code/Source/MeshletsSystemComponent.h"
+                glob("Code/Source/Meshlets/*.{cpp,h}")
+                glob("Assets/Passes/*.{azasset,pass}")
+                glob("Assets/Shaders/*.{azsl,azsli,shader}")
+            }
+        }
     }
 
     includes {
@@ -65,8 +69,12 @@ editor_support = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/MeshletsEditorSystemComponent.cpp"
-        "Code/Source/MeshletsEditorSystemComponent.h"
+        new {
+            files {
+                "Code/Source/MeshletsEditorSystemComponent.cpp"
+                "Code/Source/MeshletsEditorSystemComponent.h"
+            }
+        }
     }
 
     includes {
@@ -94,7 +102,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/MeshletsModule.cpp"
+        new {
+            files {
+                "Code/Source/MeshletsModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -119,7 +131,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/MeshletsEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/MeshletsEditorModule.cpp"
+            }
+        }
     }
 
     includes {

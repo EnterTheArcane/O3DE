@@ -23,15 +23,19 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/SurfaceData/*.h")
-        glob("Code/Include/SurfaceData/Components/*.h")
-        "Code/Include/SurfaceData/Utility/SurfaceDataUtility.h"
-        glob("Code/Source/Components/*.cpp")
-        "Code/Source/SurfaceDataSystemComponent.cpp"
-        "Code/Source/SurfaceDataTypes.cpp"
-        "Code/Source/SurfaceDataUtility.cpp"
-        "Code/Source/SurfacePointList.cpp"
-        "Code/Source/SurfaceTag.cpp"
+        new {
+            files {
+                glob("Code/Include/SurfaceData/*.h")
+                glob("Code/Include/SurfaceData/Components/*.h")
+                "Code/Include/SurfaceData/Utility/SurfaceDataUtility.h"
+                glob("Code/Source/Components/*.cpp")
+                "Code/Source/SurfaceDataSystemComponent.cpp"
+                "Code/Source/SurfaceDataTypes.cpp"
+                "Code/Source/SurfaceDataUtility.cpp"
+                "Code/Source/SurfacePointList.cpp"
+                "Code/Source/SurfaceTag.cpp"
+            }
+        }
     }
 
     includes {
@@ -63,9 +67,13 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/SurfaceDataModule.h"
-        "Code/Source/SurfaceDataModule.cpp"
-        "Code/Source/SurfaceDataProfiler.h"
+        new {
+            files {
+                "Code/Source/SurfaceDataModule.h"
+                "Code/Source/SurfaceDataModule.cpp"
+                "Code/Source/SurfaceDataProfiler.h"
+            }
+        }
     }
 
     dependencies {
@@ -99,9 +107,13 @@ editor = new Library {
     }
 
     sources {
-        glob("Code/Source/Editor/*.{cpp,h}")
-        glob("Code/Source/SurfaceDataModule.{cpp,h}")
-        glob("Code/Source/SurfaceDataEditorModule.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Editor/*.{cpp,h}")
+                glob("Code/Source/SurfaceDataModule.{cpp,h}")
+                glob("Code/Source/SurfaceDataEditorModule.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {
@@ -132,10 +144,14 @@ tests = new Library {
     }
 
     sources {
-        "Code/Include/SurfaceData/Tests/SurfaceDataTestMocks.h"
-        glob("Code/Tests/*.{cpp,h}")
-        "Code/Source/SurfaceDataModule.cpp"
-        "Code/Source/SurfaceDataModule.h"
+        new {
+            files {
+                "Code/Include/SurfaceData/Tests/SurfaceDataTestMocks.h"
+                glob("Code/Tests/*.{cpp,h}")
+                "Code/Source/SurfaceDataModule.cpp"
+                "Code/Source/SurfaceDataModule.h"
+            }
+        }
     }
 
     includes {

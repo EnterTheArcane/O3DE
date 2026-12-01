@@ -27,10 +27,14 @@ runtime = new Library {
     compatibility = supported
 
     sources {
-        "Source/Module.cpp"
-        "../Code/Include/PhysXDebug/PhysXDebugBus.h"
-        "../Code/Source/SystemComponent.h"
-        "../Code/Source/SystemComponent.cpp"
+        new {
+            files {
+                "Source/Module.cpp"
+                "../Code/Include/PhysXDebug/PhysXDebugBus.h"
+                "../Code/Source/SystemComponent.h"
+                "../Code/Source/SystemComponent.cpp"
+            }
+        }
     }
 
     unity {
@@ -79,11 +83,15 @@ editor = new Library {
     }
 
     sources {
-        "Source/Module.cpp"
-        "../Code/Source/EditorSystemComponent.cpp"
-        "../Code/Source/EditorSystemComponent.h"
-        "../Code/Source/SystemComponent.h"
-        "../Code/Source/SystemComponent.cpp"
+        new {
+            files {
+                "Source/Module.cpp"
+                "../Code/Source/EditorSystemComponent.cpp"
+                "../Code/Source/EditorSystemComponent.h"
+                "../Code/Source/SystemComponent.h"
+                "../Code/Source/SystemComponent.cpp"
+            }
+        }
     }
 
     unity {

@@ -33,8 +33,12 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/Archive/ArchiveTypeIds.h"
-        glob("Code/Include/Archive/Clients/*.{h,inl}")
+        new {
+            files {
+                "Code/Include/Archive/ArchiveTypeIds.h"
+                glob("Code/Include/Archive/Clients/*.{h,inl}")
+            }
+        }
     }
 
     includes {
@@ -59,7 +63,11 @@ editor_api = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Include/Archive/Tools/*.{h,inl}")
+        new {
+            files {
+                glob("Code/Include/Archive/Tools/*.{h,inl}")
+            }
+        }
     }
 
     dependencies {
@@ -77,7 +85,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/Clients/ArchiveModule.cpp"
+        new {
+            files {
+                "Code/Source/Clients/ArchiveModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -101,7 +113,11 @@ editor = new Library {
     compatibility = editor_compatibility
 
     sources {
-        "Code/Source/Tools/ArchiveEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/ArchiveEditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -126,13 +142,17 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/ArchiveModuleInterface.{cpp,h}")
-        new Glob {
-            include {
-                "Code/Source/Clients/*.{cpp,h,inl}"
-            }
-            exclude {
-                "Code/Source/Clients/ArchiveModule.cpp"
+        new {
+            files {
+                glob("Code/Source/ArchiveModuleInterface.{cpp,h}")
+                new Glob {
+                    include {
+                        "Code/Source/Clients/*.{cpp,h,inl}"
+                    }
+                    exclude {
+                        "Code/Source/Clients/ArchiveModule.cpp"
+                    }
+                }
             }
         }
     }
@@ -161,9 +181,13 @@ editor_implementation = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Source/Tools/ArchiveEditorSystemComponent.{cpp,h}")
-        glob("Code/Source/Tools/ArchiveWriter.{cpp,h}")
-        glob("Code/Source/Tools/ArchiveWriterFactory.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Tools/ArchiveEditorSystemComponent.{cpp,h}")
+                glob("Code/Source/Tools/ArchiveWriter.{cpp,h}")
+                glob("Code/Source/Tools/ArchiveWriterFactory.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -189,7 +213,11 @@ editor_tests = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Tests/Tools/*.cpp")
+        new {
+            files {
+                glob("Code/Tests/Tools/*.cpp")
+            }
+        }
     }
 
     includes {

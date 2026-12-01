@@ -20,11 +20,11 @@ use crate::Result;
 use crate::files::{FileList, FileSelection};
 use crate::launcher::GemLoading;
 use crate::model::{
-    Compatibility, CompileDefinition, GemProducts, Kind, SourceSet, Target, Visibility,
+    Compatibility, CompileDefinition, GemProducts, Kind, Sources, Target, Visibility,
     definition_arguments,
 };
 use crate::ninja::{Configuration, digest, write_changed};
-use crate::packages::Source;
+use crate::packages::SourcePipeline;
 use crate::toolchain::{Architecture, ToolchainInfo};
 
 const SCHEMA: &str = include_str!("schema.pkl");
@@ -157,7 +157,7 @@ pub struct Declaration {
     pub target: Target,
     pub extension: bool,
     pub compatibility: Compatibility,
-    pub source: Option<Source>,
+    pub source: Option<SourcePipeline>,
     pub automatic_linkage: bool,
 }
 
@@ -197,7 +197,7 @@ impl Session {
         let cache_file = cache
             .map(|root| {
                 let context = source.axes.cache_context(context);
-                let mut key = b"o3b-frontend-19\0pkl-a04dce9c\0".to_vec();
+                let mut key = b"o3b-frontend-20\0pkl-a04dce9c\0".to_vec();
                 key.extend_from_slice(SCHEMA.as_bytes());
                 serde_json::to_writer(&mut key, &context)?;
                 key.extend_from_slice(path.as_os_str().as_encoded_bytes());
@@ -825,7 +825,7 @@ fn evaluate_with(
             }
             continue;
         }
-        let source_sets = lower_target_settings(&mut value)
+        let source_groups = lower_target_settings(&mut value)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
         let fields = value
             .as_object_mut()
@@ -875,7 +875,7 @@ fn evaluate_with(
         };
         let mut target: Target = serde_json::from_value(value)
             .map_err(|error| format!("{}: {name}: {error}", path.display()))?;
-        target.source_sets = source_sets;
+        target.source_groups = source_groups;
         for role in target.asset_scan_gems_by_role.keys() {
             validate_role(role)
                 .map_err(|error| format!("{}: {canonical}: {error}", path.display()))?;
@@ -964,7 +964,7 @@ struct DefinitionBinding {
     replacement: Value,
 }
 
-fn lower_target_settings(target: &mut Value) -> Result<Vec<SourceSet>> {
+fn lower_target_settings(target: &mut Value) -> Result<Vec<Sources>> {
     let fields = target.as_object_mut().ok_or("expected target settings")?;
     let scopes: Visibility<DefinitionBinding> = serde_json::from_value(
         fields
@@ -982,38 +982,32 @@ fn lower_target_settings(target: &mut Value) -> Result<Vec<SourceSet>> {
         "compile_definitions".into(),
         serde_json::to_value(definitions)?,
     );
-    let mut sets: Vec<SourceSet> = Vec::new();
     let entries: Vec<Value> =
         serde_json::from_value(fields.remove("sources").ok_or("missing sources")?)?;
+    let mut groups = Vec::with_capacity(entries.len());
     for mut entry in entries {
-        if let Some(group) = entry
-            .as_object_mut()
-            .filter(|group| group.contains_key("files"))
-        {
-            let files = serde_json::from_value(group.remove("files").unwrap())?;
+        if entry.get("kind").and_then(Value::as_str) == Some("cxx") {
+            let group = entry.as_object_mut().unwrap();
             let members = group
                 .remove("compile_definition_members")
-                .ok_or("missing SourceSet definitions")?;
+                .ok_or("missing CxxSources definitions")?;
             let definitions = compile_definitions(serde_json::from_value(members)?)?;
             definition_arguments(&definitions)?;
             group.insert(
                 "compile_definitions".into(),
                 serde_json::to_value(definitions)?,
             );
-            sets.push(SourceSet {
-                files,
-                options: Some(serde_json::from_value(entry)?),
-            });
-        } else {
-            let file = serde_json::from_value(entry)?;
-            if let Some(set) = sets.last_mut().filter(|set| set.options.is_none()) {
-                set.files.push(file);
-            } else {
-                sets.push(SourceSet {
-                    files: vec![file],
-                    options: None,
-                });
-            }
+        }
+        groups.push(serde_json::from_value(entry)?);
+    }
+    // A standalone script is a tracked action. Only scripts in sources feed compilation.
+    if let Some(scripts) = fields
+        .get_mut("python_scripts")
+        .and_then(Value::as_array_mut)
+    {
+        for script in scripts {
+            let fields = script.as_object_mut().ok_or("expected PythonScript")?;
+            fields.remove("kind");
         }
     }
     let mut selections = BTreeMap::new();
@@ -1039,7 +1033,7 @@ fn lower_target_settings(target: &mut Value) -> Result<Vec<SourceSet>> {
     if !selections.is_empty() {
         fields.insert("file_selections".into(), serde_json::to_value(selections)?);
     }
-    Ok(sets)
+    Ok(groups)
 }
 
 fn compile_definitions(bindings: Vec<DefinitionBinding>) -> Result<Vec<CompileDefinition>> {

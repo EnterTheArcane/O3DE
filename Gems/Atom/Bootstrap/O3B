@@ -9,9 +9,13 @@ headers = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/Atom/Bootstrap/DefaultWindowBus.h"
-        "Code/Include/Atom/Bootstrap/BootstrapNotificationBus.h"
-        "Code/Include/Atom/Bootstrap/BootstrapRequestBus.h"
+        new {
+            files {
+                "Code/Include/Atom/Bootstrap/DefaultWindowBus.h"
+                "Code/Include/Atom/Bootstrap/BootstrapNotificationBus.h"
+                "Code/Include/Atom/Bootstrap/BootstrapRequestBus.h"
+            }
+        }
     }
 
     includes {
@@ -35,12 +39,16 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Include/Atom/Bootstrap/DefaultWindowBus.h"
-        "Code/Include/Atom/Bootstrap/BootstrapNotificationBus.h"
-        "Code/Source/BootstrapModule.cpp"
-        "Code/Source/BootstrapSystemComponent.cpp"
-        "Code/Source/BootstrapSystemComponent.h"
-        "\(platform_sources)/BootstrapSystemComponent_Traits_Platform.h"
+        new {
+            files {
+                "Code/Include/Atom/Bootstrap/DefaultWindowBus.h"
+                "Code/Include/Atom/Bootstrap/BootstrapNotificationBus.h"
+                "Code/Source/BootstrapModule.cpp"
+                "Code/Source/BootstrapSystemComponent.cpp"
+                "Code/Source/BootstrapSystemComponent.h"
+                "\(platform_sources)/BootstrapSystemComponent_Traits_Platform.h"
+            }
+        }
     }
 
     includes {

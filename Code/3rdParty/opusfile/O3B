@@ -23,11 +23,15 @@ library = new Library {
     }
 
     sources {
-        "src/info.c"
-        "src/internal.c"
-        "src/internal.h"
-        "src/opusfile.c"
-        "src/stream.c"
+        new {
+            files {
+                "src/info.c"
+                "src/internal.c"
+                "src/internal.h"
+                "src/opusfile.c"
+                "src/stream.c"
+            }
+        }
     }
 
     system_header_directory = "opus"

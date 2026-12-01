@@ -30,7 +30,11 @@ library = new Library {
     }
 
     sources {
-        "src/d3dx12_property_format_table.cpp"
+        new {
+            files {
+                "src/d3dx12_property_format_table.cpp"
+            }
+        }
     }
 
     system_include_directories {

@@ -15,12 +15,16 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/ExpressionEvaluation/**/*.h")
-        glob("Code/Source/ExpressionEngine/**/*.{cpp,h}")
-        "Code/Source/ExpressionEvaluationSystemComponent.cpp"
-        "Code/Source/ExpressionEvaluationSystemComponent.h"
-        "Code/Source/ExpressionPrimitivesSerializers.inl"
-        "Code/Source/ElementInformationSerializer.inl"
+        new {
+            files {
+                glob("Code/Include/ExpressionEvaluation/**/*.h")
+                glob("Code/Source/ExpressionEngine/**/*.{cpp,h}")
+                "Code/Source/ExpressionEvaluationSystemComponent.cpp"
+                "Code/Source/ExpressionEvaluationSystemComponent.h"
+                "Code/Source/ExpressionPrimitivesSerializers.inl"
+                "Code/Source/ElementInformationSerializer.inl"
+            }
+        }
     }
 
     includes {
@@ -47,7 +51,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ExpressionEvaluationModule.cpp"
+        new {
+            files {
+                "Code/Source/ExpressionEvaluationModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -74,7 +82,11 @@ tests = new Library {
     }
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

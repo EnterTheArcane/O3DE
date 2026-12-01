@@ -22,7 +22,11 @@ library = new Library {
     }
 
     sources {
-        "xxhash.c"
+        new {
+            files {
+                "xxhash.c"
+            }
+        }
     }
 
     system_headers {

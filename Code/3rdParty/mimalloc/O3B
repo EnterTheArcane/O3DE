@@ -22,38 +22,44 @@ library = new Library {
     }
 
     sources {
-        "src/alloc/alloc-aligned.c"
-        "src/alloc/alloc-generic.c"
-        "src/alloc/alloc-posix.c"
-        "src/alloc/alloc.c"
-        "src/alloc/page-queue.c"
-        "src/alloc/page.c"
-        "src/arena/arena-alloc.c"
-        "src/arena/arena-heap.c"
-        "src/arena/arena-page-alloc.c"
-        "src/arena/arena-page.c"
-        "src/arena/arena.c"
-        "src/arena/bitmap-chunk.c"
-        "src/arena/bitmap.c"
-        "src/heap/heap.c"
-        "src/heap/page-map.c"
-        "src/heap/process.c"
-        "src/heap/subproc.c"
-        "src/heap/theap.c"
-        "src/prim/os.c"
-        "src/prim/prim-tls.c"
-        "src/prim/prim.c"
-        "src/profile/pprof-os.c"
-        "src/profile/pprof-write.c"
-        "src/profile/pprof.c"
-        "src/profile/sample-guarded.c"
-        "src/profile/sample-profile.c"
-        "src/util/libc.c"
-        "src/util/memid.c"
-        "src/util/options.c"
-        "src/util/random.c"
-        "src/util/stats.c"
-        "src/util/threadlocal.c"
+        new {
+            files {
+                "src/alloc/alloc-aligned.c"
+                "src/alloc/alloc-generic.c"
+                "src/alloc/alloc-posix.c"
+                "src/alloc/alloc.c"
+                "src/alloc/page-queue.c"
+                "src/alloc/page.c"
+                "src/arena/arena-alloc.c"
+                "src/arena/arena-heap.c"
+                "src/arena/arena-page-alloc.c"
+                "src/arena/arena-page.c"
+                "src/arena/arena.c"
+                "src/arena/bitmap-chunk.c"
+                "src/arena/bitmap.c"
+                "src/heap/heap.c"
+                "src/heap/page-map.c"
+                "src/heap/process.c"
+                "src/heap/subproc.c"
+                "src/heap/theap.c"
+                "src/prim/os.c"
+                "src/prim/prim-tls.c"
+                "src/prim/prim.c"
+                "src/profile/pprof-os.c"
+                "src/profile/pprof-write.c"
+                "src/profile/pprof.c"
+                "src/profile/sample-guarded.c"
+                "src/profile/sample-profile.c"
+                "src/util/libc.c"
+                "src/util/memid.c"
+                "src/util/options.c"
+                "src/util/random.c"
+                "src/util/stats.c"
+                "src/util/threadlocal.c"
+            }
+
+            language = SourceLanguage.CXX
+        }
     }
 
     system_include_directories {
@@ -61,8 +67,6 @@ library = new Library {
             "include"
         }
     }
-
-    compile_c_as_cpp = true
 
     compile_definitions {
         private {

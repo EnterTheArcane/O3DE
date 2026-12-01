@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/MultiplayerCompressionModule.cpp"
+        new {
+            files {
+                "Code/Source/MultiplayerCompressionModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -32,12 +36,16 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/LZ4Compressor.cpp"
-        "Code/Source/LZ4Compressor.h"
-        "Code/Source/MultiplayerCompressionFactory.cpp"
-        "Code/Source/MultiplayerCompressionFactory.h"
-        "Code/Source/MultiplayerCompressionSystemComponent.cpp"
-        "Code/Source/MultiplayerCompressionSystemComponent.h"
+        new {
+            files {
+                "Code/Source/LZ4Compressor.cpp"
+                "Code/Source/LZ4Compressor.h"
+                "Code/Source/MultiplayerCompressionFactory.cpp"
+                "Code/Source/MultiplayerCompressionFactory.h"
+                "Code/Source/MultiplayerCompressionSystemComponent.cpp"
+                "Code/Source/MultiplayerCompressionSystemComponent.h"
+            }
+        }
     }
 
     dependencies {
@@ -71,7 +79,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/MultiplayerCompressionTest.cpp"
+        new {
+            files {
+                "Code/Tests/MultiplayerCompressionTest.cpp"
+            }
+        }
     }
 
     includes {

@@ -40,16 +40,20 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/GradientSignal/*.h")
-        glob("Code/Include/GradientSignal/Components/*.h")
-        glob("Code/Include/GradientSignal/Ebuses/*.h")
-        glob("Code/Source/Components/*.cpp")
-        "Code/Source/GradientSampler.cpp"
-        "Code/Source/GradientSignalSystemComponent.cpp"
-        "Code/Source/GradientSignalSystemComponent.h"
-        "Code/Source/GradientTransform.cpp"
-        "Code/Source/PerlinImprovedNoise.cpp"
-        "Code/Source/SmoothStep.cpp"
+        new {
+            files {
+                glob("Code/Include/GradientSignal/*.h")
+                glob("Code/Include/GradientSignal/Components/*.h")
+                glob("Code/Include/GradientSignal/Ebuses/*.h")
+                glob("Code/Source/Components/*.cpp")
+                "Code/Source/GradientSampler.cpp"
+                "Code/Source/GradientSignalSystemComponent.cpp"
+                "Code/Source/GradientSignalSystemComponent.h"
+                "Code/Source/GradientTransform.cpp"
+                "Code/Source/PerlinImprovedNoise.cpp"
+                "Code/Source/SmoothStep.cpp"
+            }
+        }
     }
 
     includes {
@@ -80,8 +84,12 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/GradientSignalModule.cpp"
-        "Code/Source/GradientSignalModule.h"
+        new {
+            files {
+                "Code/Source/GradientSignalModule.cpp"
+                "Code/Source/GradientSignalModule.h"
+            }
+        }
     }
 
     dependencies {
@@ -108,9 +116,23 @@ editor_library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/GradientSignal/Editor/*.{h,inl}")
-        glob("Code/Source/Editor/*.{cpp,h}")
-        glob("Code/Source/UI/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/GradientSignal/Editor/*.{h,inl}")
+                glob("Code/Source/Editor/*.{cpp,h}")
+                glob("Code/Source/UI/*.{cpp,h}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Include/GradientSignal/Editor/PaintableImageAssetHelper.h"
+                "Code/Source/Editor/EditorStreamingImageAssetCtrl.h"
+                "Code/Source/UI/GradientPreviewWidget.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -151,15 +173,6 @@ editor_library = new Library {
             "Gem/LmbrCentral.Editor.Static"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Include/GradientSignal/Editor/PaintableImageAssetHelper.h"
-            "Code/Source/Editor/EditorStreamingImageAssetCtrl.h"
-            "Code/Source/UI/GradientPreviewWidget.h"
-        }
-    }
 }
 
 editor = new Library {
@@ -169,8 +182,12 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/GradientSignalModule.{h,cpp}")
-        glob("Code/Source/GradientSignalEditorModule.{h,cpp}")
+        new {
+            files {
+                glob("Code/Source/GradientSignalModule.{h,cpp}")
+                glob("Code/Source/GradientSignalEditorModule.{h,cpp}")
+            }
+        }
     }
 
     dependencies {
@@ -194,7 +211,11 @@ mocks = new Library {
     }
 
     sources {
-        "Code/Mocks/GradientSignal/Ebuses/MockGradientRequestBus.h"
+        new {
+            files {
+                "Code/Mocks/GradientSignal/Ebuses/MockGradientRequestBus.h"
+            }
+        }
     }
 
     includes {
@@ -212,8 +233,12 @@ test_support = new Library {
     compatibility = test_build
 
     sources {
-        glob("Code/Tests/GradientSignalTest{Fixtures,Helpers}.{cpp,h}")
-        "Code/Tests/GradientSignalTestMocks.h"
+        new {
+            files {
+                glob("Code/Tests/GradientSignalTest{Fixtures,Helpers}.{cpp,h}")
+                "Code/Tests/GradientSignalTestMocks.h"
+            }
+        }
     }
 
     includes {
@@ -250,9 +275,13 @@ tests = new Library {
     compatibility = test_build
 
     sources {
-        "Code/Tests/GradientSignalBenchmarks.cpp"
-        "Code/Tests/GradientSignalTest.cpp"
-        glob("Code/Tests/GradientSignal*Tests.cpp")
+        new {
+            files {
+                "Code/Tests/GradientSignalBenchmarks.cpp"
+                "Code/Tests/GradientSignalTest.cpp"
+                glob("Code/Tests/GradientSignal*Tests.cpp")
+            }
+        }
     }
 
     includes {
@@ -292,8 +321,12 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/EditorGradientSignalBakerTests.cpp"
-        "Code/Tests/EditorGradientSignalPreviewTests.cpp"
+        new {
+            files {
+                "Code/Tests/EditorGradientSignalBakerTests.cpp"
+                "Code/Tests/EditorGradientSignalPreviewTests.cpp"
+            }
+        }
     }
 
     includes {

@@ -21,12 +21,16 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/ScriptEvents/**/*.{cpp,h}")
-        "Code/Source/ScriptEventsSystemComponent.cpp"
-        "Code/Source/ScriptEventsSystemComponent.h"
-        "Code/Source/ScriptEventParameter.cpp"
-        "Code/Source/ScriptEventsMethod.cpp"
-        "Code/Source/ScriptEventsAssetRef.cpp"
+        new {
+            files {
+                glob("Code/Include/ScriptEvents/**/*.{cpp,h}")
+                "Code/Source/ScriptEventsSystemComponent.cpp"
+                "Code/Source/ScriptEventsSystemComponent.h"
+                "Code/Source/ScriptEventParameter.cpp"
+                "Code/Source/ScriptEventsMethod.cpp"
+                "Code/Source/ScriptEventsAssetRef.cpp"
+            }
+        }
     }
 
     includes {
@@ -53,7 +57,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ScriptEventsGem.cpp"
+        new {
+            files {
+                "Code/Source/ScriptEventsGem.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -84,13 +92,17 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/Editor/ScriptEventsEditorGem.cpp"
-        "Code/Source/Editor/ScriptEventsSystemEditorComponent.cpp"
-        "Code/Source/Editor/ScriptEventsSystemEditorComponent.h"
-        "Code/Builder/ScriptEventsBuilderComponent.cpp"
-        "Code/Builder/ScriptEventsBuilderComponent.h"
-        "Code/Builder/ScriptEventsBuilderWorker.cpp"
-        "Code/Builder/ScriptEventsBuilderWorker.h"
+        new {
+            files {
+                "Code/Source/Editor/ScriptEventsEditorGem.cpp"
+                "Code/Source/Editor/ScriptEventsSystemEditorComponent.cpp"
+                "Code/Source/Editor/ScriptEventsSystemEditorComponent.h"
+                "Code/Builder/ScriptEventsBuilderComponent.cpp"
+                "Code/Builder/ScriptEventsBuilderComponent.h"
+                "Code/Builder/ScriptEventsBuilderWorker.cpp"
+                "Code/Builder/ScriptEventsBuilderWorker.h"
+            }
+        }
     }
 
     includes {
@@ -130,8 +142,12 @@ tests = new Library {
     }
 
     sources {
-        "Code/Source/ScriptEventsGem.cpp"
-        glob("Code/Tests/**/*.{cpp,h}")
+        new {
+            files {
+                "Code/Source/ScriptEventsGem.cpp"
+                glob("Code/Tests/**/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

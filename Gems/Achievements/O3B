@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/AchievementsModule.cpp"
+        new {
+            files {
+                "Code/Source/AchievementsModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -32,11 +36,15 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/Achievements/AchievementRequestBus.h"
-        "Code/Include/Achievements/AchievementNotificationBus.h"
-        "Code/Source/AchievementsSystemComponent.cpp"
-        "Code/Source/AchievementsSystemComponent.h"
-        "Code/Source/Platform/Common/Unimplemented/AchievementsSystemComponent_Unimplemented.cpp"
+        new {
+            files {
+                "Code/Include/Achievements/AchievementRequestBus.h"
+                "Code/Include/Achievements/AchievementNotificationBus.h"
+                "Code/Source/AchievementsSystemComponent.cpp"
+                "Code/Source/AchievementsSystemComponent.h"
+                "Code/Source/Platform/Common/Unimplemented/AchievementsSystemComponent_Unimplemented.cpp"
+            }
+        }
     }
 
     includes {

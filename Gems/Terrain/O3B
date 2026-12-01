@@ -20,8 +20,12 @@ runtime = new Library {
 
     compatibility = runtime_platforms
 
-    sources = (module_sources) {
-        "Code/Source/TerrainProfiler.h"
+    sources {
+        new {
+            files = (module_sources) {
+                "Code/Source/TerrainProfiler.h"
+            }
+        }
     }
 
     includes {
@@ -71,10 +75,14 @@ editor = new Library {
         }
     }
 
-    sources = (module_sources) {
-        glob("Code/Source/Editor{TerrainModule,SurfaceTagListProvider}.{cpp,h}")
-        glob("Code/Source/EditorComponents/*.{cpp,h}")
-        glob("Code/Source/TerrainRenderer/EditorComponents/*.{cpp,h}")
+    sources {
+        new {
+            files = (module_sources) {
+                glob("Code/Source/Editor{TerrainModule,SurfaceTagListProvider}.{cpp,h}")
+                glob("Code/Source/EditorComponents/*.{cpp,h}")
+                glob("Code/Source/TerrainRenderer/EditorComponents/*.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {
@@ -119,11 +127,15 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/Terrain/TerrainDataConstants.h"
-        "Code/Include/Terrain/Ebuses/TerrainAreaSurfaceRequestBus.h"
-        glob("Code/Source/{Components,TerrainRaycast,TerrainSystem}/*.{cpp,h}")
-        glob("Code/Source/TerrainRenderer/*.{cpp,h,inl}")
-        glob("Code/Source/TerrainRenderer/{Components,Passes}/*.{cpp,h}")
+        new {
+            files {
+                "Code/Include/Terrain/TerrainDataConstants.h"
+                "Code/Include/Terrain/Ebuses/TerrainAreaSurfaceRequestBus.h"
+                glob("Code/Source/{Components,TerrainRaycast,TerrainSystem}/*.{cpp,h}")
+                glob("Code/Source/TerrainRenderer/*.{cpp,h,inl}")
+                glob("Code/Source/TerrainRenderer/{Components,Passes}/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -160,7 +172,11 @@ mocks = new Library {
     }
 
     sources {
-        glob("Code/Mocks/Terrain/*.h")
+        new {
+            files {
+                glob("Code/Mocks/Terrain/*.h")
+            }
+        }
     }
 
     includes {
@@ -186,7 +202,11 @@ tests = new Library {
     }
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

@@ -6,8 +6,12 @@ extension = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "platform_android.cpp"
-        "native_app_glue_include.c"
+        new {
+            files {
+                "platform_android.cpp"
+                "native_app_glue_include.c"
+            }
+        }
     }
 
     dependencies {

@@ -40,17 +40,38 @@ library = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Source/**/*.{cpp,h}"
-            }
-            exclude {
-                "Source/main.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Source/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Source/main.cpp"
+                    }
+                }
+                glob("\(pal)/{ProjectBuilderWorker,ProjectExportWorker,ProjectManagerDefs,ProjectUtils}_\(platform_suffix).cpp")
+                "\(pal)/ProjectManager_Traits_Platform.h"
+                "\(pal)/ProjectManager_Traits_\(build.target.platform).h"
             }
         }
-        glob("\(pal)/{ProjectBuilderWorker,ProjectExportWorker,ProjectManagerDefs,ProjectUtils}_\(platform_suffix).cpp")
-        "\(pal)/ProjectManager_Traits_Platform.h"
-        "\(pal)/ProjectManager_Traits_\(build.target.platform).h"
+
+        new QtMetaObjectSources {
+            files {
+                glob("Source/{AddRemoteProjectDialog,AddRemoteTemplateDialog,AdjustableHeaderWidget,CreateAGemScreen}.h")
+                glob("Source/{DownloadController,DownloadRemoteTemplateDialog,DownloadWorker,EditAGemScreen,ExternalLinkDialog}.h")
+                glob("Source/Form{BrowseEdit,ComboBox,FolderBrowseEdit,ImageBrowseEdit,LineEditTags,LineEdit,Options}Widget.h")
+                glob("Source/GemCatalog/Gem{CatalogHeaderWidget,DependenciesDialog,FilterTagWidget,FilterWidget,Inspector}.h")
+                glob("Source/GemCatalog/Gem{ItemDelegate,ListHeaderWidget,ListView,Model,RequirementDelegate}.h")
+                glob("Source/GemCatalog/Gem{RequirementDialog,RequirementFilterProxyModel,RequirementListView,SortFilterProxyModel,UninstallDialog,UpdateDialog}.h")
+                glob("Source/GemRepo/GemRepo{Inspector,ItemDelegate,ListView,Model,ProxyModel,Screen}.h")
+                glob("Source/{GemsSubWidget,LinkWidget,NewProjectSettingsScreen}.h")
+                glob("Source/Project{BuilderController,BuilderWorker,ButtonWidget,ExportController,ExportWorker,ManagerWindow}.h")
+                glob("Source/{ScreenHeaderWidget,ScreenWidget,ScreensCtrl,TagWidget,TemplateButtonWidget,UpdateProjectCtrl}.h")
+            }
+
+            standalone_moc = true
+        }
     }
 
     compile_definitions {
@@ -97,22 +118,6 @@ library = new Library {
             destination = "\(python_site_packages)/o3de"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            glob("Source/{AddRemoteProjectDialog,AddRemoteTemplateDialog,AdjustableHeaderWidget,CreateAGemScreen}.h")
-            glob("Source/{DownloadController,DownloadRemoteTemplateDialog,DownloadWorker,EditAGemScreen,ExternalLinkDialog}.h")
-            glob("Source/Form{BrowseEdit,ComboBox,FolderBrowseEdit,ImageBrowseEdit,LineEditTags,LineEdit,Options}Widget.h")
-            glob("Source/GemCatalog/Gem{CatalogHeaderWidget,DependenciesDialog,FilterTagWidget,FilterWidget,Inspector}.h")
-            glob("Source/GemCatalog/Gem{ItemDelegate,ListHeaderWidget,ListView,Model,RequirementDelegate}.h")
-            glob("Source/GemCatalog/Gem{RequirementDialog,RequirementFilterProxyModel,RequirementListView,SortFilterProxyModel,UninstallDialog,UpdateDialog}.h")
-            glob("Source/GemRepo/GemRepo{Inspector,ItemDelegate,ListView,Model,ProxyModel,Screen}.h")
-            glob("Source/{GemsSubWidget,LinkWidget,NewProjectSettingsScreen}.h")
-            glob("Source/Project{BuilderController,BuilderWorker,ButtonWidget,ExportController,ExportWorker,ManagerWindow}.h")
-            glob("Source/{ScreenHeaderWidget,ScreenWidget,ScreensCtrl,TagWidget,TemplateButtonWidget,UpdateProjectCtrl}.h")
-        }
-    }
 }
 
 application = new Application {
@@ -127,11 +132,30 @@ application = new Application {
     } else null
 
     sources {
-        "Resources/ProjectManager.qrc"
-        "Resources/ProjectManager.qss"
-        "Source/main.cpp"
+        new {
+            files {
+                "Resources/ProjectManager.qrc"
+                "Resources/ProjectManager.qss"
+                "Source/main.cpp"
+            }
+        }
+
+        new QtResourceSources {
+            files {
+                "Resources/ProjectManager.qrc"
+            }
+        }
+
         when (windows) {
-            "Resources/ProjectManager.rc"
+            new WindowsResourceSources {
+                files {
+                    "Resources/ProjectManager.rc"
+                }
+
+                inputs {
+                    "Resources/ProjectManager-Icon.ico"
+                }
+            }
         }
     }
 
@@ -160,12 +184,6 @@ application = new Application {
             }
         }
     }
-
-    qt {
-        resources {
-            "Resources/ProjectManager.qrc"
-        }
-    }
 }
 
 tests = new Application {
@@ -175,9 +193,13 @@ tests = new Application {
     compatibility = host_tools
 
     sources {
-        glob("tests/*.{cpp,h}")
-        "\(pal)/ProjectManager_Test_Traits_Platform.h"
-        "\(pal)/ProjectManager_Test_Traits_\(build.target.platform).h"
+        new {
+            files {
+                glob("tests/*.{cpp,h}")
+                "\(pal)/ProjectManager_Test_Traits_Platform.h"
+                "\(pal)/ProjectManager_Test_Traits_\(build.target.platform).h"
+            }
+        }
     }
 
     includes {

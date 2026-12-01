@@ -33,13 +33,17 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/Compression/CompressionBus.h"
-        "Code/Include/Compression/CompressionInterfaceAPI.h"
-        "Code/Include/Compression/CompressionInterfaceAPI.inl"
-        "Code/Include/Compression/CompressionInterfaceStructs.h"
-        "Code/Include/Compression/CompressionLZ4API.h"
-        "Code/Include/Compression/DecompressionInterfaceAPI.h"
-        "Code/Include/Compression/DecompressionInterfaceAPI.inl"
+        new {
+            files {
+                "Code/Include/Compression/CompressionBus.h"
+                "Code/Include/Compression/CompressionInterfaceAPI.h"
+                "Code/Include/Compression/CompressionInterfaceAPI.inl"
+                "Code/Include/Compression/CompressionInterfaceStructs.h"
+                "Code/Include/Compression/CompressionLZ4API.h"
+                "Code/Include/Compression/DecompressionInterfaceAPI.h"
+                "Code/Include/Compression/DecompressionInterfaceAPI.inl"
+            }
+        }
     }
 
     includes {
@@ -82,7 +86,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/Clients/CompressionModule.cpp"
+        new {
+            files {
+                "Code/Source/Clients/CompressionModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -102,7 +110,11 @@ editor = new Library {
     compatibility = editor_compatibility
 
     sources {
-        "Code/Source/Tools/CompressionEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/CompressionEditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -123,16 +135,20 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/CompressionModuleInterface.cpp"
-        "Code/Source/CompressionModuleInterface.h"
-        "Code/Source/Clients/CompressionSystemComponent.cpp"
-        "Code/Source/Clients/CompressionSystemComponent.h"
-        "Code/Source/Clients/DecompressionRegistrarImpl.cpp"
-        "Code/Source/Clients/DecompressionRegistrarImpl.h"
-        "Code/Source/Clients/DecompressorLZ4Impl.cpp"
-        "Code/Source/Clients/DecompressorLZ4Impl.h"
-        "Code/Source/Clients/Streamer/DecompressorStackEntry.cpp"
-        "Code/Source/Clients/Streamer/DecompressorStackEntry.h"
+        new {
+            files {
+                "Code/Source/CompressionModuleInterface.cpp"
+                "Code/Source/CompressionModuleInterface.h"
+                "Code/Source/Clients/CompressionSystemComponent.cpp"
+                "Code/Source/Clients/CompressionSystemComponent.h"
+                "Code/Source/Clients/DecompressionRegistrarImpl.cpp"
+                "Code/Source/Clients/DecompressionRegistrarImpl.h"
+                "Code/Source/Clients/DecompressorLZ4Impl.cpp"
+                "Code/Source/Clients/DecompressorLZ4Impl.h"
+                "Code/Source/Clients/Streamer/DecompressorStackEntry.cpp"
+                "Code/Source/Clients/Streamer/DecompressorStackEntry.h"
+            }
+        }
     }
 
     dependencies {
@@ -158,9 +174,13 @@ editor_implementation = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Source/Tools/CompressionEditorSystemComponent.{cpp,h}")
-        glob("Code/Source/Tools/CompressionRegistrarImpl.{cpp,h}")
-        glob("Code/Source/Tools/CompressorLZ4Impl.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Tools/CompressionEditorSystemComponent.{cpp,h}")
+                glob("Code/Source/Tools/CompressionRegistrarImpl.{cpp,h}")
+                glob("Code/Source/Tools/CompressorLZ4Impl.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -194,8 +214,12 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/Clients/CompressionTest.cpp"
-        "Code/Tests/Clients/CompressionLZ4Test.cpp"
+        new {
+            files {
+                "Code/Tests/Clients/CompressionTest.cpp"
+                "Code/Tests/Clients/CompressionLZ4Test.cpp"
+            }
+        }
     }
 
     includes {
@@ -224,7 +248,11 @@ editor_tests = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Tests/Tools/*.cpp")
+        new {
+            files {
+                glob("Code/Tests/Tools/*.cpp")
+            }
+        }
     }
 
     includes {

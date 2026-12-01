@@ -29,12 +29,16 @@ reflect = new Library {
     compatibility = mac_compatibility
 
     sources {
-        "Code/Include/Atom/RHI.Reflect/Metal/BufferPoolDescriptor.h"
-        "Code/Include/Atom/RHI.Reflect/Metal/PipelineLayoutDescriptor.h"
-        "Code/Include/Atom/RHI.Reflect/Metal/PlatformLimitsDescriptor.h"
-        "Code/Include/Atom/RHI.Reflect/Metal/ReflectSystemComponent.h"
-        "Code/Include/Atom/RHI.Reflect/Metal/ShaderStageFunction.h"
-        glob("Code/Source/RHI.Reflect/*.cpp")
+        new {
+            files {
+                "Code/Include/Atom/RHI.Reflect/Metal/BufferPoolDescriptor.h"
+                "Code/Include/Atom/RHI.Reflect/Metal/PipelineLayoutDescriptor.h"
+                "Code/Include/Atom/RHI.Reflect/Metal/PlatformLimitsDescriptor.h"
+                "Code/Include/Atom/RHI.Reflect/Metal/ReflectSystemComponent.h"
+                "Code/Include/Atom/RHI.Reflect/Metal/ShaderStageFunction.h"
+                glob("Code/Source/RHI.Reflect/*.cpp")
+            }
+        }
     }
 
     includes {
@@ -60,23 +64,27 @@ private_static = new Library {
     compatibility = mac_compatibility
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/RHI/*.{cpp,h,mm}"
-            }
-            exclude {
-                "Code/Source/RHI/Module.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/RHI/*.{cpp,h,mm}"
+                    }
+                    exclude {
+                        "Code/Source/RHI/Module.cpp"
+                    }
+                }
+                "\(pal_source)/Metal_Traits_Platform.h"
+                "\(pal_source)/Metal_Traits_Mac.h"
+                "\(pal_source)/RHI/Metal_RHI_Mac.cpp"
+                "\(pal_source)/RHI/MetalView_Mac.mm"
+                "\(pal_source)/RHI/MetalView_Mac.h"
+                "\(pal_source)/RHI/MetalView_Platform.h"
+                "\(pal_source)/RHI/Conversions_Platform.h"
+                "\(pal_source)/RHI/Conversions_Mac.cpp"
+                "\(pal_source)/RHI/Conversions_Mac.h"
             }
         }
-        "\(pal_source)/Metal_Traits_Platform.h"
-        "\(pal_source)/Metal_Traits_Mac.h"
-        "\(pal_source)/RHI/Metal_RHI_Mac.cpp"
-        "\(pal_source)/RHI/MetalView_Mac.mm"
-        "\(pal_source)/RHI/MetalView_Mac.h"
-        "\(pal_source)/RHI/MetalView_Platform.h"
-        "\(pal_source)/RHI/Conversions_Platform.h"
-        "\(pal_source)/RHI/Conversions_Mac.cpp"
-        "\(pal_source)/RHI/Conversions_Mac.h"
     }
 
     includes {
@@ -118,7 +126,11 @@ runtime = new Library {
     }
 
     sources {
-        if (mac) "Code/Source/RHI/Module.cpp" else "Code/Source/Platform/Common/Unimplemented/ModuleStub_Unimplemented.cpp"
+        new {
+            files {
+                if (mac) "Code/Source/RHI/Module.cpp" else "Code/Source/Platform/Common/Unimplemented/ModuleStub_Unimplemented.cpp"
+            }
+        }
     }
 
     includes {
@@ -180,9 +192,13 @@ builder_support = new Library {
     }
 
     sources {
-        glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
-        "Code/Include/Platform/Mac/Atom_RHI_Metal_Mac.h"
-        "Code/Include/Platform/Mac/Atom_RHI_Metal_Platform.h"
+        new {
+            files {
+                glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
+                "Code/Include/Platform/Mac/Atom_RHI_Metal_Mac.h"
+                "Code/Include/Platform/Mac/Atom_RHI_Metal_Platform.h"
+            }
+        }
     }
 
     includes {
@@ -214,12 +230,17 @@ builders = new Library {
     compatibility = builder_compatibility
 
     sources {
-        when (mac) {
-            "Code/Source/RHI.Builders/BuilderModule.cpp"
-        } else {
-            "\(pal_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
-            for (source in reflect.sources) {
-                source
+        when (!mac) {
+            ...reflect.sources
+        }
+
+        new {
+            files {
+                when (mac) {
+                    "Code/Source/RHI.Builders/BuilderModule.cpp"
+                } else {
+                    "\(pal_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
+                }
             }
         }
     }
@@ -264,7 +285,11 @@ builder_tests = new Library {
     compatibility = builder_support.compatibility
 
     sources {
-        "Code/Tests/AtomRHIMetalTests.cpp"
+        new {
+            files {
+                "Code/Tests/AtomRHIMetalTests.cpp"
+            }
+        }
     }
 
     includes {
@@ -305,7 +330,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/AtomRHIMetalTests.cpp"
+        new {
+            files {
+                "Code/Tests/AtomRHIMetalTests.cpp"
+            }
+        }
     }
 
     includes {

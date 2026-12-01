@@ -25,34 +25,38 @@ implementation = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "*.{cpp,h}"
-                "ImportContexts/*.{cpp,h}"
-                "Importers/**/*.{cpp,h,inl}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "*.{cpp,h}"
+                        "ImportContexts/*.{cpp,h}"
+                        "Importers/**/*.{cpp,h,inl}"
+                    }
+                    exclude {
+                        "DllMain.cpp"
+                    }
+                }
+                when (build.target.platform == "Linux") {
+                    "../SceneCore/Containers/SceneManifest.h"
+                    "../SceneCore/Containers/SceneManifest.inl"
+                    "../SceneCore/Containers/SceneManifest.cpp"
+                    "../SceneCore/Events/AssetImportRequest.cpp"
+                    "../SceneCore/Events/AssetImportRequest.h"
+                    "../SceneCore/Events/CallProcessorBinder.cpp"
+                    "../SceneCore/Events/CallProcessorBinder.h"
+                    "../SceneData/GraphData/BoneData.h"
+                    "../SceneData/GraphData/BoneData.cpp"
+                    "../SceneData/GraphData/MeshData.h"
+                    "../SceneData/GraphData/MeshData.cpp"
+                    "../SceneData/GraphData/MaterialData.h"
+                    "../SceneData/GraphData/MaterialData.cpp"
+                    "../SceneData/GraphData/AnimationData.h"
+                    "../SceneData/GraphData/AnimationData.cpp"
+                    "../SceneData/GraphData/BlendShapeData.h"
+                    "../SceneData/GraphData/BlendShapeData.cpp"
+                }
             }
-            exclude {
-                "DllMain.cpp"
-            }
-        }
-        when (build.target.platform == "Linux") {
-            "../SceneCore/Containers/SceneManifest.h"
-            "../SceneCore/Containers/SceneManifest.inl"
-            "../SceneCore/Containers/SceneManifest.cpp"
-            "../SceneCore/Events/AssetImportRequest.cpp"
-            "../SceneCore/Events/AssetImportRequest.h"
-            "../SceneCore/Events/CallProcessorBinder.cpp"
-            "../SceneCore/Events/CallProcessorBinder.h"
-            "../SceneData/GraphData/BoneData.h"
-            "../SceneData/GraphData/BoneData.cpp"
-            "../SceneData/GraphData/MeshData.h"
-            "../SceneData/GraphData/MeshData.cpp"
-            "../SceneData/GraphData/MaterialData.h"
-            "../SceneData/GraphData/MaterialData.cpp"
-            "../SceneData/GraphData/AnimationData.h"
-            "../SceneData/GraphData/AnimationData.cpp"
-            "../SceneData/GraphData/BlendShapeData.h"
-            "../SceneData/GraphData/BlendShapeData.cpp"
         }
     }
 
@@ -90,7 +94,11 @@ plugin = new Library {
     compatibility = host_tools
 
     sources {
-        "DllMain.cpp"
+        new {
+            files {
+                "DllMain.cpp"
+            }
+        }
     }
 
     compile_definitions {
@@ -123,7 +131,11 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Tests/**/*.cpp")
+        new {
+            files {
+                glob("Tests/**/*.cpp")
+            }
+        }
     }
 
     includes {

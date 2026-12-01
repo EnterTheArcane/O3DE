@@ -109,7 +109,7 @@ impl BuildPlan {
                 outputs,
                 inputs: vec![wrapper.clone(), header.to_path_buf()],
                 implicit: compilation.implicit.clone(),
-                order_only: Vec::new(),
+                order_only: compilation.order_only.clone(),
             });
         }
         D::use_pch(&mut compilation.arguments, &header_name, &wrapper, pch_name)?;
@@ -123,6 +123,7 @@ fn header_language(compilation: &Action) -> Result<&str> {
     let default = match compilation.operation {
         Operation::C => "c",
         Operation::Cxx => "c++",
+        Operation::ObjectiveC => "objective-c",
         Operation::ObjectiveCxx => "objective-c++",
         _ => unreachable!(),
     };

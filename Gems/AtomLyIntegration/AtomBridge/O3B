@@ -50,17 +50,21 @@ static = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/AtomBridge/AtomBridgeBus.h"
-        "Code/Include/AtomBridge/FlyCameraInputBus.h"
-        "Code/Include/AtomBridge/PerViewportDynamicDrawInterface.h"
-        "Code/Source/AtomBridgeSystemComponent.cpp"
-        "Code/Source/AtomBridgeSystemComponent.h"
-        "Code/Source/AtomDebugDisplayViewportInterface.cpp"
-        "Code/Source/AtomDebugDisplayViewportInterface.h"
-        "Code/Source/FlyCameraInputComponent.cpp"
-        "Code/Source/FlyCameraInputComponent.h"
-        "Code/Source/PerViewportDynamicDrawManager.cpp"
-        "Code/Source/PerViewportDynamicDrawManager.h"
+        new {
+            files {
+                "Code/Include/AtomBridge/AtomBridgeBus.h"
+                "Code/Include/AtomBridge/FlyCameraInputBus.h"
+                "Code/Include/AtomBridge/PerViewportDynamicDrawInterface.h"
+                "Code/Source/AtomBridgeSystemComponent.cpp"
+                "Code/Source/AtomBridgeSystemComponent.h"
+                "Code/Source/AtomDebugDisplayViewportInterface.cpp"
+                "Code/Source/AtomDebugDisplayViewportInterface.h"
+                "Code/Source/FlyCameraInputComponent.cpp"
+                "Code/Source/FlyCameraInputComponent.h"
+                "Code/Source/PerViewportDynamicDrawManager.cpp"
+                "Code/Source/PerViewportDynamicDrawManager.h"
+            }
+        }
     }
 
     includes {
@@ -95,7 +99,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/AtomBridgeModule.cpp"
+        new {
+            files {
+                "Code/Source/AtomBridgeModule.cpp"
+            }
+        }
     }
 
     compile_definitions {
@@ -132,11 +140,15 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/AtomBridgeEditorModule.cpp"
-        "Code/Source/AtomBridgeModule.cpp"
-        "Code/Source/AtomBridgeModule.h"
-        "Code/Source/Editor/AssetCollectionAsyncLoaderTestComponent.cpp"
-        "Code/Source/Editor/AssetCollectionAsyncLoaderTestComponent.h"
+        new {
+            files {
+                "Code/Source/AtomBridgeEditorModule.cpp"
+                "Code/Source/AtomBridgeModule.cpp"
+                "Code/Source/AtomBridgeModule.h"
+                "Code/Source/Editor/AssetCollectionAsyncLoaderTestComponent.cpp"
+                "Code/Source/Editor/AssetCollectionAsyncLoaderTestComponent.h"
+            }
+        }
     }
 
     compile_definitions {
@@ -199,7 +211,11 @@ headless = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/AtomBridgeModule.cpp"
+        new {
+            files {
+                "Code/Source/AtomBridgeModule.cpp"
+            }
+        }
     }
 
     compile_definitions {

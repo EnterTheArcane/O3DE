@@ -16,10 +16,14 @@ xml_binary = new Library {
     }
 
     sources {
-        "XMLBinaryNode.cpp"
-        "XMLBinaryNode.h"
-        "XMLBinaryReader.cpp"
-        "XMLBinaryReader.h"
+        new {
+            files {
+                "XMLBinaryNode.cpp"
+                "XMLBinaryNode.h"
+                "XMLBinaryReader.cpp"
+                "XMLBinaryReader.h"
+            }
+        }
     }
 
     includes {

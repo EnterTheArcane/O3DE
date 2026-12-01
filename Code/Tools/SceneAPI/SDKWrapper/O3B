@@ -23,7 +23,11 @@ library = new Library {
     }
 
     sources {
-        glob("*.{cpp,h}")
+        new {
+            files {
+                glob("*.{cpp,h}")
+            }
+        }
     }
 
     includes {

@@ -1,7 +1,7 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local upstream: Source = new {
+local upstream: SourcePipeline = new {
     new GitHub {
         repository = "google/googletest"
         revision = "063de7e9578f82b369302001269680b4b1553359"
@@ -34,7 +34,11 @@ test_library = new Library {
     output_name = "gtest"
 
     sources {
-        "googletest/src/gtest-all.cc"
+        new {
+            files {
+                "googletest/src/gtest-all.cc"
+            }
+        }
     }
 
     includes {
@@ -91,7 +95,11 @@ mock_library = new Library {
     output_name = "gmock"
 
     sources {
-        "googlemock/src/gmock-all.cc"
+        new {
+            files {
+                "googlemock/src/gmock-all.cc"
+            }
+        }
     }
 
     includes {

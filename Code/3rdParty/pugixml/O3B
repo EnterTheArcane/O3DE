@@ -23,7 +23,11 @@ library = new Library {
     }
 
     sources {
-        "src/pugixml.cpp"
+        new {
+            files {
+                "src/pugixml.cpp"
+            }
+        }
     }
 
     system_headers {

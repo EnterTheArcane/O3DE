@@ -55,257 +55,268 @@ widgets = new Library {
         }
     }
 
-    qt {
-        ui_include_root = "."
-        user_interfaces {
-            "AzQtComponents/Components/FilteredSearchWidget.ui"
-            "AzQtComponents/Components/ToastNotification.ui"
-            "AzQtComponents/Components/Widgets/Internal/OverlayWidgetLayer.ui"
-        }
-        resources {
-            "AzQtComponents/Components/resources.qrc"
-            "AzQtComponents/Images/img_resources.qrc"
-        }
-        meta_objects {
-            "AzQtComponents/Components/ButtonDivider.h"
-            "AzQtComponents/Components/ButtonStripe.h"
-            "AzQtComponents/Components/DockBar.h"
-            "AzQtComponents/Components/DockBarButton.h"
-            "AzQtComponents/Components/DockMainWindow.h"
-            "AzQtComponents/Components/DockTabBar.h"
-            "AzQtComponents/Components/DockTabWidget.h"
-            "AzQtComponents/Components/FancyDocking.h"
-            "AzQtComponents/Components/FancyDockingDropZoneWidget.h"
-            "AzQtComponents/Components/FilteredSearchWidget.h"
-            "AzQtComponents/Components/InputDialog.h"
-            "AzQtComponents/Components/Titlebar.h"
-            "AzQtComponents/Components/ToastNotification.h"
-            "AzQtComponents/Components/ToolButtonComboBox.h"
-            "AzQtComponents/Components/ToolButtonLineEdit.h"
-            "AzQtComponents/Components/ToolButtonWithWidget.h"
-            "AzQtComponents/Components/StyledDockWidget.h"
-            "AzQtComponents/Components/StyledBusyLabel.h"
-            "AzQtComponents/Components/StyledDetailsTableModel.h"
-            "AzQtComponents/Components/StyledDetailsTableView.h"
-            "AzQtComponents/Components/HelpButton.h"
-            "AzQtComponents/Components/SearchLineEdit.h"
-            "AzQtComponents/Components/StyledDialog.h"
-            "AzQtComponents/Components/StyledLineEdit.h"
-            "AzQtComponents/Components/StyledSpinBox.h"
-            "AzQtComponents/Components/Style.h"
-            "AzQtComponents/Components/StyleManager.h"
-            "AzQtComponents/Components/StyleSheetCache.h"
-            "AzQtComponents/Components/StylesheetPreprocessor.h"
-            "AzQtComponents/Components/TagSelector.h"
-            "AzQtComponents/Components/VectorEdit.h"
-            "AzQtComponents/Components/WindowDecorationWrapper.h"
-            "AzQtComponents/Components/ExtendedLabel.h"
-            "AzQtComponents/Components/Widgets/AssetFolderListView.h"
-            "AzQtComponents/Components/Widgets/AssetFolderTableView.h"
-            "AzQtComponents/Components/Widgets/AssetFolderThumbnailView.h"
-            "AzQtComponents/Components/Widgets/BreadCrumbs.h"
-            "AzQtComponents/Components/Widgets/BrowseEdit.h"
-            "AzQtComponents/Components/Widgets/Card.h"
-            "AzQtComponents/Components/Widgets/CardHeader.h"
-            "AzQtComponents/Components/Widgets/CardNotification.h"
-            "AzQtComponents/Components/Widgets/ColorLabel.h"
-            "AzQtComponents/Components/Widgets/ColorPicker.h"
-            "AzQtComponents/Components/Widgets/ComboBox.h"
-            "AzQtComponents/Components/Widgets/ElidingLabel.h"
-            "AzQtComponents/Components/Widgets/Eyedropper.h"
-            "AzQtComponents/Components/Widgets/GradientSlider.h"
-            "AzQtComponents/Components/Widgets/LineEditRevertHandler.h"
-            "AzQtComponents/Components/Widgets/MessageBox.h"
-            "AzQtComponents/Components/Widgets/OverlayWidget.h"
-            "AzQtComponents/Components/Widgets/Internal/RectangleWidget.h"
-            "AzQtComponents/Components/Widgets/Internal/OverlayWidgetLayer.h"
-            "AzQtComponents/Components/Widgets/SegmentBar.h"
-            "AzQtComponents/Components/Widgets/SegmentControl.h"
-            "AzQtComponents/Components/Widgets/Slider.h"
-            "AzQtComponents/Components/Widgets/SliderCombo.h"
-            "AzQtComponents/Components/Widgets/SpinBox.h"
-            "AzQtComponents/Components/Widgets/TableView.h"
-            "AzQtComponents/Components/Widgets/TabWidget.h"
-            "AzQtComponents/Components/Widgets/TabWidgetActionToolBar.h"
-            "AzQtComponents/Components/Widgets/TreeView.h"
-            "AzQtComponents/Components/Widgets/VectorInput.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorController.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorComponentSliders.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorPreview.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorRGBAEdit.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorHexEdit.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorGrid.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorValidator.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/PaletteView.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/GammaEdit.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/PaletteCard.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/PaletteCardCollection.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/Swatch.h"
-            "AzQtComponents/Components/Widgets/ColorPicker/ColorWarning.h"
-            "AzQtComponents/Utilities/ScreenGrabber.h"
-            "AzQtComponents/Utilities/SelectionProxyModel.h"
-        }
-    }
-
     sources {
-        "AzQtComponents/AzQtComponentsAPI.h"
-        "AzQtComponents/Application/AzQtApplication.cpp"
-        "AzQtComponents/Application/AzQtApplication.h"
-        "AzQtComponents/Buses/DragAndDrop.h"
-        "AzQtComponents/Buses/ShortcutDispatch.h"
-        "AzQtComponents/DragAndDrop/MainWindowDragAndDrop.h"
-        "AzQtComponents/DragAndDrop/ViewportDragAndDrop.h"
-        "AzQtComponents/Components/AutoCustomWindowDecorations.cpp"
-        "AzQtComponents/Components/AutoCustomWindowDecorations.h"
-        "AzQtComponents/Components/ButtonDivider.cpp"
-        "AzQtComponents/Components/ButtonStripe.cpp"
-        "AzQtComponents/Components/ConfigHelpers.cpp"
-        "AzQtComponents/Components/ConfigHelpers.h"
-        "AzQtComponents/Components/DockBar.cpp"
-        "AzQtComponents/Components/DockBarButton.cpp"
-        "AzQtComponents/Components/DockMainWindow.cpp"
-        "AzQtComponents/Components/DockTabBar.cpp"
-        "AzQtComponents/Components/DockTabWidget.cpp"
-        "AzQtComponents/Components/FancyDocking.cpp"
-        "AzQtComponents/Components/FancyDockingGhostWidget.cpp"
-        "AzQtComponents/Components/FancyDockingGhostWidget.h"
-        "AzQtComponents/Components/FancyDockingDropZoneWidget.cpp"
-        "AzQtComponents/Components/FilteredSearchWidget.cpp"
-        "AzQtComponents/Components/InputDialog.cpp"
-        "AzQtComponents/Components/O3DEStylesheet.h"
-        "AzQtComponents/Components/Titlebar.cpp"
-        "AzQtComponents/Components/ToastNotification.cpp"
-        "AzQtComponents/Components/ToastNotificationConfiguration.h"
-        "AzQtComponents/Components/ToastNotificationConfiguration.cpp"
-        "AzQtComponents/Components/ToolButtonComboBox.cpp"
-        "AzQtComponents/Components/ToolButtonLineEdit.cpp"
-        "AzQtComponents/Components/ToolButtonWithWidget.cpp"
-        "AzQtComponents/Components/StyledDockWidget.cpp"
-        "AzQtComponents/Components/StyledBusyLabel.cpp"
-        "AzQtComponents/Components/StyledDetailsTableModel.cpp"
-        "AzQtComponents/Components/StyledDetailsTableView.cpp"
-        "AzQtComponents/Components/HelpButton.cpp"
-        "AzQtComponents/Components/InteractiveWindowGeometryChanger.cpp"
-        "AzQtComponents/Components/InteractiveWindowGeometryChanger.h"
-        "AzQtComponents/Components/SearchLineEdit.cpp"
-        "AzQtComponents/Components/StyledDialog.cpp"
-        "AzQtComponents/Components/StyledLineEdit.cpp"
-        "AzQtComponents/Components/StyledSpinBox.cpp"
-        "AzQtComponents/Components/Style.cpp"
-        "AzQtComponents/Components/StyleHelpers.h"
-        "AzQtComponents/Components/StyleManager.cpp"
-        "AzQtComponents/Components/StyleSheetCache.cpp"
-        "AzQtComponents/Components/StylesheetPreprocessor.cpp"
-        "AzQtComponents/Components/TagSelector.cpp"
-        "AzQtComponents/Components/ToolBarArea.cpp"
-        "AzQtComponents/Components/ToolBarArea.h"
-        "AzQtComponents/Components/VectorEdit.cpp"
-        "AzQtComponents/Components/WindowDecorationWrapper.cpp"
-        "AzQtComponents/Components/ExtendedLabel.cpp"
-        "AzQtComponents/Components/FlowLayout.h"
-        "AzQtComponents/Components/FlowLayout.cpp"
-        "AzQtComponents/Components/Widgets/AssetFolderListView.cpp"
-        "AzQtComponents/Components/Widgets/AssetFolderTableView.cpp"
-        "AzQtComponents/Components/Widgets/AssetFolderThumbnailView.cpp"
-        "AzQtComponents/Components/Widgets/BreadCrumbs.cpp"
-        "AzQtComponents/Components/Widgets/BrowseEdit.cpp"
-        "AzQtComponents/Components/Widgets/Card.cpp"
-        "AzQtComponents/Components/Widgets/CardHeader.cpp"
-        "AzQtComponents/Components/Widgets/CardNotification.cpp"
-        "AzQtComponents/Components/Widgets/CheckBox.cpp"
-        "AzQtComponents/Components/Widgets/CheckBox.h"
-        "AzQtComponents/Components/Widgets/ColorLabel.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker.cpp"
-        "AzQtComponents/Components/Widgets/ComboBox.cpp"
-        "AzQtComponents/Components/Widgets/DialogButtonBox.cpp"
-        "AzQtComponents/Components/Widgets/DialogButtonBox.h"
-        "AzQtComponents/Components/Widgets/DragAndDrop.cpp"
-        "AzQtComponents/Components/Widgets/DragAndDrop.h"
-        "AzQtComponents/Components/Widgets/ElidingLabel.cpp"
-        "AzQtComponents/Components/Widgets/Eyedropper.cpp"
-        "AzQtComponents/Components/Widgets/FileDialog.cpp"
-        "AzQtComponents/Components/Widgets/FileDialog.h"
-        "AzQtComponents/Components/Widgets/GradientSlider.cpp"
-        "AzQtComponents/Components/Widgets/LineEdit.cpp"
-        "AzQtComponents/Components/Widgets/LineEdit.h"
-        "AzQtComponents/Components/Widgets/LineEditRevertHandler.cpp"
-        "AzQtComponents/Components/Widgets/LogicalTabOrderingWidget.cpp"
-        "AzQtComponents/Components/Widgets/LogicalTabOrderingWidget.h"
-        "AzQtComponents/Components/Widgets/Menu.cpp"
-        "AzQtComponents/Components/Widgets/Menu.h"
-        "AzQtComponents/Components/Widgets/MessageBox.cpp"
-        "AzQtComponents/Components/Widgets/OverlayWidget.cpp"
-        "AzQtComponents/Components/Widgets/Internal/RectangleWidget.cpp"
-        "AzQtComponents/Components/Widgets/Internal/OverlayWidgetLayer.cpp"
-        "AzQtComponents/Components/Widgets/ProgressBar.cpp"
-        "AzQtComponents/Components/Widgets/ProgressBar.h"
-        "AzQtComponents/Components/Widgets/PushButton.cpp"
-        "AzQtComponents/Components/Widgets/PushButton.h"
-        "AzQtComponents/Components/Widgets/RadioButton.cpp"
-        "AzQtComponents/Components/Widgets/RadioButton.h"
-        "AzQtComponents/Components/Widgets/ScrollBar.cpp"
-        "AzQtComponents/Components/Widgets/ScrollBar.h"
-        "AzQtComponents/Components/Widgets/SegmentBar.cpp"
-        "AzQtComponents/Components/Widgets/SegmentControl.cpp"
-        "AzQtComponents/Components/Widgets/Slider.cpp"
-        "AzQtComponents/Components/Widgets/SliderCombo.cpp"
-        "AzQtComponents/Components/Widgets/SpinBox.cpp"
-        "AzQtComponents/Components/Widgets/StatusBar.cpp"
-        "AzQtComponents/Components/Widgets/StatusBar.h"
-        "AzQtComponents/Components/Widgets/TableView.cpp"
-        "AzQtComponents/Components/Widgets/TabWidget.cpp"
-        "AzQtComponents/Components/Widgets/TabWidgetActionToolBar.cpp"
-        "AzQtComponents/Components/Widgets/Text.cpp"
-        "AzQtComponents/Components/Widgets/Text.h"
-        "AzQtComponents/Components/Widgets/ToolBar.cpp"
-        "AzQtComponents/Components/Widgets/ToolBar.h"
-        "AzQtComponents/Components/Widgets/ToolButton.cpp"
-        "AzQtComponents/Components/Widgets/ToolButton.h"
-        "AzQtComponents/Components/Widgets/TreeView.cpp"
-        "AzQtComponents/Components/Widgets/VectorInput.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorController.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorComponentSliders.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorPreview.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorRGBAEdit.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorHexEdit.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorGrid.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorValidator.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/QtMetaTypes.h"
-        "AzQtComponents/Components/Widgets/ColorPicker/PaletteView.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/Palette.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/Palette.h"
-        "AzQtComponents/Components/Widgets/ColorPicker/GammaEdit.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/PaletteCard.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/PaletteCardCollection.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/Swatch.cpp"
-        "AzQtComponents/Components/Widgets/ColorPicker/ColorWarning.cpp"
-        "AzQtComponents/PropertyInput/PropertyInputWidgets.h"
-        "AzQtComponents/PropertyInput/PropertyInputWidgets.cpp"
-        "AzQtComponents/Utilities/AutoSettingsGroup.h"
-        "AzQtComponents/Utilities/ColorUtilities.cpp"
-        "AzQtComponents/Utilities/ColorUtilities.h"
-        "AzQtComponents/Utilities/Conversions.h"
-        "AzQtComponents/Utilities/Conversions.cpp"
-        "AzQtComponents/Utilities/DesktopUtilities.h"
-        "AzQtComponents/Utilities/HandleDpiAwareness.cpp"
-        "AzQtComponents/Utilities/HandleDpiAwareness.h"
-        "AzQtComponents/Utilities/MouseHider.h"
-        "AzQtComponents/Utilities/PixmapScaleUtilities.cpp"
-        "AzQtComponents/Utilities/PixmapScaleUtilities.h"
-        "AzQtComponents/Utilities/QtPluginPaths.cpp"
-        "AzQtComponents/Utilities/QtPluginPaths.h"
-        "AzQtComponents/Utilities/QtWindowUtilities.cpp"
-        "AzQtComponents/Utilities/QtWindowUtilities.h"
-        "AzQtComponents/Utilities/QtViewPaneEffects.h"
-        "AzQtComponents/Utilities/QtViewPaneEffects.cpp"
-        "AzQtComponents/Utilities/RandomNumberGenerator.cpp"
-        "AzQtComponents/Utilities/RandomNumberGenerator.h"
-        "AzQtComponents/Utilities/ScreenUtilities.h"
-        "AzQtComponents/Utilities/ScreenUtilities.cpp"
-        "AzQtComponents/Utilities/ScopedCleanup.h"
-        "AzQtComponents/Utilities/SelectionProxyModel.cpp"
-        "AzQtComponents/Utilities/TextUtilities.cpp"
-        "AzQtComponents/Utilities/TextUtilities.h"
+        new QtMetaObjectSources {
+            files {
+                "AzQtComponents/Components/ButtonDivider.h"
+                "AzQtComponents/Components/ButtonStripe.h"
+                "AzQtComponents/Components/DockBar.h"
+                "AzQtComponents/Components/DockBarButton.h"
+                "AzQtComponents/Components/DockMainWindow.h"
+                "AzQtComponents/Components/DockTabBar.h"
+                "AzQtComponents/Components/DockTabWidget.h"
+                "AzQtComponents/Components/FancyDocking.h"
+                "AzQtComponents/Components/FancyDockingDropZoneWidget.h"
+                "AzQtComponents/Components/FilteredSearchWidget.h"
+                "AzQtComponents/Components/InputDialog.h"
+                "AzQtComponents/Components/Titlebar.h"
+                "AzQtComponents/Components/ToastNotification.h"
+                "AzQtComponents/Components/ToolButtonComboBox.h"
+                "AzQtComponents/Components/ToolButtonLineEdit.h"
+                "AzQtComponents/Components/ToolButtonWithWidget.h"
+                "AzQtComponents/Components/StyledDockWidget.h"
+                "AzQtComponents/Components/StyledBusyLabel.h"
+                "AzQtComponents/Components/StyledDetailsTableModel.h"
+                "AzQtComponents/Components/StyledDetailsTableView.h"
+                "AzQtComponents/Components/HelpButton.h"
+                "AzQtComponents/Components/SearchLineEdit.h"
+                "AzQtComponents/Components/StyledDialog.h"
+                "AzQtComponents/Components/StyledLineEdit.h"
+                "AzQtComponents/Components/StyledSpinBox.h"
+                "AzQtComponents/Components/Style.h"
+                "AzQtComponents/Components/StyleManager.h"
+                "AzQtComponents/Components/StyleSheetCache.h"
+                "AzQtComponents/Components/StylesheetPreprocessor.h"
+                "AzQtComponents/Components/TagSelector.h"
+                "AzQtComponents/Components/VectorEdit.h"
+                "AzQtComponents/Components/WindowDecorationWrapper.h"
+                "AzQtComponents/Components/ExtendedLabel.h"
+                "AzQtComponents/Components/Widgets/AssetFolderListView.h"
+                "AzQtComponents/Components/Widgets/AssetFolderTableView.h"
+                "AzQtComponents/Components/Widgets/AssetFolderThumbnailView.h"
+                "AzQtComponents/Components/Widgets/BreadCrumbs.h"
+                "AzQtComponents/Components/Widgets/BrowseEdit.h"
+                "AzQtComponents/Components/Widgets/Card.h"
+                "AzQtComponents/Components/Widgets/CardHeader.h"
+                "AzQtComponents/Components/Widgets/CardNotification.h"
+                "AzQtComponents/Components/Widgets/ColorLabel.h"
+                "AzQtComponents/Components/Widgets/ColorPicker.h"
+                "AzQtComponents/Components/Widgets/ComboBox.h"
+                "AzQtComponents/Components/Widgets/ElidingLabel.h"
+                "AzQtComponents/Components/Widgets/Eyedropper.h"
+                "AzQtComponents/Components/Widgets/GradientSlider.h"
+                "AzQtComponents/Components/Widgets/LineEditRevertHandler.h"
+                "AzQtComponents/Components/Widgets/MessageBox.h"
+                "AzQtComponents/Components/Widgets/OverlayWidget.h"
+                "AzQtComponents/Components/Widgets/Internal/RectangleWidget.h"
+                "AzQtComponents/Components/Widgets/Internal/OverlayWidgetLayer.h"
+                "AzQtComponents/Components/Widgets/SegmentBar.h"
+                "AzQtComponents/Components/Widgets/SegmentControl.h"
+                "AzQtComponents/Components/Widgets/Slider.h"
+                "AzQtComponents/Components/Widgets/SliderCombo.h"
+                "AzQtComponents/Components/Widgets/SpinBox.h"
+                "AzQtComponents/Components/Widgets/TableView.h"
+                "AzQtComponents/Components/Widgets/TabWidget.h"
+                "AzQtComponents/Components/Widgets/TabWidgetActionToolBar.h"
+                "AzQtComponents/Components/Widgets/TreeView.h"
+                "AzQtComponents/Components/Widgets/VectorInput.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorController.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorComponentSliders.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorPreview.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorRGBAEdit.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorHexEdit.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorGrid.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorValidator.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/PaletteView.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/GammaEdit.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/PaletteCard.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/PaletteCardCollection.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/Swatch.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorWarning.h"
+                "AzQtComponents/Utilities/ScreenGrabber.h"
+                "AzQtComponents/Utilities/SelectionProxyModel.h"
+            }
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                "AzQtComponents/Components/FilteredSearchWidget.ui"
+                "AzQtComponents/Components/ToastNotification.ui"
+                "AzQtComponents/Components/Widgets/Internal/OverlayWidgetLayer.ui"
+            }
+
+            ui_include_root = "."
+        }
+
+        new QtResourceSources {
+            files {
+                "AzQtComponents/Components/resources.qrc"
+                "AzQtComponents/Images/img_resources.qrc"
+            }
+        }
+
+        new {
+            files {
+                "AzQtComponents/AzQtComponentsAPI.h"
+                "AzQtComponents/Application/AzQtApplication.cpp"
+                "AzQtComponents/Application/AzQtApplication.h"
+                "AzQtComponents/Buses/DragAndDrop.h"
+                "AzQtComponents/Buses/ShortcutDispatch.h"
+                "AzQtComponents/DragAndDrop/MainWindowDragAndDrop.h"
+                "AzQtComponents/DragAndDrop/ViewportDragAndDrop.h"
+                "AzQtComponents/Components/AutoCustomWindowDecorations.cpp"
+                "AzQtComponents/Components/AutoCustomWindowDecorations.h"
+                "AzQtComponents/Components/ButtonDivider.cpp"
+                "AzQtComponents/Components/ButtonStripe.cpp"
+                "AzQtComponents/Components/ConfigHelpers.cpp"
+                "AzQtComponents/Components/ConfigHelpers.h"
+                "AzQtComponents/Components/DockBar.cpp"
+                "AzQtComponents/Components/DockBarButton.cpp"
+                "AzQtComponents/Components/DockMainWindow.cpp"
+                "AzQtComponents/Components/DockTabBar.cpp"
+                "AzQtComponents/Components/DockTabWidget.cpp"
+                "AzQtComponents/Components/FancyDocking.cpp"
+                "AzQtComponents/Components/FancyDockingGhostWidget.cpp"
+                "AzQtComponents/Components/FancyDockingGhostWidget.h"
+                "AzQtComponents/Components/FancyDockingDropZoneWidget.cpp"
+                "AzQtComponents/Components/FilteredSearchWidget.cpp"
+                "AzQtComponents/Components/InputDialog.cpp"
+                "AzQtComponents/Components/O3DEStylesheet.h"
+                "AzQtComponents/Components/Titlebar.cpp"
+                "AzQtComponents/Components/ToastNotification.cpp"
+                "AzQtComponents/Components/ToastNotificationConfiguration.h"
+                "AzQtComponents/Components/ToastNotificationConfiguration.cpp"
+                "AzQtComponents/Components/ToolButtonComboBox.cpp"
+                "AzQtComponents/Components/ToolButtonLineEdit.cpp"
+                "AzQtComponents/Components/ToolButtonWithWidget.cpp"
+                "AzQtComponents/Components/StyledDockWidget.cpp"
+                "AzQtComponents/Components/StyledBusyLabel.cpp"
+                "AzQtComponents/Components/StyledDetailsTableModel.cpp"
+                "AzQtComponents/Components/StyledDetailsTableView.cpp"
+                "AzQtComponents/Components/HelpButton.cpp"
+                "AzQtComponents/Components/InteractiveWindowGeometryChanger.cpp"
+                "AzQtComponents/Components/InteractiveWindowGeometryChanger.h"
+                "AzQtComponents/Components/SearchLineEdit.cpp"
+                "AzQtComponents/Components/StyledDialog.cpp"
+                "AzQtComponents/Components/StyledLineEdit.cpp"
+                "AzQtComponents/Components/StyledSpinBox.cpp"
+                "AzQtComponents/Components/Style.cpp"
+                "AzQtComponents/Components/StyleHelpers.h"
+                "AzQtComponents/Components/StyleManager.cpp"
+                "AzQtComponents/Components/StyleSheetCache.cpp"
+                "AzQtComponents/Components/StylesheetPreprocessor.cpp"
+                "AzQtComponents/Components/TagSelector.cpp"
+                "AzQtComponents/Components/ToolBarArea.cpp"
+                "AzQtComponents/Components/ToolBarArea.h"
+                "AzQtComponents/Components/VectorEdit.cpp"
+                "AzQtComponents/Components/WindowDecorationWrapper.cpp"
+                "AzQtComponents/Components/ExtendedLabel.cpp"
+                "AzQtComponents/Components/FlowLayout.h"
+                "AzQtComponents/Components/FlowLayout.cpp"
+                "AzQtComponents/Components/Widgets/AssetFolderListView.cpp"
+                "AzQtComponents/Components/Widgets/AssetFolderTableView.cpp"
+                "AzQtComponents/Components/Widgets/AssetFolderThumbnailView.cpp"
+                "AzQtComponents/Components/Widgets/BreadCrumbs.cpp"
+                "AzQtComponents/Components/Widgets/BrowseEdit.cpp"
+                "AzQtComponents/Components/Widgets/Card.cpp"
+                "AzQtComponents/Components/Widgets/CardHeader.cpp"
+                "AzQtComponents/Components/Widgets/CardNotification.cpp"
+                "AzQtComponents/Components/Widgets/CheckBox.cpp"
+                "AzQtComponents/Components/Widgets/CheckBox.h"
+                "AzQtComponents/Components/Widgets/ColorLabel.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker.cpp"
+                "AzQtComponents/Components/Widgets/ComboBox.cpp"
+                "AzQtComponents/Components/Widgets/DialogButtonBox.cpp"
+                "AzQtComponents/Components/Widgets/DialogButtonBox.h"
+                "AzQtComponents/Components/Widgets/DragAndDrop.cpp"
+                "AzQtComponents/Components/Widgets/DragAndDrop.h"
+                "AzQtComponents/Components/Widgets/ElidingLabel.cpp"
+                "AzQtComponents/Components/Widgets/Eyedropper.cpp"
+                "AzQtComponents/Components/Widgets/FileDialog.cpp"
+                "AzQtComponents/Components/Widgets/FileDialog.h"
+                "AzQtComponents/Components/Widgets/GradientSlider.cpp"
+                "AzQtComponents/Components/Widgets/LineEdit.cpp"
+                "AzQtComponents/Components/Widgets/LineEdit.h"
+                "AzQtComponents/Components/Widgets/LineEditRevertHandler.cpp"
+                "AzQtComponents/Components/Widgets/LogicalTabOrderingWidget.cpp"
+                "AzQtComponents/Components/Widgets/LogicalTabOrderingWidget.h"
+                "AzQtComponents/Components/Widgets/Menu.cpp"
+                "AzQtComponents/Components/Widgets/Menu.h"
+                "AzQtComponents/Components/Widgets/MessageBox.cpp"
+                "AzQtComponents/Components/Widgets/OverlayWidget.cpp"
+                "AzQtComponents/Components/Widgets/Internal/RectangleWidget.cpp"
+                "AzQtComponents/Components/Widgets/Internal/OverlayWidgetLayer.cpp"
+                "AzQtComponents/Components/Widgets/ProgressBar.cpp"
+                "AzQtComponents/Components/Widgets/ProgressBar.h"
+                "AzQtComponents/Components/Widgets/PushButton.cpp"
+                "AzQtComponents/Components/Widgets/PushButton.h"
+                "AzQtComponents/Components/Widgets/RadioButton.cpp"
+                "AzQtComponents/Components/Widgets/RadioButton.h"
+                "AzQtComponents/Components/Widgets/ScrollBar.cpp"
+                "AzQtComponents/Components/Widgets/ScrollBar.h"
+                "AzQtComponents/Components/Widgets/SegmentBar.cpp"
+                "AzQtComponents/Components/Widgets/SegmentControl.cpp"
+                "AzQtComponents/Components/Widgets/Slider.cpp"
+                "AzQtComponents/Components/Widgets/SliderCombo.cpp"
+                "AzQtComponents/Components/Widgets/SpinBox.cpp"
+                "AzQtComponents/Components/Widgets/StatusBar.cpp"
+                "AzQtComponents/Components/Widgets/StatusBar.h"
+                "AzQtComponents/Components/Widgets/TableView.cpp"
+                "AzQtComponents/Components/Widgets/TabWidget.cpp"
+                "AzQtComponents/Components/Widgets/TabWidgetActionToolBar.cpp"
+                "AzQtComponents/Components/Widgets/Text.cpp"
+                "AzQtComponents/Components/Widgets/Text.h"
+                "AzQtComponents/Components/Widgets/ToolBar.cpp"
+                "AzQtComponents/Components/Widgets/ToolBar.h"
+                "AzQtComponents/Components/Widgets/ToolButton.cpp"
+                "AzQtComponents/Components/Widgets/ToolButton.h"
+                "AzQtComponents/Components/Widgets/TreeView.cpp"
+                "AzQtComponents/Components/Widgets/VectorInput.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorController.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorComponentSliders.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorPreview.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorRGBAEdit.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorHexEdit.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorGrid.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorValidator.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/QtMetaTypes.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/PaletteView.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/Palette.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/Palette.h"
+                "AzQtComponents/Components/Widgets/ColorPicker/GammaEdit.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/PaletteCard.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/PaletteCardCollection.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/Swatch.cpp"
+                "AzQtComponents/Components/Widgets/ColorPicker/ColorWarning.cpp"
+                "AzQtComponents/PropertyInput/PropertyInputWidgets.h"
+                "AzQtComponents/PropertyInput/PropertyInputWidgets.cpp"
+                "AzQtComponents/Utilities/AutoSettingsGroup.h"
+                "AzQtComponents/Utilities/ColorUtilities.cpp"
+                "AzQtComponents/Utilities/ColorUtilities.h"
+                "AzQtComponents/Utilities/Conversions.h"
+                "AzQtComponents/Utilities/Conversions.cpp"
+                "AzQtComponents/Utilities/DesktopUtilities.h"
+                "AzQtComponents/Utilities/HandleDpiAwareness.cpp"
+                "AzQtComponents/Utilities/HandleDpiAwareness.h"
+                "AzQtComponents/Utilities/MouseHider.h"
+                "AzQtComponents/Utilities/PixmapScaleUtilities.cpp"
+                "AzQtComponents/Utilities/PixmapScaleUtilities.h"
+                "AzQtComponents/Utilities/QtPluginPaths.cpp"
+                "AzQtComponents/Utilities/QtPluginPaths.h"
+                "AzQtComponents/Utilities/QtWindowUtilities.cpp"
+                "AzQtComponents/Utilities/QtWindowUtilities.h"
+                "AzQtComponents/Utilities/QtViewPaneEffects.h"
+                "AzQtComponents/Utilities/QtViewPaneEffects.cpp"
+                "AzQtComponents/Utilities/RandomNumberGenerator.cpp"
+                "AzQtComponents/Utilities/RandomNumberGenerator.h"
+                "AzQtComponents/Utilities/ScreenUtilities.h"
+                "AzQtComponents/Utilities/ScreenUtilities.cpp"
+                "AzQtComponents/Utilities/ScopedCleanup.h"
+                "AzQtComponents/Utilities/SelectionProxyModel.cpp"
+                "AzQtComponents/Utilities/TextUtilities.cpp"
+                "AzQtComponents/Utilities/TextUtilities.h"
+            }
+        }
     }
 }
 
@@ -331,9 +342,43 @@ gallery = new Application {
     apple_bundle = application_bundle
 
     sources {
-        glob("AzQtComponents/Gallery/*.{cpp,qss}")
+        new {
+            files {
+                glob("AzQtComponents/Gallery/*.{cpp,qss}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                glob("AzQtComponents/Gallery/*.h")
+            }
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("AzQtComponents/Gallery/*.ui")
+            }
+
+            ui_include_root = "."
+        }
+
+        new QtResourceSources {
+            files {
+                "AzQtComponents/Gallery/AssetBrowserFolderPage.qrc"
+                "AzQtComponents/Gallery/resources.qrc"
+            }
+        }
+
         when (build.target.platform == "Windows") {
-            "AzQtComponents/Gallery/Gallery.rc"
+            new WindowsResourceSources {
+                files {
+                    "AzQtComponents/Gallery/Gallery.rc"
+                }
+
+                inputs {
+                    "AzQtComponents/Gallery/Gallery.ico"
+                }
+            }
         }
     }
 
@@ -343,26 +388,6 @@ gallery = new Application {
             "AzQtComponents"
             "AzQtComponents/Gallery"
             "Platform/\(build.target.platform)"
-        }
-    }
-
-    qt {
-        ui_include_root = "."
-        meta_objects {
-            glob("AzQtComponents/Gallery/*.h")
-        }
-        user_interfaces {
-            glob("AzQtComponents/Gallery/*.ui")
-        }
-        resources {
-            "AzQtComponents/Gallery/AssetBrowserFolderPage.qrc"
-            "AzQtComponents/Gallery/resources.qrc"
-        }
-    }
-
-    when (build.target.platform == "Windows") {
-        windows_resource_inputs {
-            "AzQtComponents/Gallery/Gallery.ico"
         }
     }
 
@@ -391,7 +416,11 @@ reflected_property_editor = new Application {
     apple_bundle = application_bundle
 
     sources {
-        "AzQtComponents/PropertyEditorStandalone/main.cpp"
+        new {
+            files {
+                "AzQtComponents/PropertyEditorStandalone/main.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -417,9 +446,13 @@ dpe_debug_view = new Application {
     apple_bundle = application_bundle
 
     sources {
-        "AzQtComponents/DPEDebugViewStandalone/main.cpp"
-        "AzQtComponents/DPEDebugViewStandalone/ExampleAdapter.cpp"
-        "AzQtComponents/DPEDebugViewStandalone/ExampleAdapter.h"
+        new {
+            files {
+                "AzQtComponents/DPEDebugViewStandalone/main.cpp"
+                "AzQtComponents/DPEDebugViewStandalone/ExampleAdapter.cpp"
+                "AzQtComponents/DPEDebugViewStandalone/ExampleAdapter.h"
+            }
+        }
     }
 
     dependencies {
@@ -455,19 +488,23 @@ widgets_tests = new Library {
     }
 
     sources {
-        "AzQtComponents/Tests/AzQtComponentTests.cpp"
-        "AzQtComponents/Tests/ColorControllerTests.cpp"
-        "AzQtComponents/Tests/FileDialogTests.cpp"
-        "AzQtComponents/Tests/FloatToStringConversionTests.cpp"
-        "AzQtComponents/Tests/HexParsingTests.cpp"
-        "AzQtComponents/Tests/StyleSheetCacheTests.cpp"
-        "AzQtComponents/Tests/WindowDecoratorWrapperTests.cpp"
-    }
+        new {
+            files {
+                "AzQtComponents/Tests/AzQtComponentTests.cpp"
+                "AzQtComponents/Tests/ColorControllerTests.cpp"
+                "AzQtComponents/Tests/FileDialogTests.cpp"
+                "AzQtComponents/Tests/FloatToStringConversionTests.cpp"
+                "AzQtComponents/Tests/HexParsingTests.cpp"
+                "AzQtComponents/Tests/StyleSheetCacheTests.cpp"
+                "AzQtComponents/Tests/WindowDecoratorWrapperTests.cpp"
+            }
+        }
 
-    qt {
-        resources {
-            "AzQtComponents/Tests/qrc1.qrc"
-            "AzQtComponents/Tests/qrc2.qrc"
+        new QtResourceSources {
+            files {
+                "AzQtComponents/Tests/qrc1.qrc"
+                "AzQtComponents/Tests/qrc2.qrc"
+            }
         }
     }
 

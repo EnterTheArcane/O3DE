@@ -29,14 +29,15 @@ material_editor = new Application {
     }
 
     sources {
-        glob("Code/Source/MaterialEditorApplication.{cpp,h}")
-        "Code/Source/main.cpp"
-        glob("Code/Source/Document/MaterialDocument.{cpp,h}")
-        "Code/Source/Document/MaterialDocumentRequestBus.h"
-        "Code/Source/Window/MaterialEditor.qrc"
-        glob("Code/Source/Window/MaterialEditor{MainWindow,ViewportContent}.{cpp,h}")
-        when (build.target.platform == "Windows") {
-            "\(platform_sources)/MaterialEditor.rc"
+        new {
+            files {
+                glob("Code/Source/MaterialEditorApplication.{cpp,h}")
+                "Code/Source/main.cpp"
+                glob("Code/Source/Document/MaterialDocument.{cpp,h}")
+                "Code/Source/Document/MaterialDocumentRequestBus.h"
+                "Code/Source/Window/MaterialEditor.qrc"
+                glob("Code/Source/Window/MaterialEditor{MainWindow,ViewportContent}.{cpp,h}")
+            }
         }
 
         new {
@@ -45,6 +46,32 @@ material_editor = new Application {
             }
             compile_definitions {
                 LY_CMAKE_TARGET = "MaterialEditor"
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Window/MaterialEditorMainWindow.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Window/MaterialEditor.qrc"
+            }
+        }
+
+        when (build.target.platform == "Windows") {
+            new WindowsResourceSources {
+                files {
+                    "\(platform_sources)/MaterialEditor.rc"
+                }
+
+                inputs {
+                    "\(platform_sources)/MaterialEditor.ico"
+                }
             }
         }
     }
@@ -79,22 +106,6 @@ material_editor = new Application {
             when (build.target.platform == "Windows") {
                 "/SUBSYSTEM:WINDOWS"
             }
-        }
-    }
-
-    windows_resource_inputs {
-        when (build.target.platform == "Windows") {
-            "\(platform_sources)/MaterialEditor.ico"
-        }
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Window/MaterialEditorMainWindow.h"
-        }
-        resources {
-            "Code/Source/Window/MaterialEditor.qrc"
         }
     }
 

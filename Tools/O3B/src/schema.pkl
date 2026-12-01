@@ -219,8 +219,23 @@ local const Optimization = new {
     SPEED = "Speed"
 }
 
-class SourceSet {
+abstract class Sources {
+    fixed kind: String
     files: Listing<FileSelection> = new {}
+}
+
+typealias SourceLanguageValue = "C" | "Cxx" | "ObjectiveC" | "ObjectiveCxx"
+
+local const SourceLanguage = new {
+    C = "C"
+    CXX = "Cxx"
+    OBJECTIVE_C = "ObjectiveC"
+    OBJECTIVE_CXX = "ObjectiveCxx"
+}
+
+class CxxSources extends Sources {
+    fixed kind = "cxx"
+    generated_dependencies: Listing<String> = new {}
     hidden compile_definitions: Dynamic = new {}
     fixed compile_definition_members = normalize_compile_definitions(compile_definitions)
     compile_options: Listing<String> = new {}
@@ -228,7 +243,7 @@ class SourceSet {
     system_include_directories: Listing<String> = new {}
     optimization: OptimizationValue? = null
     warnings_disabled: Boolean? = null
-    compile_c_as_cpp: Boolean? = null
+    language: SourceLanguageValue? = null
     unity: Boolean? = null
     precompiled_header: PrecompiledHeaderSettings = new {}
 }
@@ -248,10 +263,10 @@ class ScriptOutput {
     output: String
 }
 
-class PythonScript {
+class PythonScript extends Sources {
+    fixed kind = "python"
     script: String
     arguments: Listing<String | ScriptInput | ScriptOutput> = new {}
-    inputs: Listing<FileSelection> = new {}
     environment: Mapping<String, String> = new {}
 
     local function input_file(path: String): ScriptInput = new {
@@ -263,27 +278,55 @@ class PythonScript {
     }
 }
 
-open class AutoGenSettings {
-    inputs: Listing<FileSelection> = new {}
+abstract class AutoGenSources extends Sources {
     template_directory: String = ""
     source_root: String? = null
 }
 
-class AutoPacketsSettings extends AutoGenSettings {
+class AutoPacketsSources extends AutoGenSources {
+    fixed kind = "auto_packets"
     dispatcher: Boolean = false
 }
 
-class IspcSettings {
+class AutoComponentsSources extends AutoGenSources {
+    fixed kind = "auto_components"
+}
+
+class ScriptCanvasSources extends AutoGenSources {
+    fixed kind = "script_canvas"
+}
+
+class IspcSources extends Sources {
+    fixed kind = "ispc"
     instruction_sets: Listing<String> = new {}
     compile_options: Listing<String> = new {}
 }
 
-class QtSettings {
+class QtMetaObjectSources extends Sources {
+    fixed kind = "qt_meta_objects"
     standalone_moc: Boolean = false
+}
+
+class QtUserInterfaceSources extends Sources {
+    fixed kind = "qt_user_interfaces"
     ui_include_root: String?
-    meta_objects: Listing<FileSelection> = new {}
-    user_interfaces: Listing<FileSelection> = new {}
-    resources: Listing<FileSelection> = new {}
+}
+
+class QtResourceSources extends Sources {
+    fixed kind = "qt_resources"
+}
+
+class StagedSources extends Sources {
+    fixed kind = "staged"
+}
+
+class WaylandSources extends Sources {
+    fixed kind = "wayland"
+}
+
+class WindowsResourceSources extends Sources {
+    fixed kind = "windows_resource"
+    inputs: Listing<FileSelection> = new {}
 }
 
 class Attribution {
@@ -347,7 +390,9 @@ open class TargetSettings {
     compatibility: Compatibility = new {}
     output_name: String? = null
     attribution: Attribution?
-    sources: Listing<String | Glob | *SourceSet> = new {}
+    sources: Listing<Sources> = new {
+        default = (_) -> new CxxSources {}
+    }
     dependencies: DependenciesByVisibility = new {}
     includes: StringsByVisibility = new {}
     system_include_directories: StringsByVisibility = new {}
@@ -358,7 +403,6 @@ open class TargetSettings {
         interface = normalize_compile_definitions(compile_definitions.interface)
     }
     compile_options: StringsByVisibility = new {}
-    compile_c_as_cpp: Boolean = false
     link_options: StringsByVisibility = new {}
     export_file: String? = null
     unity: UnitySettings = new {}
@@ -367,22 +411,12 @@ open class TargetSettings {
     generated_headers: Listing<GeneratedHeader> = new {}
     system_headers: Listing<FileSelection> = new {}
     system_header_directory: String? = null
-    staged_sources: Listing<FileSelection> = new {}
-    // Local headers and file-backed resources read by Windows resource scripts.
-    windows_resource_inputs: Listing<FileSelection> = new {}
     runtime_files: Listing<FileSelection> = new {}
     runtime_data: Listing<RuntimeFile> = new {}
-    apple_bundle: AppleBundle?
     runtime_dependencies: Listing<String> = new {}
     tests: Mapping<String, TestInvocation> = new {}
     warnings_disabled: Boolean = false
     python_scripts: Listing<PythonScript> = new {}
-    auto_packets: AutoPacketsSettings = new {}
-    auto_components: AutoGenSettings = new {}
-    script_canvas: AutoGenSettings = new {}
-    ispc: IspcSettings = new {}
-    qt: QtSettings = new {}
-    wayland_protocols: Listing<String> = new {}
 }
 
 typealias LinkageValue = "Automatic" | "Interface" | "Module" | "Object" | "Shared" | "Static"
@@ -401,7 +435,7 @@ class Library extends TargetSettings {
     namespace: String? = null
     prebuilt_file: String?
     linkage: LinkageValue = Linkage.AUTOMATIC
-    source: Source?
+    source: SourcePipeline?
     asset_scan_gems: Listing<String> = new {}
     asset_scan_gems_by_role: Mapping<String, Listing<String>> = new {}
 
@@ -419,7 +453,7 @@ class Library extends TargetSettings {
         }
 }
 
-typealias Source = Listing<SourceStep>
+typealias SourcePipeline = Listing<SourceStep>
 
 abstract class SourceStep {
     fixed kind: String
@@ -478,9 +512,10 @@ local function move(origin: FileSelection, destination: String): Move = new Move
 }
 
 class Application extends TargetSettings {
+    apple_bundle: AppleBundle?
     name: String
     namespace: String? = null
-    source: Source?
+    source: SourcePipeline?
     output_subdirectory: String?
     android_native_activity: Boolean = false
 }
@@ -489,7 +524,7 @@ class ImportedLibrary extends TargetSettings {
     name: String
     namespace: String? = null
     installed_package: String?
-    source: Source?
+    source: SourcePipeline?
     qt_tools_directory: String?
     library_file: String?
     /// An ordered set of static libraries supplied together. ELF linkers rescan the set.
@@ -497,6 +532,7 @@ class ImportedLibrary extends TargetSettings {
 }
 
 class TargetExtension extends TargetSettings {
+    apple_bundle: AppleBundle?
     name: String
     namespace: String? = null
 }

@@ -26,7 +26,11 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        "Code/Source/SceneProcessingModuleStub.cpp"
+        new {
+            files {
+                "Code/Source/SceneProcessingModuleStub.cpp"
+            }
+        }
     }
 
     includes {
@@ -49,7 +53,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/SceneProcessingModule.cpp"
+        new {
+            files {
+                "Code/Source/SceneProcessingModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -84,10 +92,22 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/Config/SceneProcessingConfigBus.h"
-        glob("Code/Source/Config/**/*.{cpp,h}")
-        glob("Code/Source/Generation/**/*.{cpp,h}")
-        glob("Code/Source/SceneBuilder/*.{cpp,h}")
+        new {
+            files {
+                "Code/Include/Config/SceneProcessingConfigBus.h"
+                glob("Code/Source/Config/**/*.{cpp,h}")
+                glob("Code/Source/Generation/**/*.{cpp,h}")
+                glob("Code/Source/SceneBuilder/*.{cpp,h}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Config/Widgets/GraphTypeSelector.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -112,13 +132,6 @@ editor_implementation = new Library {
             "AZ/AssetBuilderSDK"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Config/Widgets/GraphTypeSelector.h"
-        }
-    }
 }
 
 tests = new Library {
@@ -138,7 +151,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/SceneProcessingConfigTest.cpp"
+        new {
+            files {
+                "Code/Tests/SceneProcessingConfigTest.cpp"
+            }
+        }
     }
 
     includes {
@@ -166,11 +183,15 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/InitSceneAPIFixture.h"
-        "Code/Tests/SceneProcessingConfigEditorTest.cpp"
-        glob("Code/Tests/MeshBuilder/*.cpp")
-        glob("Code/Tests/MeshOptimizer/*.cpp")
-        glob("Code/Tests/SceneBuilder/*.cpp")
+        new {
+            files {
+                "Code/Tests/InitSceneAPIFixture.h"
+                "Code/Tests/SceneProcessingConfigEditorTest.cpp"
+                glob("Code/Tests/MeshBuilder/*.cpp")
+                glob("Code/Tests/MeshOptimizer/*.cpp")
+                glob("Code/Tests/SceneBuilder/*.cpp")
+            }
+        }
     }
 
     includes {

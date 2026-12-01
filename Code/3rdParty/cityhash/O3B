@@ -16,8 +16,12 @@ library = new Library {
     }
 
     sources {
-        "Include/city.h"
-        "Source/city.cpp"
+        new {
+            files {
+                "Include/city.h"
+                "Source/city.cpp"
+            }
+        }
     }
 
     includes {

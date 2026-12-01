@@ -20,7 +20,11 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/VirtualGamepadModule.cpp"
+        new {
+            files {
+                "Code/Source/VirtualGamepadModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -38,10 +42,14 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/VirtualGamepad/VirtualGamepadBus.h"
-        glob("Code/Source/InputDeviceVirtualGamepad.{cpp,h}")
-        glob("Code/Source/VirtualGamepad{Button,System,ThumbStick}Component.{cpp,h}")
-        glob("Code/Source/VirtualGamepad{Button,ThumbStick}RequestBus.h")
+        new {
+            files {
+                "Code/Include/VirtualGamepad/VirtualGamepadBus.h"
+                glob("Code/Source/InputDeviceVirtualGamepad.{cpp,h}")
+                glob("Code/Source/VirtualGamepad{Button,System,ThumbStick}Component.{cpp,h}")
+                glob("Code/Source/VirtualGamepad{Button,ThumbStick}RequestBus.h")
+            }
+        }
     }
 
     dependencies {

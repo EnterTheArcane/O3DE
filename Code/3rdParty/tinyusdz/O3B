@@ -29,21 +29,25 @@ library = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "src/*.{cc,cpp}"
-                "src/external/fpng.cpp"
-                "src/external/tiny_obj_loader.cc"
-                "src/tydra/*.cc"
-            }
-            exclude {
-                "src/json-to-usd.cc"
-                "src/nanobind-bindinds.cc"
-                "src/python-bindings.cc"
-                "src/subdiv.cc"
-                "src/usd-to-json.cc"
-                "src/usdFbx.cc"
-                "src/tydra/json-export.cc"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "src/*.{cc,cpp}"
+                        "src/external/fpng.cpp"
+                        "src/external/tiny_obj_loader.cc"
+                        "src/tydra/*.cc"
+                    }
+                    exclude {
+                        "src/json-to-usd.cc"
+                        "src/nanobind-bindinds.cc"
+                        "src/python-bindings.cc"
+                        "src/subdiv.cc"
+                        "src/usd-to-json.cc"
+                        "src/usdFbx.cc"
+                        "src/tydra/json-export.cc"
+                    }
+                }
             }
         }
     }

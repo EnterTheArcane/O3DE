@@ -34,11 +34,11 @@ tools = new Library {
         }
     }
 
-    python_scripts {
-        new {
+    sources {
+        new PythonScript {
             script = "utils/ggt.py"
 
-            inputs {
+            files {
                 new Glob {
                     include {
                         "utils/Table/*.py"
@@ -77,7 +77,7 @@ tools = new Library {
             }
         }
 
-        new {
+        new PythonScript {
             script = "utils/generate_registry_tables.py"
 
             arguments {
@@ -88,7 +88,7 @@ tools = new Library {
             }
         }
 
-        new {
+        new PythonScript {
             script = "utils/update_build_version.py"
 
             arguments {
@@ -100,19 +100,21 @@ tools = new Library {
                 ["FORCED_BUILD_VERSION_DESCRIPTION"] = upstream_revision
             }
         }
-    }
 
-    sources {
-        new Glob {
-            include {
-                "source/*.cpp"
-                "source/{opt,util,val}/*.cpp"
-            }
-            exclude {
-                "source/mimalloc.cpp"
-                "source/pch_source.cpp"
-                "source/opt/pch_source_opt.cpp"
-                "source/util/timer.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "source/*.cpp"
+                        "source/{opt,util,val}/*.cpp"
+                    }
+                    exclude {
+                        "source/mimalloc.cpp"
+                        "source/pch_source.cpp"
+                        "source/opt/pch_source_opt.cpp"
+                        "source/util/timer.cpp"
+                    }
+                }
             }
         }
     }

@@ -23,7 +23,11 @@ library = new Library {
     }
 
     sources {
-        glob("poly2tri/**/*.cc")
+        new {
+            files {
+                glob("poly2tri/**/*.cc")
+            }
+        }
     }
 
     system_include_directories {

@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/InAppPurchasesModule.cpp"
+        new {
+            files {
+                "Code/Source/InAppPurchasesModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -41,15 +45,18 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/InAppPurchases/*.h")
-        "Code/Source/InAppPurchasesInterface.cpp"
-        glob("Code/Source/InAppPurchasesSystemComponent.{cpp,h}")
-
-        when (build.target.platform == Platform.ANDROID) {
-            "Code/Source/Platform/Android/InAppPurchasesAndroid.cpp"
-            "Code/Source/Platform/Android/InAppPurchasesAndroid.h"
-        } else {
-            "Code/Source/Platform/Common/Unimplemented/InAppPurchases_Unimplemented.cpp"
+        new {
+            files {
+                glob("Code/Include/InAppPurchases/*.h")
+                "Code/Source/InAppPurchasesInterface.cpp"
+                glob("Code/Source/InAppPurchasesSystemComponent.{cpp,h}")
+                when (build.target.platform == Platform.ANDROID) {
+                    "Code/Source/Platform/Android/InAppPurchasesAndroid.cpp"
+                    "Code/Source/Platform/Android/InAppPurchasesAndroid.h"
+                } else {
+                    "Code/Source/Platform/Common/Unimplemented/InAppPurchases_Unimplemented.cpp"
+                }
+            }
         }
     }
 

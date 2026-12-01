@@ -69,19 +69,24 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
     name = "GlobProbe"
 
     sources {
-        "main.cpp"
-        "Source/one.cpp"
-        glob("Extras/entry?[12].cpp")
-        glob("Source/one.cpp")
-        glob("**/global.cpp")
-        glob("./Assets/Rendering/**/*.cpp")
-        glob("Extras/Editor/Assets/**/*.cpp")
-        when (build.target.platform == build.host.platform) {
-            glob("Optional/*.cpp")
+        new {
+            files {
+                "main.cpp"
+                "Source/one.cpp"
+                glob("Extras/entry?[12].cpp")
+                glob("Source/one.cpp")
+                glob("**/global.cpp")
+                glob("./Assets/Rendering/**/*.cpp")
+                glob("Extras/Editor/Assets/**/*.cpp")
+                when (build.target.platform == build.host.platform) {
+                    glob("Optional/*.cpp")
+                }
+                when (build.target.platform != build.host.platform) {
+                    glob("Unavailable/*.cpp")
+                }
+            }
         }
-        when (build.target.platform != build.host.platform) {
-            glob("Unavailable/*.cpp")
-        }
+
         new {
             files {
                 new Glob {
@@ -114,7 +119,11 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
     name = "GlobProbe"
 
     sources {
-        glob("Native/*.cpp")
+        new {
+            files {
+                glob("Native/*.cpp")
+            }
+        }
     }
 }
 "#,
@@ -207,7 +216,7 @@ fn invalid_patterns_missing_literals_and_empty_selections_report_errors() -> Res
             root,
             "O3B",
             &format!(
-                "app = new Application {{\n    name = \"BadGlob\"\n    sources {{\n        {selection}\n    }}\n}}\n"
+                "app = new Application {{\n    name = \"BadGlob\"\n    sources {{\n        new {{\n            files {{\n                {selection}\n            }}\n        }}\n    }}\n}}\n"
             ),
         )?;
         let result = o3b(root, &["check", "--target", "BadGlob"])?;

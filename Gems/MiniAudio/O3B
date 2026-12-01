@@ -27,7 +27,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        glob("Code/Include/MiniAudio/*.h")
+        new {
+            files {
+                glob("Code/Include/MiniAudio/*.h")
+            }
+        }
     }
 
     includes {
@@ -51,13 +55,17 @@ client_components = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/MiniAudioModuleInterface.h"
-        new Glob {
-            include {
-                "Code/Source/Clients/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Clients/MiniAudioModule.cpp"
+        new {
+            files {
+                "Code/Source/MiniAudioModuleInterface.h"
+                new Glob {
+                    include {
+                        "Code/Source/Clients/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Clients/MiniAudioModule.cpp"
+                    }
+                }
             }
         }
     }
@@ -87,7 +95,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/Clients/MiniAudioModule.cpp"
+        new {
+            files {
+                "Code/Source/Clients/MiniAudioModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -127,7 +139,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/MiniAudioEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/MiniAudioEditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -148,12 +164,16 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/Tools/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Tools/MiniAudioEditorModule.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/Tools/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Tools/MiniAudioEditorModule.cpp"
+                    }
+                }
             }
         }
     }

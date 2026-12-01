@@ -14,8 +14,12 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/ScriptedEntityTweenerModule.cpp"
-        glob("Code/Source/ScriptedEntityTweenerSystemComponent.{cpp,h}")
+        new {
+            files {
+                "Code/Source/ScriptedEntityTweenerModule.cpp"
+                glob("Code/Source/ScriptedEntityTweenerSystemComponent.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -44,8 +48,12 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        glob("Code/Include/ScriptedEntityTweener/*.h")
-        glob("Code/Source/ScriptedEntityTweener{Task,Subtask}.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/ScriptedEntityTweener/*.h")
+                glob("Code/Source/ScriptedEntityTweener{Task,Subtask}.{cpp,h}")
+            }
+        }
     }
 
     includes {

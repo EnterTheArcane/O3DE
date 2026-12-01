@@ -26,10 +26,14 @@ editor_library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/GraphModel/**/*.{h,inl}")
-        glob("Code/Source/GraphModelSystemComponent.{h,cpp}")
-        glob("Code/Source/Model/**/*.cpp")
-        glob("Code/Source/Integration/**/*.cpp")
+        new {
+            files {
+                glob("Code/Include/GraphModel/**/*.{h,inl}")
+                glob("Code/Source/GraphModelSystemComponent.{h,cpp}")
+                glob("Code/Source/Model/**/*.cpp")
+                glob("Code/Source/Integration/**/*.cpp")
+            }
+        }
     }
 
     compile_definitions {
@@ -66,7 +70,11 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/GraphModelModule.cpp"
+        new {
+            files {
+                "Code/Source/GraphModelModule.cpp"
+            }
+        }
     }
 
     compile_definitions {
@@ -95,7 +103,11 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {

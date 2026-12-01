@@ -29,8 +29,12 @@ library = new Library {
     }
 
     sources {
-        "src/D3D12MemAlloc.cpp"
-        "src/D3D12MemAlloc.natvis"
+        new {
+            files {
+                "src/D3D12MemAlloc.cpp"
+                "src/D3D12MemAlloc.natvis"
+            }
+        }
     }
 
     system_include_directories {

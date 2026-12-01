@@ -39,7 +39,11 @@ api = new Library {
     }
 
     sources {
-        glob("Code/Include/${Name}/*.h")
+        new {
+            files {
+                glob("Code/Include/${Name}/*.h")
+            }
+        }
     }
 
     includes {
@@ -85,7 +89,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/Clients/${Name}Module.cpp"
+        new {
+            files {
+                "Code/Source/Clients/${Name}Module.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -105,7 +113,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -126,12 +138,16 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/${Name}ModuleInterface.cpp"
-        "Code/Source/${Name}ModuleInterface.h"
-        "Code/Source/Clients/${Name}SystemComponent.cpp"
-        "Code/Source/Clients/${Name}SystemComponent.h"
-        glob("Code/Source/Components/*.{cpp,h}")
-        glob("Code/Source/Render/*.{cpp,h}")
+        new {
+            files {
+                "Code/Source/${Name}ModuleInterface.cpp"
+                "Code/Source/${Name}ModuleInterface.h"
+                "Code/Source/Clients/${Name}SystemComponent.cpp"
+                "Code/Source/Clients/${Name}SystemComponent.h"
+                glob("Code/Source/Components/*.{cpp,h}")
+                glob("Code/Source/Render/*.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -161,10 +177,14 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
-        "Code/Source/Tools/${Name}EditorSystemComponent.h"
-        "Code/Source/Tools/Components/Editor${Name}Component.h"
-        "Code/Source/Tools/Components/Editor${Name}Component.cpp"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
+                "Code/Source/Tools/${Name}EditorSystemComponent.h"
+                "Code/Source/Tools/Components/Editor${Name}Component.h"
+                "Code/Source/Tools/Components/Editor${Name}Component.cpp"
+            }
+        }
     }
 
     dependencies {

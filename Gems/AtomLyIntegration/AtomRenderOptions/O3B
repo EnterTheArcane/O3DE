@@ -26,13 +26,17 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/AtomRenderOptions.cpp"
-        "Code/Source/AtomRenderOptions.h"
-        "Code/Source/AtomRenderOptionsActionHandler.cpp"
-        "Code/Source/AtomRenderOptionsActionHandler.h"
-        "Code/Source/AtomRenderOptionsSystemComponent.cpp"
-        "Code/Source/AtomRenderOptionsSystemComponent.h"
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                "Code/Source/AtomRenderOptions.cpp"
+                "Code/Source/AtomRenderOptions.h"
+                "Code/Source/AtomRenderOptionsActionHandler.cpp"
+                "Code/Source/AtomRenderOptionsActionHandler.h"
+                "Code/Source/AtomRenderOptionsSystemComponent.cpp"
+                "Code/Source/AtomRenderOptionsSystemComponent.h"
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {

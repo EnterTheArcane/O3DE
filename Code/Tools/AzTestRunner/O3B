@@ -19,8 +19,12 @@ application = new Application {
     android_native_activity = true
 
     sources {
-        "src/aztestrunner.h"
-        "src/main.cpp"
+        new {
+            files {
+                "src/aztestrunner.h"
+                "src/main.cpp"
+            }
+        }
     }
 
     includes {
@@ -59,7 +63,11 @@ tests = new Library {
     }
 
     sources {
-        "test/RunnerTest.cpp"
+        new {
+            files {
+                "test/RunnerTest.cpp"
+            }
+        }
     }
 
     dependencies {

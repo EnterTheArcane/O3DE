@@ -31,9 +31,13 @@ implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/PythonAssetBuilder/*.h")
-        glob("Code/Source/PythonAssetBuilderSystemComponent.{cpp,h}")
-        glob("Code/Source/PythonBuilder{MessageSink,NotificationHandler,Worker}.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/PythonAssetBuilder/*.h")
+                glob("Code/Source/PythonAssetBuilderSystemComponent.{cpp,h}")
+                glob("Code/Source/PythonBuilder{MessageSink,NotificationHandler,Worker}.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -72,7 +76,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/PythonAssetBuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/PythonAssetBuilderModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -105,7 +113,11 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

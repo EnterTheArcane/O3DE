@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/TickBusOrderViewerModule.cpp"
+        new {
+            files {
+                "Code/Source/TickBusOrderViewerModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -32,9 +36,13 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/TickBusOrderViewer/TickBusOrderViewerBus.h"
-        "Code/Source/TickBusOrderViewerSystemComponent.cpp"
-        "Code/Source/TickBusOrderViewerSystemComponent.h"
+        new {
+            files {
+                "Code/Include/TickBusOrderViewer/TickBusOrderViewerBus.h"
+                "Code/Source/TickBusOrderViewerSystemComponent.cpp"
+                "Code/Source/TickBusOrderViewerSystemComponent.h"
+            }
+        }
     }
 
     includes {

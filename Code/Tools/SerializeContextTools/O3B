@@ -49,8 +49,12 @@ application = new Application {
 
     compatibility = desktop
 
-    sources = (tool_sources) {
-        "main.cpp"
+    sources {
+        new {
+            files = (tool_sources) {
+                "main.cpp"
+            }
+        }
     }
 
     includes {
@@ -70,8 +74,12 @@ tests = new Application {
 
     compatibility = desktop
 
-    sources = (tool_sources) {
-        "Tests/test_main.cpp"
+    sources {
+        new {
+            files = (tool_sources) {
+                "Tests/test_main.cpp"
+            }
+        }
     }
 
     compile_definitions {

@@ -30,7 +30,11 @@ support = new Library {
     compatibility = host_tools
 
     sources {
-        glob("source/Application*.{cpp,h}")
+        new {
+            files {
+                glob("source/Application*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -68,7 +72,11 @@ python_bindings_example = new Application {
     compatibility = host_tools
 
     sources {
-        "source/main.cpp"
+        new {
+            files {
+                "source/main.cpp"
+            }
+        }
     }
 
     includes {
@@ -100,7 +108,11 @@ tests = new Application {
     compatibility = host_tools
 
     sources {
-        "tests/TestMain.cpp"
+        new {
+            files {
+                "tests/TestMain.cpp"
+            }
+        }
 
         new {
             files {

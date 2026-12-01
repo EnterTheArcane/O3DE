@@ -355,7 +355,11 @@ tool = new Application {
     }
 
     sources {
-        "tool.cpp"
+        new {
+            files {
+                "tool.cpp"
+            }
+        }
     }
 }
 "#,
@@ -477,8 +481,12 @@ framework = new Library {
     public { "AZ/Public" }
   }
   sources {
-    base
-    when (build.target.platform == "Windows") { "windows.cpp" }
+      new {
+          files {
+              base
+              when (build.target.platform == "Windows") { "windows.cpp" }
+          }
+      }
   }
 }
 // Final comment has no newline"#,
@@ -504,7 +512,7 @@ framework = new Library {
         [Dependency::Target("AZ/Public".into())]
     );
     assert_eq!(
-        serde_json::to_value(&target.source_sets[0].files)?,
+        serde_json::to_value(&target.source_groups[0].files)?,
         serde_json::json!(["shared.cpp", "windows.cpp"])
     );
     Ok(())
@@ -533,7 +541,11 @@ library = new Library {
 runtime = new Library {
     name = "Example"
     sources {
-        "Example.cpp"
+        new {
+            files {
+                "Example.cpp"
+            }
+        }
     }
 }
 
@@ -554,7 +566,10 @@ gem = new Gem {
     let declarations = evaluate(Path::new("O3B"), source, &CONTEXT)?;
     assert!(!declarations.targets["Support"].automatic_linkage);
     assert_eq!(declarations.targets["Support"].target.kind, Kind::Static);
-    assert_eq!(declarations.targets["Support"].target.source_sets.len(), 1);
+    assert_eq!(
+        declarations.targets["Support"].target.source_groups.len(),
+        1
+    );
     assert_eq!(declarations.targets.len(), 2);
     let descriptor = &serde_json::to_value(&declarations)?["gem"];
     assert_eq!(
@@ -630,7 +645,11 @@ app = new Application {
     name = "Probe"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 }
 
@@ -674,7 +693,11 @@ excluded = new Library {
     }
 
     sources {
-        "missing.cpp"
+        new {
+            files {
+                "missing.cpp"
+            }
+        }
     }
 
     attribution {
@@ -927,7 +950,7 @@ fn typed_sources_compose_and_round_trip_through_the_worker_format() -> Result<()
     let declarations = evaluate(
         Path::new("O3B"),
         r#"
-local upstream: Source = new {
+local upstream: SourcePipeline = new {
     github("mmikk/MikkTSpace", "3e895b49d05ea07e4c2133156cfa94369e19e409")
 }
 
@@ -976,9 +999,13 @@ tests = new Library {
     assert_eq!(targets["Tests"]["target"]["attribution"]["license"], "Zlib");
     let decoded: o3b::frontend::Declarations = serde_json::from_value(encoded.clone())?;
     assert_eq!(serde_json::to_value(decoded)?, encoded);
-    assert!(serde_json::from_str::<o3b::packages::Source>(r#"[{"kind":"unregistered"}]"#).is_err());
     assert!(
-        serde_json::from_str::<o3b::packages::Source>(r#"[{"kind":"move","from":"a"}]"#).is_err()
+        serde_json::from_str::<o3b::packages::SourcePipeline>(r#"[{"kind":"unregistered"}]"#)
+            .is_err()
+    );
+    assert!(
+        serde_json::from_str::<o3b::packages::SourcePipeline>(r#"[{"kind":"move","from":"a"}]"#)
+            .is_err()
     );
     Ok(())
 }
@@ -995,7 +1022,13 @@ fn native_library_linkage_follows_build_mode_and_explicit_overrides() -> Result<
         r#"
 runtime = new Library {
   name = "Runtime"
-  sources { "probe.cpp" }
+  sources {
+      new {
+          files {
+              "probe.cpp"
+          }
+      }
+  }
   compile_definitions {
     private {
       when (build.monolithic) { "EXPECT_MONOLITHIC" }
@@ -1005,12 +1038,24 @@ runtime = new Library {
 support = new Library {
   name = "Support"
   linkage = Linkage.STATIC
-  sources { "support.cpp" }
+  sources {
+      new {
+          files {
+              "support.cpp"
+          }
+      }
+  }
 }
 plugin = new Library {
   name = "Plugin"
   linkage = Linkage.SHARED
-  sources { "support.cpp" }
+  sources {
+      new {
+          files {
+              "support.cpp"
+          }
+      }
+  }
 }
 "#,
     )?;
@@ -1234,7 +1279,11 @@ fn compiler_receives_exact_definition_values() -> Result<()> {
 application = new Application {
     name = "MacroProbe"
     sources {
-        "probe.cpp"
+        new {
+            files {
+                "probe.cpp"
+            }
+        }
     }
     compile_definitions {
         private {
@@ -1322,7 +1371,7 @@ application = new Application {
 }
 
 #[test]
-fn source_sets_merge_without_leaking_into_unity_batches_or_precompiled_headers() -> Result<()> {
+fn source_groups_merge_without_leaking_into_unity_batches_or_precompiled_headers() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix("o3b source options ")
         .tempdir()?;
@@ -1337,9 +1386,13 @@ application = new Application {
     name = "SourceOptionsProbe"
     optimization = Optimization.SPEED
     sources {
-        "main.cpp"
-        "plain.cpp"
-        "src/special.cpp"
+        new {
+            files {
+                "main.cpp"
+                "plain.cpp"
+                "src/special.cpp"
+            }
+        }
 
         new {
             files {
@@ -1359,8 +1412,9 @@ application = new Application {
                 optimization = Optimization.NONE
             }
         }
+
         when (build.configuration == "Debug") {
-            new SourceSet {
+            new CxxSources {
                 files {
                     "src/special.cpp"
                 }
@@ -1373,24 +1427,29 @@ application = new Application {
                 }
             }
         }
+
         new {
             files {
                 "plain.cpp"
             }
             unity = build.configuration == "Debug"
         }
+
         new {
             files {
                 "staged.c"
             }
-            compile_c_as_cpp = true
+            language = SourceLanguage.CXX
             precompiled_header {
                 disabled = true
             }
         }
-    }
-    staged_sources {
-        "staged.c"
+
+        new StagedSources {
+            files {
+                "staged.c"
+            }
+        }
     }
     precompiled_header {
         file = "common.h"
@@ -1498,7 +1557,7 @@ application = new Application {
 }
 
 #[test]
-fn source_sets_reject_missing_files() -> Result<()> {
+fn source_groups_reject_missing_files() -> Result<()> {
     let root = tempfile::tempdir()?;
     fs::write(
         root.path().join("project.json"),
@@ -1534,7 +1593,13 @@ application = new Application {
 fn rejects_external_reads_in_interpolation() {
     let error = evaluate(
         Path::new("O3B"),
-        r#"example = new Library { name = "Example"; namespace = "AZ"; sources { "\(read?("env:PATH"))" } }"#,
+        r#"example = new Library { name = "Example"; namespace = "AZ"; sources {
+        new {
+            files {
+                "\(read?("env:PATH"))"
+            }
+        }
+    } }"#,
         &CONTEXT,
     )
     .err()
@@ -1587,7 +1652,12 @@ extension = new TargetExtension {
     name = "Fixture"
     namespace = "AZ"
     sources {
-        "platform.cpp"
+        new {
+            files {
+                "platform.cpp"
+            }
+        }
+
         new {
             files { "../../main.cpp" }
             compile_definitions {
@@ -1653,7 +1723,11 @@ fn workspace_features_survive_ide_generation_and_keep_variants_separate() -> Res
 base = new Application {
     name = "Base"
     sources {
-        "main.c"
+        new {
+            files {
+                "main.c"
+            }
+        }
     }
 }
 
@@ -1667,7 +1741,11 @@ standalone = new Application {
     }
 
     sources {
-        "main.c"
+        new {
+            files {
+                "main.c"
+            }
+        }
     }
 }
 "#,
@@ -1710,7 +1788,7 @@ standalone = new Application {
 fn packet_manifest(workspace: &Path) -> Result<std::path::PathBuf> {
     let path = glob::Pattern::escape(&workspace.to_string_lossy().replace('\\', "/"));
     let mut matches = glob::glob(&format!(
-        "{path}/Build/Native/*/*/Generated/*/PacketInputs.json"
+        "{path}/Build/Native/*/*/Generated/*/PacketInputs_*.json"
     ))?;
     let manifest = matches
         .next()
@@ -1734,11 +1812,18 @@ fn native_auto_packets_regenerates_after_xml_and_template_edits() -> Result<()> 
         r#"
 packets = new Application {
     name = "Packets"
-    sources { "main.cpp" }
-    auto_packets {
-        dispatcher = true
-        inputs { glob("data/*.AutoPackets.xml") }
-        template_directory = "templates"
+    sources {
+        new {
+            files {
+                "main.cpp"
+            }
+        }
+
+        new AutoPacketsSources {
+            dispatcher = true
+            files { glob("data/*.AutoPackets.xml") }
+            template_directory = "templates"
+        }
     }
     tests { ["main"] {} }
 }
@@ -1759,7 +1844,7 @@ packets = new Application {
     )?;
     fs::write(
         templates.join("AutoPackets_Source.jinja"),
-        "int packets() { return {% include 'value.jinja' %}; }\n",
+        "int {{ dataFiles[0].attrib['Function']|default('packets') }}() { return {% include 'value.jinja' %}; }\n",
     )?;
     fs::write(
         templates.join("AutoPacketDispatcher_Header.jinja"),
@@ -1802,6 +1887,35 @@ packets = new Application {
     assert!(String::from_utf8_lossy(&restored.stdout).contains("AUTOGEN"));
     assert!(fs::read_to_string(inline)?.contains("inline int dispatch()"));
 
+    let extra = root.join("data/Extra.AutoPackets.xml");
+    fs::write(
+        &extra,
+        r#"<PacketGroup Value="9" Function="extra_packets"/>"#,
+    )?;
+    let added = check("14");
+    let stdout = String::from_utf8(added.stdout)?;
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.contains("AUTOGEN") && line.contains("Extra.AutoPackets.xml")),
+        "{stdout}"
+    );
+    assert!(
+        !stdout
+            .lines()
+            .any(|line| line.contains("AUTOGEN") && line.contains("Test.AutoPackets.xml")),
+        "{stdout}"
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.contains("CXX") && line.contains("Extra.AutoPackets.cpp")),
+        "{stdout}"
+    );
+    fs::remove_file(extra)?;
+    check("14");
+    assert!(!outputs.join("Extra.AutoPackets.cpp").exists());
+
     let definition = root.join("O3B");
     let defaults = fs::read_to_string(&definition)?.replace("        dispatcher = true\n", "");
     fs::write(definition, defaults)?;
@@ -1836,7 +1950,11 @@ application = new Application {
     name = "Consumer"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -1896,9 +2014,11 @@ extensions = new Library { name = "ScriptCanvas.Extensions"; namespace = "Gem"; 
 api = new Library {
     name = "ScriptCanvas.API"
     namespace = "Gem"
-    script_canvas {
-        inputs { "Api.ScriptCanvasFunction.xml" }
-        template_directory = "templates"
+    sources {
+        new ScriptCanvasSources {
+            files { "Api.ScriptCanvasFunction.xml" }
+            template_directory = "templates"
+        }
     }
 }
 "#,
@@ -1924,7 +2044,7 @@ api = new Library {
         &["configure", "--target", "ScriptCanvasNodes/MyNode"],
     );
     let pattern = format!(
-        "{}/Build/**/ScriptCanvasInputs.json",
+        "{}/Build/**/ScriptCanvasInputs_*.json",
         fixture.path().display()
     );
     for manifest in glob::glob(&pattern)? {
@@ -1957,16 +2077,24 @@ fn script_canvas_generation_is_available_to_consumers_and_rebuilds_on_template_e
 support = new Library {
     name = "Canvas"
     linkage = Linkage.STATIC
-    script_canvas {
-        inputs { glob("Code/Include/*.xml") }
-        source_root = "Code"
-        template_directory = "templates"
+    sources {
+        new ScriptCanvasSources {
+            files { glob("Code/Include/*.xml") }
+            source_root = "Code"
+            template_directory = "templates"
+        }
     }
 }
 
 application = new Application {
     name = "Consumer"
-    sources { "main.cpp" }
+    sources {
+        new {
+            files {
+                "main.cpp"
+            }
+        }
+    }
     dependencies { private { "Canvas" } }
     tests { ["main"] {} }
 }
@@ -2037,9 +2165,11 @@ fn renders_shipped_aznetworking_packet_templates() -> Result<()> {
 library = new Library {
     name = "NetworkingPackets"
     linkage = Linkage.STATIC
-    auto_packets {
-        inputs { "AzNetworking/AutoGen/CorePackets.AutoPackets.xml" }
-        template_directory = "AzNetworking/AutoGen"
+    sources {
+        new AutoPacketsSources {
+            files { "AzNetworking/AutoGen/CorePackets.AutoPackets.xml" }
+            template_directory = "AzNetworking/AutoGen"
+        }
     }
 }
 "#,
@@ -2099,7 +2229,11 @@ unavailable = new Library {
         }
     }
     sources {
-        "missing.cpp"
+        new {
+            files {
+                "missing.cpp"
+            }
+        }
     }
 }
 
@@ -2108,7 +2242,11 @@ implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
     sources {
-        "implementation.cpp"
+        new {
+            files {
+                "implementation.cpp"
+            }
+        }
     }
 }
 
@@ -2116,8 +2254,12 @@ fixture = new Library {
     name = "Fixture"
     namespace = "Gem"
     sources {
-        "runtime.cpp"
-        "metadata.cpp"
+        new {
+            files {
+                "runtime.cpp"
+                "metadata.cpp"
+            }
+        }
     }
     dependencies {
         private {
@@ -2137,7 +2279,11 @@ editor = new Library {
         }
     }
     sources {
-        "editor.cpp"
+        new {
+            files {
+                "editor.cpp"
+            }
+        }
     }
     dependencies {
         private {
@@ -2172,7 +2318,11 @@ support = new Library {
     namespace = "AZ"
     linkage = Linkage.SHARED
     sources {
-        "support.cpp"
+        new {
+            files {
+                "support.cpp"
+            }
+        }
     }
     dependencies {
         private {
@@ -2261,7 +2411,13 @@ fn restricted_contribution_extends_the_same_target() -> Result<()> {
         root.path().join("Code/O3B"),
         r#"
 optional = new Library { name = "Optional"; namespace = "AZ"; linkage = Linkage.INTERFACE }
-unavailable = new Library { name = "Unavailable"; namespace = "AZ"; compatibility { requires { false } }; sources { "missing.cpp" } }
+unavailable = new Library { name = "Unavailable"; namespace = "AZ"; compatibility { requires { false } }; sources {
+        new {
+            files {
+                "missing.cpp"
+            }
+        }
+    } }
 always = new Library { name = "Always"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 "#,
     )?;
@@ -2391,7 +2547,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
     let definition = root.path().join("O3B");
     fs::write(
         &definition,
-        "application = new Application { name = \"Original\"; namespace = \"AZ\"; sources { \"main.cpp\" } }\n",
+        "application = new Application { name = \"Original\"; namespace = \"AZ\"; sources {\n        new {\n            files {\n                \"main.cpp\"\n            }\n        }\n    } }\n",
     )?;
     fs::write(root.path().join("main.cpp"), "int main() { return 0; }\n")?;
     let mut watcher = Command::new(env!("CARGO_BIN_EXE_O3B"))
@@ -2426,7 +2582,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
         }
         o3b::ninja::write_changed(
                 &definition,
-                b"application = new Application { name = \"Updated\"; namespace = \"AZ\"; sources { \"main.cpp\" } }\n",
+                b"application = new Application { name = \"Updated\"; namespace = \"AZ\"; sources {\n        new {\n            files {\n                \"main.cpp\"\n            }\n        }\n    } }\n",
             )?;
         if !wait_for(2) {
             return Err("watch did not index the atomically replaced definition".into());
@@ -2462,10 +2618,12 @@ fn multiplayer_components_generate_rpc_code_and_one_shared_registry() -> Result<
 components = new Library {
     name = "MultiplayerFixture"
     linkage = Linkage.STATIC
-    auto_components {
-        source_root = "Code"
-        inputs { glob("Code/**/*.AutoComponent.xml") }
-        template_directory = "templates"
+    sources {
+        new AutoComponentsSources {
+            source_root = "Code"
+            files { glob("Code/**/*.AutoComponent.xml") }
+            template_directory = "templates"
+        }
     }
 }
 "#,
@@ -2492,7 +2650,7 @@ components = new Library {
     run(root, &["configure", "--offline"]);
     let path = glob::Pattern::escape(&root.to_string_lossy().replace('\\', "/"));
     let manifest = glob::glob(&format!(
-        "{path}/Build/Native/*/*/Generated/*/ComponentInputs.json"
+        "{path}/Build/Native/*/*/Generated/*/ComponentInputs_*.json"
     ))?
     .next()
     .expect("generated AutoComponents manifest")?;
@@ -2504,6 +2662,12 @@ components = new Library {
         Command::new(o3b::toolchain::find_program("ninja").unwrap())
             .current_dir(build)
             .arg(registry.strip_prefix(build).unwrap())
+            .arg(
+                components
+                    .join("First/RpcUnitTesterComponent.AutoComponent.cpp")
+                    .strip_prefix(build)
+                    .unwrap(),
+            )
             .output()
     };
     let initial = generate()?;

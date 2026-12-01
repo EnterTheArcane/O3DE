@@ -25,19 +25,60 @@ widgets = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Translation/TranslationBus.h"
-        glob("Code/Source/Translation/TranslationDatabase.{cpp,h}")
-        glob("Code/Source/Translation/TranslationSerializer.{cpp,h}")
-        new Glob {
-            include {
-                "Code/StaticLib/GraphCanvas/**/*.{cpp,h,ui,qrc}"
-            }
-            exclude {
-                "Code/StaticLib/GraphCanvas/Components/Slots/Extender/ExtenderSlotBus.h"
-                "Code/StaticLib/GraphCanvas/GraphicsItems/GraphCanvasSceneEventFilter.h"
+        new {
+            files {
+                "Code/Source/Translation/TranslationBus.h"
+                glob("Code/Source/Translation/TranslationDatabase.{cpp,h}")
+                glob("Code/Source/Translation/TranslationSerializer.{cpp,h}")
+                new Glob {
+                    include {
+                        "Code/StaticLib/GraphCanvas/**/*.{cpp,h,ui,qrc}"
+                    }
+                    exclude {
+                        "Code/StaticLib/GraphCanvas/Components/Slots/Extender/ExtenderSlotBus.h"
+                        "Code/StaticLib/GraphCanvas/GraphicsItems/GraphCanvasSceneEventFilter.h"
+                    }
+                }
+                "Code/StaticLib/GraphCanvas/Widgets/Resources/default_style.json"
             }
         }
-        "Code/StaticLib/GraphCanvas/Widgets/Resources/default_style.json"
+
+        new QtMetaObjectSources {
+            files {
+                "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasTreeModel.h"
+                "Code/StaticLib/GraphCanvas/Widgets/AssetEditorToolbar/AssetEditorToolbar.h"
+                "Code/StaticLib/GraphCanvas/Widgets/Bookmarks/BookmarkDockWidget.h"
+                "Code/StaticLib/GraphCanvas/Widgets/Bookmarks/BookmarkTableModel.h"
+                "Code/StaticLib/GraphCanvas/Widgets/GraphOutliner/GraphOutlinerDockWidget.h"
+                "Code/StaticLib/GraphCanvas/Widgets/ConstructPresetDialog/ConstructPresetDialog.h"
+                "Code/StaticLib/GraphCanvas/Widgets/EditorContextMenu/EditorContextMenu.h"
+                "Code/StaticLib/GraphCanvas/Widgets/EditorContextMenu/ContextMenuActions/ContextMenuAction.h"
+                "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasAssetEditorMainWindow.h"
+                "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasEditorCentralWidget.h"
+                "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasEditorDockWidget.h"
+                "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteDockWidget.h"
+                "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteTreeView.h"
+                "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteWidget.h"
+                "Code/StaticLib/GraphCanvas/Widgets/NodePalette/Model/NodePaletteSortFilterProxyModel.h"
+                "Code/StaticLib/GraphCanvas/Widgets/StyledItemDelegates/GenericComboBoxDelegate.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Code/StaticLib/GraphCanvas/Widgets/**/*.ui")
+            }
+
+            ui_include_root = "Code"
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/StaticLib/GraphCanvas/Widgets/Resources/GraphCanvasEditorResources.qrc"
+            }
+        }
     }
 
     includes {
@@ -65,35 +106,6 @@ widgets = new Library {
             "3rdParty/Qt/Widgets"
         }
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "Code"
-        meta_objects {
-            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasTreeModel.h"
-            "Code/StaticLib/GraphCanvas/Widgets/AssetEditorToolbar/AssetEditorToolbar.h"
-            "Code/StaticLib/GraphCanvas/Widgets/Bookmarks/BookmarkDockWidget.h"
-            "Code/StaticLib/GraphCanvas/Widgets/Bookmarks/BookmarkTableModel.h"
-            "Code/StaticLib/GraphCanvas/Widgets/GraphOutliner/GraphOutlinerDockWidget.h"
-            "Code/StaticLib/GraphCanvas/Widgets/ConstructPresetDialog/ConstructPresetDialog.h"
-            "Code/StaticLib/GraphCanvas/Widgets/EditorContextMenu/EditorContextMenu.h"
-            "Code/StaticLib/GraphCanvas/Widgets/EditorContextMenu/ContextMenuActions/ContextMenuAction.h"
-            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasAssetEditorMainWindow.h"
-            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasEditorCentralWidget.h"
-            "Code/StaticLib/GraphCanvas/Widgets/GraphCanvasEditor/GraphCanvasEditorDockWidget.h"
-            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteDockWidget.h"
-            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteTreeView.h"
-            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/NodePaletteWidget.h"
-            "Code/StaticLib/GraphCanvas/Widgets/NodePalette/Model/NodePaletteSortFilterProxyModel.h"
-            "Code/StaticLib/GraphCanvas/Widgets/StyledItemDelegates/GenericComboBoxDelegate.h"
-        }
-        user_interfaces {
-            glob("Code/StaticLib/GraphCanvas/Widgets/**/*.ui")
-        }
-        resources {
-            "Code/StaticLib/GraphCanvas/Widgets/Resources/GraphCanvasEditorResources.qrc"
-        }
-    }
 }
 
 runtime = new Library {
@@ -105,8 +117,12 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/GraphCanvasModule.h"
-        "Code/Source/GraphCanvasGameModule.cpp"
+        new {
+            files {
+                "Code/Source/GraphCanvasModule.h"
+                "Code/Source/GraphCanvasGameModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -134,15 +150,31 @@ editor = new Library {
     }
 
     sources {
-        glob("Code/Include/GraphCanvas/**/*.h")
-        "Code/Source/GraphCanvas.cpp"
-        "Code/Source/GraphCanvas.h"
-        "Code/Source/GraphCanvasModule.h"
-        "Code/Source/GraphCanvasEditorModule.cpp"
-        glob("Code/Source/Components/**/*.{cpp,h}")
-        glob("Code/Source/Widgets/*.{cpp,h}")
-        glob("Code/Source/Translation/TranslationAsset.{cpp,h}")
-        glob("Code/Source/Translation/TranslationBuilder.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/GraphCanvas/**/*.h")
+                "Code/Source/GraphCanvas.cpp"
+                "Code/Source/GraphCanvas.h"
+                "Code/Source/GraphCanvasModule.h"
+                "Code/Source/GraphCanvasEditorModule.cpp"
+                glob("Code/Source/Components/**/*.{cpp,h}")
+                glob("Code/Source/Widgets/*.{cpp,h}")
+                glob("Code/Source/Translation/TranslationAsset.{cpp,h}")
+                glob("Code/Source/Translation/TranslationBuilder.{cpp,h}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Components/NodePropertyDisplays/NumericNodePropertyDisplay.h"
+                "Code/Source/Components/NodePropertyDisplays/StringNodePropertyDisplay.h"
+                "Code/Source/Components/NodePropertyDisplays/VectorNodePropertyDisplay.h"
+                "Code/Source/Components/Nodes/Comment/CommentTextGraphicsWidget.h"
+                "Code/Source/Widgets/GraphCanvasComboBox.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -169,17 +201,6 @@ editor = new Library {
         "3rdParty/Qt/Xml"
         "AZ/AzQtComponents"
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Components/NodePropertyDisplays/NumericNodePropertyDisplay.h"
-            "Code/Source/Components/NodePropertyDisplays/StringNodePropertyDisplay.h"
-            "Code/Source/Components/NodePropertyDisplays/VectorNodePropertyDisplay.h"
-            "Code/Source/Components/Nodes/Comment/CommentTextGraphicsWidget.h"
-            "Code/Source/Widgets/GraphCanvasComboBox.h"
-        }
-    }
 }
 
 tests = new Library {
@@ -190,8 +211,12 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/GraphCanvasTesting.cpp"
-        "Code/Tests/GraphCanvasTranslation.cpp"
+        new {
+            files {
+                "Code/Tests/GraphCanvasTesting.cpp"
+                "Code/Tests/GraphCanvasTranslation.cpp"
+            }
+        }
     }
 
     includes {

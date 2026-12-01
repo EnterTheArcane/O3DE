@@ -16,7 +16,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/ScriptCanvasMultiplayerModule.cpp"
+        new {
+            files {
+                "Code/Source/ScriptCanvasMultiplayerModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -42,8 +46,20 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        glob("Code/Source/ScriptCanvasMultiplayerSystemComponent.{cpp,h}")
-        glob("Code/Source/Nodes/Nodeables/*.{cpp,h,xml}")
+        new {
+            files {
+                glob("Code/Source/ScriptCanvasMultiplayerSystemComponent.{cpp,h}")
+                glob("Code/Source/Nodes/Nodeables/*.{cpp,h,xml}")
+            }
+        }
+
+        new ScriptCanvasSources {
+            source_root = "Code"
+            template_directory = "../../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+            files {
+                glob("Code/Source/Nodes/Nodeables/*.ScriptCanvasNodeable.xml")
+            }
+        }
     }
 
     includes {
@@ -57,14 +73,6 @@ runtime_implementation = new Library {
         private {
             "Gem/ScriptCanvas.API"
             "Gem/Multiplayer.Common.Static"
-        }
-    }
-
-    script_canvas {
-        source_root = "Code"
-        template_directory = "../../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
-        inputs {
-            glob("Code/Source/Nodes/Nodeables/*.ScriptCanvasNodeable.xml")
         }
     }
 }

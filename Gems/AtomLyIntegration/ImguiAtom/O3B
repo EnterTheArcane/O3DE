@@ -18,10 +18,14 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/DebugConsole.cpp"
-        "Code/Source/DebugConsole.h"
-        "Code/Source/ImguiAtomSystemComponent.cpp"
-        "Code/Source/ImguiAtomSystemComponent.h"
+        new {
+            files {
+                "Code/Source/DebugConsole.cpp"
+                "Code/Source/DebugConsole.h"
+                "Code/Source/ImguiAtomSystemComponent.cpp"
+                "Code/Source/ImguiAtomSystemComponent.h"
+            }
+        }
     }
 
     includes {
@@ -46,7 +50,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ImguiAtomModule.cpp"
+        new {
+            files {
+                "Code/Source/ImguiAtomModule.cpp"
+            }
+        }
     }
 
     includes {

@@ -6,8 +6,12 @@ framework_tests = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "AzFrameworkTests_Traits_Platform.h"
-        "AzFrameworkTests_Traits_Linux.h"
+        new {
+            files {
+                "AzFrameworkTests_Traits_Platform.h"
+                "AzFrameworkTests_Traits_Linux.h"
+            }
+        }
     }
 
     includes {

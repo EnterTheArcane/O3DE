@@ -23,9 +23,13 @@ library = new Library {
     }
 
     sources {
-        "src/lib_json/json_reader.cpp"
-        "src/lib_json/json_value.cpp"
-        "src/lib_json/json_writer.cpp"
+        new {
+            files {
+                "src/lib_json/json_reader.cpp"
+                "src/lib_json/json_value.cpp"
+                "src/lib_json/json_writer.cpp"
+            }
+        }
     }
 
     warnings_disabled = true

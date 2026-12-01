@@ -36,7 +36,13 @@ fn debugger_launches_main_suite_with_its_runner_arguments_and_working_directory(
 runner = new Application {
     name = "AzTestRunner"
     namespace = "AZ"
-    sources { "runner.cpp" }
+    sources {
+        new {
+            files {
+                "runner.cpp"
+            }
+        }
+    }
     tests {
         ["main"] { arguments { "self check" } }
     }
@@ -45,7 +51,13 @@ runner = new Application {
 suite = new Library {
     name = "Suite"
     linkage = Linkage.MODULE
-    sources { "module.cpp" }
+    sources {
+        new {
+            files {
+                "module.cpp"
+            }
+        }
+    }
     tests {
         ["main"] {
             runner = "AZ/AzTestRunner"
@@ -218,7 +230,7 @@ provider = new Library {
     name = "Provider"
     namespace = "3rdParty/Formats"
     linkage = Linkage.STATIC
-    staged_sources { "src/provider.cpp" }
+    sources { new StagedSources { files { "src/provider.cpp" } } }
     generated_headers {
         new { input = "api.in"; name = "answer.hpp" }
         when (build.configuration == Configuration.RELEASE) {
@@ -242,7 +254,13 @@ header_only = new Library {
 
 app = new Application {
     name = "Consumer"
-    sources { "consumer.cpp" }
+    sources {
+        new {
+            files {
+                "consumer.cpp"
+            }
+        }
+    }
     dependencies { private { "3rdParty/Formats/Provider" } }
 }
 "#,
@@ -383,15 +401,26 @@ widgets = new Library {
     name = "Widgets"
     linkage = Linkage.STATIC
     sources {
-        "widget.cpp"
-        "widget.hpp"
+        new {
+            files {
+                "widget.cpp"
+                "widget.hpp"
+            }
+        }
+
+        new QtMetaObjectSources {
+            files { "widget.hpp" }
+        }
+
+        new QtUserInterfaceSources {
+            files { "window.ui" }
+        }
+
+        new QtResourceSources {
+            files { "icons.qrc" }
+        }
     }
     dependencies { private { "QtCore" } }
-    qt {
-        meta_objects { "widget.hpp" }
-        user_interfaces { "window.ui" }
-        resources { "icons.qrc" }
-    }
 }
 "#,
     )?;

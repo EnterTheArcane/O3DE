@@ -29,7 +29,7 @@ local host_tools: Compatibility = new {
     }
 }
 
-local common_sources: SourceSet = new {
+local common_sources: CxxSources = new {
     files {
         "Code/Include/AFR/AFRFeatureProcessor.h"
         "Code/Source/AFRFeatureProcessor.cpp"
@@ -53,7 +53,12 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/Clients/AFRModule.cpp"
+        new {
+            files {
+                "Code/Source/Clients/AFRModule.cpp"
+            }
+        }
+
         common_sources
     }
 
@@ -69,8 +74,13 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/AFREditorModule.cpp"
-        glob("Code/Source/Tools/AFREditorSystemComponent.{cpp,h}")
+        new {
+            files {
+                "Code/Source/Tools/AFREditorModule.cpp"
+                glob("Code/Source/Tools/AFREditorSystemComponent.{cpp,h}")
+            }
+        }
+
         common_sources
     }
 

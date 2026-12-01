@@ -18,17 +18,21 @@ library = new Library {
     }
 
     sources {
-        "AzTest.h"
-        "AzTest.cpp"
-        "ColorizedOutput.cpp"
-        "Platform.h"
-        "Printers.h"
-        "Printers.inl"
-        "Printers.cpp"
-        "Utils.h"
-        "Utils.cpp"
-        "GemTestEnvironment.cpp"
-        "GemTestEnvironment.h"
+        new {
+            files {
+                "AzTest.h"
+                "AzTest.cpp"
+                "ColorizedOutput.cpp"
+                "Platform.h"
+                "Printers.h"
+                "Printers.inl"
+                "Printers.cpp"
+                "Utils.h"
+                "Utils.cpp"
+                "GemTestEnvironment.cpp"
+                "GemTestEnvironment.h"
+            }
+        }
     }
 
     includes {

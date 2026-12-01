@@ -16,7 +16,11 @@ library = new Library {
     }
 
     sources {
-        "WorkStealingDeque.h"
+        new {
+            files {
+                "WorkStealingDeque.h"
+            }
+        }
     }
 
     dependencies {

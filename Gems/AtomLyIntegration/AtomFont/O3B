@@ -15,26 +15,29 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/AtomFont.cpp"
-        "Code/Source/AtomFontSystemComponent.cpp"
-        "Code/Source/AtomFontSystemComponent.h"
-        "Code/Source/FFont.cpp"
-        "Code/Source/FFontXML_Internal.h"
-        "Code/Source/FFontXML.cpp"
-        "Code/Source/FontRenderer.cpp"
-        "Code/Source/FontTexture.cpp"
-        "Code/Source/GlyphBitmap.cpp"
-        "Code/Source/GlyphCache.cpp"
-        "Code/Source/AtomNullFont.cpp"
-        "Code/Source/Module.cpp"
-        glob("Code/Include/AtomLyIntegration/AtomFont/*.h")
-
-        when (build.target.platform == "Windows") {
-            "Code/Platform/Windows/FFontXML_Windows.cpp"
-            "Code/Platform/Windows/FontTexture_Windows.cpp"
-        } else {
-            "Code/Platform/Common/FFontXML_Common.cpp"
-            "Code/Platform/Common/FontTexture_Common.cpp"
+        new {
+            files {
+                "Code/Source/AtomFont.cpp"
+                "Code/Source/AtomFontSystemComponent.cpp"
+                "Code/Source/AtomFontSystemComponent.h"
+                "Code/Source/FFont.cpp"
+                "Code/Source/FFontXML_Internal.h"
+                "Code/Source/FFontXML.cpp"
+                "Code/Source/FontRenderer.cpp"
+                "Code/Source/FontTexture.cpp"
+                "Code/Source/GlyphBitmap.cpp"
+                "Code/Source/GlyphCache.cpp"
+                "Code/Source/AtomNullFont.cpp"
+                "Code/Source/Module.cpp"
+                glob("Code/Include/AtomLyIntegration/AtomFont/*.h")
+                when (build.target.platform == "Windows") {
+                    "Code/Platform/Windows/FFontXML_Windows.cpp"
+                    "Code/Platform/Windows/FontTexture_Windows.cpp"
+                } else {
+                    "Code/Platform/Common/FFontXML_Common.cpp"
+                    "Code/Platform/Common/FontTexture_Common.cpp"
+                }
+            }
         }
     }
 
@@ -78,7 +81,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Source/Tests/test_Main.cpp"
+        new {
+            files {
+                "Code/Source/Tests/test_Main.cpp"
+            }
+        }
     }
 
     includes {

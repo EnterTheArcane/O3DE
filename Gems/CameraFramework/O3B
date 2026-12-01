@@ -15,12 +15,16 @@ implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/CameraFramework/ICameraSubComponent.h"
-        "Code/Include/CameraFramework/ICameraLookAtBehavior.h"
-        "Code/Include/CameraFramework/ICameraTargetAcquirer.h"
-        "Code/Include/CameraFramework/ICameraTransformBehavior.h"
-        "Code/Source/CameraRigComponent.h"
-        "Code/Source/CameraRigComponent.cpp"
+        new {
+            files {
+                "Code/Include/CameraFramework/ICameraSubComponent.h"
+                "Code/Include/CameraFramework/ICameraLookAtBehavior.h"
+                "Code/Include/CameraFramework/ICameraTargetAcquirer.h"
+                "Code/Include/CameraFramework/ICameraTransformBehavior.h"
+                "Code/Source/CameraRigComponent.h"
+                "Code/Source/CameraRigComponent.cpp"
+            }
+        }
     }
 
     includes {
@@ -46,7 +50,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/CameraFrameworkGem.cpp"
+        new {
+            files {
+                "Code/Source/CameraFrameworkGem.cpp"
+            }
+        }
     }
 
     dependencies {

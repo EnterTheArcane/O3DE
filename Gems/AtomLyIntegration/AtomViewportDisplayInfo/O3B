@@ -15,9 +15,13 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/AtomViewportDisplayInfoSystemComponent.cpp"
-        "Code/Source/AtomViewportDisplayInfoSystemComponent.h"
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                "Code/Source/AtomViewportDisplayInfoSystemComponent.cpp"
+                "Code/Source/AtomViewportDisplayInfoSystemComponent.h"
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -55,7 +59,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Source/Tests/test_Main.cpp"
+        new {
+            files {
+                "Code/Source/Tests/test_Main.cpp"
+            }
+        }
     }
 
     includes {

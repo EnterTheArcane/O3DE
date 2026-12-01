@@ -52,14 +52,24 @@ pub(super) trait CompilerDriver {
         default_optimization: Option<Optimization>,
         options: Vec<String>,
     ) -> Result<Vec<String>> {
-        let force_cpp =
-            operation == Operation::Cxx && source.extension().is_some_and(|ext| ext == "c");
+        let inferred = super::native_operation(source);
+        let mut args = vec!["-c".into()];
+        if inferred != Some(operation) {
+            let language = match operation {
+                Operation::C => "c",
+                Operation::Cxx => "c++",
+                Operation::ObjectiveC => "objective-c",
+                Operation::ObjectiveCxx => "objective-c++",
+                _ => {
+                    return Err(
+                        format!("unsupported language override for {}", source.display()).into(),
+                    );
+                }
+            };
+            args.extend(["-x".into(), language.into()]);
+        }
         let source = path_text(source)?;
         let output = path_text(output)?;
-        let mut args = vec!["-c".into()];
-        if force_cpp {
-            args.extend(["-x".into(), "c++".into()]);
-        }
         args.extend([
             "-o".into(),
             output.into(),
@@ -202,9 +212,9 @@ impl CompilerDriver for Msvc {
             )
             .into());
         }
-        if operation == Operation::ObjectiveCxx {
+        if matches!(operation, Operation::ObjectiveC | Operation::ObjectiveCxx) {
             return Err(format!(
-                "Objective-C++ requires a compatible compiler: {}",
+                "Objective-C and Objective-C++ require a compatible compiler: {}",
                 source.display()
             )
             .into());

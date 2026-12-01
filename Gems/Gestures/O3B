@@ -15,8 +15,12 @@ recognizers = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/Gestures/*.{h,inl}")
-        glob("Code/Source/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/Gestures/*.{h,inl}")
+                glob("Code/Source/*.{cpp,h}")
+            }
+        }
 
         new {
             files {
@@ -52,7 +56,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/GesturesModule.cpp"
+        new {
+            files {
+                "Code/Source/GesturesModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -79,7 +87,11 @@ tests = new Library {
     }
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

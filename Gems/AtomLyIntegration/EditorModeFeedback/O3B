@@ -29,13 +29,17 @@ library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/EditorModeFeedback/*.h")
-        new Glob {
-            include {
-                "Code/Source/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/EditorModeFeedbackModule.*"
+        new {
+            files {
+                glob("Code/Include/EditorModeFeedback/*.h")
+                new Glob {
+                    include {
+                        "Code/Source/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/EditorModeFeedbackModule.*"
+                    }
+                }
             }
         }
     }
@@ -67,8 +71,12 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/EditorModeFeedbackModule.h"
-        "Code/Source/EditorModeFeedbackModule.cpp"
+        new {
+            files {
+                "Code/Source/EditorModeFeedbackModule.h"
+                "Code/Source/EditorModeFeedbackModule.cpp"
+            }
+        }
     }
 
     includes {

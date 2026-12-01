@@ -6,9 +6,13 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        "Code/Include/CertificateManager/ICertificateManagerGem.h"
-        "Code/Source/CertificateManagerGem.h"
-        "Code/Source/CertificateManagerGem.cpp"
+        new {
+            files {
+                "Code/Include/CertificateManager/ICertificateManagerGem.h"
+                "Code/Source/CertificateManagerGem.h"
+                "Code/Source/CertificateManagerGem.cpp"
+            }
+        }
     }
 
     includes {
@@ -30,10 +34,14 @@ runtime_implementation = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "Code/Include/CertificateManager/DataSource/FileDataSourceBus.h"
-        "Code/Include/CertificateManager/DataSource/IDataSource.h"
-        "Code/Source/DataSource/FileDataSource.cpp"
-        "Code/Source/DataSource/FileDataSource.h"
+        new {
+            files {
+                "Code/Include/CertificateManager/DataSource/FileDataSourceBus.h"
+                "Code/Include/CertificateManager/DataSource/IDataSource.h"
+                "Code/Source/DataSource/FileDataSource.cpp"
+                "Code/Source/DataSource/FileDataSource.h"
+            }
+        }
     }
 
     includes {

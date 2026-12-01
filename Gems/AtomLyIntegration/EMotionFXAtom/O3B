@@ -23,8 +23,12 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/Actor{Asset,SystemComponent}.{cpp,h}")
-        glob("Code/Source/Atom*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Actor{Asset,SystemComponent}.{cpp,h}")
+                glob("Code/Source/Atom*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -54,7 +58,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ActorModule.cpp"
+        new {
+            files {
+                "Code/Source/ActorModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -94,10 +102,20 @@ editor = new Library {
     }
 
     sources {
-        "Assets/Icons/Resources.qrc"
-        "Code/Source/ActorModule.cpp"
-        glob("Code/Source/Editor/EditorSystemComponent.{cpp,h}")
-        glob("Code/Tools/EMStudio/*.{cpp,h}")
+        new {
+            files {
+                "Assets/Icons/Resources.qrc"
+                "Code/Source/ActorModule.cpp"
+                glob("Code/Source/Editor/EditorSystemComponent.{cpp,h}")
+                glob("Code/Tools/EMStudio/*.{cpp,h}")
+            }
+        }
+
+        new QtResourceSources {
+            files {
+                "Assets/Icons/Resources.qrc"
+            }
+        }
     }
 
     includes {
@@ -129,12 +147,6 @@ editor = new Library {
 
     runtime_dependencies {
         "Gem/EMotionFX.Editor"
-    }
-
-    qt {
-        resources {
-            "Assets/Icons/Resources.qrc"
-        }
     }
 }
 

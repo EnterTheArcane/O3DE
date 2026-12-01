@@ -6,8 +6,12 @@ implementation = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Platform/Linux/LmbrCentral_Traits_Platform.h"
-        "../../Code/Platform/Linux/LmbrCentral_Traits_Linux.h"
+        new {
+            files {
+                "../../Code/Platform/Linux/LmbrCentral_Traits_Platform.h"
+                "../../Code/Platform/Linux/LmbrCentral_Traits_Linux.h"
+            }
+        }
     }
 
     includes {

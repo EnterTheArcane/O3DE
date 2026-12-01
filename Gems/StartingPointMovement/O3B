@@ -15,7 +15,11 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/StartingPointMovementGem.cpp"
+        new {
+            files {
+                "Code/Source/StartingPointMovementGem.cpp"
+            }
+        }
     }
 
     dependencies {

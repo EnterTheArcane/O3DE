@@ -17,7 +17,11 @@ local mac_sources: Listing<String> = new {
 launcher = new TargetExtension {
     name = "Launcher.Static"
     namespace = "AZ"
-    sources = mac_sources
+    sources {
+        new {
+            files = mac_sources
+        }
+    }
 
     includes {
         private {
@@ -35,7 +39,11 @@ launcher = new TargetExtension {
 headless_launcher = new TargetExtension {
     name = "Launcher.Headless.Static"
     namespace = "AZ"
-    sources = mac_sources
+    sources {
+        new {
+            files = mac_sources
+        }
+    }
 
     includes {
         private {

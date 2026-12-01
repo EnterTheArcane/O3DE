@@ -34,7 +34,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/${Name}/${Name}Interface.h"
+        new {
+            files {
+                "Code/Include/${Name}/${Name}Interface.h"
+            }
+        }
     }
 
     includes = public_headers

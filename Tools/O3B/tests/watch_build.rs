@@ -229,7 +229,13 @@ fn watches_registered_sources_under_an_excluded_directory() -> Result<()> {
         r#"
 application = new Application {
     name = "WatchProbe"
-    sources { "probe.cpp" }
+    sources {
+        new {
+            files {
+                "probe.cpp"
+            }
+        }
+    }
     dependencies { private { "External" } }
 }"#,
     )?;
@@ -243,7 +249,13 @@ application = new Application {
 library = new Library {
     name = "External"
     linkage = Linkage.SHARED
-    sources { glob("Assets/Runtime/*.cpp") }
+    sources {
+        new {
+            files {
+                glob("Assets/Runtime/*.cpp")
+            }
+        }
+    }
     link_options { private { when (build.target.platform == "Linux") { "-Wl,--no-undefined" } } }
 }"#,
     )?;

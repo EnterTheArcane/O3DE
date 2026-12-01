@@ -35,18 +35,22 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/StarsAsset.cpp"
-        "Code/Source/StarsAsset.h"
-        "Code/Source/StarsComponent.cpp"
-        "Code/Source/StarsComponent.h"
-        "Code/Source/StarsComponentConfig.h"
-        "Code/Source/StarsComponentController.cpp"
-        "Code/Source/StarsComponentController.h"
-        "Code/Source/StarsFeatureProcessor.cpp"
-        "Code/Source/StarsFeatureProcessor.h"
-        "Code/Source/StarsModule.h"
-        "Code/Source/StarsSystemComponent.cpp"
-        "Code/Source/StarsSystemComponent.h"
+        new {
+            files {
+                "Code/Source/StarsAsset.cpp"
+                "Code/Source/StarsAsset.h"
+                "Code/Source/StarsComponent.cpp"
+                "Code/Source/StarsComponent.h"
+                "Code/Source/StarsComponentConfig.h"
+                "Code/Source/StarsComponentController.cpp"
+                "Code/Source/StarsComponentController.h"
+                "Code/Source/StarsFeatureProcessor.cpp"
+                "Code/Source/StarsFeatureProcessor.h"
+                "Code/Source/StarsModule.h"
+                "Code/Source/StarsSystemComponent.cpp"
+                "Code/Source/StarsSystemComponent.h"
+            }
+        }
     }
 
     includes {
@@ -75,7 +79,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        glob("Code/Include/Stars/*.h")
+        new {
+            files {
+                glob("Code/Include/Stars/*.h")
+            }
+        }
     }
 
     includes {
@@ -93,10 +101,14 @@ editor_support = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/EditorStarsSystemComponent.cpp"
-        "Code/Source/EditorStarsSystemComponent.h"
-        "Code/Source/EditorStarsComponent.cpp"
-        "Code/Source/EditorStarsComponent.h"
+        new {
+            files {
+                "Code/Source/EditorStarsSystemComponent.cpp"
+                "Code/Source/EditorStarsSystemComponent.h"
+                "Code/Source/EditorStarsComponent.cpp"
+                "Code/Source/EditorStarsComponent.h"
+            }
+        }
     }
 
     includes {
@@ -124,7 +136,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/StarsModule.cpp"
+        new {
+            files {
+                "Code/Source/StarsModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -141,7 +157,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/EditorStarsModule.cpp"
+        new {
+            files {
+                "Code/Source/EditorStarsModule.cpp"
+            }
+        }
     }
 
     dependencies {

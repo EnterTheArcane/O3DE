@@ -29,19 +29,20 @@ shader_management_console = new Application {
     }
 
     sources {
-        glob("Code/Source/Data/ShaderVariantStatisticData.{cpp,h}")
-        glob("Code/Source/Document/ShaderManagementConsoleDocument.{cpp,h}")
-        "Code/Source/Document/ShaderManagementConsoleDocumentRequestBus.h"
-        glob("Code/Source/Window/ShaderManagementConsole{TableView,StatisticView,Window}.{cpp,h}")
-        "Code/Source/Window/ShaderManagementConsole.qrc"
-        "Code/Source/main.cpp"
-        glob("Code/Source/ShaderManagementConsoleApplication.{cpp,h}")
-        "Code/Source/ShaderManagementConsoleRequestBus.h"
-        "Scripts/CreateShaderVariantListDocumentFromShader.py"
-        "Scripts/ExpandOptionsFullCombinatorials.py"
-        "Scripts/GenerateShaderVariantListForAllShaders.py"
-        when (build.target.platform == "Windows") {
-            "\(platform_sources)/ShaderManagementConsole.rc"
+        new {
+            files {
+                glob("Code/Source/Data/ShaderVariantStatisticData.{cpp,h}")
+                glob("Code/Source/Document/ShaderManagementConsoleDocument.{cpp,h}")
+                "Code/Source/Document/ShaderManagementConsoleDocumentRequestBus.h"
+                glob("Code/Source/Window/ShaderManagementConsole{TableView,StatisticView,Window}.{cpp,h}")
+                "Code/Source/Window/ShaderManagementConsole.qrc"
+                "Code/Source/main.cpp"
+                glob("Code/Source/ShaderManagementConsoleApplication.{cpp,h}")
+                "Code/Source/ShaderManagementConsoleRequestBus.h"
+                "Scripts/CreateShaderVariantListDocumentFromShader.py"
+                "Scripts/ExpandOptionsFullCombinatorials.py"
+                "Scripts/GenerateShaderVariantListForAllShaders.py"
+            }
         }
 
         new {
@@ -50,6 +51,32 @@ shader_management_console = new Application {
             }
             compile_definitions {
                 LY_CMAKE_TARGET = "ShaderManagementConsole"
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Window/ShaderManagementConsoleWindow.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Window/ShaderManagementConsole.qrc"
+            }
+        }
+
+        when (build.target.platform == "Windows") {
+            new WindowsResourceSources {
+                files {
+                    "\(platform_sources)/ShaderManagementConsole.rc"
+                }
+
+                inputs {
+                    "\(platform_sources)/ShaderManagementConsole.ico"
+                }
             }
         }
     }
@@ -84,22 +111,6 @@ shader_management_console = new Application {
             when (build.target.platform == "Windows") {
                 "/SUBSYSTEM:WINDOWS"
             }
-        }
-    }
-
-    windows_resource_inputs {
-        when (build.target.platform == "Windows") {
-            "\(platform_sources)/ShaderManagementConsole.ico"
-        }
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Window/ShaderManagementConsoleWindow.h"
-        }
-        resources {
-            "Code/Source/Window/ShaderManagementConsole.qrc"
         }
     }
 

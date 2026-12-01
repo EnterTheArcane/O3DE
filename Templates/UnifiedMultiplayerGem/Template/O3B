@@ -41,7 +41,11 @@ api = new Library {
     }
 
     sources {
-        glob("Code/Include/${Name}/*.h")
+        new {
+            files {
+                glob("Code/Include/${Name}/*.h")
+            }
+        }
     }
 
     includes {
@@ -118,7 +122,11 @@ client = new Library {
 
     compatibility = desktop
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     dependencies = (module_dependencies) {
         private {
@@ -134,7 +142,11 @@ client_implementation = new Library {
 
     compatibility = desktop
 
-    sources = implementation_sources
+    sources {
+        new {
+            files = implementation_sources
+        }
+    }
 
     dependencies = implementation_dependencies("Gem/Multiplayer.Client", "Gem/Multiplayer.Client.Static")
 
@@ -147,7 +159,11 @@ server = new Library {
 
     compatibility = desktop
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     dependencies = (module_dependencies) {
         private {
@@ -163,7 +179,11 @@ server_implementation = new Library {
 
     compatibility = desktop
 
-    sources = implementation_sources
+    sources {
+        new {
+            files = implementation_sources
+        }
+    }
 
     dependencies = implementation_dependencies("Gem/Multiplayer.Server", "Gem/Multiplayer.Server.Static")
 
@@ -176,7 +196,11 @@ unified = new Library {
 
     compatibility = desktop
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     dependencies = (module_dependencies) {
         private {
@@ -192,7 +216,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -212,7 +240,11 @@ unified_implementation = new Library {
 
     compatibility = desktop
 
-    sources = implementation_sources
+    sources {
+        new {
+            files = implementation_sources
+        }
+    }
 
     dependencies = implementation_dependencies("Gem/Multiplayer", "Gem/Multiplayer.Unified.Static")
 
@@ -227,8 +259,12 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
-        "Code/Source/Tools/${Name}EditorSystemComponent.h"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
+                "Code/Source/Tools/${Name}EditorSystemComponent.h"
+            }
+        }
     }
 
     dependencies {

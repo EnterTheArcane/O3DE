@@ -30,19 +30,54 @@ framework = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Code/Include/AtomToolsFramework/**/*.h"
-                "Code/Source/**/*.{cpp,h,ui,qrc,qss}"
-            }
-            exclude {
-                "Code/Include/AtomToolsFramework/Window/AtomToolsMainWindowNotificationBus.h"
-                "Code/Source/AtomToolsFrameworkModule.{cpp,h}"
-                "Code/Source/Platform/**"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Include/AtomToolsFramework/**/*.h"
+                        "Code/Source/**/*.{cpp,h,ui,qrc,qss}"
+                    }
+                    exclude {
+                        "Code/Include/AtomToolsFramework/Window/AtomToolsMainWindowNotificationBus.h"
+                        "Code/Source/AtomToolsFrameworkModule.{cpp,h}"
+                        "Code/Source/Platform/**"
+                    }
+                }
+                "\(platform_sources)/AtomToolsFramework_Traits_Platform.h"
+                "\(platform_sources)/AtomToolsFramework_Traits_\(build.target.platform).h"
             }
         }
-        "\(platform_sources)/AtomToolsFramework_Traits_Platform.h"
-        "\(platform_sources)/AtomToolsFramework_Traits_\(build.target.platform).h"
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Include/AtomToolsFramework/AssetBrowser/AtomToolsAssetBrowser.h"
+                glob("Code/Include/AtomToolsFramework/AssetSelection/AssetSelection{ComboBox,Grid}.h")
+                glob("Code/Include/AtomToolsFramework/Communication/Local{Server,Socket}.h")
+                glob("Code/Include/AtomToolsFramework/Document/AtomToolsDocument{Inspector,MainWindow}.h")
+                "Code/Include/AtomToolsFramework/Document/CreateDocumentDialog.h"
+                glob("Code/Include/AtomToolsFramework/EntityPreviewViewport/EntityPreviewViewport{SettingsInspector,ToolBar}.h")
+                glob("Code/Include/AtomToolsFramework/Graph/{GraphDocumentView,GraphView}.h")
+                glob("Code/Include/AtomToolsFramework/Inspector/Inspector{GroupHeaderWidget,GroupWidget,PropertyGroupWidget,Widget}.h")
+                "Code/Source/Inspector/PropertyWidgets/PropertyStringBrowseEditCtrl.h"
+                "Code/Include/AtomToolsFramework/SettingsDialog/SettingsDialog.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Code/Source/**/*.ui")
+            }
+
+            ui_include_root = "Code/Source"
+        }
+
+        new QtResourceSources {
+            files {
+                glob("Code/Source/**/*.qrc")
+            }
+        }
     }
 
     includes {
@@ -78,29 +113,6 @@ framework = new Library {
             "Gem/ImageProcessingAtom.Headers"
         }
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "Code/Source"
-        meta_objects {
-            "Code/Include/AtomToolsFramework/AssetBrowser/AtomToolsAssetBrowser.h"
-            glob("Code/Include/AtomToolsFramework/AssetSelection/AssetSelection{ComboBox,Grid}.h")
-            glob("Code/Include/AtomToolsFramework/Communication/Local{Server,Socket}.h")
-            glob("Code/Include/AtomToolsFramework/Document/AtomToolsDocument{Inspector,MainWindow}.h")
-            "Code/Include/AtomToolsFramework/Document/CreateDocumentDialog.h"
-            glob("Code/Include/AtomToolsFramework/EntityPreviewViewport/EntityPreviewViewport{SettingsInspector,ToolBar}.h")
-            glob("Code/Include/AtomToolsFramework/Graph/{GraphDocumentView,GraphView}.h")
-            glob("Code/Include/AtomToolsFramework/Inspector/Inspector{GroupHeaderWidget,GroupWidget,PropertyGroupWidget,Widget}.h")
-            "Code/Source/Inspector/PropertyWidgets/PropertyStringBrowseEditCtrl.h"
-            "Code/Include/AtomToolsFramework/SettingsDialog/SettingsDialog.h"
-        }
-        user_interfaces {
-            glob("Code/Source/**/*.ui")
-        }
-        resources {
-            glob("Code/Source/**/*.qrc")
-        }
-    }
 }
 
 editor = new Library {
@@ -110,8 +122,12 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/AtomToolsFrameworkModule.cpp"
-        "Code/Source/AtomToolsFrameworkModule.h"
+        new {
+            files {
+                "Code/Source/AtomToolsFrameworkModule.cpp"
+                "Code/Source/AtomToolsFrameworkModule.h"
+            }
+        }
     }
 
     includes {
@@ -151,8 +167,12 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/AtomToolsFrameworkTest.cpp"
-        "Code/Tests/ViewportInteractionImplTests.cpp"
+        new {
+            files {
+                "Code/Tests/AtomToolsFrameworkTest.cpp"
+                "Code/Tests/ViewportInteractionImplTests.cpp"
+            }
+        }
     }
 
     includes {

@@ -24,7 +24,11 @@ library = new Library {
     }
 
     sources {
-        glob("code/*.cpp")
+        new {
+            files {
+                glob("code/*.cpp")
+            }
+        }
     }
 
     system_include_directories {

@@ -28,7 +28,11 @@ library = new Library {
     output_name = "lua"
 
     sources {
-        "onelua.c"
+        new {
+            files {
+                "onelua.c"
+            }
+        }
     }
 
     includes {

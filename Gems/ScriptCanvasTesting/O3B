@@ -35,7 +35,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/ScriptCanvasTestingEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/ScriptCanvasTestingEditorModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -71,11 +75,23 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/ScriptCanvasTestBus.{cpp,h}")
-        glob("Code/Source/ScriptCanvasTestingSystemComponent.{cpp,h}")
-        glob("Code/Source/Framework/ScriptCanvasTestVerify.{cpp,h}")
-        glob("Code/Source/Nodes/**/*.{cpp,h}")
-        node_definitions
+        new {
+            files {
+                glob("Code/Source/ScriptCanvasTestBus.{cpp,h}")
+                glob("Code/Source/ScriptCanvasTestingSystemComponent.{cpp,h}")
+                glob("Code/Source/Framework/ScriptCanvasTestVerify.{cpp,h}")
+                glob("Code/Source/Nodes/**/*.{cpp,h}")
+                node_definitions
+            }
+        }
+
+        new ScriptCanvasSources {
+            files {
+                node_definitions
+            }
+            source_root = "Code"
+            template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+        }
     }
 
     includes {
@@ -110,14 +126,6 @@ editor_implementation = new Library {
         "Gem/GraphCanvasWidgets"
         "Gem/ScriptEvents"
     }
-
-    script_canvas {
-        inputs {
-            node_definitions
-        }
-        source_root = "Code"
-        template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
-    }
 }
 
 tests = new Library {
@@ -128,15 +136,19 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/Framework/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Framework/ScriptCanvasTestVerify.{cpp,h}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/Framework/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Framework/ScriptCanvasTestVerify.{cpp,h}"
+                    }
+                }
+                glob("Code/Tests/*.cpp")
             }
         }
-        glob("Code/Tests/*.cpp")
     }
 
     includes {

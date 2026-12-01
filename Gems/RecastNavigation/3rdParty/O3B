@@ -1,7 +1,7 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local upstream: Source = new {
+local upstream: SourcePipeline = new {
     new GitHub {
         repository = "recastnavigation/recastnavigation"
         revision = "6dc1667f580357e8a2154c28b7867bea7e8ad3a7"
@@ -27,8 +27,12 @@ recast = new Library {
     source = upstream
 
     sources {
-        glob("Recast/Source/*.cpp")
-        glob("Recast/Include/*.h")
+        new {
+            files {
+                glob("Recast/Source/*.cpp")
+                glob("Recast/Include/*.h")
+            }
+        }
     }
 
     includes {
@@ -56,8 +60,12 @@ detour = new Library {
     source = upstream
 
     sources {
-        glob("Detour/Source/*.cpp")
-        glob("Detour/Include/*.h")
+        new {
+            files {
+                glob("Detour/Source/*.cpp")
+                glob("Detour/Include/*.h")
+            }
+        }
     }
 
     includes {
@@ -91,8 +99,12 @@ detour_crowd = new Library {
     source = upstream
 
     sources {
-        glob("DetourCrowd/Source/*.cpp")
-        glob("DetourCrowd/Include/*.h")
+        new {
+            files {
+                glob("DetourCrowd/Source/*.cpp")
+                glob("DetourCrowd/Include/*.h")
+            }
+        }
     }
 
     includes {
@@ -126,8 +138,12 @@ detour_tile_cache = new Library {
     source = upstream
 
     sources {
-        glob("DetourTileCache/Source/*.cpp")
-        glob("DetourTileCache/Include/*.h")
+        new {
+            files {
+                glob("DetourTileCache/Source/*.cpp")
+                glob("DetourTileCache/Include/*.h")
+            }
+        }
     }
 
     includes {
@@ -161,8 +177,12 @@ debug_utils = new Library {
     source = upstream
 
     sources {
-        glob("DebugUtils/Source/*.cpp")
-        glob("DebugUtils/Include/*.h")
+        new {
+            files {
+                glob("DebugUtils/Source/*.cpp")
+                glob("DebugUtils/Include/*.h")
+            }
+        }
     }
 
     includes {

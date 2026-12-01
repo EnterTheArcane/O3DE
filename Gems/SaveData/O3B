@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/SaveDataModule.cpp"
+        new {
+            files {
+                "Code/Source/SaveDataModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -40,9 +44,13 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/SaveDataTest.h"
-        "Code/Tests/SaveDataTest.cpp"
-        "Code/Source/Platform/Common/Unimplemented/SaveDataTest_Unimplemented.cpp"
+        new {
+            files {
+                "Code/Tests/SaveDataTest.h"
+                "Code/Tests/SaveDataTest.cpp"
+                "Code/Source/Platform/Common/Unimplemented/SaveDataTest_Unimplemented.cpp"
+            }
+        }
     }
 
     includes {
@@ -70,10 +78,14 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/SaveData/SaveDataNotificationBus.h"
-        "Code/Include/SaveData/SaveDataRequestBus.h"
-        "Code/Source/SaveDataSystemComponent.cpp"
-        "Code/Source/SaveDataSystemComponent.h"
+        new {
+            files {
+                "Code/Include/SaveData/SaveDataNotificationBus.h"
+                "Code/Include/SaveData/SaveDataRequestBus.h"
+                "Code/Source/SaveDataSystemComponent.cpp"
+                "Code/Source/SaveDataSystemComponent.h"
+            }
+        }
     }
 
     includes {

@@ -41,8 +41,8 @@ local component_inputs = new Listing {
     "Code/Source/AutoGen/NetworkHierarchyRootComponent.AutoComponent.xml"
 }
 local component_templates = glob("Code/Include/Multiplayer/AutoGen/AutoComponent*.jinja")
-local component_generation = new AutoGenSettings {
-    inputs = component_inputs
+local component_generation = new AutoComponentsSources {
+    files = component_inputs
     template_directory = "Code/Include/Multiplayer/AutoGen"
     source_root = "Code"
 }
@@ -81,9 +81,13 @@ stats_api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/Multiplayer/MultiplayerMetrics.h"
-        "Code/Include/Multiplayer/MultiplayerPerformanceStats.h"
-        "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
+        new {
+            files {
+                "Code/Include/Multiplayer/MultiplayerMetrics.h"
+                "Code/Include/Multiplayer/MultiplayerPerformanceStats.h"
+                "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
+            }
+        }
     }
 
     includes {
@@ -114,27 +118,38 @@ common = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "Code/Include/Multiplayer/*.{h,inl}"
-            }
-            exclude {
-                "Code/Include/Multiplayer/MultiplayerPerformanceStats.h"
-                "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Include/Multiplayer/*.{h,inl}"
+                    }
+                    exclude {
+                        "Code/Include/Multiplayer/MultiplayerPerformanceStats.h"
+                        "Code/Include/Multiplayer/MultiplayerStatSystemInterface.h"
+                    }
+                }
+                glob("Code/Include/Multiplayer/Components/{SimplePlayerSpawnerComponent,ISimplePlayerSpawner,MultiplayerComponent*,MultiplayerController,NetBindComponent}.h")
+                glob("Code/Include/Multiplayer/{ConnectionData,EntityDomains,NetworkInput,NetworkTime,ReplicationWindows,Session}/*.{h,inl}")
+                glob("Code/Include/Multiplayer/NetworkEntity/**/*.{h,inl}")
+                for (input in packet_inputs) {
+                    input
+                }
+                glob("Code/Source/Components/{SimplePlayerSpawnerComponent,MultiplayerComponent*,MultiplayerController,NetBindComponent}.cpp")
+                glob("Code/Source/{EntityDomains,NetworkInput,Session}/*.{cpp,h}")
+                glob("Code/Source/MultiplayerStatSystemComponent.{cpp,h}")
+                "Code/Source/MultiplayerStats.cpp"
+                glob("Code/Source/NetworkEntity/NetworkEntity{Handle,RpcMessage,Tracker,UpdateMessage}.{cpp,h,inl}")
+                "Code/Source/NetworkEntity/EntityReplication/ReplicationRecord.cpp"
             }
         }
-        glob("Code/Include/Multiplayer/Components/{SimplePlayerSpawnerComponent,ISimplePlayerSpawner,MultiplayerComponent*,MultiplayerController,NetBindComponent}.h")
-        glob("Code/Include/Multiplayer/{ConnectionData,EntityDomains,NetworkInput,NetworkTime,ReplicationWindows,Session}/*.{h,inl}")
-        glob("Code/Include/Multiplayer/NetworkEntity/**/*.{h,inl}")
-        for (input in packet_inputs) {
-            input
+
+        new AutoPacketsSources {
+            dispatcher = true
+            source_root = "Code"
+            template_directory = "../../Code/Framework/AzNetworking/AzNetworking/AutoGen"
+            files = packet_inputs
         }
-        glob("Code/Source/Components/{SimplePlayerSpawnerComponent,MultiplayerComponent*,MultiplayerController,NetBindComponent}.cpp")
-        glob("Code/Source/{EntityDomains,NetworkInput,Session}/*.{cpp,h}")
-        glob("Code/Source/MultiplayerStatSystemComponent.{cpp,h}")
-        "Code/Source/MultiplayerStats.cpp"
-        glob("Code/Source/NetworkEntity/NetworkEntity{Handle,RpcMessage,Tracker,UpdateMessage}.{cpp,h,inl}")
-        "Code/Source/NetworkEntity/EntityReplication/ReplicationRecord.cpp"
     }
 
     includes {
@@ -151,13 +166,6 @@ common = new Library {
             "AZ/AzNetworking"
         }
     }
-
-    auto_packets {
-        dispatcher = true
-        source_root = "Code"
-        template_directory = "../../Code/Framework/AzNetworking/AzNetworking/AutoGen"
-        inputs = packet_inputs
-    }
 }
 
 client_static = new Library {
@@ -167,8 +175,13 @@ client_static = new Library {
 
     compatibility = supported
 
-    sources = split_sources
-    auto_components = component_generation
+    sources {
+        new {
+            files = split_sources
+        }
+
+        component_generation
+    }
 
     includes {
         private = module_includes
@@ -202,8 +215,13 @@ server_static = new Library {
 
     compatibility = supported
 
-    sources = split_sources
-    auto_components = component_generation
+    sources {
+        new {
+            files = split_sources
+        }
+
+        component_generation
+    }
 
     includes {
         private = module_includes
@@ -237,8 +255,13 @@ unified_static = new Library {
 
     compatibility = supported
 
-    sources = split_sources
-    auto_components = component_generation
+    sources {
+        new {
+            files = split_sources
+        }
+
+        component_generation
+    }
 
     includes {
         private = module_includes
@@ -271,7 +294,11 @@ client = new Library {
 
     compatibility = supported
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private = module_includes
@@ -297,7 +324,11 @@ server = new Library {
 
     compatibility = supported
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private = module_includes
@@ -323,7 +354,11 @@ unified = new Library {
 
     compatibility = supported
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private = module_includes
@@ -350,7 +385,11 @@ client_debug = new Library {
     compatibility = supported
 
     sources {
-        glob("Code/Source/Debug/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Debug/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -374,7 +413,11 @@ unified_debug = new Library {
     compatibility = supported
 
     sources {
-        glob("Code/Source/Debug/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Debug/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -399,9 +442,13 @@ tools = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/Multiplayer/IMultiplayerTools.h"
-        glob("Code/Source/Pipeline/NetworkPrefabProcessor.{cpp,h}")
-        glob("Code/Source/MultiplayerToolsSystemComponent.{cpp,h}")
+        new {
+            files {
+                "Code/Include/Multiplayer/IMultiplayerTools.h"
+                glob("Code/Source/Pipeline/NetworkPrefabProcessor.{cpp,h}")
+                glob("Code/Source/MultiplayerToolsSystemComponent.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -427,9 +474,13 @@ editor = new Library {
 
     compatibility = host_tools
 
-    sources = (module_sources) {
-        glob("Code/Source/Editor/MultiplayerEditor{Gem,Automation,SystemComponent}.{cpp,h}")
-        "Code/Include/Multiplayer/Editor/MultiplayerPythonEditorEventsBus.h"
+    sources {
+        new {
+            files = (module_sources) {
+                glob("Code/Source/Editor/MultiplayerEditor{Gem,Automation,SystemComponent}.{cpp,h}")
+                "Code/Include/Multiplayer/Editor/MultiplayerPythonEditorEventsBus.h"
+            }
+        }
     }
 
     includes {
@@ -470,15 +521,28 @@ tests = new Library {
     }
 
     sources {
-        component_templates
-        glob("Code/Tests/AutoGen/*.AutoComponent.xml")
-        new Glob {
-            include {
-                "Code/Tests/*.{cpp,h}"
+        new {
+            files {
+                component_templates
+                glob("Code/Tests/AutoGen/*.AutoComponent.xml")
+                new Glob {
+                    include {
+                        "Code/Tests/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Tests/MainTools.cpp"
+                        "Code/Tests/PrefabProcessingTests.cpp"
+                    }
+                }
             }
-            exclude {
-                "Code/Tests/MainTools.cpp"
-                "Code/Tests/PrefabProcessingTests.cpp"
+        }
+
+        new AutoComponentsSources {
+            source_root = "Code"
+            template_directory = "Code/Include/Multiplayer/AutoGen"
+            files {
+                "Code/Tests/AutoGen/TestMultiplayerComponent.AutoComponent.xml"
+                "Code/Tests/AutoGen/RpcUnitTesterComponent.AutoComponent.xml"
             }
         }
     }
@@ -500,15 +564,6 @@ tests = new Library {
         }
     }
 
-    auto_components {
-        source_root = "Code"
-        template_directory = "Code/Include/Multiplayer/AutoGen"
-        inputs {
-            "Code/Tests/AutoGen/TestMultiplayerComponent.AutoComponent.xml"
-            "Code/Tests/AutoGen/RpcUnitTesterComponent.AutoComponent.xml"
-        }
-    }
-
     tests {
         ...google_tests("main")
 
@@ -523,8 +578,12 @@ builder_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/MainTools.cpp"
-        "Code/Tests/PrefabProcessingTests.cpp"
+        new {
+            files {
+                "Code/Tests/MainTools.cpp"
+                "Code/Tests/PrefabProcessingTests.cpp"
+            }
+        }
     }
 
     includes {

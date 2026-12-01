@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ScriptCanvasPhysicsModule.cpp"
+        new {
+            files {
+                "Code/Source/ScriptCanvasPhysicsModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -33,9 +37,21 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/ScriptCanvasPhysicsSystemComponent.{cpp,h}")
-        glob("Code/Source/World.{cpp,h}")
-        "Code/Source/World.ScriptCanvasFunction.xml"
+        new {
+            files {
+                glob("Code/Source/ScriptCanvasPhysicsSystemComponent.{cpp,h}")
+                glob("Code/Source/World.{cpp,h}")
+                "Code/Source/World.ScriptCanvasFunction.xml"
+            }
+        }
+
+        new ScriptCanvasSources {
+            files {
+                "Code/Source/World.ScriptCanvasFunction.xml"
+            }
+            source_root = "Code"
+            template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
+        }
     }
 
     includes {
@@ -51,14 +67,6 @@ runtime_implementation = new Library {
         private {
             "Legacy/CryCommon"
         }
-    }
-
-    script_canvas {
-        inputs {
-            "Code/Source/World.ScriptCanvasFunction.xml"
-        }
-        source_root = "Code"
-        template_directory = "../ScriptCanvas/Code/Include/ScriptCanvas/AutoGen"
     }
 }
 
@@ -79,7 +87,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/ScriptCanvasPhysicsTest.cpp"
+        new {
+            files {
+                "Code/Tests/ScriptCanvasPhysicsTest.cpp"
+            }
+        }
     }
 
     includes {

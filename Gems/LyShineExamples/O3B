@@ -15,14 +15,18 @@ implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/LyShineExamples/*.h")
-        new Glob {
-            include {
-                "Code/Source/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/LyShineExamplesInternalBus.h"
-                "Code/Source/LyShineExamplesModule.cpp"
+        new {
+            files {
+                glob("Code/Include/LyShineExamples/*.h")
+                new Glob {
+                    include {
+                        "Code/Source/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/LyShineExamplesInternalBus.h"
+                        "Code/Source/LyShineExamplesModule.cpp"
+                    }
+                }
             }
         }
     }
@@ -56,7 +60,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/LyShineExamplesModule.cpp"
+        new {
+            files {
+                "Code/Source/LyShineExamplesModule.cpp"
+            }
+        }
     }
 
     includes {

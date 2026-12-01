@@ -23,22 +23,27 @@ library = new Library {
     }
 
     sources {
-        "extras/decoders/libopus/miniaudio_libopus.c"
-        "extras/decoders/libopus/miniaudio_libopus.h"
-        "extras/decoders/libvorbis/miniaudio_libvorbis.c"
-        "extras/decoders/libvorbis/miniaudio_libvorbis.h"
-        "extras/nodes/ma_channel_combiner_node/ma_channel_combiner_node.c"
-        "extras/nodes/ma_channel_combiner_node/ma_channel_combiner_node.h"
-        "extras/nodes/ma_channel_separator_node/ma_channel_separator_node.c"
-        "extras/nodes/ma_channel_separator_node/ma_channel_separator_node.h"
-        "extras/nodes/ma_ltrim_node/ma_ltrim_node.c"
-        "extras/nodes/ma_ltrim_node/ma_ltrim_node.h"
-        "extras/nodes/ma_reverb_node/ma_reverb_node.c"
-        "extras/nodes/ma_reverb_node/ma_reverb_node.h"
-        "extras/nodes/ma_reverb_node/verblib.h"
-        "extras/nodes/ma_vocoder_node/ma_vocoder_node.c"
-        "extras/nodes/ma_vocoder_node/ma_vocoder_node.h"
-        "extras/nodes/ma_vocoder_node/voclib.h"
+        new {
+            files {
+                "extras/decoders/libopus/miniaudio_libopus.c"
+                "extras/decoders/libopus/miniaudio_libopus.h"
+                "extras/decoders/libvorbis/miniaudio_libvorbis.c"
+                "extras/decoders/libvorbis/miniaudio_libvorbis.h"
+                "extras/nodes/ma_channel_combiner_node/ma_channel_combiner_node.c"
+                "extras/nodes/ma_channel_combiner_node/ma_channel_combiner_node.h"
+                "extras/nodes/ma_channel_separator_node/ma_channel_separator_node.c"
+                "extras/nodes/ma_channel_separator_node/ma_channel_separator_node.h"
+                "extras/nodes/ma_ltrim_node/ma_ltrim_node.c"
+                "extras/nodes/ma_ltrim_node/ma_ltrim_node.h"
+                "extras/nodes/ma_reverb_node/ma_reverb_node.c"
+                "extras/nodes/ma_reverb_node/ma_reverb_node.h"
+                "extras/nodes/ma_reverb_node/verblib.h"
+                "extras/nodes/ma_vocoder_node/ma_vocoder_node.c"
+                "extras/nodes/ma_vocoder_node/ma_vocoder_node.h"
+                "extras/nodes/ma_vocoder_node/voclib.h"
+            }
+        }
+
         new {
             files {
                 "miniaudio.c"
@@ -50,7 +55,12 @@ library = new Library {
                 }
             }
         }
-        "miniaudio.h"
+
+        new {
+            files {
+                "miniaudio.h"
+            }
+        }
     }
 
     system_include_directories {

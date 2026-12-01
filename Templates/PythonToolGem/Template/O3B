@@ -28,8 +28,12 @@ editor_api = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/${Name}/${Name}Bus.h"
-        "Code/Include/${Name}/${Name}TypeIds.h"
+        new {
+            files {
+                "Code/Include/${Name}/${Name}Bus.h"
+                "Code/Include/${Name}/${Name}TypeIds.h"
+            }
+        }
     }
 
     includes {
@@ -67,7 +71,11 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/Tools/${Name}EditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -92,15 +100,19 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/${Name}ModuleInterface.cpp"
-        "Code/Source/${Name}ModuleInterface.h"
-        "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
-        "Code/Source/Tools/${Name}EditorSystemComponent.h"
-    }
+        new {
+            files {
+                "Code/Source/${Name}ModuleInterface.cpp"
+                "Code/Source/${Name}ModuleInterface.h"
+                "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
+                "Code/Source/Tools/${Name}EditorSystemComponent.h"
+            }
+        }
 
-    qt {
-        resources {
-            "Code/Source/Tools/${Name}.qrc"
+        new QtResourceSources {
+            files {
+                "Code/Source/Tools/${Name}.qrc"
+            }
         }
     }
 

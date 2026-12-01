@@ -31,17 +31,21 @@ support = new Library {
     compatibility = desktop
 
     sources {
-        "native/assetprocessor.h"
-        glob("native/{AssetDatabase,AssetManager,connection,FileProcessor,FileWatcher,InternalBuilders,resourcecompiler}/**/*.{cpp,h}")
-        new Glob {
-            include {
-                "native/utilities/*.{cpp,h,inl}"
-            }
-            exclude {
-                "native/utilities/{BatchApplication*,GUIApplication*,LogPanel,UnitTestShaderCompilerServer,windowscreen}.{cpp,h}"
+        new {
+            files {
+                "native/assetprocessor.h"
+                glob("native/{AssetDatabase,AssetManager,connection,FileProcessor,FileWatcher,InternalBuilders,resourcecompiler}/**/*.{cpp,h}")
+                new Glob {
+                    include {
+                        "native/utilities/*.{cpp,h,inl}"
+                    }
+                    exclude {
+                        "native/utilities/{BatchApplication*,GUIApplication*,LogPanel,UnitTestShaderCompilerServer,windowscreen}.{cpp,h}"
+                    }
+                }
+                glob("Platform/\(build.target.platform)/native/FileWatcher/*.{cpp,h}")
             }
         }
-        glob("Platform/\(build.target.platform)/native/FileWatcher/*.{cpp,h}")
 
         new {
             files {
@@ -50,6 +54,37 @@ support = new Library {
             compile_definitions {
                 LY_ASSET_BUILDERS = ""
             }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "native/AssetManager/AssetCatalog.h"
+                "native/AssetManager/assetProcessorManager.h"
+                "native/AssetManager/AssetRequestHandler.h"
+                "native/AssetManager/assetScanner.h"
+                "native/AssetManager/assetScannerWorker.h"
+                "native/AssetManager/ControlRequestHandler.h"
+                "native/connection/connection.h"
+                "native/connection/connectionManager.h"
+                "native/connection/connectionworker.h"
+                "native/FileProcessor/FileProcessor.h"
+                "native/FileWatcher/FileWatcher.h"
+                "native/FileWatcher/FileWatcherBase.h"
+                "native/resourcecompiler/JobsModel.h"
+                "native/resourcecompiler/rccontroller.h"
+                "native/resourcecompiler/rcjob.h"
+                "native/resourcecompiler/rcjoblistmodel.h"
+                "native/resourcecompiler/RCJobSortFilterProxyModel.h"
+                "native/resourcecompiler/RCQueueSortModel.h"
+                "native/utilities/ApplicationManager.h"
+                "native/utilities/ApplicationManagerBase.h"
+                "native/utilities/ApplicationServer.h"
+                "native/utilities/IniConfiguration.h"
+                "native/utilities/PlatformConfiguration.h"
+                "native/utilities/ThreadHelper.h"
+            }
+
+            standalone_moc = true
         }
     }
 
@@ -88,36 +123,6 @@ support = new Library {
             "native/resourcecompiler/JobsModel.cpp"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "native/AssetManager/AssetCatalog.h"
-            "native/AssetManager/assetProcessorManager.h"
-            "native/AssetManager/AssetRequestHandler.h"
-            "native/AssetManager/assetScanner.h"
-            "native/AssetManager/assetScannerWorker.h"
-            "native/AssetManager/ControlRequestHandler.h"
-            "native/connection/connection.h"
-            "native/connection/connectionManager.h"
-            "native/connection/connectionworker.h"
-            "native/FileProcessor/FileProcessor.h"
-            "native/FileWatcher/FileWatcher.h"
-            "native/FileWatcher/FileWatcherBase.h"
-            "native/resourcecompiler/JobsModel.h"
-            "native/resourcecompiler/rccontroller.h"
-            "native/resourcecompiler/rcjob.h"
-            "native/resourcecompiler/rcjoblistmodel.h"
-            "native/resourcecompiler/RCJobSortFilterProxyModel.h"
-            "native/resourcecompiler/RCQueueSortModel.h"
-            "native/utilities/ApplicationManager.h"
-            "native/utilities/ApplicationManagerBase.h"
-            "native/utilities/ApplicationServer.h"
-            "native/utilities/IniConfiguration.h"
-            "native/utilities/PlatformConfiguration.h"
-            "native/utilities/ThreadHelper.h"
-        }
-    }
 }
 
 gui = new Application {
@@ -127,17 +132,18 @@ gui = new Application {
     compatibility = desktop
 
     sources {
-        glob("native/FileServer/fileServer.{cpp,h}")
-        glob("native/ui/*.{cpp,h,ui}")
-        glob("native/ui/style/*.{qrc,qss,ini}")
-        glob("native/utilities/{GUIApplicationManager,GUIApplicationServer,LogPanel,windowscreen}.{cpp,h}")
-        "native/utilities/AssetUtilEBusHelper.h"
-        "native/main_gui.cpp"
-        when (windows) {
-            "Platform/Windows/AssetProcessor.rc"
-        }
-        when (mac) {
-            glob("Platform/Mac/native/utilities/MacDockIconHandler.{h,mm}")
+        new {
+            files {
+                glob("native/FileServer/fileServer.{cpp,h}")
+                glob("native/ui/*.{cpp,h,ui}")
+                glob("native/ui/style/*.{qrc,qss,ini}")
+                glob("native/utilities/{GUIApplicationManager,GUIApplicationServer,LogPanel,windowscreen}.{cpp,h}")
+                "native/utilities/AssetUtilEBusHelper.h"
+                "native/main_gui.cpp"
+                when (mac) {
+                    glob("Platform/Mac/native/utilities/MacDockIconHandler.{h,mm}")
+                }
+            }
         }
 
         new {
@@ -148,11 +154,59 @@ gui = new Application {
                 LY_CMAKE_TARGET = "AssetProcessor"
             }
         }
-    }
 
-    windows_resource_inputs {
+        new QtMetaObjectSources {
+            files {
+                "native/FileServer/fileServer.h"
+                "native/ui/AssetTreeFilterModel.h"
+                "native/ui/ConnectionEditDialog.h"
+                "native/ui/GoToButtonDelegate.h"
+                "native/ui/GoToButton.h"
+                "native/ui/JobTreeViewItemDelegate.h"
+                "native/ui/MainWindow.h"
+                "native/ui/BuilderData.h"
+                "native/ui/BuilderListModel.h"
+                "native/ui/BuilderInfoPatternsModel.h"
+                "native/ui/EnabledRelocationTypesModel.h"
+                "native/ui/ProductAssetDetailsPanel.h"
+                "native/ui/ProductDependencyTreeDelegate.h"
+                "native/ui/SourceAssetDetailsPanel.h"
+                "native/ui/SourceAssetTreeFilterModel.h"
+                "native/utilities/GUIApplicationServer.h"
+                "native/utilities/GUIApplicationManager.h"
+                "native/utilities/windowscreen.h"
+                when (mac) {
+                    "Platform/Mac/native/utilities/MacDockIconHandler.h"
+                }
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("native/ui/*.ui")
+            }
+
+            ui_include_root = "."
+        }
+
+        new QtResourceSources {
+            files {
+                "native/ui/style/AssetProcessor.qrc"
+            }
+        }
+
         when (windows) {
-            "native/ui/style/o3de_assetprocessor.ico"
+            new WindowsResourceSources {
+                files {
+                    "Platform/Windows/AssetProcessor.rc"
+                }
+
+                inputs {
+                    "native/ui/style/o3de_assetprocessor.ico"
+                }
+            }
         }
     }
 
@@ -199,43 +253,9 @@ gui = new Application {
             }
         }
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "."
-        meta_objects {
-            "native/FileServer/fileServer.h"
-            "native/ui/AssetTreeFilterModel.h"
-            "native/ui/ConnectionEditDialog.h"
-            "native/ui/GoToButtonDelegate.h"
-            "native/ui/GoToButton.h"
-            "native/ui/JobTreeViewItemDelegate.h"
-            "native/ui/MainWindow.h"
-            "native/ui/BuilderData.h"
-            "native/ui/BuilderListModel.h"
-            "native/ui/BuilderInfoPatternsModel.h"
-            "native/ui/EnabledRelocationTypesModel.h"
-            "native/ui/ProductAssetDetailsPanel.h"
-            "native/ui/ProductDependencyTreeDelegate.h"
-            "native/ui/SourceAssetDetailsPanel.h"
-            "native/ui/SourceAssetTreeFilterModel.h"
-            "native/utilities/GUIApplicationServer.h"
-            "native/utilities/GUIApplicationManager.h"
-            "native/utilities/windowscreen.h"
-            when (mac) {
-                "Platform/Mac/native/utilities/MacDockIconHandler.h"
-            }
-        }
-        user_interfaces {
-            glob("native/ui/*.ui")
-        }
-        resources {
-            "native/ui/style/AssetProcessor.qrc"
-        }
-    }
 }
 
-local batch_specialization = new SourceSet {
+local batch_specialization = new CxxSources {
     files {
         "native/AssetProcessorBatchBuildTarget.cpp"
     }
@@ -252,9 +272,21 @@ batch_support = new Library {
     compatibility = desktop
 
     sources {
-        glob("native/utilities/BatchApplication*.{cpp,h}")
+        new {
+            files {
+                glob("native/utilities/BatchApplication*.{cpp,h}")
+            }
+        }
 
         batch_specialization
+
+        new QtMetaObjectSources {
+            files {
+                glob("native/utilities/BatchApplication*.h")
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -271,13 +303,6 @@ batch_support = new Library {
             "AZ/AssetProcessor.Static"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            glob("native/utilities/BatchApplication*.h")
-        }
-    }
 }
 
 batch = new Application {
@@ -287,17 +312,24 @@ batch = new Application {
     compatibility = desktop
 
     sources {
-        "native/main_batch.cpp"
-        when (windows) {
-            "Platform/Windows/AssetProcessorBatch.rc"
+        new {
+            files {
+                "native/main_batch.cpp"
+            }
         }
 
         batch_specialization
-    }
 
-    windows_resource_inputs {
         when (windows) {
-            "Platform/Windows/AssetProcessorBatch.ico"
+            new WindowsResourceSources {
+                files {
+                    "Platform/Windows/AssetProcessorBatch.rc"
+                }
+
+                inputs {
+                    "Platform/Windows/AssetProcessorBatch.ico"
+                }
+            }
         }
     }
 
@@ -338,17 +370,21 @@ tests = new Library {
     compatibility = desktop
 
     sources {
-        new Glob {
-            include {
-                "native/{tests,unittests}/**/*.{cpp,h}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "native/{tests,unittests}/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "native/tests/assetBuilderSDK/AssetBuilderSDKBehaviorTests.cpp"
+                    }
+                }
+                glob("native/utilities/UnitTestShaderCompilerServer.{cpp,h}")
+                for (fixture in test_fixtures) {
+                    fixture
+                }
             }
-            exclude {
-                "native/tests/assetBuilderSDK/AssetBuilderSDKBehaviorTests.cpp"
-            }
-        }
-        glob("native/utilities/UnitTestShaderCompilerServer.{cpp,h}")
-        for (fixture in test_fixtures) {
-            fixture
         }
 
         new {
@@ -358,6 +394,20 @@ tests = new Library {
             compile_definitions {
                 LY_CMAKE_TARGET = "AssetProcessorBatch"
             }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "native/tests/assetmanager/MockAssetProcessorManager.h"
+                "native/tests/assetmanager/MockFileProcessor.h"
+                "native/unittests/AssetProcessorManagerUnitTests.h"
+                "native/unittests/AssetProcessorServerUnitTests.h"
+                "native/unittests/AssetRequestHandlerUnitTests.h"
+                "native/unittests/AssetScannerUnitTests.h"
+                "native/utilities/UnitTestShaderCompilerServer.h"
+            }
+
+            standalone_moc = true
         }
     }
 
@@ -381,19 +431,6 @@ tests = new Library {
             "native/tests/utilities/JobModelTest.cpp"
             // Other test sources import the base AssetDatabaseConnection into this translation unit.
             "native/tests/AssetProcessorMessagesTests.cpp"
-        }
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "native/tests/assetmanager/MockAssetProcessorManager.h"
-            "native/tests/assetmanager/MockFileProcessor.h"
-            "native/unittests/AssetProcessorManagerUnitTests.h"
-            "native/unittests/AssetProcessorServerUnitTests.h"
-            "native/unittests/AssetRequestHandlerUnitTests.h"
-            "native/unittests/AssetScannerUnitTests.h"
-            "native/utilities/UnitTestShaderCompilerServer.h"
         }
     }
 

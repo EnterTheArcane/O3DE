@@ -31,7 +31,11 @@ support = new Library {
     compatibility = desktop
 
     sources {
-        glob("AssetBuilderStatic.{cpp,h}")
+        new {
+            files {
+                glob("AssetBuilderStatic.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -57,16 +61,19 @@ builder = new Application {
     compatibility = desktop
 
     sources {
-        glob("{AssetBuilderApplication,AssetBuilderComponent,AssetBuilderInfo,TraceMessageHook}.{cpp,h}")
-        "main.cpp"
-        when (windows) {
-            "AssetBuilder.rc"
-            "Platform/Windows/AssetBuilderApplication_windows.cpp"
-        } else {
-            if (mac)
-                "Platform/Mac/AssetBuilderApplication_mac.cpp"
-            else
-                "Platform/Linux/AssetBuilderApplication_linux.cpp"
+        new {
+            files {
+                glob("{AssetBuilderApplication,AssetBuilderComponent,AssetBuilderInfo,TraceMessageHook}.{cpp,h}")
+                "main.cpp"
+                when (windows) {
+                    "Platform/Windows/AssetBuilderApplication_windows.cpp"
+                } else {
+                    if (mac)
+                        "Platform/Mac/AssetBuilderApplication_mac.cpp"
+                    else
+                        "Platform/Linux/AssetBuilderApplication_linux.cpp"
+                }
+            }
         }
 
         new {
@@ -77,6 +84,7 @@ builder = new Application {
                 LY_ASSET_BUILDERS = ""
             }
         }
+
         new {
             files {
                 "AssetBuilderApplication.cpp"
@@ -85,11 +93,17 @@ builder = new Application {
                 LY_CMAKE_TARGET = "AssetBuilder"
             }
         }
-    }
 
-    windows_resource_inputs {
         when (windows) {
-            "AssetBuilder.ico"
+            new WindowsResourceSources {
+                files {
+                    "AssetBuilder.rc"
+                }
+
+                inputs {
+                    "AssetBuilder.ico"
+                }
+            }
         }
     }
 

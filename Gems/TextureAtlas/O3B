@@ -15,13 +15,17 @@ static = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/TextureAtlas/TextureAtlasBus.h"
-        "Code/Include/TextureAtlas/TextureAtlasNotificationBus.h"
-        "Code/Include/TextureAtlas/TextureAtlas.h"
-        "Code/Source/TextureAtlasSystemComponent.cpp"
-        "Code/Source/TextureAtlasSystemComponent.h"
-        "Code/Source/TextureAtlasImpl.h"
-        "Code/Source/TextureAtlasImpl.cpp"
+        new {
+            files {
+                "Code/Include/TextureAtlas/TextureAtlasBus.h"
+                "Code/Include/TextureAtlas/TextureAtlasNotificationBus.h"
+                "Code/Include/TextureAtlas/TextureAtlas.h"
+                "Code/Source/TextureAtlasSystemComponent.cpp"
+                "Code/Source/TextureAtlasSystemComponent.h"
+                "Code/Source/TextureAtlasImpl.h"
+                "Code/Source/TextureAtlasImpl.cpp"
+            }
+        }
     }
 
     includes {
@@ -46,7 +50,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/TextureAtlasModule.cpp"
+        new {
+            files {
+                "Code/Source/TextureAtlasModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -87,11 +95,15 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/TextureAtlasModule.cpp"
-        "Code/Source/Editor/AtlasBuilderComponent.h"
-        "Code/Source/Editor/AtlasBuilderComponent.cpp"
-        "Code/Source/Editor/AtlasBuilderWorker.h"
-        "Code/Source/Editor/AtlasBuilderWorker.cpp"
+        new {
+            files {
+                "Code/Source/TextureAtlasModule.cpp"
+                "Code/Source/Editor/AtlasBuilderComponent.h"
+                "Code/Source/Editor/AtlasBuilderComponent.cpp"
+                "Code/Source/Editor/AtlasBuilderWorker.h"
+                "Code/Source/Editor/AtlasBuilderWorker.cpp"
+            }
+        }
     }
 
     compile_definitions {

@@ -6,7 +6,11 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        "Code/Source/GameStateModule.cpp"
+        new {
+            files {
+                "Code/Source/GameStateModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -22,11 +26,15 @@ runtime_implementation = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "Code/Include/GameState/GameState.h"
-        "Code/Include/GameState/GameStateNotificationBus.h"
-        "Code/Include/GameState/GameStateRequestBus.h"
-        "Code/Source/GameStateSystemComponent.cpp"
-        "Code/Source/GameStateSystemComponent.h"
+        new {
+            files {
+                "Code/Include/GameState/GameState.h"
+                "Code/Include/GameState/GameStateNotificationBus.h"
+                "Code/Include/GameState/GameStateRequestBus.h"
+                "Code/Source/GameStateSystemComponent.cpp"
+                "Code/Source/GameStateSystemComponent.h"
+            }
+        }
     }
 
     includes {
@@ -61,7 +69,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/GameStateTest.cpp"
+        new {
+            files {
+                "Code/Tests/GameStateTest.cpp"
+            }
+        }
     }
 
     includes {

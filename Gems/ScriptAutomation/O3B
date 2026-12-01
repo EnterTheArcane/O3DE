@@ -14,7 +14,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/ScriptAutomation/ScriptAutomationBus.h"
+        new {
+            files {
+                "Code/Include/ScriptAutomation/ScriptAutomationBus.h"
+            }
+        }
     }
 
     includes {
@@ -31,7 +35,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ScriptAutomationModule.cpp"
+        new {
+            files {
+                "Code/Source/ScriptAutomationModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -52,11 +60,15 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/ImageComparison{Config,Settings}.{cpp,h}")
-        glob("Code/Source/ScriptAutomation{ScriptBindings,SystemComponent}.{cpp,h}")
-        "\(platform_sources)/Utils_\(build.target.platform).cpp"
-        when (build.target.platform == Platform.WINDOWS || build.target.platform == Platform.ANDROID) {
-            "\(platform_sources)/ScriptAutomation_Traits.h"
+        new {
+            files {
+                glob("Code/Source/ImageComparison{Config,Settings}.{cpp,h}")
+                glob("Code/Source/ScriptAutomation{ScriptBindings,SystemComponent}.{cpp,h}")
+                "\(platform_sources)/Utils_\(build.target.platform).cpp"
+                when (build.target.platform == Platform.WINDOWS || build.target.platform == Platform.ANDROID) {
+                    "\(platform_sources)/ScriptAutomation_Traits.h"
+                }
+            }
         }
     }
 
@@ -95,7 +107,11 @@ tests = new Library {
     }
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

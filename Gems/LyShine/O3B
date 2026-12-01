@@ -68,22 +68,26 @@ implementation = new Library {
     compatibility = runtime_compatibility
 
     sources {
-        glob("Code/Include/**/*.h")
-        new Glob {
-            include {
-                "Code/Source/**/*.{cpp,h}"
+        new {
+            files {
+                glob("Code/Include/**/*.h")
+                new Glob {
+                    include {
+                        "Code/Source/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Platform/**"
+                        "Code/Source/Tests/**"
+                        "Code/Source/LyShineModule.{cpp,h}"
+                        "Code/Source/LyShineSystemComponent.{cpp,h}"
+                    }
+                }
+                when (build.target.platform == "Windows") {
+                    "Code/Source/Platform/Windows/UiClipboard_Windows.cpp"
+                } else {
+                    "Code/Source/Platform/Common/Unimplemented/UiClipboard_Unimplemented.cpp"
+                }
             }
-            exclude {
-                "Code/Source/Platform/**"
-                "Code/Source/Tests/**"
-                "Code/Source/LyShineModule.{cpp,h}"
-                "Code/Source/LyShineSystemComponent.{cpp,h}"
-            }
-        }
-        when (build.target.platform == "Windows") {
-            "Code/Source/Platform/Windows/UiClipboard_Windows.cpp"
-        } else {
-            "Code/Source/Platform/Common/Unimplemented/UiClipboard_Unimplemented.cpp"
         }
 
         new {
@@ -123,7 +127,11 @@ runtime = new Library {
 
     compatibility = runtime_compatibility
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private {
@@ -154,7 +162,11 @@ tools = new Library {
 
     compatibility = host_tools
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     compile_definitions {
         private {
@@ -195,12 +207,61 @@ tools_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Code/Editor/**/*.{cpp,h,ui,qrc}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Editor/**/*.{cpp,h,ui,qrc}"
+                    }
+                    exclude {
+                        "Code/Editor/Animation/UiEditorAnimationBus.h"
+                    }
+                }
             }
-            exclude {
-                "Code/Editor/Animation/UiEditorAnimationBus.h"
+        }
+
+        new QtMetaObjectSources {
+            local property_handlers = "Code/Editor/Widgets/PropertiesWidget/PropertyHandlers"
+
+            files {
+                glob("Code/Editor/Animation/Controls/{UiSplineCtrlEx,UiTimelineCtrl}.h")
+                glob("Code/Editor/Animation/UiAnimView{Dialog,FindDlg,KeyPropertiesDlg,NewSequenceDialog,Nodes}.h")
+                glob("Code/Editor/Animation/UiAV{CustomizeTrackColorsDlg,EventsDialog,SequenceProps}.h")
+                glob("Code/Editor/Dialogs/SpriteBorderEditor/{SlicerEdit,SpriteBorderEditor}.h")
+                glob("Code/Editor/Toolbar/{CoordinateSystemToolbarSection,EnterPreviewToolbar,MainToolbar,ModeToolbar,PreviewToolbar}.h")
+                "Code/Editor/Undo/UndoStack.h"
+                glob("Code/Editor/Widgets/{ComponentButton,PresetButton,UiComponentPaletteWidget}.h")
+                "Code/Editor/Widgets/AnchorWidget/AnchorPresetsWidget.h"
+                glob("Code/Editor/Widgets/FindEntityWidget/FindEntity{ItemModel,SortFilterProxyModel,Widget}.h")
+                glob("Code/Editor/Widgets/HierarchyWidget/Hierarchy{Header,Item,Menu,Widget}.h")
+                "Code/Editor/Widgets/PivotWidget/PivotPresetsWidget.h"
+                "Code/Editor/Widgets/PreviewActionWidget/PreviewActionLog.h"
+                glob("Code/Editor/Widgets/PropertiesWidget/Properties{Container,Widget,Wrapper}.h")
+                glob("\(property_handlers)/PropertyHandler{Anchor,CanvasAsset,Char,Directory}.h")
+                glob("\(property_handlers)/PropertyHandler{EntityIdComboBox,Pivot,Sprite}.h")
+                glob("\(property_handlers)/PropertyHandlerUiParticle{Color,Float}Keyframe.h")
+                "Code/Editor/Widgets/ViewportWidget/Interaction/ViewportInteraction.h"
+                "Code/Editor/Widgets/ViewportWidget/RulerWidget/RulerWidget.h"
+                "Code/Editor/Widgets/ViewportWidget/ViewportWidget.h"
+                "Code/Editor/Windows/EditorWindow/EditorWindow.h"
+                "Code/Editor/Windows/PreviewAnimationWindow/PreviewAnimationList.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Code/Editor/Animation/*.ui")
+            }
+
+            ui_include_root = "Code"
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Editor/Animation/UiAnimViewDialog.qrc"
+                "Code/Editor/Windows/EditorWindow/UiCanvasEditor.qrc"
             }
         }
     }
@@ -230,43 +291,6 @@ tools_implementation = new Library {
         }
         public = rendering_dependencies
     }
-
-    qt {
-        local property_handlers = "Code/Editor/Widgets/PropertiesWidget/PropertyHandlers"
-
-        standalone_moc = true
-        ui_include_root = "Code"
-        user_interfaces {
-            glob("Code/Editor/Animation/*.ui")
-        }
-        resources {
-            "Code/Editor/Animation/UiAnimViewDialog.qrc"
-            "Code/Editor/Windows/EditorWindow/UiCanvasEditor.qrc"
-        }
-        meta_objects {
-            glob("Code/Editor/Animation/Controls/{UiSplineCtrlEx,UiTimelineCtrl}.h")
-            glob("Code/Editor/Animation/UiAnimView{Dialog,FindDlg,KeyPropertiesDlg,NewSequenceDialog,Nodes}.h")
-            glob("Code/Editor/Animation/UiAV{CustomizeTrackColorsDlg,EventsDialog,SequenceProps}.h")
-            glob("Code/Editor/Dialogs/SpriteBorderEditor/{SlicerEdit,SpriteBorderEditor}.h")
-            glob("Code/Editor/Toolbar/{CoordinateSystemToolbarSection,EnterPreviewToolbar,MainToolbar,ModeToolbar,PreviewToolbar}.h")
-            "Code/Editor/Undo/UndoStack.h"
-            glob("Code/Editor/Widgets/{ComponentButton,PresetButton,UiComponentPaletteWidget}.h")
-            "Code/Editor/Widgets/AnchorWidget/AnchorPresetsWidget.h"
-            glob("Code/Editor/Widgets/FindEntityWidget/FindEntity{ItemModel,SortFilterProxyModel,Widget}.h")
-            glob("Code/Editor/Widgets/HierarchyWidget/Hierarchy{Header,Item,Menu,Widget}.h")
-            "Code/Editor/Widgets/PivotWidget/PivotPresetsWidget.h"
-            "Code/Editor/Widgets/PreviewActionWidget/PreviewActionLog.h"
-            glob("Code/Editor/Widgets/PropertiesWidget/Properties{Container,Widget,Wrapper}.h")
-            glob("\(property_handlers)/PropertyHandler{Anchor,CanvasAsset,Char,Directory}.h")
-            glob("\(property_handlers)/PropertyHandler{EntityIdComboBox,Pivot,Sprite}.h")
-            glob("\(property_handlers)/PropertyHandlerUiParticle{Color,Float}Keyframe.h")
-            "Code/Editor/Widgets/ViewportWidget/Interaction/ViewportInteraction.h"
-            "Code/Editor/Widgets/ViewportWidget/RulerWidget/RulerWidget.h"
-            "Code/Editor/Widgets/ViewportWidget/ViewportWidget.h"
-            "Code/Editor/Windows/EditorWindow/EditorWindow.h"
-            "Code/Editor/Windows/PreviewAnimationWindow/PreviewAnimationList.h"
-        }
-    }
 }
 
 builders = new Library {
@@ -275,7 +299,11 @@ builders = new Library {
 
     compatibility = host_tools
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     compile_definitions {
         private {
@@ -319,7 +347,11 @@ builders_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Pipeline/LyShineBuilder/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Pipeline/LyShineBuilder/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -356,11 +388,15 @@ tests = new Library {
         monolithic = false
     }
 
-    sources = (module_sources) {
-        "Code/Tests/LyShineTest.h"
-        glob("Code/Tests/{Animation,Sprite,Serialization}Test.cpp")
-        glob("Code/Tests/{TextInputComponent,UiDynamicScrollBoxComponent,UiScrollBarComponent,UiTooltipComponent}Test.cpp")
-        "Code/Tests/Mocks/UiDynamicScrollBoxDataBusHandlerMock.h"
+    sources {
+        new {
+            files = (module_sources) {
+                "Code/Tests/LyShineTest.h"
+                glob("Code/Tests/{Animation,Sprite,Serialization}Test.cpp")
+                glob("Code/Tests/{TextInputComponent,UiDynamicScrollBoxComponent,UiScrollBarComponent,UiTooltipComponent}Test.cpp")
+                "Code/Tests/Mocks/UiDynamicScrollBoxDataBusHandlerMock.h"
+            }
+        }
     }
 
     compile_definitions {
@@ -399,8 +435,12 @@ editor_tests = new Library {
 
     compatibility = host_tools
 
-    sources = (module_sources) {
-        "Code/Tests/LyShineEditorTest.cpp"
+    sources {
+        new {
+            files = (module_sources) {
+                "Code/Tests/LyShineEditorTest.cpp"
+            }
+        }
     }
 
     compile_definitions {

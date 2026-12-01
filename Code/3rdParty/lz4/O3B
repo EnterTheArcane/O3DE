@@ -19,16 +19,25 @@ library = new Library {
             repository = "lz4/lz4"
             revision = "aa4647fad575d01a874aaaadcdbe8e6a40e072f5"
         }
+
+        // lz4frame.c includes "xxhash.h". Use the header from 3rdParty/xxhash.
+        new Move {
+            from = "lib/xxhash.h"
+            to = "bundled/xxhash.h"
+        }
     }
 
-    // Keep the bundled xxHash header out of the source directory's include search.
-    staged_sources {
-        "lib/lz4.c"
-        "lib/lz4.h"
-        "lib/lz4frame.c"
-        "lib/lz4frame.h"
-        "lib/lz4hc.c"
-        "lib/lz4hc.h"
+    sources {
+        new {
+            files {
+                "lib/lz4.c"
+                "lib/lz4.h"
+                "lib/lz4frame.c"
+                "lib/lz4frame.h"
+                "lib/lz4hc.c"
+                "lib/lz4hc.h"
+            }
+        }
     }
 
     system_headers {

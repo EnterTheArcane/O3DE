@@ -30,7 +30,7 @@ local desktop_with_mac = if (mac) new Compatibility {
         Platform.MAC
     }
 } else desktop
-local sdk: Source = new {
+local sdk: SourcePipeline = new {
     new Oci {
         reference = qt_reference
     }

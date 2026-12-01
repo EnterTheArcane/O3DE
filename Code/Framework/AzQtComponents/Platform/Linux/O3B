@@ -12,13 +12,17 @@ widgets = new TargetExtension {
     }
 
     sources {
-        "../Common/Default/AzQtComponents/Utilities/HandleDpiAwareness_Default.cpp"
-        "../../AzQtComponents/Utilities/MouseHider_linux.cpp"
-        "../../AzQtComponents/Utilities/QtWindowUtilities_linux.cpp"
-        "../../AzQtComponents/Utilities/ScreenGrabber_linux.cpp"
-        "AzQtComponents/Components/StyledDockWidget_Linux.cpp"
-        "AzQtComponents/Utilities/DesktopUtilities_Linux.cpp"
-        "AzQtComponents/AzQtComponents_Traits_Linux.h"
-        "AzQtComponents/AzQtComponents_Traits_Platform.h"
+        new {
+            files {
+                "../Common/Default/AzQtComponents/Utilities/HandleDpiAwareness_Default.cpp"
+                "../../AzQtComponents/Utilities/MouseHider_linux.cpp"
+                "../../AzQtComponents/Utilities/QtWindowUtilities_linux.cpp"
+                "../../AzQtComponents/Utilities/ScreenGrabber_linux.cpp"
+                "AzQtComponents/Components/StyledDockWidget_Linux.cpp"
+                "AzQtComponents/Utilities/DesktopUtilities_Linux.cpp"
+                "AzQtComponents/AzQtComponents_Traits_Linux.h"
+                "AzQtComponents/AzQtComponents_Traits_Platform.h"
+            }
+        }
     }
 }

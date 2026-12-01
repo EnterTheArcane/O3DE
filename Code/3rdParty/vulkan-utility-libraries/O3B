@@ -26,8 +26,12 @@ library = new Library {
     }
 
     sources {
-        glob("src/layer/*.cpp")
-        glob("src/vulkan/*.cpp")
+        new {
+            files {
+                glob("src/layer/*.cpp")
+                glob("src/vulkan/*.cpp")
+            }
+        }
     }
 
     system_include_directories {

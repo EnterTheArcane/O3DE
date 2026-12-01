@@ -6,8 +6,12 @@ remote_console = new TargetExtension {
     namespace = "Legacy"
 
     sources {
-        "RemoteConsole_Traits_Platform.h"
-        "RemoteConsole_Traits_Linux.h"
+        new {
+            files {
+                "RemoteConsole_Traits_Platform.h"
+                "RemoteConsole_Traits_Linux.h"
+            }
+        }
     }
 
     includes {

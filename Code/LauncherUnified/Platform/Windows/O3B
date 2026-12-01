@@ -10,7 +10,11 @@ local windows_sources: Listing<String> = new {
 launcher = new TargetExtension {
     name = "Launcher.Static"
     namespace = "AZ"
-    sources = windows_sources
+    sources {
+        new {
+            files = windows_sources
+        }
+    }
 
     includes {
         private {
@@ -28,7 +32,11 @@ launcher = new TargetExtension {
 headless_launcher = new TargetExtension {
     name = "Launcher.Headless.Static"
     namespace = "AZ"
-    sources = windows_sources
+    sources {
+        new {
+            files = windows_sources
+        }
+    }
 
     includes {
         private {
@@ -48,6 +56,10 @@ game_launcher = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "Launcher_Game_Windows.cpp"
+        new {
+            files {
+                "Launcher_Game_Windows.cpp"
+            }
+        }
     }
 }

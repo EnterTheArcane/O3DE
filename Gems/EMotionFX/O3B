@@ -44,26 +44,29 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/EMotionFX/CommandSystem/Source/*.{cpp,h,inl}")
-        glob("Code/EMotionFX/Exporters/ExporterLib/Exporter/*.{cpp,h}")
-        glob("Code/EMotionFX/Source/**/*.{cpp,h,inl}")
-        glob("Code/MCore/Source/*.{cpp,h,inl}")
-        "Code/Include/Integration/ActorComponentBus.h"
-        "Code/Include/Integration/AnimAudioComponentBus.h"
-        "Code/Include/Integration/AnimGraphComponentBus.h"
-        "Code/Include/Integration/AnimGraphNetworkingBus.h"
-        "Code/Include/Integration/AnimationBus.h"
-        "Code/Include/Integration/EditorSimpleMotionComponentBus.h"
-        "Code/Include/Integration/SimpleMotionComponentBus.h"
-        glob("Code/Source/Integration/Assets/*.{cpp,h}")
-        glob("Code/Source/Integration/Components/*.{cpp,h}")
-        glob("Code/Source/Integration/Rendering/Render{Actor,Backend}*.{cpp,h}")
-        "Code/Source/Integration/System/SystemCommon.h"
-
-        when (build.target.platform == "Windows") {
-            "Code/Platform/Common/WinAPI/MCore/Source/DiskFile_WinAPI.cpp"
-        } else {
-            "Code/Platform/Common/FileOffsetType/MCore/Source/DiskFile_FileOffsetType.cpp"
+        new {
+            files {
+                glob("Code/EMotionFX/CommandSystem/Source/*.{cpp,h,inl}")
+                glob("Code/EMotionFX/Exporters/ExporterLib/Exporter/*.{cpp,h}")
+                glob("Code/EMotionFX/Source/**/*.{cpp,h,inl}")
+                glob("Code/MCore/Source/*.{cpp,h,inl}")
+                "Code/Include/Integration/ActorComponentBus.h"
+                "Code/Include/Integration/AnimAudioComponentBus.h"
+                "Code/Include/Integration/AnimGraphComponentBus.h"
+                "Code/Include/Integration/AnimGraphNetworkingBus.h"
+                "Code/Include/Integration/AnimationBus.h"
+                "Code/Include/Integration/EditorSimpleMotionComponentBus.h"
+                "Code/Include/Integration/SimpleMotionComponentBus.h"
+                glob("Code/Source/Integration/Assets/*.{cpp,h}")
+                glob("Code/Source/Integration/Components/*.{cpp,h}")
+                glob("Code/Source/Integration/Rendering/Render{Actor,Backend}*.{cpp,h}")
+                "Code/Source/Integration/System/SystemCommon.h"
+                when (build.target.platform == "Windows") {
+                    "Code/Platform/Common/WinAPI/MCore/Source/DiskFile_WinAPI.cpp"
+                } else {
+                    "Code/Platform/Common/FileOffsetType/MCore/Source/DiskFile_FileOffsetType.cpp"
+                }
+            }
         }
     }
 
@@ -101,7 +104,11 @@ integration = new Library {
 
     compatibility = runtime_platforms
 
-    sources = integration_files
+    sources {
+        new {
+            files = integration_files
+        }
+    }
 
     dependencies {
         public {
@@ -117,7 +124,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/Integration/System/AnimationModule.cpp"
+        new {
+            files {
+                "Code/Source/Integration/System/AnimationModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -145,7 +156,11 @@ test_support = new Library {
 
     compatibility = test_build
 
-    sources = shared_test_sources
+    sources {
+        new {
+            files = shared_test_sources
+        }
+    }
 
     includes {
         public {
@@ -171,31 +186,156 @@ editor_library = new Library {
 
     compatibility = host_tools
 
-    sources = (integration_files) {
-        glob("Code/Source/Editor/**/*.{cpp,h,ui}")
-        glob("Code/Source/Integration/Editor/**/*.{cpp,h}")
-        glob("Code/MysticQt/**/*.{cpp,h}")
-        glob("Code/EMotionFX/Tools/EMotionStudio/Plugins/StandardPlugins/**/*.{cpp,h}")
-        new Glob {
-            include {
-                "Code/EMotionFX/Pipeline/**/*.{cpp,h,inl}"
-                "Code/EMotionFX/Tools/EMotionStudio/EMStudioSDK/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/EMotionFX/Pipeline/AzSceneDef.h"
-                "\(studio_source)/RenderPlugin/ViewportPluginBus.h"
+    sources {
+        new {
+            files = (integration_files) {
+                glob("Code/Source/Editor/**/*.{cpp,h,ui}")
+                glob("Code/Source/Integration/Editor/**/*.{cpp,h}")
+                glob("Code/MysticQt/**/*.{cpp,h}")
+                glob("Code/EMotionFX/Tools/EMotionStudio/Plugins/StandardPlugins/**/*.{cpp,h}")
+                new Glob {
+                    include {
+                        "Code/EMotionFX/Pipeline/**/*.{cpp,h,inl}"
+                        "Code/EMotionFX/Tools/EMotionStudio/EMStudioSDK/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/EMotionFX/Pipeline/AzSceneDef.h"
+                        "\(studio_source)/RenderPlugin/ViewportPluginBus.h"
+                    }
+                }
+                glob("Assets/Editor/Images/Icons/{ActorComponent,AnimGraphComponent}.svg")
+                glob("Assets/Editor/Images/Icons/Viewport/{ActorComponent,AnimGraphComponent}.svg")
+                "Assets/Editor/Images/Icons/Resources.qrc"
+                "Assets/Editor/Layouts/Layouts.qrc"
+                "\(editor_platform)/EMotionFX_Traits_Platform.h"
+                "\(editor_platform)/EMotionFX_Traits_\(build.target.platform).h"
+                when (build.target.platform == "Windows") {
+                    "\(editor_platform)/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source/MainWindowEventFilter_Windows.cpp"
+                } else {
+                    "Code/Editor/Platform/Common/Default/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source/MainWindowEventFilter_Default.cpp"
+                }
             }
         }
-        glob("Assets/Editor/Images/Icons/{ActorComponent,AnimGraphComponent}.svg")
-        glob("Assets/Editor/Images/Icons/Viewport/{ActorComponent,AnimGraphComponent}.svg")
-        "Assets/Editor/Images/Icons/Resources.qrc"
-        "Assets/Editor/Layouts/Layouts.qrc"
-        "\(editor_platform)/EMotionFX_Traits_Platform.h"
-        "\(editor_platform)/EMotionFX_Traits_\(build.target.platform).h"
-        when (build.target.platform == "Windows") {
-            "\(editor_platform)/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source/MainWindowEventFilter_Windows.cpp"
-        } else {
-            "Code/Editor/Platform/Common/Default/EMotionFX/Tools/EMotionStudio/EMStudioSDK/Source/MainWindowEventFilter_Default.cpp"
+
+        new QtMetaObjectSources {
+            files {
+                for (header in List(
+                    "DockWidgetPlugin",
+                    "EMStudioPlugin",
+                    "FileManager",
+                    "KeyboardShortcutsWindow",
+                    "LoadActorSettingsWindow",
+                    "MainWindow",
+                    "MorphTargetSelectionWindow",
+                    "MotionSetHierarchyWidget",
+                    "MotionSetSelectionWindow",
+                    "NodeHierarchyWidget",
+                    "NodeSelectionWindow",
+                    "NotificationWindow",
+                    "PreferencesWindow",
+                    "RecoverFilesWindow",
+                    "RemovePluginOnCloseDockWidget",
+                    "ResetSettingsDialog",
+                    "SaveChangedFilesManager",
+                    "ToolBarPlugin"
+                )) {
+                    "\(studio_source)/\(header).h"
+                }
+                "\(plugin_source)/ActionHistory/ActionHistoryPlugin.h"
+                for (header in List(
+                    "AnimGraphActionManager",
+                    "AnimGraphEditor",
+                    "AnimGraphHierarchyWidget",
+                    "AnimGraphItemDelegate",
+                    "AnimGraphModel",
+                    "AnimGraphPlugin",
+                    "AnimGraphSelectionProxyModel",
+                    "AnimGraphSortFilterProxyModel",
+                    "AttributesWindow",
+                    "BlendGraphViewWidget",
+                    "BlendGraphWidget",
+                    "BlendNodeSelectionWindow",
+                    "NavigateWidget",
+                    "NavigationHistory",
+                    "NavigationLinkWidget",
+                    "NodeGraph",
+                    "NodeGraphWidget",
+                    "NodePaletteWidget",
+                    "ParameterCreateEditWidget",
+                    "ParameterSelectionWindow",
+                    "ParameterWidget",
+                    "ParameterWindow",
+                    "RoleFilterProxyModel",
+                    "StateFilterSelectionWindow",
+                    "ZoomableLineEdit"
+                )) {
+                    "\(plugin_source)/AnimGraph/\(header).h"
+                }
+                glob("\(plugin_source)/CommandBar/*.h")
+                glob("\(plugin_source)/Inspector/*.h")
+                glob("\(plugin_source)/LogWindow/*.h")
+                glob("\(plugin_source)/MorphTargetsWindow/*.h")
+                glob("\(plugin_source)/MotionEvents/*.h")
+                glob("\(plugin_source)/MotionSetsWindow/*.h")
+                glob("\(plugin_source)/MotionWindow/*.h")
+                glob("\(plugin_source)/SceneManager/*.h")
+                new Glob {
+                    include {
+                        "\(plugin_source)/TimeView/*.h"
+                    }
+                    exclude {
+                        "\(plugin_source)/TimeView/TimeTrack.h"
+                        "\(plugin_source)/TimeView/TimeTrackElement.h"
+                        "\(plugin_source)/TimeView/TimeViewShared.h"
+                    }
+                }
+                "Code/MysticQt/Source/DialogStack.h"
+                "Code/MysticQt/Source/RecentFiles.h"
+                for (header in List(
+                    "ActorJointBrowseEdit",
+                    "ColliderContainerWidget",
+                    "InputDialogValidatable",
+                    "JointSelectionDialog",
+                    "JointSelectionWidget",
+                    "LineEditValidatable",
+                    "NotificationWidget",
+                    "ObjectEditor",
+                    "ObjectEditorCard",
+                    "ReselectingTreeView",
+                    "SelectionProxyModel",
+                    "SimulatedObjectModel",
+                    "SkeletonModel",
+                    "SkeletonModelJointWidget",
+                    "SkeletonSortFilterProxyModel",
+                    "TagSelector",
+                    "TypeChoiceButton"
+                )) {
+                    "Code/Source/Editor/\(header).h"
+                }
+                glob("Code/Source/Editor/Plugins/ColliderWidgets/*.h")
+                "Code/Source/Editor/Plugins/Ragdoll/RagdollJointLimitWidget.h"
+                glob("Code/Source/Editor/Plugins/SimulatedObject/*.h")
+                "Code/Source/Editor/Plugins/SkeletonOutliner/SkeletonOutlinerPlugin.h"
+                new Glob {
+                    include {
+                        "Code/Source/Editor/PropertyWidgets/*.h"
+                    }
+                    exclude {
+                        "Code/Source/Editor/PropertyWidgets/LODSceneGraphWidget.h"
+                        "Code/Source/Editor/PropertyWidgets/PropertyTypes.h"
+                        "Code/Source/Editor/PropertyWidgets/PropertyWidgetAllocator.h"
+                    }
+                }
+            }
+
+            standalone_moc = true
+        }
+
+        new QtResourceSources {
+            files {
+                "Assets/Editor/Images/Icons/Resources.qrc"
+                "Assets/Editor/Layouts/Layouts.qrc"
+            }
         }
     }
 
@@ -238,123 +378,6 @@ editor_library = new Library {
             "EMOTIONFXANIMATION_EDITOR"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            for (header in List(
-                "DockWidgetPlugin",
-                "EMStudioPlugin",
-                "FileManager",
-                "KeyboardShortcutsWindow",
-                "LoadActorSettingsWindow",
-                "MainWindow",
-                "MorphTargetSelectionWindow",
-                "MotionSetHierarchyWidget",
-                "MotionSetSelectionWindow",
-                "NodeHierarchyWidget",
-                "NodeSelectionWindow",
-                "NotificationWindow",
-                "PreferencesWindow",
-                "RecoverFilesWindow",
-                "RemovePluginOnCloseDockWidget",
-                "ResetSettingsDialog",
-                "SaveChangedFilesManager",
-                "ToolBarPlugin"
-            )) {
-                "\(studio_source)/\(header).h"
-            }
-            "\(plugin_source)/ActionHistory/ActionHistoryPlugin.h"
-            for (header in List(
-                "AnimGraphActionManager",
-                "AnimGraphEditor",
-                "AnimGraphHierarchyWidget",
-                "AnimGraphItemDelegate",
-                "AnimGraphModel",
-                "AnimGraphPlugin",
-                "AnimGraphSelectionProxyModel",
-                "AnimGraphSortFilterProxyModel",
-                "AttributesWindow",
-                "BlendGraphViewWidget",
-                "BlendGraphWidget",
-                "BlendNodeSelectionWindow",
-                "NavigateWidget",
-                "NavigationHistory",
-                "NavigationLinkWidget",
-                "NodeGraph",
-                "NodeGraphWidget",
-                "NodePaletteWidget",
-                "ParameterCreateEditWidget",
-                "ParameterSelectionWindow",
-                "ParameterWidget",
-                "ParameterWindow",
-                "RoleFilterProxyModel",
-                "StateFilterSelectionWindow",
-                "ZoomableLineEdit"
-            )) {
-                "\(plugin_source)/AnimGraph/\(header).h"
-            }
-            glob("\(plugin_source)/CommandBar/*.h")
-            glob("\(plugin_source)/Inspector/*.h")
-            glob("\(plugin_source)/LogWindow/*.h")
-            glob("\(plugin_source)/MorphTargetsWindow/*.h")
-            glob("\(plugin_source)/MotionEvents/*.h")
-            glob("\(plugin_source)/MotionSetsWindow/*.h")
-            glob("\(plugin_source)/MotionWindow/*.h")
-            glob("\(plugin_source)/SceneManager/*.h")
-            new Glob {
-                include {
-                    "\(plugin_source)/TimeView/*.h"
-                }
-                exclude {
-                    "\(plugin_source)/TimeView/TimeTrack.h"
-                    "\(plugin_source)/TimeView/TimeTrackElement.h"
-                    "\(plugin_source)/TimeView/TimeViewShared.h"
-                }
-            }
-            "Code/MysticQt/Source/DialogStack.h"
-            "Code/MysticQt/Source/RecentFiles.h"
-            for (header in List(
-                "ActorJointBrowseEdit",
-                "ColliderContainerWidget",
-                "InputDialogValidatable",
-                "JointSelectionDialog",
-                "JointSelectionWidget",
-                "LineEditValidatable",
-                "NotificationWidget",
-                "ObjectEditor",
-                "ObjectEditorCard",
-                "ReselectingTreeView",
-                "SelectionProxyModel",
-                "SimulatedObjectModel",
-                "SkeletonModel",
-                "SkeletonModelJointWidget",
-                "SkeletonSortFilterProxyModel",
-                "TagSelector",
-                "TypeChoiceButton"
-            )) {
-                "Code/Source/Editor/\(header).h"
-            }
-            glob("Code/Source/Editor/Plugins/ColliderWidgets/*.h")
-            "Code/Source/Editor/Plugins/Ragdoll/RagdollJointLimitWidget.h"
-            glob("Code/Source/Editor/Plugins/SimulatedObject/*.h")
-            "Code/Source/Editor/Plugins/SkeletonOutliner/SkeletonOutlinerPlugin.h"
-            new Glob {
-                include {
-                    "Code/Source/Editor/PropertyWidgets/*.h"
-                }
-                exclude {
-                    "Code/Source/Editor/PropertyWidgets/LODSceneGraphWidget.h"
-                    "Code/Source/Editor/PropertyWidgets/PropertyTypes.h"
-                    "Code/Source/Editor/PropertyWidgets/PropertyWidgetAllocator.h"
-                }
-            }
-        }
-        resources {
-            "Assets/Editor/Images/Icons/Resources.qrc"
-            "Assets/Editor/Layouts/Layouts.qrc"
-        }
-    }
 }
 
 editor = new Library {
@@ -364,7 +387,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Integration/System/AnimationModule.cpp"
+        new {
+            files {
+                "Code/Source/Integration/System/AnimationModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -443,29 +470,33 @@ tests = new Library {
     compatibility = test_build
 
     sources {
-        new Glob {
-            include {
-                "Code/Tests/*.{cpp,h}"
-                "Code/Tests/Integration/**/*.{cpp,h}"
-                "Code/Tests/MCore/*.cpp"
-                "Code/Tests/Mocks/*.h"
-            }
-            exclude {
-                "Code/Tests/{ActorBuilder,BlendTreeParameterNode,CommandRemoveMotion,EMotionFXBuilder}Tests.cpp"
-                "Code/Tests/{D6JointLimitConfiguration,EMotionFXBuilderFixture}.{cpp,h}"
-                "Code/Tests/{InitSceneAPIFixture,Matchers,Printers}.h"
-                "Code/Tests/{MetaDataRule,MorphTargetPipeline,MotionData,NonUniformMotionData,UniformMotionData}Tests.cpp"
-                "Code/Tests/{SimulatedObjectModel,SimulatedObjectPipeline}Tests.cpp"
-                "Code/Tests/Integration/{CanAddActor,CanAddSimpleMotionComponent,CanDeleteJackEntity}.cpp"
-                "Code/Tests/MCore/{DualQuaternion,OBB}Tests.cpp"
-                "Code/Tests/Mocks/{AnimGraphTransitionCondition,AtomRenderPlugin,EventHandler,PhysicsSystem,SimulatedJoint}.h"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Tests/*.{cpp,h}"
+                        "Code/Tests/Integration/**/*.{cpp,h}"
+                        "Code/Tests/MCore/*.cpp"
+                        "Code/Tests/Mocks/*.h"
+                    }
+                    exclude {
+                        "Code/Tests/{ActorBuilder,BlendTreeParameterNode,CommandRemoveMotion,EMotionFXBuilder}Tests.cpp"
+                        "Code/Tests/{D6JointLimitConfiguration,EMotionFXBuilderFixture}.{cpp,h}"
+                        "Code/Tests/{InitSceneAPIFixture,Matchers,Printers}.h"
+                        "Code/Tests/{MetaDataRule,MorphTargetPipeline,MotionData,NonUniformMotionData,UniformMotionData}Tests.cpp"
+                        "Code/Tests/{SimulatedObjectModel,SimulatedObjectPipeline}Tests.cpp"
+                        "Code/Tests/Integration/{CanAddActor,CanAddSimpleMotionComponent,CanDeleteJackEntity}.cpp"
+                        "Code/Tests/MCore/{DualQuaternion,OBB}Tests.cpp"
+                        "Code/Tests/Mocks/{AnimGraphTransitionCondition,AtomRenderPlugin,EventHandler,PhysicsSystem,SimulatedJoint}.h"
+                    }
+                }
+                glob("Code/Tests/Game/*.{cpp,h}")
+                glob("Code/Tests/TestAssetCode/{MotionEvent,TestActorAssets,TestMotionAssets}.{cpp,h}")
+                "Code/Tests/Prefabs/LeftArmSkeleton.h"
+                "Code/Tests/Bugs/CanDeleteExitNodeAfterItHasBeenActive.cpp"
+                "Code/Source/Integration/System/AnimationModule.cpp"
             }
         }
-        glob("Code/Tests/Game/*.{cpp,h}")
-        glob("Code/Tests/TestAssetCode/{MotionEvent,TestActorAssets,TestMotionAssets}.{cpp,h}")
-        "Code/Tests/Prefabs/LeftArmSkeleton.h"
-        "Code/Tests/Bugs/CanDeleteExitNodeAfterItHasBeenActive.cpp"
-        "Code/Source/Integration/System/AnimationModule.cpp"
     }
 
     unity {
@@ -506,29 +537,41 @@ editor_tests = new Library {
 
     compatibility = host_tools
 
-    sources = (shared_test_sources) {
-        glob("Code/Tests/{ActorBuilder,BlendTreeParameterNode,CommandRemoveMotion,EMotionFXBuilder}Tests.cpp")
-        glob("Code/Tests/{MetaDataRule,MorphTargetPipeline,SimulatedObjectModel,SimulatedObjectPipeline}Tests.cpp")
-        glob("Code/Tests/{EMotionFXBuilderFixture,PhysicsSetupUtils}.{cpp,h}")
-        glob("Code/Tests/{InitSceneAPIFixture,SystemComponentFixture}.h")
-        "Code/Tests/EMotionFXTest.cpp"
-        "Code/Tests/Printers.cpp"
-        new Glob {
-            include {
-                "Code/Tests/Bugs/*.cpp"
-                "Code/Tests/ProvidesUI/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Tests/Bugs/CanDeleteExitNodeAfterItHasBeenActive.cpp"
-                "Code/Tests/ProvidesUI/AnimGraph/ParametersGroupDefaultValues.cpp"
+    sources {
+        new {
+            files = (shared_test_sources) {
+                glob("Code/Tests/{ActorBuilder,BlendTreeParameterNode,CommandRemoveMotion,EMotionFXBuilder}Tests.cpp")
+                glob("Code/Tests/{MetaDataRule,MorphTargetPipeline,SimulatedObjectModel,SimulatedObjectPipeline}Tests.cpp")
+                glob("Code/Tests/{EMotionFXBuilderFixture,PhysicsSetupUtils}.{cpp,h}")
+                glob("Code/Tests/{InitSceneAPIFixture,SystemComponentFixture}.h")
+                "Code/Tests/EMotionFXTest.cpp"
+                "Code/Tests/Printers.cpp"
+                new Glob {
+                    include {
+                        "Code/Tests/Bugs/*.cpp"
+                        "Code/Tests/ProvidesUI/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Tests/Bugs/CanDeleteExitNodeAfterItHasBeenActive.cpp"
+                        "Code/Tests/ProvidesUI/AnimGraph/ParametersGroupDefaultValues.cpp"
+                    }
+                }
+                glob("Code/Tests/Editor/*.cpp")
+                glob("Code/Tests/UI/*.{cpp,h}")
+                glob("Code/Tests/Integration/{CanAddActor,CanAddSimpleMotionComponent,CanDeleteJackEntity}.cpp")
+                glob("Code/Tests/Mocks/{AtomRenderPlugin,PhysicsSystem}.h")
+                glob("Code/Tests/TestAssetCode/TestActorAssets.{cpp,h}")
+                "Code/Source/Integration/System/AnimationModule.cpp"
             }
         }
-        glob("Code/Tests/Editor/*.cpp")
-        glob("Code/Tests/UI/*.{cpp,h}")
-        glob("Code/Tests/Integration/{CanAddActor,CanAddSimpleMotionComponent,CanDeleteJackEntity}.cpp")
-        glob("Code/Tests/Mocks/{AtomRenderPlugin,PhysicsSystem}.h")
-        glob("Code/Tests/TestAssetCode/TestActorAssets.{cpp,h}")
-        "Code/Source/Integration/System/AnimationModule.cpp"
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Tests/UI/ModalPopupHandler.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -548,13 +591,6 @@ editor_tests = new Library {
             "3rdParty/Qt/Test"
             "3rdParty/Qt/Concurrent"
             "Gem/EMotionFX.Editor.Static"
-        }
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Tests/UI/ModalPopupHandler.h"
         }
     }
 

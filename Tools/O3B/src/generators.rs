@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::collections::BTreeMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use quick_xml::Reader;
@@ -27,6 +27,30 @@ pub struct Qt {
 impl Qt {
     pub fn is_empty(&self) -> bool {
         self.meta_objects.is_empty() && self.user_interfaces.is_empty() && self.resources.is_empty()
+    }
+
+    pub(crate) fn ui_header(&self, root: &Path, source: &Path) -> Result<PathBuf> {
+        let stem = source
+            .file_stem()
+            .and_then(|part| part.to_str())
+            .ok_or("invalid Qt UI filename")?;
+        let directory = match &self.ui_include_root {
+            Some(base) => root.join(
+                source
+                    .strip_prefix(base)
+                    .map_err(|_| {
+                        format!(
+                            "{}: Qt UI must be under {}",
+                            source.display(),
+                            base.display()
+                        )
+                    })?
+                    .parent()
+                    .unwrap(),
+            ),
+            None => root.to_owned(),
+        };
+        Ok(directory.join(format!("ui_{stem}.h")))
     }
 
     pub fn actions(
@@ -69,20 +93,11 @@ impl Qt {
                     )
                     .into());
                 }
-                let mut directory = root.to_owned();
-                if operation == Operation::Uic
-                    && let Some(base) = &self.ui_include_root
-                {
-                    let relative = source.strip_prefix(base).map_err(|_| {
-                        format!(
-                            "{}: Qt UI must be under {}",
-                            source.display(),
-                            base.display()
-                        )
-                    })?;
-                    directory.push(relative.parent().unwrap());
-                }
-                let output = directory.join(format!("{prefix}{stem}.{suffix}"));
+                let output = if operation == Operation::Uic {
+                    self.ui_header(root, source)?
+                } else {
+                    root.join(format!("{prefix}{stem}.{suffix}"))
+                };
                 let mut arguments = Vec::new();
                 if operation == Operation::Moc {
                     arguments.push("--output-dep-file".into());
@@ -158,39 +173,40 @@ mod tests {
     }
 }
 
-pub(crate) fn wayland_actions(
-    owner: &str,
-    protocols: &[PathBuf],
-    output: &Path,
-) -> Result<Vec<Action>> {
-    let scanner = find_program("wayland-scanner")?;
+pub(crate) fn wayland_directory() -> Result<PathBuf> {
     let query = Command::new(find_program("pkg-config")?)
         .args(["--variable=pkgdatadir", "wayland-protocols"])
         .output()?;
     let directory = Path::new(std::str::from_utf8(&query.stdout)?.trim());
     if !query.status.success() || !directory.is_absolute() || !directory.is_dir() {
         return Err(format!(
-            "{owner}: pkg-config could not locate the wayland-protocols data directory: {}",
+            "pkg-config could not locate the wayland-protocols data directory: {}",
             String::from_utf8_lossy(&query.stderr).trim()
         )
         .into());
     }
+    Ok(directory.to_owned())
+}
+
+pub(crate) fn wayland_actions(
+    owner: &str,
+    protocols: &[PathBuf],
+    output: &Path,
+) -> Result<Vec<Action>> {
+    let scanner = find_program("wayland-scanner")?;
+    let directory = wayland_directory()?;
     let mut actions = Vec::new();
     for protocol in protocols {
-        if !protocol
-            .components()
-            .all(|component| matches!(component, Component::Normal(_)))
-            || protocol.extension() != Some("xml".as_ref())
-        {
+        if protocol.extension() != Some("xml".as_ref()) {
             return Err(format!(
-                "{owner}: expected a relative Wayland protocol XML path, got {}",
+                "{owner}: expected a Wayland protocol XML file: {}",
                 protocol.display()
             )
             .into());
         }
-        let input = directory.join(protocol);
+        let input = crate::packages::relative_path(protocol, &directory)?;
         if !input.is_file() {
-            return Err(format!("{owner}: missing Wayland protocol {}; check the installed wayland-protocols version", input.display()).into());
+            return Err(format!("{owner}: missing Wayland protocol {}", input.display()).into());
         }
         let stem = path_text(protocol.file_stem().unwrap().as_ref())?;
         for (mode, extension) in [("client-header", "h"), ("private-code", "c")] {

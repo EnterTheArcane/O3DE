@@ -25,13 +25,17 @@ library = new Library {
     compatibility = supported
 
     sources {
-        new Glob {
-            include {
-                "**/*.{cpp,h}"
-            }
-            exclude {
-                "Platform/**"
-                "Tests/**"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Platform/**"
+                        "Tests/**"
+                    }
+                }
             }
         }
     }
@@ -66,13 +70,17 @@ tests = new Library {
     compatibility = supported
 
     sources {
-        "Tests/TestsMain.cpp"
-        "Tests/GraphData/MeshDataTests.cpp"
-        "Tests/GraphData/MeshDataPrimitiveUtilsTests.cpp"
-        "Tests/GraphData/GraphDataBehaviorTests.cpp"
-        "Tests/GraphData/RulesTests.cpp"
-        "Tests/SceneManifest/SceneManifestRuleTests.cpp"
-        "Tests/SceneManifest/SceneScriptRuleTests.cpp"
+        new {
+            files {
+                "Tests/TestsMain.cpp"
+                "Tests/GraphData/MeshDataTests.cpp"
+                "Tests/GraphData/MeshDataPrimitiveUtilsTests.cpp"
+                "Tests/GraphData/GraphDataBehaviorTests.cpp"
+                "Tests/GraphData/RulesTests.cpp"
+                "Tests/SceneManifest/SceneManifestRuleTests.cpp"
+                "Tests/SceneManifest/SceneScriptRuleTests.cpp"
+            }
+        }
     }
 
     includes {

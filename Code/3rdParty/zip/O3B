@@ -23,7 +23,11 @@ library = new Library {
     }
 
     sources {
-        "src/zip.c"
+        new {
+            files {
+                "src/zip.c"
+            }
+        }
     }
 
     system_header_directory = "zip"

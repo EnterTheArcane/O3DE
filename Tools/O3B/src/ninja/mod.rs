@@ -14,8 +14,11 @@ use sha2::{Digest, Sha256};
 use crate::Result;
 use crate::toolchain::{Family, Toolchain};
 
+mod artifacts;
+mod dependencies;
 mod emit;
 mod lower;
+pub use dependencies::scan_generated_headers;
 pub(crate) use emit::command_argument;
 
 pub const BUILD_ROOT: &str = "Build/Native";
@@ -59,10 +62,12 @@ pub enum Operation {
     C,
     Copy,
     Cxx,
+    Scan,
     Runpath,
     Ispc,
     Link,
     Moc,
+    ObjectiveC,
     ObjectiveCxx,
     PrebuiltArchive,
     PrebuiltModule,
@@ -84,11 +89,13 @@ impl Operation {
             Self::C => "C",
             Self::Copy => "COPY",
             Self::Cxx => "CXX",
+            Self::Scan => "SCAN",
             Self::Runpath => "RUNPATH",
             Self::Ispc => "ISPC",
             Self::Link => "LINK",
             Self::Moc => "MOC",
             Self::Python => "PYTHON",
+            Self::ObjectiveC => "OBJC",
             Self::ObjectiveCxx => "OBJCXX",
             Self::PrebuiltArchive | Self::PrebuiltModule => "PREBUILT",
             Self::Rcc => "RCC",
@@ -102,14 +109,25 @@ impl Operation {
     fn uses_response_file(self) -> bool {
         matches!(
             self,
-            Self::C | Self::Cxx | Self::ObjectiveCxx | Self::Assembly | Self::Archive | Self::Link
+            Self::C
+                | Self::Cxx
+                | Self::ObjectiveC
+                | Self::ObjectiveCxx
+                | Self::Assembly
+                | Self::Archive
+                | Self::Link
         )
     }
 
     fn is_compilation(self) -> bool {
         matches!(
             self,
-            Self::C | Self::Cxx | Self::ObjectiveCxx | Self::Assembly | Self::Ispc
+            Self::C
+                | Self::Cxx
+                | Self::ObjectiveC
+                | Self::ObjectiveCxx
+                | Self::Assembly
+                | Self::Ispc
         )
     }
 
@@ -142,6 +160,9 @@ pub struct BuildPlan {
     pub artifacts: BTreeMap<String, BTreeSet<PathBuf>>,
     pub includes: BTreeMap<String, Vec<PathBuf>>,
     pub compile_definitions: BTreeMap<String, Vec<String>>,
+    /// Ninja dyndep file for each consuming action's primary output.
+    pub dyndeps: BTreeMap<PathBuf, PathBuf>,
+    header_orders: BTreeMap<PathBuf, Vec<PathBuf>>,
     archive_helper: Option<PathBuf>,
 }
 

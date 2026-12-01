@@ -6,8 +6,12 @@ rhi_public = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Linux/Atom_RHI_Traits_Platform.h"
-        "../../Code/Source/Platform/Linux/Atom_RHI_Traits_Linux.h"
+        new {
+            files {
+                "../../Code/Source/Platform/Linux/Atom_RHI_Traits_Platform.h"
+                "../../Code/Source/Platform/Linux/Atom_RHI_Traits_Linux.h"
+            }
+        }
     }
 
     includes {

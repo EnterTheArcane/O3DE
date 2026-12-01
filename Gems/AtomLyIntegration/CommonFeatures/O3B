@@ -37,14 +37,18 @@ public = new Library {
     compatibility = runtime_platforms
 
     sources {
-        new Glob {
-            include {
-                "Code/Include/**/*.{h,inl}"
-            }
-            exclude {
-                "Code/Include/**/EditorCubeMapCaptureBus.h"
-                "Code/Include/**/EditorMaterialSystemComponent{Notification,Request}Bus.h"
-                "Code/Include/**/EditorReflectionProbeBus.h"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Include/**/*.{h,inl}"
+                    }
+                    exclude {
+                        "Code/Include/**/EditorCubeMapCaptureBus.h"
+                        "Code/Include/**/EditorMaterialSystemComponent{Notification,Request}Bus.h"
+                        "Code/Include/**/EditorReflectionProbeBus.h"
+                    }
+                }
             }
         }
     }
@@ -71,17 +75,21 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/**/*.{cpp,h,inl}"
-            }
-            exclude {
-                "Code/Source/**/*Editor*"
-                "Code/Source/Module.cpp"
-                "Code/Source/Material/MaterialBrowserInteractions.*"
-                "Code/Source/SharedPreview/**"
-                "Code/Source/SkinnedMesh/SkinnedMeshDebugDisplay.*"
-                "Code/Source/**/{CubeMapCapture,OcclusionCullingPlane,ReflectionProbe,SpecularReflections}ComponentConstants.h"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/**/*.{cpp,h,inl}"
+                    }
+                    exclude {
+                        "Code/Source/**/*Editor*"
+                        "Code/Source/Module.cpp"
+                        "Code/Source/Material/MaterialBrowserInteractions.*"
+                        "Code/Source/SharedPreview/**"
+                        "Code/Source/SkinnedMesh/SkinnedMeshDebugDisplay.*"
+                        "Code/Source/**/{CubeMapCapture,OcclusionCullingPlane,ReflectionProbe,SpecularReflections}ComponentConstants.h"
+                    }
+                }
             }
         }
     }
@@ -117,7 +125,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -148,13 +160,42 @@ editor_library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/AtomLyIntegration/CommonFeatures/Material/EditorMaterialSystemComponent{Notification,Request}Bus.h")
-        "Code/Include/AtomLyIntegration/CommonFeatures/ReflectionProbe/EditorReflectionProbeBus.h"
-        glob("Code/Source/**/*Editor*.{cpp,h}")
-        glob("Code/Source/Material/MaterialBrowserInteractions.{cpp,h}")
-        glob("Code/Source/SkinnedMesh/SkinnedMeshDebugDisplay.{cpp,h}")
-        glob("Code/Source/SharedPreview/*.{cpp,h,ui}")
-        "Code/Resources/AtomLyIntegrationResources.qrc"
+        new {
+            files {
+                glob("Code/Include/AtomLyIntegration/CommonFeatures/Material/EditorMaterialSystemComponent{Notification,Request}Bus.h")
+                "Code/Include/AtomLyIntegration/CommonFeatures/ReflectionProbe/EditorReflectionProbeBus.h"
+                glob("Code/Source/**/*Editor*.{cpp,h}")
+                glob("Code/Source/Material/MaterialBrowserInteractions.{cpp,h}")
+                glob("Code/Source/SkinnedMesh/SkinnedMeshDebugDisplay.{cpp,h}")
+                glob("Code/Source/SharedPreview/*.{cpp,h,ui}")
+                "Code/Resources/AtomLyIntegrationResources.qrc"
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Material/EditorMaterialComponentInspector.h"
+                "Code/Source/Material/EditorMaterialModelUvNameMapInspector.h"
+                "Code/Source/SharedPreview/SharedPreviewer.h"
+                "Code/Source/SharedPreview/SharedThumbnail.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                "Code/Source/SharedPreview/SharedPreviewer.ui"
+            }
+
+            ui_include_root = "Code/Source"
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Resources/AtomLyIntegrationResources.qrc"
+            }
+        }
     }
 
     includes {
@@ -190,23 +231,6 @@ editor_library = new Library {
         "3rdParty/OpenImageIO/Tools/Binaries"
         "3rdParty/OpenImageIO/Tools/PythonPlugins"
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "Code/Source"
-        meta_objects {
-            "Code/Source/Material/EditorMaterialComponentInspector.h"
-            "Code/Source/Material/EditorMaterialModelUvNameMapInspector.h"
-            "Code/Source/SharedPreview/SharedPreviewer.h"
-            "Code/Source/SharedPreview/SharedThumbnail.h"
-        }
-        user_interfaces {
-            "Code/Source/SharedPreview/SharedPreviewer.ui"
-        }
-        resources {
-            "Code/Resources/AtomLyIntegrationResources.qrc"
-        }
-    }
 }
 
 editor = new Library {
@@ -216,7 +240,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -248,10 +276,14 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/Main.cpp"
-        "Code/Tests/GradientGlobalIlluminationComponentControllerTests.cpp"
-        "Code/Tests/MeshComponentControllerTests.cpp"
-        "Code/Tests/EditorAreaLightComponentTests.cpp"
+        new {
+            files {
+                "Code/Tests/Main.cpp"
+                "Code/Tests/GradientGlobalIlluminationComponentControllerTests.cpp"
+                "Code/Tests/MeshComponentControllerTests.cpp"
+                "Code/Tests/EditorAreaLightComponentTests.cpp"
+            }
+        }
     }
 
     includes {

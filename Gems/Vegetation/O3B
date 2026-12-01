@@ -21,7 +21,11 @@ runtime = new Library {
 
     compatibility = runtime_platforms
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private {
@@ -71,10 +75,14 @@ editor = new Library {
     }
 
     sources {
-        glob("Code/Include/Vegetation/Editor/*.h")
-        glob("Code/Source/{AreaSystemComponent,VegetationModule,VegetationEditorModule}.{cpp,h}")
-        glob("Code/Source/Debugger/{EditorAreaDebugComponent,EditorDebugComponent}.{cpp,h}")
-        glob("Code/Source/Editor/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/Vegetation/Editor/*.h")
+                glob("Code/Source/{AreaSystemComponent,VegetationModule,VegetationEditorModule}.{cpp,h}")
+                glob("Code/Source/Debugger/{EditorAreaDebugComponent,EditorDebugComponent}.{cpp,h}")
+                glob("Code/Source/Editor/*.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {
@@ -115,24 +123,28 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/Vegetation/*.h")
-        new Glob {
-            include {
-                "Code/Include/Vegetation/Ebuses/*.h"
-            }
-            exclude {
-                "Code/Include/Vegetation/Ebuses/DescriptorWeightSelectorRequestBus.h"
-                "Code/Include/Vegetation/Ebuses/LevelSettingsRequestBus.h"
+        new {
+            files {
+                glob("Code/Include/Vegetation/*.h")
+                new Glob {
+                    include {
+                        "Code/Include/Vegetation/Ebuses/*.h"
+                    }
+                    exclude {
+                        "Code/Include/Vegetation/Ebuses/DescriptorWeightSelectorRequestBus.h"
+                        "Code/Include/Vegetation/Ebuses/LevelSettingsRequestBus.h"
+                    }
+                }
+                glob("Code/Source/Components/*.{cpp,h}")
+                glob("Code/Source/Debugger/{AreaDebugComponent,DebugComponent}.{cpp,h}")
+                "Code/Source/DescriptorListAsset.cpp"
+                "Code/Source/Descriptor.cpp"
+                "Code/Source/EmptyInstanceSpawner.cpp"
+                "Code/Source/PrefabInstanceSpawner.cpp"
+                "Code/Source/InstanceData.cpp"
+                glob("Code/Source/{VegetationSystemComponent,InstanceSystemComponent,DebugSystemComponent}.{cpp,h}")
             }
         }
-        glob("Code/Source/Components/*.{cpp,h}")
-        glob("Code/Source/Debugger/{AreaDebugComponent,DebugComponent}.{cpp,h}")
-        "Code/Source/DescriptorListAsset.cpp"
-        "Code/Source/Descriptor.cpp"
-        "Code/Source/EmptyInstanceSpawner.cpp"
-        "Code/Source/PrefabInstanceSpawner.cpp"
-        "Code/Source/InstanceData.cpp"
-        glob("Code/Source/{VegetationSystemComponent,InstanceSystemComponent,DebugSystemComponent}.{cpp,h}")
     }
 
     compile_definitions {
@@ -179,8 +191,12 @@ tests = new Library {
         monolithic = false
     }
 
-    sources = (module_sources) {
-        glob("Code/Tests/*.{cpp,h}")
+    sources {
+        new {
+            files = (module_sources) {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

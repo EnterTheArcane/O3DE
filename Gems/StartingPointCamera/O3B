@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/StartingPointCameraGem.cpp"
+        new {
+            files {
+                "Code/Source/StartingPointCameraGem.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -41,29 +45,33 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/StartingPointCamera/StartingPointCameraConstants.h"
-        "Code/Include/StartingPointCamera/StartingPointCameraUtilities.h"
-        "Code/Source/StartingPointCamera/StartingPointCameraUtilities.cpp"
-        "Code/Source/CameraTargetAcquirers/AcquireByEntityId.h"
-        "Code/Source/CameraTargetAcquirers/AcquireByEntityId.cpp"
-        "Code/Source/CameraTargetAcquirers/AcquireByTag.h"
-        "Code/Source/CameraTargetAcquirers/AcquireByTag.cpp"
-        "Code/Source/CameraLookAtBehaviors/OffsetPosition.h"
-        "Code/Source/CameraLookAtBehaviors/OffsetPosition.cpp"
-        "Code/Source/CameraLookAtBehaviors/SlideAlongAxisBasedOnAngle.h"
-        "Code/Source/CameraLookAtBehaviors/SlideAlongAxisBasedOnAngle.cpp"
-        "Code/Source/CameraLookAtBehaviors/RotateCameraLookAt.h"
-        "Code/Source/CameraLookAtBehaviors/RotateCameraLookAt.cpp"
-        "Code/Source/CameraTransformBehaviors/FaceTarget.h"
-        "Code/Source/CameraTransformBehaviors/FaceTarget.cpp"
-        "Code/Source/CameraTransformBehaviors/FollowTargetFromDistance.h"
-        "Code/Source/CameraTransformBehaviors/FollowTargetFromDistance.cpp"
-        "Code/Source/CameraTransformBehaviors/FollowTargetFromAngle.h"
-        "Code/Source/CameraTransformBehaviors/FollowTargetFromAngle.cpp"
-        "Code/Source/CameraTransformBehaviors/OffsetCameraPosition.h"
-        "Code/Source/CameraTransformBehaviors/OffsetCameraPosition.cpp"
-        "Code/Source/CameraTransformBehaviors/Rotate.h"
-        "Code/Source/CameraTransformBehaviors/Rotate.cpp"
+        new {
+            files {
+                "Code/Include/StartingPointCamera/StartingPointCameraConstants.h"
+                "Code/Include/StartingPointCamera/StartingPointCameraUtilities.h"
+                "Code/Source/StartingPointCamera/StartingPointCameraUtilities.cpp"
+                "Code/Source/CameraTargetAcquirers/AcquireByEntityId.h"
+                "Code/Source/CameraTargetAcquirers/AcquireByEntityId.cpp"
+                "Code/Source/CameraTargetAcquirers/AcquireByTag.h"
+                "Code/Source/CameraTargetAcquirers/AcquireByTag.cpp"
+                "Code/Source/CameraLookAtBehaviors/OffsetPosition.h"
+                "Code/Source/CameraLookAtBehaviors/OffsetPosition.cpp"
+                "Code/Source/CameraLookAtBehaviors/SlideAlongAxisBasedOnAngle.h"
+                "Code/Source/CameraLookAtBehaviors/SlideAlongAxisBasedOnAngle.cpp"
+                "Code/Source/CameraLookAtBehaviors/RotateCameraLookAt.h"
+                "Code/Source/CameraLookAtBehaviors/RotateCameraLookAt.cpp"
+                "Code/Source/CameraTransformBehaviors/FaceTarget.h"
+                "Code/Source/CameraTransformBehaviors/FaceTarget.cpp"
+                "Code/Source/CameraTransformBehaviors/FollowTargetFromDistance.h"
+                "Code/Source/CameraTransformBehaviors/FollowTargetFromDistance.cpp"
+                "Code/Source/CameraTransformBehaviors/FollowTargetFromAngle.h"
+                "Code/Source/CameraTransformBehaviors/FollowTargetFromAngle.cpp"
+                "Code/Source/CameraTransformBehaviors/OffsetCameraPosition.h"
+                "Code/Source/CameraTransformBehaviors/OffsetCameraPosition.cpp"
+                "Code/Source/CameraTransformBehaviors/Rotate.h"
+                "Code/Source/CameraTransformBehaviors/Rotate.cpp"
+            }
+        }
     }
 
     includes {

@@ -57,49 +57,25 @@ pub(crate) fn is_asset_extension(extension: &str) -> bool {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FileList {
-    StagedSources,
     SystemHeaders,
-    WindowsResourceInputs,
     RuntimeFiles,
     UnityExclusions,
-    QtMetaObjects,
-    QtUserInterfaces,
-    QtResources,
-    AutoPackets,
-    AutoComponents,
-    ScriptCanvas,
     LicenseFiles,
 }
 
 impl FileList {
     pub(crate) const FIELDS: &[(Self, &[&str])] = &[
-        (Self::StagedSources, &["staged_sources"]),
         (Self::SystemHeaders, &["system_headers"]),
-        (Self::WindowsResourceInputs, &["windows_resource_inputs"]),
         (Self::RuntimeFiles, &["runtime_files"]),
         (Self::UnityExclusions, &["unity", "excluded_sources"]),
-        (Self::QtMetaObjects, &["qt", "meta_objects"]),
-        (Self::QtUserInterfaces, &["qt", "user_interfaces"]),
-        (Self::QtResources, &["qt", "resources"]),
-        (Self::AutoPackets, &["auto_packets", "inputs"]),
-        (Self::AutoComponents, &["auto_components", "inputs"]),
-        (Self::ScriptCanvas, &["script_canvas", "inputs"]),
         (Self::LicenseFiles, &["attribution", "license_files"]),
     ];
 
     pub(crate) fn paths(self, target: &mut Target) -> Result<&mut Vec<PathBuf>> {
         Ok(match self {
-            Self::StagedSources => &mut target.staged_sources,
             Self::SystemHeaders => &mut target.system_headers,
-            Self::WindowsResourceInputs => &mut target.windows_resource_inputs,
             Self::RuntimeFiles => &mut target.runtime_files,
             Self::UnityExclusions => &mut target.unity.excluded_sources,
-            Self::QtMetaObjects => &mut target.qt.meta_objects,
-            Self::QtUserInterfaces => &mut target.qt.user_interfaces,
-            Self::QtResources => &mut target.qt.resources,
-            Self::AutoPackets => &mut target.auto_packets.inputs,
-            Self::AutoComponents => &mut target.auto_components.inputs,
-            Self::ScriptCanvas => &mut target.script_canvas.inputs,
             Self::LicenseFiles => {
                 &mut target
                     .attribution

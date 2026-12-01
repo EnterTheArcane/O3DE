@@ -15,7 +15,11 @@ runtime = new Library {
     }
 
     sources {
-        "Source/${Name}Module.cpp"
+        new {
+            files {
+                "Source/${Name}Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -40,10 +44,14 @@ runtime_implementation = new Library {
     compatibility = runtime.compatibility
 
     sources {
-        "Include/${Name}/${Name}Bus.h"
-        "Include/${Name}/${Name}TypeIds.h"
-        "Source/${Name}SystemComponent.cpp"
-        "Source/${Name}SystemComponent.h"
+        new {
+            files {
+                "Include/${Name}/${Name}Bus.h"
+                "Include/${Name}/${Name}TypeIds.h"
+                "Source/${Name}SystemComponent.cpp"
+                "Source/${Name}SystemComponent.h"
+            }
+        }
     }
 
     includes {

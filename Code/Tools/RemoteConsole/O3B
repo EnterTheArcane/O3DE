@@ -16,8 +16,12 @@ remote_console = new Library {
     }
 
     sources {
-        "Core/RemoteConsoleCore.cpp"
-        "Core/RemoteConsoleCore.h"
+        new {
+            files {
+                "Core/RemoteConsoleCore.cpp"
+                "Core/RemoteConsoleCore.h"
+            }
+        }
     }
 
     includes {

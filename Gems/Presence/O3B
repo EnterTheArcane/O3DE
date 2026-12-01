@@ -15,8 +15,12 @@ headers = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/Presence/PresenceRequestBus.h"
-        "Code/Include/Presence/PresenceNotificationBus.h"
+        new {
+            files {
+                "Code/Include/Presence/PresenceRequestBus.h"
+                "Code/Include/Presence/PresenceNotificationBus.h"
+            }
+        }
     }
 
     includes {
@@ -41,10 +45,15 @@ runtime = new Library {
 
     sources {
         ...headers.sources
-        "Code/Source/PresenceSystemComponent.cpp"
-        "Code/Source/PresenceSystemComponent.h"
-        "Code/Source/Platform/Common/Unimplemented/PresenceSystemComponent_Unimplemented.cpp"
-        "Code/Source/PresenceModule.cpp"
+
+        new {
+            files {
+                "Code/Source/PresenceSystemComponent.cpp"
+                "Code/Source/PresenceSystemComponent.h"
+                "Code/Source/Platform/Common/Unimplemented/PresenceSystemComponent_Unimplemented.cpp"
+                "Code/Source/PresenceModule.cpp"
+            }
+        }
     }
 
     dependencies {

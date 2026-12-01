@@ -16,6 +16,10 @@ library = new Library {
     }
 
     sources {
-        "Array.h"
+        new {
+            files {
+                "Array.h"
+            }
+        }
     }
 }

@@ -16,53 +16,65 @@ library = new Library {
     }
 
     sources {
-        "AzNetworking/AzNetworkingModule.cpp"
-        "AzNetworking/AzNetworkingModule.h"
-        "AzNetworking/AutoGen/AutoPacketDispatcher_Header.jinja"
-        "AzNetworking/AutoGen/AutoPacketDispatcher_Inline.jinja"
-        "AzNetworking/AutoGen/AutoPackets_Header.jinja"
-        "AzNetworking/AutoGen/AutoPackets_Inline.jinja"
-        "AzNetworking/AutoGen/AutoPackets_Source.jinja"
-        "AzNetworking/AutoGen/CorePackets.AutoPackets.xml"
-        glob("AzNetworking/ConnectionLayer/*.{cpp,h,inl}")
-        glob("AzNetworking/DataStructures/*.{cpp,h,inl}")
-        "AzNetworking/Framework/ICompressor.h"
-        "AzNetworking/Framework/INetworking.h"
-        "AzNetworking/Framework/INetworkInterface.h"
-        "AzNetworking/Framework/NetworkingSystemComponent.cpp"
-        "AzNetworking/Framework/NetworkingSystemComponent.h"
-        "AzNetworking/Framework/NetworkInterfaceMetrics.h"
-        "AzNetworking/PacketLayer/IPacket.h"
-        "AzNetworking/PacketLayer/IPacketHeader.h"
-        glob("AzNetworking/Serialization/*.{cpp,h,inl}")
-        "AzNetworking/TcpTransport/TcpConnection.cpp"
-        "AzNetworking/TcpTransport/TcpConnection.h"
-        "AzNetworking/TcpTransport/TcpConnection.inl"
-        "AzNetworking/TcpTransport/TcpConnectionSet.cpp"
-        "AzNetworking/TcpTransport/TcpConnectionSet.h"
-        "AzNetworking/TcpTransport/TcpPacketHeader.cpp"
-        "AzNetworking/TcpTransport/TcpPacketHeader.h"
-        "AzNetworking/TcpTransport/TcpPacketHeader.inl"
-        "AzNetworking/TcpTransport/TcpRingBuffer.h"
-        "AzNetworking/TcpTransport/TcpRingBuffer.inl"
-        "AzNetworking/TcpTransport/TcpRingBufferImpl.cpp"
-        "AzNetworking/TcpTransport/TcpRingBufferImpl.h"
-        "AzNetworking/TcpTransport/TcpRingBufferImpl.inl"
-        "AzNetworking/TcpTransport/TcpSocket.cpp"
-        "AzNetworking/TcpTransport/TcpSocket.h"
-        "AzNetworking/TcpTransport/TcpSocket.inl"
-        "AzNetworking/TcpTransport/TcpSocketManager.h"
-        "AzNetworking/TcpTransport/TcpSocketManager_Epoll.cpp"
-        "AzNetworking/TcpTransport/TcpSocketManager_None.cpp"
-        "AzNetworking/TcpTransport/TcpSocketManager_Select.cpp"
-        "AzNetworking/TcpTransport/TlsSocket.cpp"
-        "AzNetworking/TcpTransport/TlsSocket.h"
-        "AzNetworking/TcpTransport/TcpListenThread.cpp"
-        "AzNetworking/TcpTransport/TcpListenThread.h"
-        "AzNetworking/TcpTransport/TcpNetworkInterface.cpp"
-        "AzNetworking/TcpTransport/TcpNetworkInterface.h"
-        glob("AzNetworking/UdpTransport/*.{cpp,h,inl}")
-        glob("AzNetworking/Utilities/*.{cpp,h,inl}")
+        new {
+            files {
+                "AzNetworking/AzNetworkingModule.cpp"
+                "AzNetworking/AzNetworkingModule.h"
+                "AzNetworking/AutoGen/AutoPacketDispatcher_Header.jinja"
+                "AzNetworking/AutoGen/AutoPacketDispatcher_Inline.jinja"
+                "AzNetworking/AutoGen/AutoPackets_Header.jinja"
+                "AzNetworking/AutoGen/AutoPackets_Inline.jinja"
+                "AzNetworking/AutoGen/AutoPackets_Source.jinja"
+                "AzNetworking/AutoGen/CorePackets.AutoPackets.xml"
+                glob("AzNetworking/ConnectionLayer/*.{cpp,h,inl}")
+                glob("AzNetworking/DataStructures/*.{cpp,h,inl}")
+                "AzNetworking/Framework/ICompressor.h"
+                "AzNetworking/Framework/INetworking.h"
+                "AzNetworking/Framework/INetworkInterface.h"
+                "AzNetworking/Framework/NetworkingSystemComponent.cpp"
+                "AzNetworking/Framework/NetworkingSystemComponent.h"
+                "AzNetworking/Framework/NetworkInterfaceMetrics.h"
+                "AzNetworking/PacketLayer/IPacket.h"
+                "AzNetworking/PacketLayer/IPacketHeader.h"
+                glob("AzNetworking/Serialization/*.{cpp,h,inl}")
+                "AzNetworking/TcpTransport/TcpConnection.cpp"
+                "AzNetworking/TcpTransport/TcpConnection.h"
+                "AzNetworking/TcpTransport/TcpConnection.inl"
+                "AzNetworking/TcpTransport/TcpConnectionSet.cpp"
+                "AzNetworking/TcpTransport/TcpConnectionSet.h"
+                "AzNetworking/TcpTransport/TcpPacketHeader.cpp"
+                "AzNetworking/TcpTransport/TcpPacketHeader.h"
+                "AzNetworking/TcpTransport/TcpPacketHeader.inl"
+                "AzNetworking/TcpTransport/TcpRingBuffer.h"
+                "AzNetworking/TcpTransport/TcpRingBuffer.inl"
+                "AzNetworking/TcpTransport/TcpRingBufferImpl.cpp"
+                "AzNetworking/TcpTransport/TcpRingBufferImpl.h"
+                "AzNetworking/TcpTransport/TcpRingBufferImpl.inl"
+                "AzNetworking/TcpTransport/TcpSocket.cpp"
+                "AzNetworking/TcpTransport/TcpSocket.h"
+                "AzNetworking/TcpTransport/TcpSocket.inl"
+                "AzNetworking/TcpTransport/TcpSocketManager.h"
+                "AzNetworking/TcpTransport/TcpSocketManager_Epoll.cpp"
+                "AzNetworking/TcpTransport/TcpSocketManager_None.cpp"
+                "AzNetworking/TcpTransport/TcpSocketManager_Select.cpp"
+                "AzNetworking/TcpTransport/TlsSocket.cpp"
+                "AzNetworking/TcpTransport/TlsSocket.h"
+                "AzNetworking/TcpTransport/TcpListenThread.cpp"
+                "AzNetworking/TcpTransport/TcpListenThread.h"
+                "AzNetworking/TcpTransport/TcpNetworkInterface.cpp"
+                "AzNetworking/TcpTransport/TcpNetworkInterface.h"
+                glob("AzNetworking/UdpTransport/*.{cpp,h,inl}")
+                glob("AzNetworking/Utilities/*.{cpp,h,inl}")
+            }
+        }
+
+        new AutoPacketsSources {
+            files {
+                "AzNetworking/AutoGen/CorePackets.AutoPackets.xml"
+            }
+
+            template_directory = "AzNetworking/AutoGen"
+        }
     }
 
     includes {
@@ -83,13 +95,5 @@ library = new Library {
             "3rdParty/RapidJSON"
             "3rdParty/RapidXML"
         }
-    }
-
-    auto_packets {
-        inputs {
-            "AzNetworking/AutoGen/CorePackets.AutoPackets.xml"
-        }
-
-        template_directory = "AzNetworking/AutoGen"
     }
 }

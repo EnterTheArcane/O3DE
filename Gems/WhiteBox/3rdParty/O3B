@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == "Windows"
-local upstream: Source = new {
+local upstream: SourcePipeline = new {
     new Archive {
         url = "https://www.graphics.rwth-aachen.de/media/openmesh_static/Releases/11.0/OpenMesh-11.0.0.tar.bz2"
         sha256 = "9d22e65bdd6a125ac2043350a019ec4346ea83922cafdf47e125a03c16f6fa07"
@@ -34,7 +34,11 @@ library = new Library {
     }
 
     sources {
-        glob("src/OpenMesh/Core/**/*.cc")
+        new {
+            files {
+                glob("src/OpenMesh/Core/**/*.cc")
+            }
+        }
     }
 
     system_include_directories {
@@ -89,7 +93,11 @@ tools = new Library {
     }
 
     sources {
-        glob("src/OpenMesh/Tools/**/*.cc")
+        new {
+            files {
+                glob("src/OpenMesh/Tools/**/*.cc")
+            }
+        }
 
         when (windows && build.target.architecture == Architecture.A64) {
             new {

@@ -34,8 +34,12 @@ api = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/${Name}/${Name}Bus.h"
-        "Code/Include/${Name}/${Name}TypeIds.h"
+        new {
+            files {
+                "Code/Include/${Name}/${Name}Bus.h"
+                "Code/Include/${Name}/${Name}TypeIds.h"
+            }
+        }
     }
 
     includes {
@@ -78,7 +82,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/Clients/${Name}Module.cpp"
+        new {
+            files {
+                "Code/Source/Clients/${Name}Module.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -98,7 +106,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -119,10 +131,14 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/${Name}ModuleInterface.cpp"
-        "Code/Source/${Name}ModuleInterface.h"
-        "Code/Source/Clients/${Name}SystemComponent.cpp"
-        "Code/Source/Clients/${Name}SystemComponent.h"
+        new {
+            files {
+                "Code/Source/${Name}ModuleInterface.cpp"
+                "Code/Source/${Name}ModuleInterface.h"
+                "Code/Source/Clients/${Name}SystemComponent.cpp"
+                "Code/Source/Clients/${Name}SystemComponent.h"
+            }
+        }
     }
 
     dependencies {
@@ -148,18 +164,26 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
-        "Code/Source/Tools/${Name}EditorSystemComponent.h"
-        "Code/Source/Tools/${Name}Widget.cpp"
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Tools/${Name}Widget.h"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorSystemComponent.cpp"
+                "Code/Source/Tools/${Name}EditorSystemComponent.h"
+                "Code/Source/Tools/${Name}Widget.cpp"
+            }
         }
-        resources {
-            "Code/Source/Tools/${Name}.qrc"
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Tools/${Name}Widget.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Tools/${Name}.qrc"
+            }
         }
     }
 

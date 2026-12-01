@@ -23,7 +23,11 @@ editor = new Library {
     }
 
     sources {
-        glob("Code/Source/PythonCoverageEditorModule.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/PythonCoverageEditorModule.{cpp,h}")
+            }
+        }
     }
 
     runtime_dependencies {
@@ -59,7 +63,11 @@ editor_implementation = new Library {
     }
 
     sources {
-        glob("Code/Source/PythonCoverageEditorSystemComponent.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/PythonCoverageEditorSystemComponent.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {

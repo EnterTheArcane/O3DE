@@ -43,7 +43,11 @@ application = new Application {
     name = "TraceFixture"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 }
 "#,
@@ -140,7 +144,11 @@ first = new Application {
     name = "First"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -204,7 +212,11 @@ application = new Application {
     name = "VariantFixture"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 
     compile_definitions {
@@ -314,7 +326,11 @@ application = new Application {
     name = "MissingSource"
 
     sources {
-        "missing_source.cpp"
+        new {
+            files {
+                "missing_source.cpp"
+            }
+        }
     }
 }
 "#,

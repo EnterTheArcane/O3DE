@@ -15,8 +15,12 @@ implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/MessagePopup/MessagePopupBus.h"
-        glob("Code/Source/{LyShineMessagePopup,MessagePopupManager,MessagePopupSystemComponent}.{cpp,h}")
+        new {
+            files {
+                "Code/Include/MessagePopup/MessagePopupBus.h"
+                glob("Code/Source/{LyShineMessagePopup,MessagePopupManager,MessagePopupSystemComponent}.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -53,7 +57,11 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/MessagePopupModule.cpp"
+        new {
+            files {
+                "Code/Source/MessagePopupModule.cpp"
+            }
+        }
     }
 
     dependencies {

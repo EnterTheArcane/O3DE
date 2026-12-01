@@ -6,8 +6,12 @@ rhi_public = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Android/Atom_RHI_Traits_Platform.h"
-        "../../Code/Source/Platform/Android/Atom_RHI_Traits_Android.h"
+        new {
+            files {
+                "../../Code/Source/Platform/Android/Atom_RHI_Traits_Platform.h"
+                "../../Code/Source/Platform/Android/Atom_RHI_Traits_Android.h"
+            }
+        }
     }
 
     includes {
@@ -22,6 +26,10 @@ rhi_private = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Common/Unimplemented/Empty_Unimplemented.cpp"
+        new {
+            files {
+                "../../Code/Source/Platform/Common/Unimplemented/Empty_Unimplemented.cpp"
+            }
+        }
     }
 }

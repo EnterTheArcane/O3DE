@@ -12,13 +12,17 @@ widgets = new TargetExtension {
     }
 
     sources {
-        "../Common/Default/AzQtComponents/Utilities/HandleDpiAwareness_Default.cpp"
-        "../../AzQtComponents/Utilities/MouseHider_mac.mm"
-        "../../AzQtComponents/Utilities/QtWindowUtilities_mac.mm"
-        "../../AzQtComponents/Utilities/ScreenGrabber_mac.mm"
-        "AzQtComponents/Components/StyledDockWidget_Mac.cpp"
-        "AzQtComponents/Utilities/DesktopUtilities_Mac.cpp"
-        "AzQtComponents/AzQtComponents_Traits_Mac.h"
-        "AzQtComponents/AzQtComponents_Traits_Platform.h"
+        new {
+            files {
+                "../Common/Default/AzQtComponents/Utilities/HandleDpiAwareness_Default.cpp"
+                "../../AzQtComponents/Utilities/MouseHider_mac.mm"
+                "../../AzQtComponents/Utilities/QtWindowUtilities_mac.mm"
+                "../../AzQtComponents/Utilities/ScreenGrabber_mac.mm"
+                "AzQtComponents/Components/StyledDockWidget_Mac.cpp"
+                "AzQtComponents/Utilities/DesktopUtilities_Mac.cpp"
+                "AzQtComponents/AzQtComponents_Traits_Mac.h"
+                "AzQtComponents/AzQtComponents_Traits_Platform.h"
+            }
+        }
     }
 }

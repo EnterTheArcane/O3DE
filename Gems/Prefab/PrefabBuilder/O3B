@@ -24,7 +24,11 @@ builders = new Library {
     compatibility = host_tools
 
     sources {
-        "PrefabBuilderModule.cpp"
+        new {
+            files {
+                "PrefabBuilderModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -48,8 +52,12 @@ builders_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("PrefabBuilderComponent.{cpp,h}")
-        glob("PrefabGroup/*.{cpp,h}")
+        new {
+            files {
+                glob("PrefabBuilderComponent.{cpp,h}")
+                glob("PrefabGroup/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -78,8 +86,12 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        glob("PrefabBuilderTests.{cpp,h}")
-        glob("PrefabGroup/tests/*.{cpp,h,inl}")
+        new {
+            files {
+                glob("PrefabBuilderTests.{cpp,h}")
+                glob("PrefabGroup/tests/*.{cpp,h,inl}")
+            }
+        }
     }
 
     includes {

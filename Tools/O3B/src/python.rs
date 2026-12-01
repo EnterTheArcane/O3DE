@@ -18,7 +18,7 @@ pub struct PythonScript {
     pub script: PathBuf,
     #[serde(default)]
     arguments: Vec<Argument>,
-    #[serde(default)]
+    #[serde(default, rename = "files", skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<FileSelection>,
     #[serde(skip)]
     pub input_files: Vec<PathBuf>,
@@ -79,7 +79,7 @@ impl PythonScript {
             }
             args.extend(["--env".into(), format!("{key}={value}")]);
         }
-        args.extend(["--".into(), path_text(&self.script)?.into()]);
+        let mut script_args = vec!["--".into(), path_text(&self.script)?.into()];
         let mut inputs = vec![self.script.clone()];
         inputs.extend(self.input_files.iter().cloned());
         let mut outputs = Vec::new();
@@ -105,12 +105,13 @@ impl PythonScript {
                     let path = directory.join(output);
                     let value = path_text(&path)?.to_owned();
                     if !outputs.contains(&path) {
+                        args.extend(["--output".into(), value.clone()]);
                         outputs.push(path);
                     }
                     value
                 }
             };
-            args.push(value);
+            script_args.push(value);
         }
         if outputs.is_empty() {
             return Err(format!(
@@ -119,6 +120,7 @@ impl PythonScript {
             )
             .into());
         }
+        args.extend(script_args);
         Ok(Action {
             owner: owner.into(),
             operation: Operation::Python,
@@ -185,6 +187,7 @@ pub fn run(
     env: &[String],
     script: &Path,
     args: &[String],
+    outputs: &[PathBuf],
 ) -> Result<()> {
     let python = interpreter
         .or_else(|| host_interpreter())
@@ -193,6 +196,21 @@ pub fn run(
     for entry in env {
         let (key, value) = entry.split_once('=').ok_or("expected --env NAME=VALUE")?;
         command.env(key, value);
+    }
+    let mut previous = BTreeMap::new();
+    for path in outputs {
+        validate_owned(path)?;
+        if path.try_exists()? {
+            let metadata = std::fs::metadata(path)?;
+            previous.insert(
+                path,
+                (
+                    metadata.modified()?,
+                    metadata.len(),
+                    crate::packages::file_hash(path)?,
+                ),
+            );
+        }
     }
     // Keep upstream scripts from writing __pycache__ into the shared source cache.
     let status = command
@@ -209,6 +227,39 @@ pub fn run(
         })?;
     if !status.success() {
         return Err(format!("Python script {} exited with {status}", script.display()).into());
+    }
+    for path in outputs {
+        let metadata = std::fs::metadata(path).map_err(|error| {
+            format!(
+                "{} did not produce {}: {error}",
+                script.display(),
+                path.display()
+            )
+        })?;
+        if !metadata.is_file() {
+            return Err(format!(
+                "{} did not produce a regular file at {}",
+                script.display(),
+                path.display()
+            )
+            .into());
+        }
+        // Preserve Ninja restat when upstream rewrites an identical generated source.
+        if let Some((time, size, hash)) = previous.get(path) {
+            let unchanged = *size == metadata.len() && crate::packages::file_hash(path)? == *hash;
+            let modified = metadata.modified()?;
+            if unchanged && modified != *time {
+                std::fs::File::options()
+                    .write(true)
+                    .open(path)?
+                    .set_modified(*time)?;
+            } else if !unchanged && modified == *time {
+                std::fs::File::options()
+                    .write(true)
+                    .open(path)?
+                    .set_modified(std::time::SystemTime::now())?;
+            }
+        }
     }
     Ok(())
 }

@@ -21,11 +21,11 @@ O3B apple-sdks --sdk iphonesimulator
 O3B apple-sdks --developer-dir /Library/Developer/CommandLineTools
 ```
 
-O3B generates AutoPackets C++ from XML and Jinja templates in Rust. The `auto_packets` block declares its XML inputs and template directory. Set `dispatcher = true` to also generate the packet dispatch header and inline definitions. Ninja tracks the inputs, templates, and O3B executable for regeneration.
+O3B generates AutoPackets C++ from XML and Jinja templates in Rust. `AutoPacketsSources` selects XML files and declares their template directory. Set `dispatcher = true` to also generate the packet dispatch header and inline definitions. Ninja tracks the inputs, templates, and O3B executable for regeneration.
 
-The `script_canvas` block uses the same settings to generate C++ headers and sources from ScriptCanvas Grammar, Nodeable, and Function XML. Set `source_root` when generated paths should be relative to a directory inside the O3B package. Targets that depend on the generator can include its generated headers.
+`ScriptCanvasSources` uses the same settings to generate C++ headers and sources from ScriptCanvas Grammar, Nodeable, and Function XML. Set `source_root` when generated paths should be relative to a directory inside the O3B package. Targets that depend on the generator can include its generated headers.
 
-Windows X64 and A64 and Linux X64 use Qt 6.12.1 from the pinned `ghcr.io/enterthearcane/3rdparty/qt` OCI index. O3B verifies the target package and uses its libraries, runtime plugins, and translations. Windows cross-builds acquire the Qt generators for the host architecture from the same index. Debug uses the debug libraries, and the Windows generators use their release runtime in every configuration. Linux Qt builds also require `patchelf` on PATH to adjust the deployed plugins’ ELF RUNPATH. Build with `O3B build --target AZ/AzQtComponents`. On a matching host, run `O3B test --target AZ/AzQtComponents.Tests`. Standalone declarations can use Qt tools from PATH when their dependencies supply no tool directory. Set `qt.ui_include_root` to preserve source-relative paths in generated `ui_*.h` includes.
+Windows X64 and A64 and Linux X64 use Qt 6.12.1 from the pinned `ghcr.io/enterthearcane/3rdparty/qt` OCI index. O3B verifies the target package and uses its libraries, runtime plugins, and translations. Windows cross-builds acquire the Qt generators for the host architecture from the same index. Debug uses the debug libraries, and the Windows generators use their release runtime in every configuration. Linux Qt builds also require `patchelf` on PATH to adjust the deployed plugins’ ELF RUNPATH. Build with `O3B build --target AZ/AzQtComponents`. On a matching host, run `O3B test --target AZ/AzQtComponents.Tests`. Standalone declarations can use Qt tools from PATH when their dependencies supply no tool directory. Set `ui_include_root` on `QtUserInterfaceSources` to preserve source-relative paths in generated `ui_*.h` includes.
 
 O3B uses the accompanying GHCR builds of CPython 3.15.2 and PySide 6.12.0. This PySide build targets Qt 6.12.1's private ABI.
 
@@ -39,7 +39,11 @@ application = new Application {
     namespace = "AZ"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 }
 ```
@@ -163,27 +167,42 @@ O3B checks the effective definitions after Pkl evaluation and rejects different 
 
 ## File selection
 
-File lists such as `sources`, `staged_sources`, and `system_headers` accept literal paths, `glob(pattern)`, and `new Glob` objects. Use `/` in patterns. `*`, `?`, and character classes match within a path component, `**` matches recursively, and `{cpp,h}` selects either alternative.
+File lists such as `Sources.files` and `system_headers` accept literal paths, `glob(pattern)`, and `new Glob` objects. Use `/` in patterns. `*`, `?`, and character classes match within a path component, `**` matches recursively, and `{cpp,h}` selects either alternative.
 
 ```pkl
 sources {
-    "Source/Main.cpp"
-
-    new Glob {
-        include {
-            "Source/**/*.{cpp,h}"
+    new {
+        files {
+            "Source/Main.cpp"
+            new Glob {
+                include {
+                    "Source/**/*.{cpp,h}"
+                }
+                exclude {
+                    "Source/Tests/**"
+                    "Source/Platform/**"
+                }
+            }
+            when (build.target.platform == "Windows") {
+                glob("Source/Platform/Windows/**/*.cpp")
+            }
         }
-        exclude {
-            "Source/Tests/**"
-            "Source/Platform/**"
-        }
-    }
-
-    when (build.target.platform == "Windows") {
-        glob("Source/Platform/Windows/**/*.cpp")
     }
 }
 ```
+
+The source type determines what O3B does with the selected files.
+
+| Source type | Inputs and products |
+| --- | --- |
+| `CxxSources` (default) | C, C++, Objective-C and Objective-C++ translation units produce objects. Headers stay visible to IDEs. |
+| `IspcSources` | A kernel produces a header and one or more objects according to its instruction sets. |
+| `AutoPacketsSources`, `AutoComponentsSources`, `ScriptCanvasSources` | Each XML input produces C++ and headers. Component type registration also consumes the complete set of component inputs. |
+| `QtMetaObjectSources`, `QtUserInterfaceSources`, `QtResourceSources` | Qt processes moc headers, UI forms and resource collections to generate C++ or headers. |
+| `WaylandSources` | The scanner generates C and a client header from each protocol under the installed Wayland protocol directory. |
+| `WindowsResourceSources` | The resource compiler builds each `.rc` script. Use `inputs` to track the headers, icons and data read by those scripts. |
+| `StagedSources` | Copies selected inputs into the target’s generated source directory before compilation. |
+| `PythonScript` | A host script writes its declared outputs. Generated translation units compile in the consuming target. |
 
 Each `Glob` selects the union of its include patterns minus its exclusions. O3B sorts matches within each glob and keeps the first occurrence of a file in the list. Project globs are relative to the declaring O3B file and follow workspace discovery boundaries, including nested packages and ignored directories. Source-backed compilation globs are relative to the prepared tree. A missing literal or a glob that selects no files is an error in these lists.
 
@@ -193,12 +212,16 @@ Pkl constructs the selectors. O3B matches the current files when checking or bui
 
 ## Per-file compilation settings
 
-The `sources` listing accepts literal paths, `Glob` selectors, and `SourceSet` objects. Within this listing, `new { ... }` infers a `SourceSet`. Its `files` add sources and apply settings to them. Use `when` around sets or within a set. A file in multiple sets compiles once, and a file also listed in `staged_sources` compiles from its staged copy.
+The target’s `sources` listing accepts typed transformations. An unqualified `new { ... }` creates a `CxxSources` group. Its `files` select paths and its settings apply in each consuming target’s compilation context. Use `when` around groups or inside them. A file selected by multiple C-family groups compiles once. `StagedSources` compiles from a staged copy when a library needs source isolation.
 
 ```pkl
 sources {
-    "Source/Main.cpp"
-    glob("Source/Math/**/*.{cpp,h}")
+    new {
+        files {
+            "Source/Main.cpp"
+            glob("Source/Math/**/*.{cpp,h}")
+        }
+    }
 
     new {
         files {
@@ -220,25 +243,33 @@ sources {
 }
 ```
 
-Matching groups apply in declaration order, with platform extensions applied after the base definition. Later groups replace same-named definitions and explicitly set scalar settings. Compiler options and include directories append in order. Unspecified settings inherit the values already in effect. Per-file settings support the same macro values as target definitions, along with `compile_options`, `includes`, `system_include_directories`, `optimization` (`Optimization.NONE`, `Optimization.SIZE`, or `Optimization.SPEED`), `warnings_disabled`, and `compile_c_as_cpp`. An explicit `optimization` setting takes precedence over optimization flags in `compile_options`.
+Matching groups apply in declaration order, with platform extensions applied after the base definition. Later groups replace same-named definitions and explicitly set scalar settings. Compiler options and include directories append in order. Unspecified settings inherit the values already in effect. Per-file settings support the same macro values as target definitions, along with `compile_options`, `includes`, `system_include_directories`, `optimization` (`Optimization.NONE`, `Optimization.SIZE`, or `Optimization.SPEED`), `warnings_disabled`, and `language` (for example `SourceLanguage.CXX`). An explicit `optimization` setting takes precedence over optimization flags in `compile_options`.
 
-Files with per-file compilation overrides compile individually. `unity = false` also excludes files in a source set from unity batches. Set `precompiled_header { file = "Source/Pch.h" }` on a target or source group and use `disabled = true` in the block to opt out. O3B builds separate precompiled headers for different effective compiler settings and reuses each variant for compatible compilations.
+Files with per-file compilation overrides compile individually. `unity = false` also excludes files in a source group from unity batches. Set `precompiled_header { file = "Source/Pch.h" }` on a target or source group and use `disabled = true` in the block to opt out. O3B builds separate precompiled headers for different effective compiler settings and reuses each variant for compatible compilations.
+
+Ninja tracks textual includes through compiler depfiles or MSVC include reporting. Generated headers are available through the target’s visible dependency graph. On clean Clang builds with expensive generators, selective scanning can release unrelated compilation before those generators run. Set `generated_dependencies` on a C-family group when a particular generated header must exist for that group. Use a unique path suffix such as `"Packets/Network.AutoPackets.h"`.
 
 ## ISPC sources
 
-Add `.ispc` files to `sources` and put ISPC 1.32 or later on `PATH`. O3B compiles them individually, tracks included files through Ninja depfiles, and makes each generated `<source>_ispc.h` available to the target and its dependents. `.isph` files can be listed alongside the sources.
+Select `.ispc` files with `IspcSources` and put ISPC 1.32 or later on `PATH`. O3B compiles them individually, tracks included files through Ninja depfiles, and makes each generated `<source>_ispc.h` available to the target and its dependents.
 
-The default instruction set is SSE2 on x86 and NEON on ARM64. Use `ispc.instruction_sets` for runtime dispatch across multiple instruction sets and `ispc.compile_options` for ISPC-specific flags.
+The default instruction set is SSE2 on x86 and NEON on ARM64. Use `instruction_sets` on the group for runtime dispatch across multiple instruction sets and `compile_options` for ISPC-specific flags.
 
 ```pkl
-ispc {
-    instruction_sets {
-        "sse2-i32x4"
-        "avx2-i32x8"
-    }
+sources {
+    new IspcSources {
+        files {
+            glob("Kernels/**/*.ispc")
+        }
 
-    compile_options {
-        "--opt=disable-fma"
+        instruction_sets {
+            "sse2-i32x4"
+            "avx2-i32x8"
+        }
+
+        compile_options {
+            "--opt=disable-fma"
+        }
     }
 }
 ```
@@ -294,7 +325,11 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        "Code/Source/ExampleModule.cpp"
+        new {
+            files {
+                "Code/Source/ExampleModule.cpp"
+            }
+        }
     }
 }
 
@@ -359,7 +394,11 @@ library = new Library {
     }
 
     sources {
-        "mikktspace.c"
+        new {
+            files {
+                "mikktspace.c"
+            }
+        }
     }
 
     includes {
@@ -383,7 +422,7 @@ Source steps extract the archive's directories and regular files. They omit symb
 Use `Oci` to acquire a package from an OCI registry. This example acquires the Qt package for the current build target.
 
 ```pkl
-local qt_package: Source = new {
+local qt_package: SourcePipeline = new {
     new Oci {
         reference = "ghcr.io/enterthearcane/3rdparty/qt@sha256:dd4720ef319ae0d632390f00da02a6cb910d0257c9f83ca3139607be6a41fdff"
     }
@@ -402,14 +441,14 @@ An `Application` can compile a verified source pipeline too. Set `output_subdire
 
 ### Python generators
 
-Use `python_scripts` for upstream generators that run during the native build. O3B finds Python 3 on the build host, including when cross-compiling. Set `O3B_PYTHON` to select a particular interpreter or virtual environment executable.
+Declare source-generating scripts as `PythonScript` objects in `sources`. The `python_scripts` listing runs standalone actions with tracked outputs. O3B finds Python 3 on the build host, including when cross-compiling. Set `O3B_PYTHON` to select a particular interpreter or virtual environment executable.
 
 ```pkl
-python_scripts {
-    new {
+sources {
+    new PythonScript {
         script = "tools/generate.py"
 
-        inputs {
+        files {
             glob("tools/helpers/*.py")
         }
 
@@ -421,13 +460,13 @@ python_scripts {
 }
 ```
 
-Each argument is passed separately. Use `input_file` for a file the script receives, `inputs` for additional files it reads, and `output_file` for each file it writes beneath the target's generated directory. Generated headers are available to that target, and generated C or C++ sources compile with it. The SPIRV-Tools recipe also shows how to pass inputs from a dependency's acquired source tree and set script-specific environment variables. [SPIRV-Tools recipe](../../Code/3rdParty/spirv-tools/O3B)
+Each argument is passed separately. Use `input_file` for a file the script receives, `files` for additional files it reads, and `output_file` for each file it writes beneath the target's generated directory. Generated headers are available to that target, and generated C or C++ sources compile with it. The SPIRV-Tools recipe also shows how to pass inputs from a dependency's acquired source tree and set script-specific environment variables. [SPIRV-Tools recipe](../../Code/3rdParty/spirv-tools/O3B)
 
 `Patch.file` is relative to the O3B file. A patch glob applies its matches in sorted order. `Move.from` and `Move.to` are relative to the acquired source tree. When `Move.from` is a glob, `Move.to` names the destination directory and matched files keep their basenames. The `github()`, `patch()`, and `move()` functions are shorthand for the typed step objects.
 
 To add a step, declare a Pkl `SourceStep` subclass and register its Rust implementation with `typetag`.
 
-Run `O3B fetch --target 3rdParty/mikktspace` to prepare sources without compiling, or omit `--target` to prepare sources for the workspace. `O3B build` prepares the pipelines it needs, and `--offline` uses cached inputs. Source, header, and include paths are relative to the prepared tree. Use `staged_sources` and `system_headers` when a library requires isolated source or header staging.
+Run `O3B fetch --target 3rdParty/mikktspace` to prepare sources without compiling, or omit `--target` to prepare sources for the workspace. `O3B build` prepares the pipelines it needs, and `--offline` uses cached inputs. Source, header, and include paths are relative to the prepared tree. Use `StagedSources` and `system_headers` when a library requires isolated source or header staging.
 
 ## Third-party attribution
 

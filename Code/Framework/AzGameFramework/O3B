@@ -26,7 +26,11 @@ game_framework = new Library {
         }
     }
 
-    sources = game_sources
+    sources {
+        new {
+            files = game_sources
+        }
+    }
 
     includes {
         public {
@@ -50,7 +54,11 @@ headless = new Library {
 
     compatibility = desktop
 
-    sources = game_sources
+    sources {
+        new {
+            files = game_sources
+        }
+    }
 
     includes {
         public {

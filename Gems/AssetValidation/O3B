@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/AssetValidationModule.cpp"
+        new {
+            files {
+                "Code/Source/AssetValidationModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -32,13 +36,17 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/AssetValidation/AssetValidationBus.h"
-        "Code/Source/AssetValidationSystemComponent.cpp"
-        "Code/Source/AssetValidationSystemComponent.h"
-        "Code/Source/AssetSystemTestCommands.cpp"
-        "Code/Source/AssetSystemTestCommands.h"
-        "Code/Source/AssetSeedUtil.h"
-        "Code/Source/AssetSeedUtil.cpp"
+        new {
+            files {
+                "Code/Include/AssetValidation/AssetValidationBus.h"
+                "Code/Source/AssetValidationSystemComponent.cpp"
+                "Code/Source/AssetValidationSystemComponent.h"
+                "Code/Source/AssetSystemTestCommands.cpp"
+                "Code/Source/AssetSystemTestCommands.h"
+                "Code/Source/AssetSeedUtil.h"
+                "Code/Source/AssetSeedUtil.cpp"
+            }
+        }
     }
 
     includes {
@@ -74,8 +82,12 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/AssetValidationTest.cpp"
-        "Code/Tests/AssetValidationTestShared.h"
+        new {
+            files {
+                "Code/Tests/AssetValidationTest.cpp"
+                "Code/Tests/AssetValidationTestShared.h"
+            }
+        }
     }
 
     includes {

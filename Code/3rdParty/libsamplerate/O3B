@@ -25,10 +25,14 @@ library = new Library {
     }
 
     sources {
-        "src/samplerate.c"
-        "src/src_linear.c"
-        "src/src_sinc.c"
-        "src/src_zoh.c"
+        new {
+            files {
+                "src/samplerate.c"
+                "src/src_linear.c"
+                "src/src_sinc.c"
+                "src/src_zoh.c"
+            }
+        }
     }
 
     system_headers {

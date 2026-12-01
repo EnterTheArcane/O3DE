@@ -29,7 +29,11 @@ library = new Library {
     }
 
     sources {
-        "sqlite3.c"
+        new {
+            files {
+                "sqlite3.c"
+            }
+        }
     }
 
     system_include_directories {

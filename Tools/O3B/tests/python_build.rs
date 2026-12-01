@@ -34,11 +34,11 @@ Path(sys.argv[3]).write_text('int main() { return 0; }\n')
 app = new Application {
     name = "Generator"
 
-    python_scripts {
-        new {
+    sources {
+        new PythonScript {
             script = "generate code.py"
 
-            inputs {
+            files {
                 glob("help*.py")
             }
 
@@ -72,6 +72,21 @@ app = new Application {
     let warm = run()?;
     assert!(warm.status.success(), "{warm:?}");
     assert!(String::from_utf8_lossy(&warm.stdout).contains("no work to do"));
+    let helper = root.join("helper.py");
+    fs::write(
+        &helper,
+        format!(
+            "{}\n# same generated output\n",
+            fs::read_to_string(&helper)?
+        ),
+    )?;
+    let identical = run()?;
+    assert!(identical.status.success(), "{identical:?}");
+    let log = String::from_utf8(identical.stdout)?;
+    assert!(
+        log.contains("PYTHON") && !log.contains("CXX") && !log.contains("LINK"),
+        "{log}"
+    );
     fs::write(root.join("helper.py"), "offset = 4\n")?;
     let failed = run()?;
     assert!(!failed.status.success(), "{failed:?}");

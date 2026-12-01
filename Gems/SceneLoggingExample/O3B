@@ -28,7 +28,11 @@ plugin = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/SceneLoggingExampleModule.cpp"
+        new {
+            files {
+                "Code/SceneLoggingExampleModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -52,10 +56,14 @@ plugin_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "ReadMe.txt"
-        glob("Code/Behaviors/*.{cpp,h}")
-        glob("Code/Groups/*.{cpp,h}")
-        glob("Code/Processors/*.{cpp,h}")
+        new {
+            files {
+                "ReadMe.txt"
+                glob("Code/Behaviors/*.{cpp,h}")
+                glob("Code/Groups/*.{cpp,h}")
+                glob("Code/Processors/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

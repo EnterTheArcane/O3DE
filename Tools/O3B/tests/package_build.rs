@@ -60,7 +60,7 @@ fn building_a_consumer_stages_transitive_interface_runtime_files() -> Result<()>
     fs::write(
         root.join("O3B"),
         r#"
-local archive: Source = new {
+local archive: SourcePipeline = new {
     new Archive {
         url = "https://example.invalid/runtime.tar.gz"
         sha256 = "CHECKSUM"
@@ -88,7 +88,13 @@ unused = new ImportedLibrary {
 }
 probe = new Application {
     name = "RuntimeProbe"
-    sources { "main.c" }
+    sources {
+        new {
+            files {
+                "main.c"
+            }
+        }
+    }
     dependencies {
         private { "Sdk" }
         interface { "Unused" }
@@ -189,7 +195,7 @@ library = new Library {
         new {
             script = "emit.py"
 
-            inputs {
+            files {
                 glob("help*.py")
             }
 
@@ -318,7 +324,7 @@ fn imports_two_targets_of_a_pinned_bzip2_package_with_one_notice() -> Result<()>
         workspace.path().join("O3B"),
         format!(
             r#"
-local upstream: Source = new {{
+local upstream: SourcePipeline = new {{
     new Archive {{
         url = "https://example.invalid/fixture.tar.bz2"
         sha256 = "{digest}"
@@ -433,7 +439,11 @@ tools = new ImportedLibrary {{
 consumer = new Application {{
     name = "RuntimeConsumer"
     sources {{
-        "main.c"
+        new {{
+            files {{
+                "main.c"
+            }}
+        }}
     }}
     runtime_dependencies {{
         "ToolFiles"
@@ -520,9 +530,11 @@ library = new Library {{
         license = "MIT"
         license_files {{ "../LICENSE.txt" }}
     }}
-    staged_sources {{ "value.c"; "value.h" }}
     system_headers {{ "value.h" }}
     sources {{
+        new StagedSources {{
+            files {{ "value.c"; "value.h" }}
+        }}
         new {{
             files {{ glob("*.c") }}
             compile_definitions {{
@@ -540,7 +552,13 @@ library = new Library {{
 application = new Application {
   name = "Consumer"
   namespace = "AZ"
-  sources { "main.c" }
+  sources {
+      new {
+          files {
+              "main.c"
+          }
+      }
+  }
   dependencies { private { "3rdParty/fixture" } }
 }
 unrelated = new Library { name = "Unrelated"; namespace = "AZ"; linkage = Linkage.INTERFACE }
@@ -727,7 +745,11 @@ library = new Library {{
     }}
 
     sources {{
-        "value.c"
+        new {{
+            files {{
+                "value.c"
+            }}
+        }}
     }}
 }}
 "#
@@ -1114,7 +1136,7 @@ fn ordered_git_source_pipeline_builds_the_pinned_commit_through_ninja() -> Resul
         root.join("O3B"),
         format!(
             r#"
-local upstream: Source = new {{
+local upstream: SourcePipeline = new {{
     new Git {{
         url = {url}
         revision = "{revision}"
@@ -1126,8 +1148,14 @@ library = new Library {{
     name = "pinned"
     namespace = "3rdParty"
     source = upstream
-    sources {{ "value.c" }}
-    compile_c_as_cpp = true
+    sources {{
+        new {{
+            files {{
+                "value.c"
+            }}
+            language = SourceLanguage.CXX
+        }}
+    }}
     compile_options {{ private {{ "-DPINNED_VALUE=19" }} }}
     unity {{
         enabled = false
@@ -1136,7 +1164,13 @@ library = new Library {{
 application = new Application {{
     name = "GitConsumer"
     namespace = "AZ"
-    sources {{ "main.c" }}
+    sources {{
+        new {{
+            files {{
+                "main.c"
+            }}
+        }}
+    }}
     dependencies {{ private {{ "3rdParty/pinned" }} }}
 }}
 "#
@@ -1197,7 +1231,11 @@ library = new Library {{
         new Move {{ from = new Glob {{ include {{ "*.h"; "*.c" }} }}; to = "moved" }}
     }}
     sources {{
-        glob("moved/*.c")
+        new {{
+            files {{
+                glob("moved/*.c")
+            }}
+        }}
     }}
     system_headers {{
         glob("moved/*.h")
@@ -1415,7 +1453,13 @@ public_provider = new Library {
 shared = new Library {
     name = "SDK"
     linkage = Linkage.SHARED
-    sources { "shared.c" }
+    sources {
+        new {
+            files {
+                "shared.c"
+            }
+        }
+    }
     dependencies {
         private { "3rdParty/fixture" }
         interface { "3rdParty/Public" }
@@ -1467,7 +1511,13 @@ int sdk_value(void) { return value(); }
         r#"
 app = new Application {
     name = "Detached"
-    sources { "main.c" }
+    sources {
+        new {
+            files {
+                "main.c"
+            }
+        }
+    }
     dependencies { private { "SDK"; "3rdParty/Local" } }
 }
 local_provider = new Library {

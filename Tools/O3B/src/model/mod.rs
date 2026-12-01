@@ -9,11 +9,13 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 use crate::autogen::{AutoGen, AutogenFamily};
 use crate::files::{FileList, FileSelection};
-use crate::generators::Qt;
-use crate::ispc::{self, Ispc};
 use crate::ninja::Configuration;
 use crate::packages::PreparedSource;
 use crate::toolchain::Architecture;
+
+mod sources;
+
+pub use sources::{ResolvedSources, SourceKind, SourceLanguage, SourceOptions, Sources};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Kind {
@@ -166,7 +168,8 @@ pub struct Target {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub android_native_activity: bool,
     pub attribution: Option<Attribution>,
-    pub sources: Vec<PathBuf>,
+    #[serde(skip)]
+    pub sources: ResolvedSources,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub file_selections: BTreeMap<FileList, Vec<FileSelection>>,
     pub dependencies: Visibility<Dependency>,
@@ -174,19 +177,14 @@ pub struct Target {
     pub system_include_directories: Visibility<PathBuf>,
     pub compile_definitions: Visibility<CompileDefinition>,
     pub compile_options: Visibility<String>,
-    pub compile_c_as_cpp: bool,
     pub link_options: Visibility<String>,
     pub export_file: Option<PathBuf>,
     pub unity: Unity,
     pub generated_headers: Vec<GeneratedHeader>,
     pub system_headers: Vec<PathBuf>,
     pub system_header_directory: Option<String>,
-    pub staged_sources: Vec<PathBuf>,
-    pub windows_resource_inputs: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub source_sets: Vec<SourceSet>,
-    #[serde(skip)]
-    pub source_options: BTreeMap<PathBuf, SourceOptions>,
+    pub source_groups: Vec<Sources>,
     pub precompiled_header: PrecompiledHeader,
     pub optimization: Option<Optimization>,
     pub runtime_files: Vec<PathBuf>,
@@ -201,17 +199,11 @@ pub struct Target {
     pub warnings_disabled: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub python_scripts: Vec<crate::python::PythonScript>,
-    pub auto_packets: AutoGen,
-    pub auto_components: AutoGen,
-    pub script_canvas: AutoGen,
-    pub ispc: Ispc,
     pub library_file: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub static_archives: Vec<PathBuf>,
     pub installed_package: Option<String>,
     pub qt_tools_directory: Option<PathBuf>,
-    pub qt: Qt,
-    pub wayland_protocols: Vec<PathBuf>,
     #[serde(skip)]
     pub source: Option<Arc<PreparedSource>>,
 }
@@ -222,20 +214,15 @@ impl Target {
     }
 
     pub(crate) fn autogen(&self) -> impl Iterator<Item = (AutogenFamily, &AutoGen)> {
-        [
-            (AutogenFamily::AutoPackets, &self.auto_packets),
-            (AutogenFamily::AutoComponents, &self.auto_components),
-            (AutogenFamily::ScriptCanvas, &self.script_canvas),
-        ]
-        .into_iter()
-        .filter(|(_, generation)| !generation.inputs.is_empty())
+        self.sources
+            .autogen
+            .iter()
+            .filter(|(_, g)| !g.inputs.is_empty())
+            .map(|(family, generation)| (*family, generation))
     }
 
     pub(crate) fn has_ispc_sources(&self) -> bool {
-        self.sources
-            .iter()
-            .chain(&self.staged_sources)
-            .any(|path| ispc::is_source(path))
+        !self.sources.ispc.is_empty()
     }
 
     pub fn runtime_targets(&self) -> impl Iterator<Item = &String> {
@@ -272,82 +259,6 @@ impl PrecompiledHeader {
             return None;
         }
         self.file.as_deref()
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct SourceSet {
-    pub files: Vec<FileSelection>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub options: Option<SourceOptions>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct SourceOptions {
-    pub compile_definitions: Vec<CompileDefinition>,
-    pub compile_options: Vec<String>,
-    pub includes: Vec<PathBuf>,
-    pub system_include_directories: Vec<PathBuf>,
-    pub optimization: Option<Optimization>,
-    pub warnings_disabled: Option<bool>,
-    pub compile_c_as_cpp: Option<bool>,
-    pub unity: Option<bool>,
-    pub precompiled_header: PrecompiledHeader,
-}
-
-impl SourceOptions {
-    pub(crate) fn definitions(&self, inherited: &[String]) -> Result<Vec<String>> {
-        let mut definitions: Vec<_> = inherited
-            .iter()
-            .filter(|definition| {
-                let name = definition.split('=').next().unwrap();
-                !self
-                    .compile_definitions
-                    .iter()
-                    .any(|item| item.name() == name)
-            })
-            .cloned()
-            .collect();
-        definitions.extend(definition_arguments(&self.compile_definitions)?);
-        Ok(definitions)
-    }
-
-    pub(crate) fn merge(&mut self, group: &Self) {
-        for definition in &group.compile_definitions {
-            if let Some(previous) = self
-                .compile_definitions
-                .iter_mut()
-                .find(|item| item.name() == definition.name())
-            {
-                *previous = definition.clone();
-            } else {
-                self.compile_definitions.push(definition.clone());
-            }
-        }
-        self.compile_options
-            .extend(group.compile_options.iter().cloned());
-        self.includes.extend(group.includes.iter().cloned());
-        self.system_include_directories
-            .extend(group.system_include_directories.iter().cloned());
-        self.optimization = group.optimization.or(self.optimization);
-        self.warnings_disabled = group.warnings_disabled.or(self.warnings_disabled);
-        self.compile_c_as_cpp = group.compile_c_as_cpp.or(self.compile_c_as_cpp);
-        self.unity = group.unity.or(self.unity);
-        self.precompiled_header.merge(&group.precompiled_header);
-    }
-
-    pub(crate) fn changes_compilation(&self) -> bool {
-        !self.compile_definitions.is_empty()
-            || !self.compile_options.is_empty()
-            || !self.includes.is_empty()
-            || !self.system_include_directories.is_empty()
-            || self.optimization.is_some()
-            || self.warnings_disabled.is_some()
-            || self.compile_c_as_cpp.is_some()
-            || self.precompiled_header.file.is_some()
-            || self.precompiled_header.disabled.is_some()
     }
 }
 
@@ -759,8 +670,8 @@ impl Workspace {
             || !target.system_headers.is_empty()
             || target.autogen().next().is_some()
             || target.has_ispc_sources()
-            || !target.qt.is_empty()
-            || !target.wayland_protocols.is_empty()
+            || !target.sources.qt.is_empty()
+            || !target.sources.wayland.is_empty()
         {
             usage.generated_by.push(name.to_string());
         }

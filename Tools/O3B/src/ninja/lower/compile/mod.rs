@@ -2,7 +2,7 @@
 
 use super::{CompileInputs, Planner, TargetBuild, TranslationUnit};
 use crate::Result;
-use crate::model::{Kind, SourceOptions};
+use crate::model::{Kind, SourceLanguage, SourceOptions};
 use crate::ninja::{Action, Operation, digest, path_text};
 use crate::toolchain::{Compiler, Toolchain};
 use std::ffi::OsStr;
@@ -20,29 +20,44 @@ impl Planner<'_> {
     ) -> Result<()> {
         let target = build.target;
         let inherited_options = SourceOptions::default();
-        let mut batches = [Vec::new(), Vec::new()];
-        for source in &target.sources {
+        let languages = [
+            ("c", Operation::C),
+            ("cpp", Operation::Cxx),
+            ("m", Operation::ObjectiveC),
+            ("mm", Operation::ObjectiveCxx),
+        ];
+        let mut batches: [Vec<_>; 4] = Default::default();
+        let scripts = target
+            .sources
+            .windows_resources
+            .keys()
+            .filter(|path| !target.sources.staged.contains(path));
+        for source in target.sources.cxx.iter().chain(scripts) {
+            if crate::ispc::is_source(source) && !target.sources.ispc.contains_key(source) {
+                return Err(format!(
+                    "{}: declare {} with IspcSources",
+                    build.name,
+                    source.display()
+                )
+                .into());
+            }
             let options = target
-                .source_options
+                .sources
+                .options
                 .get(source)
                 .unwrap_or(&inherited_options);
-            let Some(operation) = translation_unit(
-                build.name,
-                source,
-                options.compile_c_as_cpp.unwrap_or(target.compile_c_as_cpp),
-            )?
-            else {
+            let Some(operation) = translation_unit(build.name, source, options.language)? else {
                 continue;
             };
             let unity_enabled = options.unity.unwrap_or_else(|| {
                 target.unity.enabled && !target.unity.excluded_sources.contains(source)
             });
             if self.unity
-                && matches!(operation, Operation::C | Operation::Cxx)
                 && unity_enabled
                 && !options.changes_compilation()
+                && let Some(batch) = languages.iter().position(|(_, op)| *op == operation)
             {
-                batches[usize::from(operation == Operation::Cxx)].push(source);
+                batches[batch].push(source);
             } else {
                 inputs
                     .units
@@ -50,7 +65,7 @@ impl Planner<'_> {
             }
         }
         for (index, sources) in batches.into_iter().enumerate() {
-            let (language, operation) = [("c", Operation::C), ("cpp", Operation::Cxx)][index];
+            let (language, operation) = languages[index];
             for (batch, members) in sources.chunks(8).enumerate() {
                 let source = build.intermediate.join(format!("Unity_{batch}.{language}"));
                 let mut contents = String::new();
@@ -114,10 +129,10 @@ impl Planner<'_> {
                 .get(&unit.source)
                 .copied()
                 .unwrap_or(&unit.source);
-            let settings = target.source_options.get(original);
+            let settings = target.sources.options.get(original);
             let options = settings.unwrap_or(&inherited);
             if unit.operation == Operation::WindowsResource {
-                let action = resource_action(
+                let mut action = resource_action(
                     build,
                     tools,
                     inputs,
@@ -126,6 +141,10 @@ impl Planner<'_> {
                     &unit,
                     stem.with_extension("res"),
                 )?;
+                action.require_generated_headers(
+                    &options.generated_dependencies,
+                    &inputs.generated,
+                )?;
                 objects.push(action.outputs[0].clone());
                 self.plan.actions.push(action);
                 continue;
@@ -133,8 +152,6 @@ impl Planner<'_> {
             let cpp = unit.operation.is_cpp();
             let output = stem.with_extension(tools.family.object_extension());
             let program = if cpp { &tools.cpp } else { &tools.c };
-            let mut implicit = inputs.generated.clone();
-            implicit.push("Toolchain.stamp".into());
             let mut action = Action {
                 owner: build.name.into(),
                 operation: unit.operation,
@@ -143,8 +160,8 @@ impl Planner<'_> {
                 arguments: Vec::new(),
                 outputs: vec![output.clone()],
                 inputs: vec![unit.source],
-                implicit,
-                order_only: Vec::new(),
+                implicit: vec!["Toolchain.stamp".into()],
+                order_only: inputs.generated.clone(),
             };
             let compiler = *self.compilers[usize::from(cpp)]
                 .get_or_insert_with(|| tools.compiler_for(program));
@@ -169,6 +186,17 @@ impl Planner<'_> {
                 &mut action,
                 objects,
             )?;
+            action.require_generated_headers(&options.generated_dependencies, &inputs.generated)?;
+            for settings in unit
+                .members
+                .iter()
+                .filter_map(|member| target.sources.options.get(member))
+            {
+                action.require_generated_headers(
+                    &settings.generated_dependencies,
+                    &inputs.generated,
+                )?;
+            }
             action.implicit.extend(unit.members);
             self.plan.actions.push(action);
             objects.push(output);
@@ -258,7 +286,9 @@ fn resource_action(
     ]);
     let mut implicit = inputs.generated.clone();
     implicit.push("Toolchain.stamp".into());
-    implicit.extend(build.target.windows_resource_inputs.iter().cloned());
+    if let Some(files) = build.target.sources.windows_resources.get(original) {
+        implicit.extend(files.iter().cloned());
+    }
     Ok(Action {
         owner: name.into(),
         operation: Operation::WindowsResource,
@@ -272,11 +302,11 @@ fn resource_action(
     })
 }
 
-pub(super) fn native_operation(source: &Path, compile_c_as_cpp: bool) -> Option<Operation> {
+pub(super) fn native_operation(source: &Path) -> Option<Operation> {
     match source.extension()?.to_str()? {
-        "c" if compile_c_as_cpp => Some(Operation::Cxx),
         "c" => Some(Operation::C),
         "cpp" | "cxx" | "cc" | "C" => Some(Operation::Cxx),
+        "m" => Some(Operation::ObjectiveC),
         "mm" => Some(Operation::ObjectiveCxx),
         "S" => Some(Operation::Assembly),
         ext if ext.eq_ignore_ascii_case("rc") => Some(Operation::WindowsResource),
@@ -287,9 +317,16 @@ pub(super) fn native_operation(source: &Path, compile_c_as_cpp: bool) -> Option<
 pub(super) fn translation_unit(
     owner: &str,
     source: &Path,
-    compile_c_as_cpp: bool,
+    language: Option<SourceLanguage>,
 ) -> Result<Option<Operation>> {
-    if let Some(op) = native_operation(source, compile_c_as_cpp) {
+    if let Some(op) = native_operation(source) {
+        let op = match (op, language) {
+            (Operation::Assembly | Operation::WindowsResource, _) | (_, None) => op,
+            (_, Some(SourceLanguage::C)) => Operation::C,
+            (_, Some(SourceLanguage::Cxx)) => Operation::Cxx,
+            (_, Some(SourceLanguage::ObjectiveC)) => Operation::ObjectiveC,
+            (_, Some(SourceLanguage::ObjectiveCxx)) => Operation::ObjectiveCxx,
+        };
         return Ok(Some(op));
     }
     let extension = source.extension().and_then(OsStr::to_str).unwrap_or("");

@@ -15,14 +15,18 @@ components = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/CameraComponent.cpp"
-        "Code/Source/CameraComponent.h"
-        "Code/Source/CameraSystemComponent.cpp"
-        "Code/Source/CameraSystemComponent.h"
-        "Code/Source/CameraComponentConverter.cpp"
-        "Code/Source/CameraComponentController.cpp"
-        "Code/Source/CameraComponentController.h"
-        "Code/Source/CameraViewRegistrationBus.h"
+        new {
+            files {
+                "Code/Source/CameraComponent.cpp"
+                "Code/Source/CameraComponent.h"
+                "Code/Source/CameraSystemComponent.cpp"
+                "Code/Source/CameraSystemComponent.h"
+                "Code/Source/CameraComponentConverter.cpp"
+                "Code/Source/CameraComponentController.cpp"
+                "Code/Source/CameraComponentController.h"
+                "Code/Source/CameraViewRegistrationBus.h"
+            }
+        }
     }
 
     includes {
@@ -47,7 +51,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/CameraGem.cpp"
+        new {
+            files {
+                "Code/Source/CameraGem.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -82,13 +90,17 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/CameraGem.cpp"
-        "Code/Source/EditorCameraComponent.cpp"
-        "Code/Source/EditorCameraComponent.h"
-        "Code/Source/CameraEditorSystemComponent.h"
-        "Code/Source/CameraEditorSystemComponent.cpp"
-        "Code/Source/ViewportCameraSelectorWindow.h"
-        "Code/Source/ViewportCameraSelectorWindow.cpp"
+        new {
+            files {
+                "Code/Source/CameraGem.cpp"
+                "Code/Source/EditorCameraComponent.cpp"
+                "Code/Source/EditorCameraComponent.h"
+                "Code/Source/CameraEditorSystemComponent.h"
+                "Code/Source/CameraEditorSystemComponent.cpp"
+                "Code/Source/ViewportCameraSelectorWindow.h"
+                "Code/Source/ViewportCameraSelectorWindow.cpp"
+            }
+        }
     }
 
     compile_definitions {

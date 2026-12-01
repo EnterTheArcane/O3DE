@@ -15,11 +15,15 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/Profiler/ProfilerImGuiBus.h"
-        "Code/Source/CpuProfiler.h"
-        "Code/Source/CpuProfiler.cpp"
-        "Code/Source/ProfilerSystemComponent.cpp"
-        "Code/Source/ProfilerSystemComponent.h"
+        new {
+            files {
+                "Code/Include/Profiler/ProfilerImGuiBus.h"
+                "Code/Source/CpuProfiler.h"
+                "Code/Source/CpuProfiler.cpp"
+                "Code/Source/ProfilerSystemComponent.cpp"
+                "Code/Source/ProfilerSystemComponent.h"
+            }
+        }
     }
 
     includes {
@@ -46,7 +50,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ProfilerModule.cpp"
+        new {
+            files {
+                "Code/Source/ProfilerModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -63,17 +71,21 @@ visualization = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/Profiler/ImGuiTreemap.h"
-        "Code/Include/Profiler/ProfilerImGuiBus.h"
-        "Code/Source/ImGuiCpuProfiler.cpp"
-        "Code/Source/ImGuiCpuProfiler.h"
-        "Code/Source/ImGuiTreemap.cpp"
-        "Code/Source/ImGuiTreemapImpl.h"
-        "Code/Source/ProfilerImGuiModule.cpp"
-        "Code/Source/ProfilerImGuiSystemComponent.cpp"
-        "Code/Source/ProfilerImGuiSystemComponent.h"
-        "Code/Source/ImGuiHeapMemoryProfiler.cpp"
-        "Code/Source/ImGuiHeapMemoryProfiler.h"
+        new {
+            files {
+                "Code/Include/Profiler/ImGuiTreemap.h"
+                "Code/Include/Profiler/ProfilerImGuiBus.h"
+                "Code/Source/ImGuiCpuProfiler.cpp"
+                "Code/Source/ImGuiCpuProfiler.h"
+                "Code/Source/ImGuiTreemap.cpp"
+                "Code/Source/ImGuiTreemapImpl.h"
+                "Code/Source/ProfilerImGuiModule.cpp"
+                "Code/Source/ProfilerImGuiSystemComponent.cpp"
+                "Code/Source/ProfilerImGuiSystemComponent.h"
+                "Code/Source/ImGuiHeapMemoryProfiler.cpp"
+                "Code/Source/ImGuiHeapMemoryProfiler.h"
+            }
+        }
     }
 
     dependencies {

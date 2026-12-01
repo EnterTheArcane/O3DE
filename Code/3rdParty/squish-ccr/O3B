@@ -26,17 +26,21 @@ library = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "*.cpp"
-            }
-            exclude {
-                "*_*.cpp"
-                "inlineables.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "*.cpp"
+                    }
+                    exclude {
+                        "*_*.cpp"
+                        "inlineables.cpp"
+                    }
+                }
+                "config.h"
+                "squish.h"
             }
         }
-        "config.h"
-        "squish.h"
     }
 
     includes {

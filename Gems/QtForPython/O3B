@@ -31,10 +31,14 @@ editor_library = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/QtForPython/QtForPythonBus.h"
-        "Code/Source/QtForPythonSystemComponent.cpp"
-        "Code/Source/QtForPythonSystemComponent.h"
-        "\(pal)/InitializeEmbeddedPyside.h"
+        new {
+            files {
+                "Code/Include/QtForPython/QtForPythonBus.h"
+                "Code/Source/QtForPythonSystemComponent.cpp"
+                "Code/Source/QtForPythonSystemComponent.h"
+                "\(pal)/InitializeEmbeddedPyside.h"
+            }
+        }
     }
 
     includes {
@@ -74,7 +78,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/QtForPythonModule.cpp"
+        new {
+            files {
+                "Code/Source/QtForPythonModule.cpp"
+            }
+        }
     }
 
     includes {

@@ -6,9 +6,13 @@ extension = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Common/Apple/SaveData_SystemComponent_Apple.mm"
-        "../../Code/Source/Platform/Mac/SaveData_Traits_Platform.h"
-        "../../Code/Source/Platform/Mac/SaveData_Traits_Mac.h"
+        new {
+            files {
+                "../../Code/Source/Platform/Common/Apple/SaveData_SystemComponent_Apple.mm"
+                "../../Code/Source/Platform/Mac/SaveData_Traits_Platform.h"
+                "../../Code/Source/Platform/Mac/SaveData_Traits_Mac.h"
+            }
+        }
     }
 
     includes {

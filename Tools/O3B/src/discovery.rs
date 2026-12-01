@@ -14,7 +14,7 @@ use crate::Result;
 use crate::files::{FileIndex, FileList, FileSelection};
 use crate::frontend::{self, BuildContext, Declaration, Declarations};
 use crate::model::{
-    Compatibility, CompileDefinition, GemProducts, Kind, RuntimeFile, SourceOptions, Target,
+    Compatibility, CompileDefinition, GemProducts, Kind, RuntimeFile, SourceKind, Target,
     Visibility, Workspace,
 };
 use crate::packages::PreparedSource;
@@ -321,29 +321,10 @@ pub fn load_with_session(
                 )
                 .map_err(|error| format!("{}: {name}: {error}", definition.display()))?;
                 let source_path = source.source_path(root);
-                if !target.target.qt.is_empty()
-                    || target.target.autogen().next().is_some()
-                    || target.target.file_selections.keys().any(|list| {
-                        matches!(
-                            list,
-                            FileList::QtMetaObjects
-                                | FileList::QtUserInterfaces
-                                | FileList::QtResources
-                                | FileList::AutoPackets
-                                | FileList::AutoComponents
-                                | FileList::ScriptCanvas
-                        )
-                    })
-                {
-                    return Err(format!(
-                        "{}: source archive targets currently support native compilation and file staging",
-                        definition.display()
-                    ).into());
-                }
                 resolve_path_fields(&mut target.target, &source_path, |path| {
                     crate::packages::relative_path(path, &source_path)
                 })?;
-                resolve_source_sets(&mut target.target, files, &source_path, false, |path| {
+                resolve_source_groups(&mut target.target, files, &source_path, false, |path| {
                     crate::packages::relative_path(path, &source_path)
                 })?;
                 for library in target
@@ -437,18 +418,25 @@ pub fn load_with_session(
     let script_canvas_templates = workspace
         .targets
         .get("Gem/ScriptCanvas.API")
-        .map(|provider| &provider.script_canvas.template_directory)
-        .filter(|path| path.is_absolute())
-        .cloned();
+        .and_then(|provider| {
+            provider
+                .autogen()
+                .find(|(family, _)| *family == crate::autogen::AutogenFamily::ScriptCanvas)
+        })
+        .map(|(_, generation)| generation.template_directory.clone());
     for (name, target) in &mut workspace.targets {
-        let generation = &mut target.script_canvas;
-        if target.incompatibility.is_none()
-            && !generation.inputs.is_empty()
-            && generation.template_directory.as_os_str().is_empty()
-        {
-            generation.template_directory = script_canvas_templates.clone().ok_or_else(|| {
-                format!("{name}: set script_canvas.template_directory or provide the templates through Gem/ScriptCanvas.API")
-            })?;
+        for (family, generation) in &mut target.sources.autogen {
+            if *family == crate::autogen::AutogenFamily::ScriptCanvas
+                && !generation.inputs.is_empty()
+                && generation.template_directory.as_os_str().is_empty()
+            {
+                generation.template_directory =
+                    script_canvas_templates.clone().ok_or_else(|| {
+                        format!(
+                            "{name}: supply template_directory or depend on Gem/ScriptCanvas.API"
+                        )
+                    })?;
+            }
         }
     }
     crate::launcher::add_launchers(
@@ -839,6 +827,7 @@ fn resolve_path_fields(
     }
     for path in target
         .sources
+        .cxx
         .iter_mut()
         .chain(&mut target.includes.private)
         .chain(&mut target.includes.public)
@@ -849,17 +838,9 @@ fn resolve_path_fields(
         .chain(&mut target.runtime_files)
         .chain(target.runtime_data.iter_mut().map(|entry| &mut entry.input))
         .chain(&mut target.system_headers)
-        .chain(&mut target.staged_sources)
-        .chain(&mut target.windows_resource_inputs)
+        .chain(&mut target.sources.staged)
         .chain(&mut target.export_file)
         .chain(&mut target.unity.excluded_sources)
-        .chain(&mut target.qt.meta_objects)
-        .chain(&mut target.qt.user_interfaces)
-        .chain(&mut target.qt.resources)
-        .chain(&mut target.auto_packets.inputs)
-        .chain(&mut target.auto_components.inputs)
-        .chain(&mut target.script_canvas.inputs)
-        .chain(&mut target.qt.ui_include_root)
         .chain(&mut target.qt_tools_directory)
         .chain(
             target
@@ -907,18 +888,43 @@ fn resolve_path_fields(
             *input = resolve(input)?;
         }
     }
-    for group in target
-        .source_sets
-        .iter_mut()
-        .filter_map(|set| set.options.as_mut())
-    {
-        for path in group
-            .includes
-            .iter_mut()
-            .chain(&mut group.system_include_directories)
-            .chain(&mut group.precompiled_header.file)
-        {
-            *path = resolve(path)?;
+    let script_canvas_api = target
+        .dependencies
+        .own()
+        .any(|dep| dep.target() == Some("Gem/ScriptCanvas.API"));
+    for group in &mut target.source_groups {
+        let inherit_templates =
+            script_canvas_api && matches!(group.processing, SourceKind::ScriptCanvas(_));
+        match &mut group.processing {
+            SourceKind::Cxx(options) => {
+                for path in options
+                    .includes
+                    .iter_mut()
+                    .chain(&mut options.system_include_directories)
+                    .chain(&mut options.precompiled_header.file)
+                {
+                    *path = resolve(path)?;
+                }
+            }
+            SourceKind::Python(script) => script.resolve_paths(&resolve)?,
+            SourceKind::QtUserInterfaces {
+                ui_include_root: Some(path),
+            } => *path = resolve(path)?,
+            SourceKind::AutoComponents(g)
+            | SourceKind::AutoPackets(g)
+            | SourceKind::ScriptCanvas(g) => {
+                g.package = if let Some(path) = &g.source_root {
+                    resolve(path)?
+                } else {
+                    crate::ninja::native_path(base.into())
+                };
+                if !g.template_directory.as_os_str().is_empty() {
+                    g.template_directory = resolve(&g.template_directory)?;
+                } else if !inherit_templates {
+                    g.template_directory = crate::ninja::native_path(base.into());
+                }
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -954,60 +960,79 @@ fn select_files(
 
 // Defer glob expansion until an acquired package exists. Literal-only recipes can
 // still expose their source paths to IDE generation before the first fetch.
-fn resolve_source_sets(
+fn resolve_source_groups(
     target: &mut Target,
     files: &mut FileIndex,
     root: &Path,
     project: bool,
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<()> {
-    if target.source_sets.is_empty() {
+    if target.source_groups.is_empty() {
         return Ok(());
     }
     let available = project || root.is_dir();
     if !available
         && target
-            .source_sets
+            .source_groups
             .iter()
-            .flat_map(|set| &set.files)
+            .flat_map(|set| {
+                let inputs: &[FileSelection] = match &set.processing {
+                    SourceKind::WindowsResource { inputs } => inputs,
+                    _ => &[],
+                };
+                set.files.iter().chain(inputs)
+            })
             .any(|file| matches!(file, FileSelection::Glob(_)))
     {
         return Ok(());
     }
     // Each source set already contains unique paths. Only combined lists can overlap.
-    let combine = target.source_sets.len() > 1
-        || !target.sources.is_empty()
-        || !target.staged_sources.is_empty();
-    let mut sources = Vec::new();
-    let mut options = BTreeMap::<PathBuf, SourceOptions>::new();
-    for set in std::mem::take(&mut target.source_sets) {
-        let paths = select_files(&set.files, files, root, project, available, &resolve)?;
-        if let Some(settings) = &set.options {
-            for path in &paths {
-                options.entry(path.clone()).or_default().merge(settings);
+    let combine = target.source_groups.len() > 1
+        || !target.sources.cxx.is_empty()
+        || !target.sources.windows_resources.is_empty()
+        || !target.sources.staged.is_empty();
+    let overlay = std::mem::take(&mut target.sources);
+    for group in std::mem::take(&mut target.source_groups) {
+        let selected = if matches!(group.processing, SourceKind::Wayland) {
+            // Literal SDK-relative names remain available to cross-platform project queries.
+            if group
+                .files
+                .iter()
+                .any(|file| matches!(file, FileSelection::Glob(_)))
+            {
+                let protocols = crate::generators::wayland_directory()?;
+                select_files(&group.files, files, &protocols, false, true, |path| {
+                    crate::packages::relative_path(path, &protocols)
+                })?
+                .into_iter()
+                .map(|path| Ok(path.strip_prefix(&protocols)?.to_owned()))
+                .collect::<Result<_>>()?
+            } else {
+                group
+                    .files
+                    .into_iter()
+                    .map(|file| match file {
+                        FileSelection::Literal(path) => {
+                            crate::ninja::validate_owned(&path)?;
+                            Ok(path)
+                        }
+                        FileSelection::Glob(_) => unreachable!(),
+                    })
+                    .collect::<Result<_>>()?
             }
-        }
-        sources.extend(paths);
+        } else {
+            select_files(&group.files, files, root, project, available, &resolve)?
+        };
+        target.sources.add(group.processing, selected, |inputs| {
+            select_files(inputs, files, root, project, available, &resolve)
+        })?;
     }
     // A deferred base recipe precedes already-resolved platform extensions.
-    sources.append(&mut target.sources);
-    target.sources = sources;
-    for (path, overlay) in std::mem::take(&mut target.source_options) {
-        options.entry(path).or_default().merge(&overlay);
-    }
-    target.source_options = options;
+    target.sources.merge(overlay);
     if combine {
-        deduplicate_sources(target);
+        target.sources.deduplicate();
     }
     Ok(())
-}
-
-fn deduplicate_sources(target: &mut Target) {
-    let mut seen = HashSet::new();
-    target
-        .staged_sources
-        .retain(|path| seen.insert(path.clone()));
-    target.sources.retain(|path| seen.insert(path.clone()));
 }
 
 fn resolve_file_lists(
@@ -1034,9 +1059,9 @@ fn resolve_file_lists(
         }
         *paths = selected;
     }
-    resolve_source_sets(target, files, root, project, &resolve)?;
-    if !target.staged_sources.is_empty() {
-        deduplicate_sources(target);
+    resolve_source_groups(target, files, root, project, &resolve)?;
+    if !target.sources.staged.is_empty() {
+        target.sources.deduplicate();
     }
     for entry in std::mem::take(&mut target.runtime_data) {
         if !entry.input.is_dir() {
@@ -1083,13 +1108,18 @@ fn resolve_prepared_files(
         if has_source_licenses && target.source.is_none() {
             return Err(format!("{name}: source_license_files requires a source").into());
         }
-        if target.source_sets.is_empty()
+        if target.source_groups.is_empty()
             && target.file_selections.is_empty()
             && target
                 .python_scripts
                 .iter()
                 .all(|script| script.inputs.is_empty())
             && target.runtime_data.is_empty()
+            && target.sources.qt.iter().all(|qt| {
+                qt.resources
+                    .iter()
+                    .all(|qrc| qt.resource_inputs.contains_key(qrc))
+            })
             && !has_source_licenses
         {
             continue;
@@ -1101,6 +1131,13 @@ fn resolve_prepared_files(
                     crate::packages::relative_path(path, &directory)
                 })
                 .map_err(|error| format!("{name}: {error}"))?;
+                if !target.sources.qt.is_empty() {
+                    resolve_qt_resources(
+                        target,
+                        &[fs::canonicalize(&directory)?].into(),
+                        &SourcePaths::default(),
+                    )?;
+                }
                 if let Some(attribution) = &mut target.attribution {
                     let selected = select_files(
                         &attribution.source_license_files,
@@ -1132,22 +1169,7 @@ fn resolve_paths(
     resolve_path_fields(target, base, resolve)?;
     resolve_attribution(target, resolve)?;
     resolve_file_lists(target, files, base, true, resolve)?;
-    for collection in &target.qt.resources {
-        let _resource = tracing::debug_span!("workspace.qt_resource_inputs").entered();
-        let mut inputs = Vec::new();
-        for path in crate::generators::resource_files(collection)? {
-            let path = paths
-                .canonicalize(path)
-                .map_err(|error| format!("{}: Qt resource {error}", collection.display()))?;
-            if !allowed.iter().any(|root| path.starts_with(root)) {
-                return Err(
-                    format!("Qt resource escapes all admitted roots: {}", path.display()).into(),
-                );
-            }
-            inputs.push(crate::ninja::native_path(path));
-        }
-        target.qt.resource_inputs.insert(collection.clone(), inputs);
-    }
+    resolve_qt_resources(target, allowed, paths)?;
     for path in target
         .library_file
         .iter_mut()
@@ -1158,31 +1180,35 @@ fn resolve_paths(
             return Err(format!("imported library is not a file: {}", path.display()).into());
         }
     }
-    let inherit_script_canvas_templates = !target.script_canvas.inputs.is_empty()
-        && target
-            .script_canvas
-            .template_directory
-            .as_os_str()
-            .is_empty()
-        && target
-            .dependencies
-            .own()
-            .any(|dependency| dependency.target() == Some("Gem/ScriptCanvas.API"));
-    for (generation, inherit_templates) in [
-        (&mut target.auto_packets, false),
-        (&mut target.auto_components, false),
-        (&mut target.script_canvas, inherit_script_canvas_templates),
-    ] {
-        if !generation.inputs.is_empty() {
-            if !inherit_templates {
-                generation.template_directory = resolve(&generation.template_directory)?;
+    Ok(())
+}
+
+fn resolve_qt_resources(
+    target: &mut Target,
+    allowed: &BTreeSet<PathBuf>,
+    paths: &SourcePaths,
+) -> Result<()> {
+    for qt in &mut target.sources.qt {
+        for collection in &qt.resources {
+            if qt.resource_inputs.contains_key(collection) {
+                continue;
             }
-            generation.package = generation
-                .source_root
-                .as_deref()
-                .map(resolve)
-                .transpose()?
-                .unwrap_or_else(|| crate::ninja::native_path(base.into()));
+            let _resource = tracing::debug_span!("workspace.qt_resource_inputs").entered();
+            let mut inputs = Vec::new();
+            for path in crate::generators::resource_files(collection)? {
+                let path = paths
+                    .canonicalize(path)
+                    .map_err(|error| format!("{}: Qt resource {error}", collection.display()))?;
+                if !allowed.iter().any(|root| path.starts_with(root)) {
+                    return Err(format!(
+                        "Qt resource escapes all admitted roots: {}",
+                        path.display()
+                    )
+                    .into());
+                }
+                inputs.push(crate::ninja::native_path(path));
+            }
+            qt.resource_inputs.insert(collection.clone(), inputs);
         }
     }
     Ok(())
@@ -1221,8 +1247,9 @@ fn resolve_installed(target: &mut Target, directory: &Path, files: &mut FileInde
     if directory.is_dir() {
         let root = fs::canonicalize(directory)?;
         resolve_file_lists(target, files, &root, false, resolve)?;
+        resolve_qt_resources(target, &[root].into(), &SourcePaths::default())?;
     } else {
-        resolve_source_sets(target, files, directory, false, resolve)?;
+        resolve_source_groups(target, files, directory, false, resolve)?;
     }
     Ok(())
 }
@@ -1347,7 +1374,7 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     if extension.attribution.is_some() {
         base.attribution = extension.attribution;
     }
-    base.sources.extend(extension.sources);
+    base.sources.merge(extension.sources);
     fn append<T>(base: &mut Visibility<T>, extension: Visibility<T>) {
         base.private.extend(extension.private);
         base.public.extend(extension.public);
@@ -1362,7 +1389,6 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     append(&mut base.link_options, extension.link_options);
     append(&mut base.compile_definitions, extension.compile_definitions);
     append(&mut base.compile_options, extension.compile_options);
-    base.compile_c_as_cpp |= extension.compile_c_as_cpp;
     base.runtime_files.extend(extension.runtime_files);
     base.runtime_data.extend(extension.runtime_data);
     if let Some(bundle) = extension.apple_bundle {
@@ -1384,61 +1410,12 @@ fn merge(base: &mut Target, extension: Target, name: &str, path: &Path) -> Resul
     base.warnings_disabled |= extension.warnings_disabled;
     base.generated_headers.extend(extension.generated_headers);
     base.system_headers.extend(extension.system_headers);
-    base.staged_sources.extend(extension.staged_sources);
-    base.windows_resource_inputs
-        .extend(extension.windows_resource_inputs);
-    if !extension.ispc.instruction_sets.is_empty() {
-        base.ispc.instruction_sets = extension.ispc.instruction_sets;
-    }
-    base.ispc
-        .compile_options
-        .extend(extension.ispc.compile_options);
-    base.qt.meta_objects.extend(extension.qt.meta_objects);
-    base.qt.standalone_moc |= extension.qt.standalone_moc;
-    base.qt.user_interfaces.extend(extension.qt.user_interfaces);
-    base.qt.resources.extend(extension.qt.resources);
-    if extension.qt.ui_include_root.is_some() {
-        base.qt.ui_include_root = extension.qt.ui_include_root;
-    }
-    base.wayland_protocols.extend(extension.wayland_protocols);
-    base.qt.resource_inputs.extend(extension.qt.resource_inputs);
-    for (field, base, overlay) in [
-        (
-            "auto_packets",
-            &mut base.auto_packets,
-            extension.auto_packets,
-        ),
-        (
-            "script_canvas",
-            &mut base.script_canvas,
-            extension.script_canvas,
-        ),
-        (
-            "auto_components",
-            &mut base.auto_components,
-            extension.auto_components,
-        ),
-    ] {
-        if !overlay.inputs.is_empty() {
-            if !base.inputs.is_empty() {
-                return Err(
-                    format!("{}: {name} has two {field} declarations", path.display()).into(),
-                );
-            }
-            *base = overlay;
-        }
-    }
+    base.python_scripts.extend(extension.python_scripts);
     base.unity
         .excluded_sources
         .extend(extension.unity.excluded_sources);
     base.unity.enabled &= extension.unity.enabled;
-    deduplicate_sources(base);
-    for (path, settings) in extension.source_options {
-        base.source_options
-            .entry(path)
-            .or_default()
-            .merge(&settings);
-    }
+    base.sources.deduplicate();
     base.precompiled_header.merge(&extension.precompiled_header);
     base.optimization = extension.optimization.or(base.optimization);
     Ok(())
@@ -1491,6 +1468,58 @@ mod tests {
     }
 
     #[test]
+    fn acquired_windows_resource_inputs_resolve_within_the_prepared_source() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let package = fixture.path().join("package");
+        let target = |script: &str, input| Target {
+            source_groups: vec![crate::model::Sources {
+                files: vec![FileSelection::Literal(script.into())],
+                processing: SourceKind::WindowsResource {
+                    inputs: vec![input],
+                },
+            }],
+            ..Target::default()
+        };
+        let resolve = |target: &mut Target| {
+            resolve_source_groups(target, &mut FileIndex::default(), &package, false, |file| {
+                crate::packages::relative_path(file, &package)
+            })
+        };
+        let mut deferred = target(
+            "display.rc",
+            FileSelection::Glob(crate::files::Glob {
+                include: vec!["*.ico".into()],
+                exclude: vec![],
+            }),
+        );
+        resolve(&mut deferred)?;
+        assert_eq!(deferred.source_groups.len(), 1);
+        fs::create_dir(&package)?;
+        fs::write(package.join("display.rc"), [])?;
+        fs::write(package.join("icon.ico"), [])?;
+        resolve(&mut deferred)?;
+        assert_eq!(
+            deferred.sources.windows_resources[&package.join("display.rc")],
+            [package.join("icon.ico")].into()
+        );
+        let mut escaping = target("display.rc", FileSelection::Literal("../other.ico".into()));
+        assert!(
+            resolve(&mut escaping)
+                .unwrap_err()
+                .to_string()
+                .contains("inside the source archive")
+        );
+        let mut invalid = target("icon.ico", FileSelection::Literal("display.rc".into()));
+        assert!(
+            resolve(&mut invalid)
+                .unwrap_err()
+                .to_string()
+                .contains("requires a .rc script")
+        );
+        Ok(())
+    }
+
+    #[test]
     fn cached_qt_resources_are_checked_against_each_packages_roots() -> Result<()> {
         let fixture = tempfile::tempdir()?;
         let root = fs::canonicalize(fixture.path())?;
@@ -1503,7 +1532,10 @@ mod tests {
         )?;
         let target = || {
             let mut target = Target::default();
-            target.qt.resources.push("resources.qrc".into());
+            target.source_groups.push(crate::model::Sources {
+                files: vec![FileSelection::Literal("resources.qrc".into())],
+                processing: SourceKind::QtResources,
+            });
             target
         };
         let paths = SourcePaths::default();
@@ -1517,7 +1549,11 @@ mod tests {
             &paths,
         )?;
         assert_eq!(
-            admitted.qt.resource_inputs.values().next().unwrap(),
+            admitted.sources.qt[0]
+                .resource_inputs
+                .values()
+                .next()
+                .unwrap(),
             &[crate::ninja::native_path(root.join("asset.txt"))],
         );
         let error = resolve_paths(

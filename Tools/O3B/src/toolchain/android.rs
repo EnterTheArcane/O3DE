@@ -293,18 +293,28 @@ mod tests {
         let tools = discover(None, Some(ndk.path()), 24)?;
         let mut target = Target {
             kind: Kind::Static,
-            sources: ["one.c", "two.cpp", "custom.cpp", "three.cpp", "kernel.ispc"]
-                .map(PathBuf::from)
-                .into(),
+            sources: crate::model::ResolvedSources {
+                cxx: ["one.c", "two.cpp", "custom.cpp", "three.cpp", "kernel.ispc"]
+                    .map(PathBuf::from)
+                    .into(),
+                ..Default::default()
+            },
             ..Target::default()
         };
         target
-            .source_options
+            .sources
+            .options
             .entry("custom.cpp".into())
             .or_default()
             .compile_options
             .push("-fno-inline".into());
-        target.ispc.compile_options.push("--woff".into());
+        target
+            .sources
+            .ispc
+            .entry("kernel.ispc".into())
+            .or_default()
+            .compile_options
+            .push("--woff".into());
         let mut workspace = Workspace::default();
         workspace.targets.insert("Mixed".into(), target);
         let plan = BuildPlan::lower(
@@ -326,10 +336,11 @@ mod tests {
                 .actions
                 .iter()
                 .find(|action| {
-                    action
-                        .inputs
-                        .first()
-                        .is_some_and(|input| input == Path::new(file))
+                    action.operation != crate::ninja::Operation::Scan
+                        && action
+                            .inputs
+                            .first()
+                            .is_some_and(|input| input == Path::new(file))
                 })
                 .unwrap();
             let has = |arg: &str| action.arguments.iter().any(|value| value == arg);

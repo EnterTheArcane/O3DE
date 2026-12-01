@@ -40,47 +40,51 @@ public = new Library {
     compatibility = runtime_platforms
 
     sources {
-        new Glob {
-            include {
-                "Code/Include/Atom/RPI.Reflect/**/*.{h,inl}"
-                "Code/Source/RPI.Reflect/**/*.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Include/Atom/RPI.Reflect/**/*.{h,inl}"
+                        "Code/Source/RPI.Reflect/**/*.cpp"
+                    }
+                    exclude {
+                        "Code/Include/Atom/RPI.Reflect/Pass/EnvironmentCubeMapPassData.h"
+                        "Code/Include/Atom/RPI.Reflect/Pass/RenderToTexturePassData.h"
+                        "Code/Source/RPI.Reflect/Shader/ShaderAssetVariant.cpp"
+                        "Code/Source/RPI.Reflect/Shader/ShaderAssetVariantCreator.cpp"
+                    }
+                }
+                glob("Code/Include/Atom/RPI.Public/**/*.h")
+                glob("Code/Source/RPI.Public/**/*.{cpp,inl}")
+                "Assets/ShaderLib/Atom/RPI/BitOperations.azsli"
+                "Assets/ShaderLib/Atom/RPI/DummyEntryFunctions.azsli"
+                "Assets/ShaderLib/Atom/RPI/Math.azsli"
+                "Assets/ShaderLib/Atom/RPI/TangentSpace.azsli"
+                "Assets/ShaderLib/Atom/RPI/VertexBufferOperations.azsli"
+                "Assets/ShaderLib/Atom/RPI/ShaderResourceGroups/DefaultDrawSrg.azsli"
+                "Assets/ShaderLib/Atom/RPI/ShaderResourceGroups/DefaultSceneSrg.azsli"
+                "Assets/ShaderLib/Atom/RPI/ShaderResourceGroups/UnusedFallbackDrawSrg.azsli"
+                "Assets/ShaderLib/External/FidelityFX/ffx-spd/ffx_a.h"
+                "Assets/ShaderLib/External/FidelityFX/ffx-spd/ffx_spd.h"
+                "Assets/Shaders/DecomposeMsImage.azsl"
+                "Assets/Shaders/DecomposeMsImage.shader"
+                "Assets/Shaders/ImagePreview.azsl"
+                "Assets/Shaders/ImagePreview.shader"
+                "Assets/Shaders/SceneAndViewSrgs.azsl"
+                "Assets/Shaders/SceneAndViewSrgs.shader"
+                "\(platform_sources)/Atom_RPI_Traits_Platform.h"
+                "\(platform_sources)/Atom_RPI_Traits_\(build.target.platform).h"
+                when (build.target.platform == "Windows") {
+                    "Code/Source/Platform/Common/VisualStudio/Natvis/shaderoptiongroup.natvis"
+                }
+                when (masked_occlusion_culling) {
+                    "Code/External/MaskedOcclusionCulling/MaskedOcclusionCulling.h"
+                    "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingCommon.inl"
+                    "Code/External/MaskedOcclusionCulling/MaskedOcclusionCulling.cpp"
+                    "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingAVX2.cpp"
+                    "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingAVX512.cpp"
+                }
             }
-            exclude {
-                "Code/Include/Atom/RPI.Reflect/Pass/EnvironmentCubeMapPassData.h"
-                "Code/Include/Atom/RPI.Reflect/Pass/RenderToTexturePassData.h"
-                "Code/Source/RPI.Reflect/Shader/ShaderAssetVariant.cpp"
-                "Code/Source/RPI.Reflect/Shader/ShaderAssetVariantCreator.cpp"
-            }
-        }
-        glob("Code/Include/Atom/RPI.Public/**/*.h")
-        glob("Code/Source/RPI.Public/**/*.{cpp,inl}")
-        "Assets/ShaderLib/Atom/RPI/BitOperations.azsli"
-        "Assets/ShaderLib/Atom/RPI/DummyEntryFunctions.azsli"
-        "Assets/ShaderLib/Atom/RPI/Math.azsli"
-        "Assets/ShaderLib/Atom/RPI/TangentSpace.azsli"
-        "Assets/ShaderLib/Atom/RPI/VertexBufferOperations.azsli"
-        "Assets/ShaderLib/Atom/RPI/ShaderResourceGroups/DefaultDrawSrg.azsli"
-        "Assets/ShaderLib/Atom/RPI/ShaderResourceGroups/DefaultSceneSrg.azsli"
-        "Assets/ShaderLib/Atom/RPI/ShaderResourceGroups/UnusedFallbackDrawSrg.azsli"
-        "Assets/ShaderLib/External/FidelityFX/ffx-spd/ffx_a.h"
-        "Assets/ShaderLib/External/FidelityFX/ffx-spd/ffx_spd.h"
-        "Assets/Shaders/DecomposeMsImage.azsl"
-        "Assets/Shaders/DecomposeMsImage.shader"
-        "Assets/Shaders/ImagePreview.azsl"
-        "Assets/Shaders/ImagePreview.shader"
-        "Assets/Shaders/SceneAndViewSrgs.azsl"
-        "Assets/Shaders/SceneAndViewSrgs.shader"
-        "\(platform_sources)/Atom_RPI_Traits_Platform.h"
-        "\(platform_sources)/Atom_RPI_Traits_\(build.target.platform).h"
-        when (build.target.platform == "Windows") {
-            "Code/Source/Platform/Common/VisualStudio/Natvis/shaderoptiongroup.natvis"
-        }
-        when (masked_occlusion_culling) {
-            "Code/External/MaskedOcclusionCulling/MaskedOcclusionCulling.h"
-            "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingCommon.inl"
-            "Code/External/MaskedOcclusionCulling/MaskedOcclusionCulling.cpp"
-            "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingAVX2.cpp"
-            "Code/External/MaskedOcclusionCulling/MaskedOcclusionCullingAVX512.cpp"
         }
 
         when (masked_occlusion_culling && build.target.platform == Platform.WINDOWS) {
@@ -93,6 +97,7 @@ public = new Library {
                     "/W3"
                 }
             }
+
             new {
                 files {
                     "Code/External/MaskedOcclusionCulling/MaskedOcclusionCulling.cpp"
@@ -103,6 +108,7 @@ public = new Library {
                 }
             }
         }
+
         when (masked_occlusion_culling && build.target.platform == Platform.LINUX) {
             new {
                 files {
@@ -114,6 +120,7 @@ public = new Library {
                     "-msse4.1"
                 }
             }
+
             new {
                 files {
                     "Code/External/MaskedOcclusionCulling/MaskedOcclusionCulling.cpp"
@@ -163,7 +170,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/RPI.Private/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/RPI.Private/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -194,13 +205,17 @@ edit = new Library {
     compatibility = editor_tools
 
     sources {
-        glob("Code/Include/Atom/RPI.Edit/**/*.h")
-        new Glob {
-            include {
-                "Code/Source/RPI.Edit/**/*.cpp"
-            }
-            exclude {
-                "Code/Source/RPI.Edit/Shader/ShaderOptionValuesSourceData.cpp"
+        new {
+            files {
+                glob("Code/Include/Atom/RPI.Edit/**/*.h")
+                new Glob {
+                    include {
+                        "Code/Source/RPI.Edit/**/*.cpp"
+                    }
+                    exclude {
+                        "Code/Source/RPI.Edit/Shader/ShaderOptionValuesSourceData.cpp"
+                    }
+                }
             }
         }
     }
@@ -236,7 +251,11 @@ editor = new Library {
     compatibility = editor_tools
 
     sources {
-        "Code/Source/RPI.Editor/EditorModule.cpp"
+        new {
+            files {
+                "Code/Source/RPI.Editor/EditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -260,7 +279,11 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/RPI.Private/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/RPI.Private/*.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {
@@ -305,7 +328,11 @@ test_utils = new Library {
     }
 
     sources {
-        glob("Code/Tests/Common/RHI/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/Common/RHI/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -332,7 +359,11 @@ tests = new Library {
     compatibility = editor_tools
 
     sources {
-        glob("Code/Tests/{Buffer,Common,Image,Material,Model,Pass,Shader,ShaderResourceGroup,System,Utils}/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/{Buffer,Common,Image,Material,Model,Pass,Shader,ShaderResourceGroup,System,Utils}/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -367,7 +398,11 @@ builders = new Library {
     compatibility = editor_tools
 
     sources {
-        "Code/Source/RPI.Builders/BuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/RPI.Builders/BuilderModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -391,13 +426,17 @@ builders_implementation = new Library {
     compatibility = editor_tools
 
     sources {
-        glob("Code/Include/Atom/RPI.Builders/**/*.h")
-        new Glob {
-            include {
-                "Code/Source/RPI.Builders/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/RPI.Builders/BuilderModule.cpp"
+        new {
+            files {
+                glob("Code/Include/Atom/RPI.Builders/**/*.h")
+                new Glob {
+                    include {
+                        "Code/Source/RPI.Builders/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/RPI.Builders/BuilderModule.cpp"
+                    }
+                }
             }
         }
     }
@@ -434,7 +473,11 @@ builder_tests = new Library {
     compatibility = editor_tools
 
     sources {
-        glob("Code/Tests.Builders/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests.Builders/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

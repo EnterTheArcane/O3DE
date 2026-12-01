@@ -57,7 +57,11 @@ provider = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "provider.cpp"
+        new {
+            files {
+                "provider.cpp"
+            }
+        }
     }
 
     attribution {
@@ -74,7 +78,11 @@ shared = new Library {
     linkage = Linkage.SHARED
 
     sources {
-        "shared.cpp"
+        new {
+            files {
+                "shared.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -95,7 +103,11 @@ application = new Application {
     name = "InstallProof"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -120,7 +132,11 @@ other = new Application {
     name = "Other"
 
     sources {
-        "other.cpp"
+        new {
+            files {
+                "other.cpp"
+            }
+        }
     }
 }
 "#,

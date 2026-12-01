@@ -22,7 +22,11 @@ library = new Library {
     }
 
     sources {
-        "mikktspace.c"
+        new {
+            files {
+                "mikktspace.c"
+            }
+        }
     }
 
     system_headers {

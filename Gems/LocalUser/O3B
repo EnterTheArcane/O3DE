@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/LocalUserModule.cpp"
+        new {
+            files {
+                "Code/Source/LocalUserModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -32,13 +36,17 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/LocalUser/LocalPlayerSlot.h"
-        "Code/Include/LocalUser/LocalUserProfile.h"
-        "Code/Include/LocalUser/LocalUserNotificationBus.h"
-        "Code/Include/LocalUser/LocalUserRequestBus.h"
-        "Code/Source/LocalUserSystemComponent.cpp"
-        "Code/Source/LocalUserSystemComponent.h"
-        "Code/Source/Platform/Common/Unimplemented/LocalUser_SystemComponent_Unimplemented.cpp"
+        new {
+            files {
+                "Code/Include/LocalUser/LocalPlayerSlot.h"
+                "Code/Include/LocalUser/LocalUserProfile.h"
+                "Code/Include/LocalUser/LocalUserNotificationBus.h"
+                "Code/Include/LocalUser/LocalUserRequestBus.h"
+                "Code/Source/LocalUserSystemComponent.cpp"
+                "Code/Source/LocalUserSystemComponent.h"
+                "Code/Source/Platform/Common/Unimplemented/LocalUser_SystemComponent_Unimplemented.cpp"
+            }
+        }
     }
 
     includes {
@@ -74,7 +82,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/LocalUserTest.cpp"
+        new {
+            files {
+                "Code/Tests/LocalUserTest.cpp"
+            }
+        }
     }
 
     includes {

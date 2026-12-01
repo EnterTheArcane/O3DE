@@ -30,12 +30,13 @@ pass_canvas = new Application {
     }
 
     sources {
-        "Code/Source/main.cpp"
-        glob("Code/Source/PassCanvas*.{cpp,h}")
-        glob("Code/Source/Document/*.{cpp,h}")
-        glob("Code/Source/Window/*.{cpp,h,qrc}")
-        when (windows) {
-            "\(platform_sources)/PassCanvas.rc"
+        new {
+            files {
+                "Code/Source/main.cpp"
+                glob("Code/Source/PassCanvas*.{cpp,h}")
+                glob("Code/Source/Document/*.{cpp,h}")
+                glob("Code/Source/Window/*.{cpp,h,qrc}")
+            }
         }
 
         new {
@@ -44,6 +45,32 @@ pass_canvas = new Application {
             }
             compile_definitions {
                 LY_CMAKE_TARGET = "PassCanvas"
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Window/PassCanvasMainWindow.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Window/PassCanvas.qrc"
+            }
+        }
+
+        when (windows) {
+            new WindowsResourceSources {
+                files {
+                    "\(platform_sources)/PassCanvas.rc"
+                }
+
+                inputs {
+                    "\(platform_sources)/PassCanvas.ico"
+                }
             }
         }
     }
@@ -78,22 +105,6 @@ pass_canvas = new Application {
             when (windows) {
                 "/SUBSYSTEM:WINDOWS"
             }
-        }
-    }
-
-    windows_resource_inputs {
-        when (windows) {
-            "\(platform_sources)/PassCanvas.ico"
-        }
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Window/PassCanvasMainWindow.h"
-        }
-        resources {
-            "Code/Source/Window/PassCanvas.qrc"
         }
     }
 

@@ -28,7 +28,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/TestAssetBuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/TestAssetBuilderModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -52,7 +56,11 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/Builder/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Builder/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

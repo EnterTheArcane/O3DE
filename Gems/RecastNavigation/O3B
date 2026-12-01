@@ -33,7 +33,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        glob("Code/Include/RecastNavigation/*.h")
+        new {
+            files {
+                glob("Code/Include/RecastNavigation/*.h")
+            }
+        }
     }
 
     includes {
@@ -79,7 +83,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/RecastNavigationModule.cpp"
+        new {
+            files {
+                "Code/Source/RecastNavigationModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -105,7 +113,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/RecastNavigationEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/RecastNavigationEditorModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -132,10 +144,14 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/RecastNavigationModuleInterface.h"
-        glob("Code/Source/RecastNavigationSystemComponent.{cpp,h}")
-        glob("Code/Source/Components/*.{cpp,h}")
-        glob("Code/Source/Misc/*.{cpp,h}")
+        new {
+            files {
+                "Code/Source/RecastNavigationModuleInterface.h"
+                glob("Code/Source/RecastNavigationSystemComponent.{cpp,h}")
+                glob("Code/Source/Components/*.{cpp,h}")
+                glob("Code/Source/Misc/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -164,8 +180,12 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/RecastNavigationEditorSystemComponent.{cpp,h}")
-        glob("Code/Source/EditorComponents/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/RecastNavigationEditorSystemComponent.{cpp,h}")
+                glob("Code/Source/EditorComponents/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -199,9 +219,13 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/MockInterfaces.h"
-        "Code/Tests/NavigationMeshTest.cpp"
-        "Code/Tests/RecastNavigationTest.cpp"
+        new {
+            files {
+                "Code/Tests/MockInterfaces.h"
+                "Code/Tests/NavigationMeshTest.cpp"
+                "Code/Tests/RecastNavigationTest.cpp"
+            }
+        }
     }
 
     includes {
@@ -233,7 +257,11 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/RecastNavigationEditorTest.cpp"
+        new {
+            files {
+                "Code/Tests/RecastNavigationEditorTest.cpp"
+            }
+        }
     }
 
     includes {

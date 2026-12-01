@@ -26,7 +26,11 @@ editor_api = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/DccScriptingInterface/DccScriptingInterfaceBus.h"
+        new {
+            files {
+                "Code/Include/DccScriptingInterface/DccScriptingInterfaceBus.h"
+            }
+        }
     }
 
     includes {
@@ -64,7 +68,11 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/Tools/DccScriptingInterfaceEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/DccScriptingInterfaceEditorModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -106,9 +114,19 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/DccScriptingInterfaceModuleInterface.h"
-        glob("Code/Source/Tools/DccScriptingInterfaceEditorSystemComponent.{cpp,h}")
-        "Code/Source/Tools/DccScriptingInterface.qrc"
+        new {
+            files {
+                "Code/Source/DccScriptingInterfaceModuleInterface.h"
+                glob("Code/Source/Tools/DccScriptingInterfaceEditorSystemComponent.{cpp,h}")
+                "Code/Source/Tools/DccScriptingInterface.qrc"
+            }
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Tools/DccScriptingInterface.qrc"
+            }
+        }
     }
 
     includes {
@@ -121,12 +139,6 @@ editor_implementation = new Library {
     dependencies {
         public {
             "AZ/AzToolsFramework"
-        }
-    }
-
-    qt {
-        resources {
-            "Code/Source/Tools/DccScriptingInterface.qrc"
         }
     }
 }

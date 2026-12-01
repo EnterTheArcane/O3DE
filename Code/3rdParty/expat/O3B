@@ -40,20 +40,24 @@ library = new Library {
     }
 
     sources {
-        "expat/lib/xcs.c"
-        "expat/lib/xmlparse.c"
-        "expat/lib/xmlrole.c"
-        "expat/lib/xmltok.c"
-        when (windows) {
-            "expat/lib/random_rand_s.c"
-        }
-        when (linux) {
-            "expat/lib/random_dev_urandom.c"
-            "expat/lib/random_getrandom.c"
-            "expat/lib/random_linux.c"
-        }
-        when (arc4random) {
-            "expat/lib/random_arc4random_buf.c"
+        new {
+            files {
+                "expat/lib/xcs.c"
+                "expat/lib/xmlparse.c"
+                "expat/lib/xmlrole.c"
+                "expat/lib/xmltok.c"
+                when (windows) {
+                    "expat/lib/random_rand_s.c"
+                }
+                when (linux) {
+                    "expat/lib/random_dev_urandom.c"
+                    "expat/lib/random_getrandom.c"
+                    "expat/lib/random_linux.c"
+                }
+                when (arc4random) {
+                    "expat/lib/random_arc4random_buf.c"
+                }
+            }
         }
     }
 

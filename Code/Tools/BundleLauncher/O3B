@@ -12,7 +12,11 @@ launcher = new Application {
     }
 
     sources {
-        "O3DE_SDK_Launcher.cpp"
+        new {
+            files {
+                "O3DE_SDK_Launcher.cpp"
+            }
+        }
     }
 
     dependencies {

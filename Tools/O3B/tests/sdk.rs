@@ -33,7 +33,11 @@ fn interface_sdk_root_exports_headers_and_builds_its_link_dependencies() -> Resu
     linkage = Linkage.STATIC
 
     sources {
-        "value.cpp"
+        new {
+            files {
+                "value.cpp"
+            }
+        }
     }
 }
 
@@ -84,7 +88,11 @@ api = new Library {
     name = "Probe"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -226,7 +234,11 @@ number_source = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "number_source.cpp"
+        new {
+            files {
+                "number_source.cpp"
+            }
+        }
     }
     includes {
         public {
@@ -250,7 +262,13 @@ numbers = new Library {
     name = "Numbers"
     namespace = "3rdParty"
     linkage = Linkage.STATIC
-    sources { "number.cpp" }
+    sources {
+        new {
+            files {
+                "number.cpp"
+            }
+        }
+    }
     system_include_directories { public { "vendor" } }
     dependencies {
         private {
@@ -267,13 +285,25 @@ support = new Library {
     name = "Support"
     namespace = "AZ"
     linkage = Linkage.SHARED
-    sources { "support.cpp" }
+    sources {
+        new {
+            files {
+                "support.cpp"
+            }
+        }
+    }
 }
 provider = new Library {
     name = "Provider"
     namespace = "AZ"
     linkage = Linkage.SHARED
-    sources { "provider.cpp" }
+    sources {
+        new {
+            files {
+                "provider.cpp"
+            }
+        }
+    }
     dependencies { private { "AZ/Support" } }
     includes { public { "runtime" } }
     compile_definitions { private { "PROVIDER_EXPORTS" } }
@@ -286,7 +316,13 @@ surface = new Library {
     name = "Surface"
     namespace = "AZ"
     linkage = Linkage.SHARED
-    sources { "surface.cpp" }
+    sources {
+        new {
+            files {
+                "surface.cpp"
+            }
+        }
+    }
     generated_headers {
         new {
             input = "version.in"
@@ -365,13 +401,25 @@ surface = new Library {
         r#"
 probe = new Application {
     name = "Probe"
-    sources { "main.cpp" }
+    sources {
+        new {
+            files {
+                "main.cpp"
+            }
+        }
+    }
     dependencies { private { "AZ/Surface" } }
     tests { ["main"] {} }
 }
 direct = new Application {
     name = "Direct"
-    sources { "direct.cpp" }
+    sources {
+        new {
+            files {
+                "direct.cpp"
+            }
+        }
+    }
     dependencies { private { "AZ/Provider" } }
 }
 "#,
@@ -456,7 +504,11 @@ probe = new Application {
     name = "NumbersProbe"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
     dependencies {
         private {
@@ -522,7 +574,11 @@ direct = new Application {
     name = "Direct"
 
     sources {
-        "direct.cpp"
+        new {
+            files {
+                "direct.cpp"
+            }
+        }
     }
     dependencies {
         private {

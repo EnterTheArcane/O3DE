@@ -20,21 +20,45 @@ fn fixture() -> Result<tempfile::TempDir> {
 library = new Library {
     name = "Answer"
     linkage = Linkage.SHARED
-    sources { "answer.c" }
+    sources {
+        new {
+            files {
+                "answer.c"
+            }
+        }
+    }
 }
 plugin = new Library {
     name = "Plugin"
     linkage = Linkage.MODULE
-    sources { "answer.c" }
+    sources {
+        new {
+            files {
+                "answer.c"
+            }
+        }
+    }
 }
 helper = new Application {
     name = "Helper"
-    sources { "main.c" }
+    sources {
+        new {
+            files {
+                "main.c"
+            }
+        }
+    }
     dependencies { private { "Answer" } }
 }
 app = new Application {
     name = "Probe"
-    sources { "main.c" }
+    sources {
+        new {
+            files {
+                "main.c"
+            }
+        }
+    }
     dependencies { private { "Answer" } }
     runtime_dependencies {
         "Plugin"
@@ -326,7 +350,13 @@ fn installs_companion_bundles_beside_the_application() -> Result<()> {
             r#"child_library = new Library {
     name = "HelperOnly"
     linkage = Linkage.SHARED
-    sources { "answer.c" }
+    sources {
+        new {
+            files {
+                "answer.c"
+            }
+        }
+    }
 }"#
         ),
     )?;

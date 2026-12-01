@@ -7,8 +7,12 @@ library = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        glob("Include/**/*.h")
-        glob("Source/**/*.{h,cpp}")
+        new {
+            files {
+                glob("Include/**/*.h")
+                glob("Source/**/*.{h,cpp}")
+            }
+        }
     }
 
     includes {
@@ -44,7 +48,11 @@ tests = new Library {
     }
 
     sources {
-        glob("Tests/**/*.{h,cpp}")
+        new {
+            files {
+                glob("Tests/**/*.{h,cpp}")
+            }
+        }
     }
 
     includes {

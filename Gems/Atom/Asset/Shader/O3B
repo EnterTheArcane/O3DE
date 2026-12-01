@@ -32,16 +32,20 @@ support = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/Editor/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Editor/AzslShaderBuilderModule.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/Editor/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Editor/AzslShaderBuilderModule.cpp"
+                    }
+                }
+                "\(platform_sources)/ShaderBuilder_Traits_Platform.h"
+                "\(platform_sources)/ShaderBuilder_Traits_\(build.target.platform).h"
             }
         }
-        "\(platform_sources)/ShaderBuilder_Traits_Platform.h"
-        "\(platform_sources)/ShaderBuilder_Traits_\(build.target.platform).h"
     }
 
     includes {
@@ -87,7 +91,11 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Tests/**/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/**/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -121,7 +129,11 @@ builders = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Editor/AzslShaderBuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/Editor/AzslShaderBuilderModule.cpp"
+            }
+        }
     }
 
     includes {

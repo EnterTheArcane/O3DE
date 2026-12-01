@@ -28,7 +28,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/{LandscapeCanvasEditorModule,EditorLandscapeCanvasComponent}.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/{LandscapeCanvasEditorModule,EditorLandscapeCanvasComponent}.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {
@@ -64,9 +68,22 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/LandscapeCanvas/LandscapeCanvasBus.h"
-        glob("Code/Source/LandscapeCanvasSystemComponent.{cpp,h}")
-        glob("Code/Source/Editor/**/*.{cpp,h}")
+        new {
+            files {
+                "Code/Include/LandscapeCanvas/LandscapeCanvasBus.h"
+                glob("Code/Source/LandscapeCanvasSystemComponent.{cpp,h}")
+                glob("Code/Source/Editor/**/*.{cpp,h}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Editor/MainWindow.h"
+                "Code/Source/Editor/Menus/LayerExtenderContextMenu.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -103,15 +120,6 @@ editor_implementation = new Library {
             "Gem/GraphCanvasWidgets"
         }
     }
-
-    qt {
-        standalone_moc = true
-
-        meta_objects {
-            "Code/Source/Editor/MainWindow.h"
-            "Code/Source/Editor/Menus/LayerExtenderContextMenu.h"
-        }
-    }
 }
 
 tests = new Library {
@@ -121,8 +129,12 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/LandscapeCanvasTest.cpp"
-        "Code/Tests/LandscapeCanvasPythonBindingsTest.cpp"
+        new {
+            files {
+                "Code/Tests/LandscapeCanvasTest.cpp"
+                "Code/Tests/LandscapeCanvasPythonBindingsTest.cpp"
+            }
+        }
     }
 
     includes {

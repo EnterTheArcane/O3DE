@@ -26,8 +26,12 @@ editor = new Library {
     }
 
     sources {
-        glob("Code/Source/AtomViewportDisplayIconsSystemComponent.{cpp,h}")
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                glob("Code/Source/AtomViewportDisplayIconsSystemComponent.{cpp,h}")
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {

@@ -32,7 +32,11 @@ library = new Library {
     }
 
     sources {
-        glob("CPP/Clipper2Lib/src/clipper.{engine,offset,rectclip,triangulation}.cpp")
+        new {
+            files {
+                glob("CPP/Clipper2Lib/src/clipper.{engine,offset,rectclip,triangulation}.cpp")
+            }
+        }
     }
 
     system_include_directories {

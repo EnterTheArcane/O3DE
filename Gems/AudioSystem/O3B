@@ -39,16 +39,20 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/Engine/ATLCommon.h"
-        "Code/Include/Engine/ATLEntityData.h"
-        "Code/Include/Engine/AudioAllocators.h"
-        "Code/Include/Engine/AudioFileUtils.h"
-        "Code/Include/Engine/AudioRingBuffer.h"
-        "Code/Include/Engine/IAudioInterfacesCommonData.h"
-        "Code/Include/Engine/IAudioSystem.h"
-        "Code/Include/Engine/IAudioSystemImplementation.h"
-        "Code/Include/Engine/MicrophoneBus.h"
-        "Code/Include/Engine/NullAudioSystem.h"
+        new {
+            files {
+                "Code/Include/Engine/ATLCommon.h"
+                "Code/Include/Engine/ATLEntityData.h"
+                "Code/Include/Engine/AudioAllocators.h"
+                "Code/Include/Engine/AudioFileUtils.h"
+                "Code/Include/Engine/AudioRingBuffer.h"
+                "Code/Include/Engine/IAudioInterfacesCommonData.h"
+                "Code/Include/Engine/IAudioSystem.h"
+                "Code/Include/Engine/IAudioSystemImplementation.h"
+                "Code/Include/Engine/MicrophoneBus.h"
+                "Code/Include/Engine/NullAudioSystem.h"
+            }
+        }
     }
 
     includes {
@@ -72,7 +76,11 @@ editor_api = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/Editor/*.h")
+        new {
+            files {
+                glob("Code/Include/Editor/*.h")
+            }
+        }
     }
 
     includes {
@@ -95,7 +103,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        module_sources
+        new {
+            files {
+                module_sources
+            }
+        }
     }
 
     includes {
@@ -128,7 +140,11 @@ editor = new Library {
     compatibility = editor_compatibility
 
     sources {
-        module_sources
+        new {
+            files {
+                module_sources
+            }
+        }
     }
 
     includes {
@@ -165,10 +181,14 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/Engine/*.{cpp,h}")
-        "\(pal)/AudioSystem_Traits_Platform.h"
-        "\(pal)/AudioSystem_Traits_\(build.target.platform).h"
-        "Code/Platform/Common/Default/AudioSystemGemSystemComponent_default.cpp"
+        new {
+            files {
+                glob("Code/Source/Engine/*.{cpp,h}")
+                "\(pal)/AudioSystem_Traits_Platform.h"
+                "\(pal)/AudioSystem_Traits_\(build.target.platform).h"
+                "Code/Platform/Common/Default/AudioSystemGemSystemComponent_default.cpp"
+            }
+        }
     }
 
     includes {
@@ -206,7 +226,41 @@ editor_implementation = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Source/Editor/*.{cpp,h,ui,qrc}")
+        new {
+            files {
+                glob("Code/Source/Editor/*.{cpp,h,ui,qrc}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Editor/ATLControlsPanel.h"
+                "Code/Source/Editor/ATLControlsResourceDialog.h"
+                "Code/Source/Editor/AudioControlsEditorWindow.h"
+                "Code/Source/Editor/AudioSystemPanel.h"
+                "Code/Source/Editor/DockTitleBarWidget.h"
+                "Code/Source/Editor/ImplementationManager.h"
+                "Code/Source/Editor/InspectorPanel.h"
+                "Code/Source/Editor/QConnectionsWidget.h"
+                "Code/Source/Editor/QSimpleAudioControlListWidget.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Code/Source/Editor/*.ui")
+            }
+
+            ui_include_root = "Code"
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Editor/AudioControlsEditorUI.qrc"
+            }
+        }
     }
 
     includes {
@@ -242,28 +296,6 @@ editor_implementation = new Library {
             "3rdParty/Qt/Gui"
         }
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "Code"
-        meta_objects {
-            "Code/Source/Editor/ATLControlsPanel.h"
-            "Code/Source/Editor/ATLControlsResourceDialog.h"
-            "Code/Source/Editor/AudioControlsEditorWindow.h"
-            "Code/Source/Editor/AudioSystemPanel.h"
-            "Code/Source/Editor/DockTitleBarWidget.h"
-            "Code/Source/Editor/ImplementationManager.h"
-            "Code/Source/Editor/InspectorPanel.h"
-            "Code/Source/Editor/QConnectionsWidget.h"
-            "Code/Source/Editor/QSimpleAudioControlListWidget.h"
-        }
-        user_interfaces {
-            glob("Code/Source/Editor/*.ui")
-        }
-        resources {
-            "Code/Source/Editor/AudioControlsEditorUI.qrc"
-        }
-    }
 }
 
 tests = new Library {
@@ -282,11 +314,14 @@ tests = new Library {
     }
 
     sources {
-        for (source in runtime.sources) {
-            source
+        ...runtime.sources
+
+        new {
+            files {
+                "Code/Tests/AudioSystemTest.cpp"
+                glob("Code/Tests/Mocks/*.h")
+            }
         }
-        "Code/Tests/AudioSystemTest.cpp"
-        glob("Code/Tests/Mocks/*.h")
     }
 
     includes {
@@ -329,8 +364,12 @@ editor_tests = new Library {
     compatibility = editor_compatibility
 
     sources {
-        "Code/Tests/AudioSystemEditorTest.cpp"
-        module_sources
+        new {
+            files {
+                "Code/Tests/AudioSystemEditorTest.cpp"
+                module_sources
+            }
+        }
     }
 
     includes {

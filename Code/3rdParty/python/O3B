@@ -159,7 +159,7 @@ local function wheel(
 
     compatibility = supported
 
-    local pipeline: Source = new {
+    local pipeline: SourcePipeline = new {
         new Archive {
             url = location
             sha256 = checksum

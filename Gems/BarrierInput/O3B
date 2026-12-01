@@ -14,7 +14,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/BarrierInputModule.cpp"
+        new {
+            files {
+                "Code/Source/BarrierInputModule.cpp"
+            }
+        }
     }
 
     runtime_dependencies {
@@ -36,8 +40,12 @@ runtime_implementation = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/BarrierInput/RawInputNotificationBus_Barrier.h"
-        glob("Code/Source/BarrierInput{Client,Keyboard,Mouse,SystemComponent}.{cpp,h}")
+        new {
+            files {
+                "Code/Include/BarrierInput/RawInputNotificationBus_Barrier.h"
+                glob("Code/Source/BarrierInput{Client,Keyboard,Mouse,SystemComponent}.{cpp,h}")
+            }
+        }
     }
 
     dependencies {

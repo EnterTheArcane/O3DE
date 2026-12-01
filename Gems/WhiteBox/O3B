@@ -34,7 +34,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Source/WhiteBoxModule.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/WhiteBoxModule.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -51,7 +55,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/WhiteBox{Module,EditorModule}.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/WhiteBox{Module,EditorModule}.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -69,12 +77,16 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/WhiteBox/WhiteBoxBus.h"
-        glob("Code/Source/WhiteBox{Component,SystemComponent}.{cpp,h}")
-        glob("Code/Source/Components/WhiteBoxCollider*.{cpp,h}")
-        glob("Code/Source/Rendering/WhiteBox*.{cpp,h}")
-        glob("Code/Source/Rendering/Atom/*.{cpp,h}")
-        glob("Code/Source/Util/WhiteBoxMathUtil.{cpp,h}")
+        new {
+            files {
+                "Code/Include/WhiteBox/WhiteBoxBus.h"
+                glob("Code/Source/WhiteBox{Component,SystemComponent}.{cpp,h}")
+                glob("Code/Source/Components/WhiteBoxCollider*.{cpp,h}")
+                glob("Code/Source/Rendering/WhiteBox*.{cpp,h}")
+                glob("Code/Source/Rendering/Atom/*.{cpp,h}")
+                glob("Code/Source/Util/WhiteBoxMathUtil.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -105,14 +117,18 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Include/WhiteBox/EditorWhiteBoxComponentBus.h"
-        "Code/Include/WhiteBox/EditorWhiteBoxColliderBus.h"
-        "Code/Include/WhiteBox/WhiteBoxToolApi.h"
-        glob("Code/Source/EditorWhiteBox*.{cpp,h}")
-        glob("Code/Source/WhiteBoxToolApiReflection.{cpp,h}")
-        glob("Code/Source/{Core,Viewport,Asset,SubComponentModes}/**/*.{cpp,h}")
-        glob("Code/Source/Components/EditorWhiteBoxColliderComponent.{cpp,h}")
-        glob("Code/Source/Util/WhiteBox{TextureUtil,EditorUtil,EditorDrawUtil}.{cpp,h}")
+        new {
+            files {
+                "Code/Include/WhiteBox/EditorWhiteBoxComponentBus.h"
+                "Code/Include/WhiteBox/EditorWhiteBoxColliderBus.h"
+                "Code/Include/WhiteBox/WhiteBoxToolApi.h"
+                glob("Code/Source/EditorWhiteBox*.{cpp,h}")
+                glob("Code/Source/WhiteBoxToolApiReflection.{cpp,h}")
+                glob("Code/Source/{Core,Viewport,Asset,SubComponentModes}/**/*.{cpp,h}")
+                glob("Code/Source/Components/EditorWhiteBoxColliderComponent.{cpp,h}")
+                glob("Code/Source/Util/WhiteBox{TextureUtil,EditorUtil,EditorDrawUtil}.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -157,7 +173,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/WhiteBoxRuntimeTest.cpp"
+        new {
+            files {
+                "Code/Tests/WhiteBoxRuntimeTest.cpp"
+            }
+        }
     }
 
     includes {
@@ -200,9 +220,13 @@ editor_tests = new Library {
     }
 
     sources {
-        glob("Code/Tests/WhiteBox{ComponentTest,Test,EdgeTest,UVTest,SelectionTest,RenderDataTest,TestRailsAutomation}.cpp")
-        "Code/Tests/WhiteBoxTestFixtures.h"
-        glob("Code/Tests/WhiteBoxTestUtil.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/WhiteBox{ComponentTest,Test,EdgeTest,UVTest,SelectionTest,RenderDataTest,TestRailsAutomation}.cpp")
+                "Code/Tests/WhiteBoxTestFixtures.h"
+                glob("Code/Tests/WhiteBoxTestUtil.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -244,7 +268,11 @@ physics_tests = new Library {
     }
 
     sources {
-        "Code/Tests/WhiteBoxPhysicsTest.cpp"
+        new {
+            files {
+                "Code/Tests/WhiteBoxPhysicsTest.cpp"
+            }
+        }
     }
 
     includes {

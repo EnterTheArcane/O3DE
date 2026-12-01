@@ -21,7 +21,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/MaestroModule.cpp"
+        new {
+            files {
+                "Code/Source/MaestroModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -71,8 +75,12 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/MaestroModule.cpp"
-        glob("Code/Source/Components/EditorSequence{AgentComponent,Component}.{cpp,h}")
+        new {
+            files {
+                "Code/Source/MaestroModule.cpp"
+                glob("Code/Source/Components/EditorSequence{AgentComponent,Component}.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -116,16 +124,20 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/Maestro/MaestroBus.h"
-        glob("Code/Source/MaestroSystemComponent.{cpp,h}")
-        glob("Code/Source/Components/Sequence{Agent,AgentComponent,Component}.{cpp,h}")
-        new Glob {
-            include {
-                "Code/Source/Cinematics/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Cinematics/AnimNodeGroup.h"
-                "Code/Source/Cinematics/ScriptVarNode.h"
+        new {
+            files {
+                "Code/Include/Maestro/MaestroBus.h"
+                glob("Code/Source/MaestroSystemComponent.{cpp,h}")
+                glob("Code/Source/Components/Sequence{Agent,AgentComponent,Component}.{cpp,h}")
+                new Glob {
+                    include {
+                        "Code/Source/Cinematics/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Cinematics/AnimNodeGroup.h"
+                        "Code/Source/Cinematics/ScriptVarNode.h"
+                    }
+                }
             }
         }
     }
@@ -165,9 +177,13 @@ tests = new Library {
     }
 
     sources {
-        glob("Code/Source/Cinematics/Tests/{AssetBlendTrackTest,EntityNodeTest}.cpp")
-        "Code/Tests/MaestroTest.cpp"
-        glob("Code/Tests/Tracks/{BoolTrackTest,AnimTrackTest}.cpp")
+        new {
+            files {
+                glob("Code/Source/Cinematics/Tests/{AssetBlendTrackTest,EntityNodeTest}.cpp")
+                "Code/Tests/MaestroTest.cpp"
+                glob("Code/Tests/Tracks/{BoolTrackTest,AnimTrackTest}.cpp")
+            }
+        }
     }
 
     includes {

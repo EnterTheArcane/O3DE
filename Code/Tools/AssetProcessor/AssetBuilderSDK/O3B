@@ -23,7 +23,11 @@ library = new Library {
     }
 
     sources {
-        glob("AssetBuilderSDK/*.{cpp,h}")
+        new {
+            files {
+                glob("AssetBuilderSDK/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

@@ -31,7 +31,11 @@ library = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "lib.c"
+        new {
+            files {
+                "lib.c"
+            }
+        }
     }
 }
 
@@ -39,7 +43,11 @@ application = new Application {
     name = "Runner"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -135,7 +143,11 @@ probe = new Application {
     name = "Probe"
 
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
 }
 "#,
@@ -203,6 +215,8 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
     let form = native.join("ui/window.ui");
     fs::create_dir_all(form.parent().unwrap())?;
     fs::write(&form, "")?;
+    let widget = native.join("Widget.hpp");
+    fs::write(&widget, "#include <ui/ui_window.h>\n")?;
     let mut workspace = Workspace::default();
     let library = root.join("qt.lib");
     fs::write(&library, "")?;
@@ -228,9 +242,18 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
                 private: vec![Dependency::Target("Qt".into())],
                 ..Default::default()
             },
-            qt: o3b::generators::Qt {
-                ui_include_root: Some(root.into()),
-                user_interfaces: vec![form],
+            sources: o3b::model::ResolvedSources {
+                qt: vec![
+                    o3b::generators::Qt {
+                        meta_objects: vec![widget],
+                        ..Default::default()
+                    },
+                    o3b::generators::Qt {
+                        ui_include_root: Some(root.into()),
+                        user_interfaces: vec![form],
+                        ..Default::default()
+                    },
+                ],
                 ..Default::default()
             },
             ..Target::default()
@@ -261,6 +284,18 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
         .find(|a| a.operation == Operation::Uic)
         .unwrap()
         .outputs[0];
+    let moc = plan
+        .actions
+        .iter()
+        .find(|action| action.operation == Operation::Moc)
+        .unwrap();
+    assert!(moc.order_only.contains(generated));
+    assert!(
+        moc.arguments
+            .iter()
+            .filter_map(|arg| arg.strip_prefix("-I"))
+            .any(|dir| Path::new(dir).join("ui/ui_window.h") == *generated)
+    );
     let resolves = |target: &str, header: &str| {
         plan.includes[target]
             .iter()
@@ -295,7 +330,13 @@ fn editing_a_library_export_file_relinks_its_consumer() -> Result<()> {
 library = new Library {
     name = "Symbols"
     linkage = Linkage.SHARED
-    sources { "symbols.c" }
+    sources {
+        new {
+            files {
+                "symbols.c"
+            }
+        }
+    }
     export_file = "exports, list"
     compile_options {
         private { when (build.target.platform != "Windows") { "-fvisibility=default" } }
@@ -303,7 +344,13 @@ library = new Library {
 }
 probe = new Application {
     name = "ExportProbe"
-    sources { "main.c" }
+    sources {
+        new {
+            files {
+                "main.c"
+            }
+        }
+    }
     dependencies { private { "Symbols" } }
 }
 "#,
@@ -362,8 +409,20 @@ fn imported_static_archives_resolve_cycles_and_track_each_archive() -> Result<()
     fs::write(
         producer.join("O3B"),
         r#"
-first = new Library { name = "First"; linkage = Linkage.STATIC; sources { "entry.c"; "late.c" }; unity { enabled = false } }
-second = new Library { name = "Second"; linkage = Linkage.STATIC; sources { "bridge.c" } }
+first = new Library { name = "First"; linkage = Linkage.STATIC; sources {
+        new {
+            files {
+                "entry.c"; "late.c"
+            }
+        }
+    }; unity { enabled = false } }
+second = new Library { name = "Second"; linkage = Linkage.STATIC; sources {
+        new {
+            files {
+                "bridge.c"
+            }
+        }
+    } }
 "#,
     )?;
     let run = |directory: &Path, args: &[&str]| {
@@ -422,7 +481,13 @@ wrapper = new Library {{
 }}
 probe = new Application {{
     name = "Probe"
-    sources {{ "main.c" }}
+    sources {{
+        new {{
+            files {{
+                "main.c"
+            }}
+        }}
+    }}
     dependencies {{ private {{ "Pair"; "Wrapper" }} }}
     tests {{ ["main"] {{}} }}
 }}
@@ -503,7 +568,11 @@ probe = new Application {
     name = "Probe"
 
     sources {
-        "main.c"
+        new {
+            files {
+                "main.c"
+            }
+        }
     }
     dependencies {
         private {
@@ -546,7 +615,10 @@ fn package_system_header_precedes_windows_sdk_headers() -> Result<()> {
         "HeaderOrder".into(),
         Target {
             kind: Kind::Executable,
-            sources: vec![source],
+            sources: o3b::model::ResolvedSources {
+                cxx: vec![source],
+                ..Default::default()
+            },
             system_include_directories: Visibility {
                 private: vec![package],
                 ..Visibility::default()
@@ -663,7 +735,11 @@ int main(int argc, char** argv)
 reader = new Application {
     name = "Reader"
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
     runtime_data {
         new {
@@ -732,7 +808,13 @@ fn unix_compiler_applies_target_language_before_the_source_operand() -> Result<(
         r#"
 probe = new Application {
     name = "LanguageProbe"
-    sources { "probe.c" }
+    sources {
+        new {
+            files {
+                "probe.c"
+            }
+        }
+    }
     precompiled_header { file = "probe.hpp" }
     compile_options {
         private { "-xc++" }
@@ -793,7 +875,11 @@ probe = new Application {
     name = "Mixed"
 
     sources {
-        "value.c"
+        new {
+            files {
+                "value.c"
+            }
+        }
 
         new {
             files {
@@ -890,8 +976,12 @@ library = new Library {
     name = "Sibling"
     linkage = Linkage.SHARED
     sources {
-        "library.cpp"
-        "internal.c"
+        new {
+            files {
+                "library.cpp"
+                "internal.c"
+            }
+        }
 
         new {
             files {
@@ -908,14 +998,22 @@ primary = new Library {
     name = "Primary"
     linkage = Linkage.STATIC
     sources {
-        "primary.c"
+        new {
+            files {
+                "primary.c"
+            }
+        }
     }
 }
 
 application = new Application {
     name = "SharedProbe"
     sources {
-        "main.cpp"
+        new {
+            files {
+                "main.cpp"
+            }
+        }
     }
     dependencies {
         private {
@@ -991,14 +1089,20 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         "AZ/Object".into(),
         Target {
             kind: Kind::Object,
-            sources: vec![part],
+            sources: o3b::model::ResolvedSources {
+                cxx: vec![part],
+                ..Default::default()
+            },
             ..Target::default()
         },
     );
     workspace.targets.insert(
         "AZ/Archive".into(),
         Target {
-            sources: vec![function],
+            sources: o3b::model::ResolvedSources {
+                cxx: vec![function],
+                ..Default::default()
+            },
             dependencies: Visibility {
                 private: vec![Dependency::Target("AZ/Object".into())],
                 ..Visibility::default()
@@ -1008,7 +1112,10 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
     );
     let mut target = Target {
         kind: Kind::Executable,
-        sources: vec![main],
+        sources: o3b::model::ResolvedSources {
+            cxx: vec![main],
+            ..Default::default()
+        },
         dependencies: Visibility {
             private: vec![Dependency::Target("AZ/Archive".into())],
             ..Visibility::default()
@@ -1025,7 +1132,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
             &path,
             format!("int value_{index}() {{ return {index}; }}\n"),
         )?;
-        target.sources.push(path);
+        target.sources.cxx.push(path);
     }
     for index in 0..2 {
         let path = source.join(format!("excluded_{index}.cpp"));
@@ -1035,7 +1142,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
                 "namespace {{ int duplicate = {index}; }}\nint excluded_{index}() {{ return duplicate; }}\n"
             ),
         )?;
-        target.sources.push(path.clone());
+        target.sources.cxx.push(path.clone());
         target.unity.excluded_sources.push(path);
     }
     let defined = source.join("with_definition.cpp");
@@ -1043,18 +1150,18 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         &defined,
         "#if SPECIFIC != 19\n#error bad per-file flags\n#endif\n",
     )?;
-    target.source_options.insert(
+    target.sources.options.insert(
         defined.clone(),
         SourceOptions {
             compile_definitions: vec![CompileDefinition::new("SPECIFIC", Some("19".into()))?],
             ..SourceOptions::default()
         },
     );
-    target.sources.push(defined);
+    target.sources.cxx.push(defined);
     let unicode = source.join("source æ–‡.cpp");
     fs::write(&unicode, "int unicode_path() { return 42; }\n")?;
     target.unity.excluded_sources.push(unicode.clone());
-    target.sources.push(unicode);
+    target.sources.cxx.push(unicode);
     workspace.targets.insert("AZ/Example".into(), target);
 
     let tools = Toolchain::discover()?;
@@ -1150,8 +1257,14 @@ fn windows_resource_compilation_tracks_local_headers_and_assets() -> Result<()> 
     fs::create_dir(workspace.join("media"))?;
     let header = workspace.join("resource headers/ids.h");
     let asset = workspace.join("media/payload.bin");
+    let other_asset = workspace.join("media/other.bin");
     fs::write(&header, "#define RESOURCE_NUMBER 41\n")?;
     fs::write(&asset, b"a")?;
+    fs::write(&other_asset, b"z")?;
+    fs::write(
+        workspace.join("media/other.rc"),
+        "43 RCDATA \"other.bin\"\n",
+    )?;
     fs::write(
         workspace.join("media/data.rc"),
         r#"
@@ -1190,14 +1303,53 @@ int main(int argc, char** argv)
         r#"
 app = new Application {
     name = "ResourceReader"
-    sources { "main.cpp"; "media/data.rc" }
-    includes { private { "resource headers" } }
-    compile_definitions { private { ENABLE_PAYLOAD = 1 } }
-    windows_resource_inputs {
-        "resource headers/ids.h"
-        "media/payload.bin"
+
+    sources {
+        new {
+            files {
+                "main.cpp"
+            }
+        }
+
+        new {
+            files {
+                "media/data.rc"
+            }
+
+            includes {
+                "resource headers"
+            }
+
+            compile_definitions {
+                ENABLE_PAYLOAD = 1
+            }
+        }
+
+        new WindowsResourceSources {
+            files {
+                "media/data.rc"
+            }
+
+            inputs {
+                glob("resource headers/*.h")
+                "media/payload.bin"
+            }
+        }
+
+        new WindowsResourceSources {
+            files {
+                "media/other.rc"
+            }
+
+            inputs {
+                "media/other.bin"
+            }
+        }
     }
-    tests { ["main"] {} }
+
+    tests {
+        ["main"] {}
+    }
 }
 "#,
     )?;
@@ -1215,10 +1367,24 @@ app = new Application {
         Ok(String::from_utf8(output.stdout)?)
     };
     run("41", "a")?;
-    assert!(run("41", "a")?.contains("no work to do"));
+    assert!(run("43", "z")?.contains("no work to do"));
     fs::write(asset, b"b")?;
-    run("41", "b")?;
+    let log = run("41", "b")?;
+    assert!(
+        log.contains("data.rc") && !log.contains("other.rc"),
+        "{log}"
+    );
+    fs::write(other_asset, b"y")?;
+    let log = run("43", "y")?;
+    assert!(
+        log.contains("other.rc") && !log.contains("data.rc"),
+        "{log}"
+    );
     fs::write(header, "#define RESOURCE_NUMBER 42\n")?;
-    run("42", "b")?;
+    let log = run("42", "b")?;
+    assert!(
+        log.contains("data.rc") && !log.contains("other.rc"),
+        "{log}"
+    );
     Ok(())
 }

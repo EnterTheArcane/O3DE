@@ -50,8 +50,12 @@ library = new Library {
     }
 
     sources {
-        "External/md5/openssl/md5.c"
-        "External/md5/openssl/md5.h"
+        new {
+            files {
+                "External/md5/openssl/md5.c"
+                "External/md5/openssl/md5.h"
+            }
+        }
     }
 
     includes {
@@ -69,7 +73,11 @@ reflect = new Library {
     compatibility = dx12_compatibility
 
     sources {
-        reflect_sources
+        new {
+            files {
+                reflect_sources
+            }
+        }
     }
 
     includes {
@@ -102,15 +110,19 @@ backend = new Library {
     compatibility = dx12_compatibility
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/RHI/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/RHI/Module.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/RHI/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/RHI/Module.cpp"
+                    }
+                }
+                glob("Code/Source/Platform/Windows/RHI/*.{cpp,h}")
             }
         }
-        glob("Code/Source/Platform/Windows/RHI/*.{cpp,h}")
     }
 
     includes {
@@ -152,8 +164,12 @@ native_interface = new Library {
     compatibility = dx12_compatibility
 
     sources {
-        "Code/Include/Atom/RHI.Interface/DX12/RHIDX12Interface.h"
-        "Code/Source/RHI.Reflect/RHIDX12Interface.cpp"
+        new {
+            files {
+                "Code/Include/Atom/RHI.Interface/DX12/RHIDX12Interface.h"
+                "Code/Source/RHI.Reflect/RHIDX12Interface.cpp"
+            }
+        }
     }
 
     includes {
@@ -178,10 +194,14 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        when (dx12) {
-            "Code/Source/RHI/Module.cpp"
-        } else {
-            "Code/Source/Platform/Common/Unimplemented/ModuleStub_Unimplemented.cpp"
+        new {
+            files {
+                when (dx12) {
+                    "Code/Source/RHI/Module.cpp"
+                } else {
+                    "Code/Source/Platform/Common/Unimplemented/ModuleStub_Unimplemented.cpp"
+                }
+            }
         }
     }
 
@@ -232,11 +252,15 @@ builders = new Library {
     }
 
     sources {
-        when (dx12) {
-            "Code/Source/RHI.Builders/BuilderModule.cpp"
-        } else {
-            "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
-            reflect_sources
+        new {
+            files {
+                when (dx12) {
+                    "Code/Source/RHI.Builders/BuilderModule.cpp"
+                } else {
+                    "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
+                    reflect_sources
+                }
+            }
         }
     }
 
@@ -290,8 +314,12 @@ builders_implementation = new Library {
     }
 
     sources {
-        when (dx12) {
-            glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{h,cpp}")
+        new {
+            files {
+                when (dx12) {
+                    glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{h,cpp}")
+                }
+            }
         }
     }
 

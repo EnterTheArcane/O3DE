@@ -6,13 +6,17 @@ library = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "../Common/Default/AzNetworking/Utilities/IpAddress_Default.cpp"
-        "../Common/WinAPI/AzNetworking/Utilities/Endian_WinAPI.h"
-        "../Common/WinAPI/AzNetworking/Utilities/NetworkCommon_WinAPI.cpp"
-        "../Common/WinAPI/AzNetworking/Utilities/NetworkIncludes_WinAPI.h"
-        "AzNetworking/AzNetworking_Traits_Platform.h"
-        "AzNetworking/Utilities/Endian_Platform.h"
-        "AzNetworking/Utilities/NetworkIncludes_Platform.h"
+        new {
+            files {
+                "../Common/Default/AzNetworking/Utilities/IpAddress_Default.cpp"
+                "../Common/WinAPI/AzNetworking/Utilities/Endian_WinAPI.h"
+                "../Common/WinAPI/AzNetworking/Utilities/NetworkCommon_WinAPI.cpp"
+                "../Common/WinAPI/AzNetworking/Utilities/NetworkIncludes_WinAPI.h"
+                "AzNetworking/AzNetworking_Traits_Platform.h"
+                "AzNetworking/Utilities/Endian_Platform.h"
+                "AzNetworking/Utilities/NetworkIncludes_Platform.h"
+            }
+        }
     }
 
     includes {

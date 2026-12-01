@@ -44,12 +44,16 @@ library = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "layers/**/*.cpp"
-            }
-            exclude {
-                "layers/profiling/profiling.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "layers/**/*.cpp"
+                    }
+                    exclude {
+                        "layers/profiling/profiling.cpp"
+                    }
+                }
             }
         }
     }

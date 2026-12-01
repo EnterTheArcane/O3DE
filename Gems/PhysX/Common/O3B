@@ -7,7 +7,11 @@ mocks = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        glob("Code/Mocks/PhysX/*.h")
+        new {
+            files {
+                glob("Code/Mocks/PhysX/*.h")
+            }
+        }
     }
 
     includes {

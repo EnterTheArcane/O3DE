@@ -27,23 +27,27 @@ library = new Library {
     }
 
     sources {
-        glob("include/minizip/compat/*.c")
-        "mz_crypt.c"
-        "mz_os.c"
-        "mz_strm_buf.c"
-        "mz_strm_mem.c"
-        "mz_strm_split.c"
-        "mz_strm_zlib.c"
-        "mz_strm.c"
-        "mz_zip_rw.c"
-        "mz_zip.c"
-        when (build.target.platform == "Windows") {
-            "mz_os_win32.c"
-            "mz_strm_os_win32.c"
-        }
-        when (build.target.platform != "Windows") {
-            "mz_os_posix.c"
-            "mz_strm_os_posix.c"
+        new {
+            files {
+                glob("include/minizip/compat/*.c")
+                "mz_crypt.c"
+                "mz_os.c"
+                "mz_strm_buf.c"
+                "mz_strm_mem.c"
+                "mz_strm_split.c"
+                "mz_strm_zlib.c"
+                "mz_strm.c"
+                "mz_zip_rw.c"
+                "mz_zip.c"
+                when (build.target.platform == "Windows") {
+                    "mz_os_win32.c"
+                    "mz_strm_os_win32.c"
+                }
+                when (build.target.platform != "Windows") {
+                    "mz_os_posix.c"
+                    "mz_strm_os_posix.c"
+                }
+            }
         }
     }
 

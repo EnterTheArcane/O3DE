@@ -45,7 +45,11 @@ runtime = new Library {
     }
 
     sources {
-        if (stub) "Code/Source/ModuleUnsupported.cpp" else "Code/Source/Module.cpp"
+        new {
+            files {
+                if (stub) "Code/Source/ModuleUnsupported.cpp" else "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -77,7 +81,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -108,10 +116,14 @@ runtime_implementation = new Library {
     compatibility = supported
 
     sources {
-        glob("Code/Include/NvCloth/*.h")
-        glob("Code/Source/Components/{ClothComponent,ClothConfiguration}.{cpp,h}")
-        glob("Code/Source/Components/ClothComponentMesh/*.{cpp,h,inl}")
-        glob("Code/Source/{System,Utils}/*.{cpp,h,inl}")
+        new {
+            files {
+                glob("Code/Include/NvCloth/*.h")
+                glob("Code/Source/Components/{ClothComponent,ClothConfiguration}.{cpp,h}")
+                glob("Code/Source/Components/ClothComponentMesh/*.{cpp,h,inl}")
+                glob("Code/Source/{System,Utils}/*.{cpp,h,inl}")
+            }
+        }
     }
 
     includes {
@@ -144,9 +156,21 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/Components/EditorClothComponent.{cpp,h}")
-        glob("Code/Source/Editor/*.{cpp,h}")
-        glob("Code/Source/Pipeline/SceneAPIExt/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Components/EditorClothComponent.{cpp,h}")
+                glob("Code/Source/Editor/*.{cpp,h}")
+                glob("Code/Source/Pipeline/SceneAPIExt/*.{cpp,h}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Editor/MeshNodeHandler.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     includes {
@@ -170,13 +194,6 @@ editor_implementation = new Library {
             "Gem/NvCloth.Implementation"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Editor/MeshNodeHandler.h"
-        }
-    }
 }
 
 tests = new Library {
@@ -189,12 +206,16 @@ tests = new Library {
     }
 
     sources {
-        test_helpers
-        glob("Code/Tests/NvCloth{Test,TestEnvironment}.cpp")
-        "Code/Tests/Components/ClothComponentTest.cpp"
-        glob("Code/Tests/Components/ClothComponentMesh/*Test.cpp")
-        glob("Code/Tests/System/*Test.cpp")
-        "Code/Tests/Utils/ActorAssetHelperTest.cpp"
+        new {
+            files {
+                test_helpers
+                glob("Code/Tests/NvCloth{Test,TestEnvironment}.cpp")
+                "Code/Tests/Components/ClothComponentTest.cpp"
+                glob("Code/Tests/Components/ClothComponentMesh/*Test.cpp")
+                glob("Code/Tests/System/*Test.cpp")
+                "Code/Tests/Utils/ActorAssetHelperTest.cpp"
+            }
+        }
     }
 
     includes {
@@ -230,11 +251,15 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        test_helpers
-        "Code/Tests/NvClothEditorTestEnvironment.cpp"
-        "Code/Tests/MeshVertexColorDataStub.h"
-        "Code/Tests/Components/EditorClothComponentTest.cpp"
-        "Code/Tests/Pipeline/SceneAPIExt/ClothRuleTest.cpp"
+        new {
+            files {
+                test_helpers
+                "Code/Tests/NvClothEditorTestEnvironment.cpp"
+                "Code/Tests/MeshVertexColorDataStub.h"
+                "Code/Tests/Components/EditorClothComponentTest.cpp"
+                "Code/Tests/Pipeline/SceneAPIExt/ClothRuleTest.cpp"
+            }
+        }
     }
 
     includes {

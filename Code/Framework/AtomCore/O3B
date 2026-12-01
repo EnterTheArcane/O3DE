@@ -7,17 +7,21 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "AtomCore/Instance/Instance.h"
-        "AtomCore/Instance/InstanceId.h"
-        "AtomCore/Instance/InstanceData.h"
-        "AtomCore/Instance/InstanceDatabase.h"
-        "AtomCore/std/containers/fixed_vector_set.h"
-        "AtomCore/std/containers/lru_cache.h"
-        "AtomCore/std/containers/small_vector.h"
-        "AtomCore/std/containers/vector_set.h"
-        "AtomCore/std/containers/vector_set_base.h"
-        "AtomCore/std/parallel/concurrency_checker.h"
-        "AtomCore/Utils/ScopedValue.h"
+        new {
+            files {
+                "AtomCore/Instance/Instance.h"
+                "AtomCore/Instance/InstanceId.h"
+                "AtomCore/Instance/InstanceData.h"
+                "AtomCore/Instance/InstanceDatabase.h"
+                "AtomCore/std/containers/fixed_vector_set.h"
+                "AtomCore/std/containers/lru_cache.h"
+                "AtomCore/std/containers/small_vector.h"
+                "AtomCore/std/containers/vector_set.h"
+                "AtomCore/std/containers/vector_set_base.h"
+                "AtomCore/std/parallel/concurrency_checker.h"
+                "AtomCore/Utils/ScopedValue.h"
+            }
+        }
     }
 
     includes {

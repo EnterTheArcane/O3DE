@@ -17,8 +17,19 @@ impl BuildPlan {
     pub fn emit(&self, family: Family, pools: JobPools) -> Result<String> {
         let ninja = Ninja::new();
         let rules = Rules::declare(&ninja, family, pools, self.archive_helper.as_deref())?;
+        for (order, headers) in &self.header_orders {
+            ninja
+                .phony(tokens(std::slice::from_ref(order))?)
+                .with_order_only(tokens(headers)?);
+        }
         for action in &self.actions {
-            rules.emit_action(&ninja, action)?;
+            let output = action.outputs.first().ok_or_else(|| {
+                format!(
+                    "{}: action {} has no output",
+                    action.owner, action.description
+                )
+            })?;
+            rules.emit_action(&ninja, action, self.dyndeps.get(output))?;
         }
         let mut defaults = Vec::with_capacity(self.targets.len());
         for (name, paths) in &self.targets {
@@ -46,7 +57,7 @@ struct Rules {
     unicode_compile: RuleRef,
     unicode_run: RuleRef,
     copy: RuleRef,
-    moc: RuleRef,
+    tracked: RuleRef,
     ispc: RuleRef,
 }
 
@@ -102,8 +113,8 @@ impl Rules {
         let unicode_compile = rule("compile_unicode", "$program @$response").deps_msvc();
         let unicode_run = rule("run_unicode", "$program @$response");
         let copy = rule("copy", "$program $arguments").restat();
-        let moc = rule("moc", "$program $arguments")
-            .depfile("$out.d")
+        let tracked = rule("tracked", "$program $arguments")
+            .depfile("$depfile")
             .deps_gcc()
             .restat();
         let ispc = rule("ispc", "$program $arguments")
@@ -121,7 +132,7 @@ impl Rules {
             unicode_compile,
             unicode_run,
             copy,
-            moc,
+            tracked,
             ispc,
         })
     }
@@ -129,7 +140,7 @@ impl Rules {
     fn pool(&self, edge: BuildRef, operation: Operation) -> BuildRef {
         let pool = match operation {
             Operation::Link | Operation::Archive => &self.link_pool,
-            Operation::WindowsResource => &self.compile_pool,
+            Operation::WindowsResource | Operation::Scan => &self.compile_pool,
             operation if operation.is_compilation() => &self.compile_pool,
             _ => return edge,
         };
@@ -142,9 +153,11 @@ impl Rules {
     fn rule(&self, action: &Action, unicode: bool) -> &RuleRef {
         match action.operation {
             Operation::C | Operation::Cxx if unicode => &self.unicode_compile,
-            Operation::C | Operation::Cxx | Operation::ObjectiveCxx | Operation::Assembly => {
-                &self.compile
-            }
+            Operation::C
+            | Operation::Cxx
+            | Operation::ObjectiveC
+            | Operation::ObjectiveCxx
+            | Operation::Assembly => &self.compile,
             Operation::Archive | Operation::Link if unicode => &self.unicode_run,
             Operation::Archive => self.fresh_archive.as_ref().unwrap_or(&self.run),
             Operation::Link
@@ -154,14 +167,13 @@ impl Rules {
                 self.elf_shared_link.as_ref().unwrap_or(&self.run)
             }
             Operation::Link => &self.run,
-            Operation::Moc => &self.moc,
+            Operation::Moc | Operation::Scan | Operation::AutoGen => &self.tracked,
             Operation::Ispc => &self.ispc,
             Operation::Copy
             | Operation::PrebuiltArchive
             | Operation::PrebuiltModule
             | Operation::Runpath
             | Operation::WindowsResource
-            | Operation::AutoGen
             | Operation::Python
             | Operation::Rcc
             | Operation::Uic
@@ -172,26 +184,43 @@ impl Rules {
         }
     }
 
-    fn emit_action(&self, ninja: &Ninja, action: &Action) -> Result<()> {
+    fn emit_action(&self, ninja: &Ninja, action: &Action, dyndep: Option<&PathBuf>) -> Result<()> {
         if action.operation == Operation::Archive
             && self.family == Family::Unix
             && self.fresh_archive.is_none()
         {
-            return self.emit_unix_archive(ninja, action);
+            return self.emit_unix_archive(ninja, action, dyndep);
         }
         let unicode = unicode_response(action, self.family)?;
         let rule = self.rule(action, unicode.is_some());
         let edge = self
-            .pool(rule.build(tokens(&action.outputs)?), action.operation)
-            .with(tokens(&action.inputs)?)
-            .with_implicit(tokens(&action.implicit)?)
-            .with_order_only(tokens(&action.order_only)?)
+            .build_edge(rule, action, dyndep)?
             .variable("description", description(action)?)
             .variable(
                 "program",
                 escape_dollars(command_argument(path_text(&action.program)?)),
             );
         self.bind_arguments(edge, action, unicode.as_deref())
+    }
+
+    fn build_edge(
+        &self,
+        rule: &RuleRef,
+        action: &Action,
+        dyndep: Option<&PathBuf>,
+    ) -> Result<BuildRef> {
+        let mut order = tokens(&action.order_only)?;
+        let mut edge = self
+            .pool(rule.build(tokens(&action.outputs)?), action.operation)
+            .with(tokens(&action.inputs)?)
+            .with_implicit(tokens(&action.implicit)?);
+        if let Some(file) = dyndep {
+            edge = edge.variable("dyndep", escape_dollars(path_text(file)?.to_owned()));
+            if !action.order_only.contains(file) {
+                order.extend(tokens(std::slice::from_ref(file))?);
+            }
+        }
+        Ok(edge.with_order_only(order))
     }
 
     fn bind_arguments(
@@ -220,7 +249,15 @@ impl Rules {
             // MSVC can keep the existing import library when the exports are unchanged.
             edge = edge.variable("restat", "1");
         }
-        if action.operation == Operation::Ispc {
+        if matches!(
+            action.operation,
+            Operation::Moc | Operation::Scan | Operation::AutoGen
+        ) {
+            edge.variable(
+                "depfile",
+                escape_dollars(path_text(&action.outputs[0].with_added_extension("d"))?.to_owned()),
+            );
+        } else if action.operation == Operation::Ispc {
             edge.variable(
                 "depfile",
                 path_text(&ispc::depfile(&action.outputs[0]))?.to_owned(),
@@ -237,7 +274,12 @@ impl Rules {
         Ok(())
     }
 
-    fn emit_unix_archive(&self, ninja: &Ninja, action: &Action) -> Result<()> {
+    fn emit_unix_archive(
+        &self,
+        ninja: &Ninja,
+        action: &Action,
+        dyndep: Option<&PathBuf>,
+    ) -> Result<()> {
         let output = path_text(&action.outputs[0])?;
         let rule = ninja
             .rule(format!("archive_{}", digest(output.as_bytes())), "$command")
@@ -250,9 +292,7 @@ impl Rules {
             command.push(' ');
             write_unix_argument(&mut command, argument);
         }
-        self.pool(rule.build(tokens(&action.outputs)?), action.operation)
-            .with(tokens(&action.inputs)?)
-            .with_implicit(tokens(&action.implicit)?)
+        self.build_edge(&rule, action, dyndep)?
             .variable("command", escape(&command).into_owned())
             .variable("description", description(action)?);
         Ok(())
@@ -293,10 +333,14 @@ fn description(action: &Action) -> Result<String> {
 
 pub(super) fn arguments(action: &Action, family: Family) -> Result<String> {
     match (action.operation.uses_response_file(), family) {
-        (true, Family::Unix) => joined_arguments(&action.arguments, write_unix_response_argument),
+        (true, Family::Unix) => unix_response_arguments(&action.arguments),
         (false, _) if !cfg!(windows) => joined_arguments(&action.arguments, write_unix_argument),
         _ => joined_arguments(&action.arguments, write_windows_argument),
     }
+}
+
+pub(super) fn unix_response_arguments(arguments: &[String]) -> Result<String> {
+    joined_arguments(arguments, write_unix_response_argument)
 }
 
 fn joined_arguments(arguments: &[String], quote: impl Fn(&mut String, &str)) -> Result<String> {
@@ -387,7 +431,7 @@ fn ninja_paths_and_windows_arguments_preserve_special_characters() -> Result<()>
     Ok(())
 }
 
-fn tokens(paths: &[PathBuf]) -> Result<Vec<String>> {
+pub(super) fn tokens(paths: &[PathBuf]) -> Result<Vec<String>> {
     paths
         .iter()
         .map(|path| {

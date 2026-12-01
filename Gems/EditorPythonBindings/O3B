@@ -31,9 +31,13 @@ bindings = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/EditorPythonBindings/*.h")
-        glob("Code/Source/ActionManager/*.{cpp,h}")
-        glob("Code/Source/Python*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/EditorPythonBindings/*.h")
+                glob("Code/Source/ActionManager/*.{cpp,h}")
+                glob("Code/Source/Python*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -85,7 +89,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/EditorPythonBindingsModule.cpp"
+        new {
+            files {
+                "Code/Source/EditorPythonBindingsModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -109,7 +117,11 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Tests/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Tests/*.{cpp,h}")
+            }
+        }
     }
 
     includes {

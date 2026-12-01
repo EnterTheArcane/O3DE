@@ -6,13 +6,17 @@ extension = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "../Common/Default/AzNetworking/Utilities/IpAddress_Default.cpp"
-        "../Common/UnixLike/AzNetworking/Utilities/Endian_UnixLike.h"
-        "../Common/UnixLike/AzNetworking/Utilities/NetworkCommon_UnixLike.cpp"
-        "../Common/UnixLike/AzNetworking/Utilities/NetworkIncludes_UnixLike.h"
-        "AzNetworking/AzNetworking_Traits_Platform.h"
-        "AzNetworking/Utilities/Endian_Platform.h"
-        "AzNetworking/Utilities/NetworkIncludes_Platform.h"
+        new {
+            files {
+                "../Common/Default/AzNetworking/Utilities/IpAddress_Default.cpp"
+                "../Common/UnixLike/AzNetworking/Utilities/Endian_UnixLike.h"
+                "../Common/UnixLike/AzNetworking/Utilities/NetworkCommon_UnixLike.cpp"
+                "../Common/UnixLike/AzNetworking/Utilities/NetworkIncludes_UnixLike.h"
+                "AzNetworking/AzNetworking_Traits_Platform.h"
+                "AzNetworking/Utilities/Endian_Platform.h"
+                "AzNetworking/Utilities/NetworkIncludes_Platform.h"
+            }
+        }
     }
 
     includes {

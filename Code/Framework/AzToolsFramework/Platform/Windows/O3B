@@ -12,9 +12,13 @@ framework = new TargetExtension {
     }
 
     sources {
-        "AzToolsFramework/API/EditorAssetSystemAPI_Windows.cpp"
-        "AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp"
-        "AzToolsFramework/AzToolsFramework_Traits_Platform.h"
-        "AzToolsFramework/AzToolsFramework_Traits_Windows.h"
+        new {
+            files {
+                "AzToolsFramework/API/EditorAssetSystemAPI_Windows.cpp"
+                "AzToolsFramework/ToolsFileUtils/ToolsFileUtils.cpp"
+                "AzToolsFramework/AzToolsFramework_Traits_Platform.h"
+                "AzToolsFramework/AzToolsFramework_Traits_Windows.h"
+            }
+        }
     }
 }

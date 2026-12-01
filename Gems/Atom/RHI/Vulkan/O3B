@@ -37,7 +37,11 @@ glad = new Library {
     }
 
     sources {
-        "External/glad/2.0.0-beta/include/glad/vulkan.h"
+        new {
+            files {
+                "External/glad/2.0.0-beta/include/glad/vulkan.h"
+            }
+        }
     }
 
     system_include_directories {
@@ -75,12 +79,16 @@ loader = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "Code/Source/RHI.Loader/LoaderContext.cpp"
-        "Code/Include/Atom/RHI.Loader/LoaderContext.h"
-        "Code/Include/Atom/RHI.Loader/Glad/vulkan/vulkan.h"
-        "\(platform_include)/Atom/RHI.Loader/Glad/Vulkan_Platform.h"
-        when (windows) {
-            "\(platform_include)/Atom/RHI.Loader/Glad/Vulkan_Windows.h"
+        new {
+            files {
+                "Code/Source/RHI.Loader/LoaderContext.cpp"
+                "Code/Include/Atom/RHI.Loader/LoaderContext.h"
+                "Code/Include/Atom/RHI.Loader/Glad/vulkan/vulkan.h"
+                "\(platform_include)/Atom/RHI.Loader/Glad/Vulkan_Platform.h"
+                when (windows) {
+                    "\(platform_include)/Atom/RHI.Loader/Glad/Vulkan_Windows.h"
+                }
+            }
         }
     }
 
@@ -116,15 +124,19 @@ reflect = new Library {
     compatibility = reflection_platforms
 
     sources {
-        new Glob {
-            include {
-                "Code/Include/Atom/RHI.Reflect/**/*.h"
-            }
-            exclude {
-                "Code/Include/Atom/RHI.Reflect/Vulkan/Base.h"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Include/Atom/RHI.Reflect/**/*.h"
+                    }
+                    exclude {
+                        "Code/Include/Atom/RHI.Reflect/Vulkan/Base.h"
+                    }
+                }
+                glob("Code/Source/RHI.Reflect/*.{cpp,inl}")
             }
         }
-        glob("Code/Source/RHI.Reflect/*.{cpp,inl}")
     }
 
     includes {
@@ -173,7 +185,11 @@ builders = new Library {
     }
 
     sources {
-        "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
+        new {
+            files {
+                "\(platform_source)/RHI.Builders/BuilderModule_\(build.target.platform).cpp"
+            }
+        }
     }
 
     includes {
@@ -206,7 +222,11 @@ builders_implementation = new Library {
     compatibility = builders.compatibility
 
     sources {
-        glob("Code/Source/RHI.Builders/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/RHI.Builders/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -237,29 +257,33 @@ backend_static = new Library {
     compatibility = backend
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/RHI/*.{cpp,h}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/RHI/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/RHI/Module.cpp"
+                        "Code/Source/RHI/StreamingImagePoolResolver.cpp"
+                    }
+                }
+                "\(platform_source)/RHI/WSISurface_\(build.target.platform).cpp"
+                "\(platform_source)/Vulkan_Traits_\(build.target.platform).h"
+                "\(platform_source)/Vulkan_Traits_Platform.h"
+                "\(platform_source)/Vulkan_Fence_Platform.h"
+                "\(platform_include)/Atom_RHI_Vulkan_Platform.h"
+                when (android) {
+                    "\(platform_include)/Atom_RHI_Vulkan_Android.h"
+                }
+                when (windows) {
+                    "\(platform_source)/RHI/NsightAftermathGpuCrashTracker_Windows.cpp"
+                    "\(platform_source)/RHI/NsightAftermathGpuCrashTracker_Windows.h"
+                    "\(platform_source)/RHI/NsightAftermathHelpers.h"
+                    "Code/Source/Platform/Common/VisualStudio/Natvis/vulkan.natvis"
+                    "\(platform_include)/Atom_RHI_Vulkan_Windows.h"
+                }
             }
-            exclude {
-                "Code/Source/RHI/Module.cpp"
-                "Code/Source/RHI/StreamingImagePoolResolver.cpp"
-            }
-        }
-        "\(platform_source)/RHI/WSISurface_\(build.target.platform).cpp"
-        "\(platform_source)/Vulkan_Traits_\(build.target.platform).h"
-        "\(platform_source)/Vulkan_Traits_Platform.h"
-        "\(platform_source)/Vulkan_Fence_Platform.h"
-        "\(platform_include)/Atom_RHI_Vulkan_Platform.h"
-        when (android) {
-            "\(platform_include)/Atom_RHI_Vulkan_Android.h"
-        }
-        when (windows) {
-            "\(platform_source)/RHI/NsightAftermathGpuCrashTracker_Windows.cpp"
-            "\(platform_source)/RHI/NsightAftermathGpuCrashTracker_Windows.h"
-            "\(platform_source)/RHI/NsightAftermathHelpers.h"
-            "Code/Source/Platform/Common/VisualStudio/Natvis/vulkan.natvis"
-            "\(platform_include)/Atom_RHI_Vulkan_Windows.h"
         }
     }
 
@@ -295,8 +319,12 @@ interface_api = new Library {
     compatibility = backend
 
     sources {
-        "Code/Source/RHI.Interface/RHIVulkanInterface.cpp"
-        "Code/Include/Atom/RHI.Interface/Vulkan/RHIVulkanInterface.h"
+        new {
+            files {
+                "Code/Source/RHI.Interface/RHIVulkanInterface.cpp"
+                "Code/Include/Atom/RHI.Interface/Vulkan/RHIVulkanInterface.h"
+            }
+        }
     }
 
     includes {
@@ -324,7 +352,11 @@ runtime = new Library {
     compatibility = backend
 
     sources {
-        "Code/Source/RHI/Module.cpp"
+        new {
+            files {
+                "Code/Source/RHI/Module.cpp"
+            }
+        }
     }
 
     includes {

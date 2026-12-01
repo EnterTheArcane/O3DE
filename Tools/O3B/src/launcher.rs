@@ -178,7 +178,10 @@ pub(crate) fn add_launchers(
             } else {
                 Kind::Executable
             },
-            sources: vec![source.clone()],
+            sources: crate::model::ResolvedSources {
+                cxx: vec![source.clone()],
+                ..Default::default()
+            },
             android_native_activity: platform == "Android",
             ..Target::default()
         };
@@ -290,6 +293,7 @@ fn windows_resources(target: &mut Target, engine: &Path, project: Option<&Path>)
         "Gem/Resources/LegacyLogoLauncher.bmp",
     ]);
     let mut definitions = Vec::new();
+    let mut inputs = BTreeSet::new();
     for (name, path) in [
         ("LAUNCHER_ICON_PATH", icon),
         ("LAUNCHER_SPLASH_PATH", splash),
@@ -298,24 +302,31 @@ fn windows_resources(target: &mut Target, engine: &Path, project: Option<&Path>)
             let tokens =
                 serde_json::to_string(&crate::ninja::path_text(&path)?.replace('\\', "/"))?;
             definitions.push(CompileDefinition::new(name, Some(tokens))?);
-            target.windows_resource_inputs.push(path);
+            inputs.insert(path);
         }
     }
     if !definitions.is_empty() {
         let script = engine.join("Code/LauncherUnified/Platform/Windows/LauncherResources.rc");
-        target.sources.push(script.clone());
-        target.windows_resource_inputs.push(
+        inputs.insert(
             engine.join(
                 "Code/Framework/AzFramework/Platform/Windows/AzFramework/Windowing/Resources.h",
             ),
         );
-        target.source_options.insert(
-            script,
-            SourceOptions {
+        target
+            .sources
+            .windows_resources
+            .entry(script.clone())
+            .or_default()
+            .extend(inputs);
+        target
+            .sources
+            .options
+            .entry(script)
+            .or_default()
+            .merge(&SourceOptions {
                 compile_definitions: definitions,
                 ..SourceOptions::default()
-            },
-        );
+            });
     }
     Ok(())
 }

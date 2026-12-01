@@ -27,29 +27,38 @@ library = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "celt/*.c"
-                "src/*.c"
-            }
-            exclude {
-                "celt/mini_kfft.c"
-                "celt/opus_custom_demo.c"
-                "src/opus_compare.c"
-                "src/opus_demo.c"
-                "src/qext_compare.c"
-                "src/repacketizer_demo.c"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "celt/*.c"
+                        "src/*.c"
+                    }
+                    exclude {
+                        "celt/mini_kfft.c"
+                        "celt/opus_custom_demo.c"
+                        "src/opus_compare.c"
+                        "src/opus_demo.c"
+                        "src/qext_compare.c"
+                        "src/repacketizer_demo.c"
+                    }
+                }
+                glob("silk/*.c")
+                glob("silk/float/*.c")
             }
         }
-        glob("silk/*.c")
-        glob("silk/float/*.c")
+
         when (build.target.architecture == Architecture.X64) {
-            "celt/x86/pitch_sse.c"
-            "celt/x86/pitch_sse2.c"
-            "celt/x86/vq_sse2.c"
-            "celt/x86/x86_celt_map.c"
-            "celt/x86/x86cpu.c"
-            "silk/x86/x86_silk_map.c"
+            new {
+                files {
+                    "celt/x86/pitch_sse.c"
+                    "celt/x86/pitch_sse2.c"
+                    "celt/x86/vq_sse2.c"
+                    "celt/x86/x86_celt_map.c"
+                    "celt/x86/x86cpu.c"
+                    "silk/x86/x86_silk_map.c"
+                }
+            }
 
             new {
                 files {
@@ -85,13 +94,18 @@ library = new Library {
                 }
             }
         }
-        when (build.target.architecture == Architecture.A64) {
-            "celt/arm/celt_neon_intr.c"
-            "celt/arm/pitch_neon_intr.c"
-            "silk/arm/biquad_alt_neon_intr.c"
-            "silk/arm/LPC_inv_pred_gain_neon_intr.c"
-            "silk/arm/NSQ_del_dec_neon_intr.c"
-            "silk/arm/NSQ_neon.c"
+
+        new {
+            files {
+                when (build.target.architecture == Architecture.A64) {
+                    "celt/arm/celt_neon_intr.c"
+                    "celt/arm/pitch_neon_intr.c"
+                    "silk/arm/biquad_alt_neon_intr.c"
+                    "silk/arm/LPC_inv_pred_gain_neon_intr.c"
+                    "silk/arm/NSQ_del_dec_neon_intr.c"
+                    "silk/arm/NSQ_neon.c"
+                }
+            }
         }
     }
 

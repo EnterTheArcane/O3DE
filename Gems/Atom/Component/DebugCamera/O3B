@@ -15,19 +15,23 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/Atom/Component/DebugCamera/ArcBallControllerBus.h"
-        "Code/Include/Atom/Component/DebugCamera/ArcBallControllerComponent.h"
-        "Code/Include/Atom/Component/DebugCamera/CameraComponent.h"
-        "Code/Include/Atom/Component/DebugCamera/CameraControllerBus.h"
-        "Code/Include/Atom/Component/DebugCamera/CameraControllerComponent.h"
-        "Code/Include/Atom/Component/DebugCamera/NoClipControllerBus.h"
-        "Code/Include/Atom/Component/DebugCamera/NoClipControllerComponent.h"
-        "Code/Source/ArcBallControllerComponent.cpp"
-        "Code/Source/CameraComponent.cpp"
-        "Code/Source/CameraControllerComponent.cpp"
-        "Code/Source/DebugCameraUtils.cpp"
-        "Code/Source/DebugCameraUtils.h"
-        "Code/Source/NoClipControllerComponent.cpp"
+        new {
+            files {
+                "Code/Include/Atom/Component/DebugCamera/ArcBallControllerBus.h"
+                "Code/Include/Atom/Component/DebugCamera/ArcBallControllerComponent.h"
+                "Code/Include/Atom/Component/DebugCamera/CameraComponent.h"
+                "Code/Include/Atom/Component/DebugCamera/CameraControllerBus.h"
+                "Code/Include/Atom/Component/DebugCamera/CameraControllerComponent.h"
+                "Code/Include/Atom/Component/DebugCamera/NoClipControllerBus.h"
+                "Code/Include/Atom/Component/DebugCamera/NoClipControllerComponent.h"
+                "Code/Source/ArcBallControllerComponent.cpp"
+                "Code/Source/CameraComponent.cpp"
+                "Code/Source/CameraControllerComponent.cpp"
+                "Code/Source/DebugCameraUtils.cpp"
+                "Code/Source/DebugCameraUtils.h"
+                "Code/Source/NoClipControllerComponent.cpp"
+            }
+        }
     }
 
     includes {
@@ -55,7 +59,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/Module.cpp"
+        new {
+            files {
+                "Code/Source/Module.cpp"
+            }
+        }
     }
 
     includes {

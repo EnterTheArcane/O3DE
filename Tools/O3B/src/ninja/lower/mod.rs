@@ -12,7 +12,7 @@ use crate::toolchain::{Family, Toolchain};
 use super::emit::{arguments, unicode_response};
 use super::{
     BuildPlan, Configuration, GENERATED_DIRECTORY, INTERMEDIATE_DIRECTORY, Operation, digest,
-    fingerprint, ownership_key, path_text, validate_owned,
+    fingerprint, path_text,
 };
 
 mod compile;
@@ -197,9 +197,17 @@ impl<'a> Planner<'a> {
         self.generate_sources(&build, &mut inputs)?;
         let kernels = self.ispc_sources(&build, &inputs)?;
         self.generated_headers(&build, &mut inputs)?;
+        let first_compile = self.plan.actions.len();
+        self.qt_sources(&build, &mut inputs)?;
         let mut objects = self.compile_kernels(&build, &inputs, kernels)?;
         self.collect_translation_units(&build, &mut inputs)?;
         self.compile_units(&build, &mut inputs, &mut objects)?;
+        self.plan.track_header_membership(
+            build.name,
+            &build.intermediate,
+            first_compile,
+            &inputs.generated,
+        )?;
         let product = self.link_product(&build, objects)?;
         self.register_target(&build, inputs, &product)?;
         self.products.insert(name, product);
@@ -235,9 +243,11 @@ impl<'a> Planner<'a> {
             mut plan,
             tools,
             deployed,
+            executable,
+            compilers,
             ..
         } = self;
-        let mut owners = BTreeMap::new();
+        plan.order_generated_headers(executable, tools.family, compilers)?;
         for action in &mut plan.actions {
             if let Some(response) = unicode_response(action, tools.family)? {
                 let contents: Vec<u8> = std::iter::once(0xfeff)
@@ -252,16 +262,6 @@ impl<'a> Planner<'a> {
                 action.implicit.push(response);
             }
             for path in &action.outputs {
-                validate_owned(path)?;
-                let key = ownership_key(path)?;
-                if let Some(previous) = owners.insert(key, &action.owner) {
-                    return Err(format!(
-                        "output {} produced by {previous} and {}",
-                        path.display(),
-                        action.owner
-                    )
-                    .into());
-                }
                 if !deployed.contains_key(path) {
                     plan.artifacts
                         .entry(action.owner.clone())
@@ -271,7 +271,10 @@ impl<'a> Planner<'a> {
             }
         }
         plan.artifacts
-            .insert(String::new(), deployed.into_keys().collect());
+            .entry(String::new())
+            .or_default()
+            .extend(deployed.into_keys());
+        plan.validate_artifacts()?;
         Ok(plan)
     }
 }

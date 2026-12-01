@@ -57,8 +57,20 @@ fn supplied_module_is_staged_and_monolithic_launcher_calls_the_supplied_factory(
     fs::write(
         producer.join("O3B"),
         r#"
-dynamic = new Library { name = "Dynamic"; linkage = Linkage.MODULE; sources { "module.cpp" } }
-archive = new Library { name = "Archive"; linkage = Linkage.STATIC; sources { "module.cpp" } }
+dynamic = new Library { name = "Dynamic"; linkage = Linkage.MODULE; sources {
+        new {
+            files {
+                "module.cpp"
+            }
+        }
+    } }
+archive = new Library { name = "Archive"; linkage = Linkage.STATIC; sources {
+        new {
+            files {
+                "module.cpp"
+            }
+        }
+    } }
 "#,
     )?;
     fs::write(
@@ -130,7 +142,13 @@ game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = 
 cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.INTERFACE }
 core = new Library { name = "AzCore"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 tools = new Library { name = "AzToolsFramework"; namespace = "AZ"; linkage = Linkage.INTERFACE }
-runner = new Application { name = "AzTestRunner"; namespace = "AZ"; sources { "runner.cpp" } }
+runner = new Application { name = "AzTestRunner"; namespace = "AZ"; sources {
+        new {
+            files {
+                "runner.cpp"
+            }
+        }
+    } }
 "#,
     )?;
     fs::write(engine.join("runner.cpp"), "int main() { return 0; }\n")?;

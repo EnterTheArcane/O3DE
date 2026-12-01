@@ -24,7 +24,11 @@ library = new Library {
     }
 
     sources {
-        "src/vk_mem_alloc.natvis"
+        new {
+            files {
+                "src/vk_mem_alloc.natvis"
+            }
+        }
     }
 
     system_include_directories {

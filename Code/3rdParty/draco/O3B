@@ -24,40 +24,44 @@ library = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "src/draco/animation/*.cc"
-                "src/draco/attributes/*.cc"
-                "src/draco/compression/*.cc"
-                "src/draco/compression/attributes/*.cc"
-                "src/draco/compression/attributes/prediction_schemes/*.cc"
-                "src/draco/compression/bit_coders/*.cc"
-                "src/draco/compression/entropy/*.cc"
-                "src/draco/compression/mesh/*.cc"
-                "src/draco/compression/point_cloud/*.cc"
-                "src/draco/compression/point_cloud/algorithms/*.cc"
-                "src/draco/core/*.cc"
-                "src/draco/io/*.cc"
-                "src/draco/mesh/*.cc"
-                "src/draco/metadata/*.cc"
-                "src/draco/point_cloud/*.cc"
-            }
-            exclude {
-                "**/*_test.cc"
-                "src/draco/animation/animation.cc"
-                "src/draco/animation/skin.cc"
-                "src/draco/compression/point_cloud/algorithms/integer_points_kd_tree_decoder.cc"
-                "src/draco/compression/point_cloud/algorithms/integer_points_kd_tree_encoder.cc"
-                "src/draco/core/draco_test_utils.cc"
-                "src/draco/io/gltf_decoder.cc"
-                "src/draco/io/gltf_encoder.cc"
-                "src/draco/io/gltf_test_helper.cc"
-                "src/draco/io/gltf_utils.cc"
-                "src/draco/io/scene_io.cc"
-                "src/draco/io/texture_io.cc"
-                "src/draco/io/tiny_gltf_utils.cc"
-                "src/draco/mesh/mesh_splitter.cc"
-                "src/draco/mesh/mesh_utils.cc"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "src/draco/animation/*.cc"
+                        "src/draco/attributes/*.cc"
+                        "src/draco/compression/*.cc"
+                        "src/draco/compression/attributes/*.cc"
+                        "src/draco/compression/attributes/prediction_schemes/*.cc"
+                        "src/draco/compression/bit_coders/*.cc"
+                        "src/draco/compression/entropy/*.cc"
+                        "src/draco/compression/mesh/*.cc"
+                        "src/draco/compression/point_cloud/*.cc"
+                        "src/draco/compression/point_cloud/algorithms/*.cc"
+                        "src/draco/core/*.cc"
+                        "src/draco/io/*.cc"
+                        "src/draco/mesh/*.cc"
+                        "src/draco/metadata/*.cc"
+                        "src/draco/point_cloud/*.cc"
+                    }
+                    exclude {
+                        "**/*_test.cc"
+                        "src/draco/animation/animation.cc"
+                        "src/draco/animation/skin.cc"
+                        "src/draco/compression/point_cloud/algorithms/integer_points_kd_tree_decoder.cc"
+                        "src/draco/compression/point_cloud/algorithms/integer_points_kd_tree_encoder.cc"
+                        "src/draco/core/draco_test_utils.cc"
+                        "src/draco/io/gltf_decoder.cc"
+                        "src/draco/io/gltf_encoder.cc"
+                        "src/draco/io/gltf_test_helper.cc"
+                        "src/draco/io/gltf_utils.cc"
+                        "src/draco/io/scene_io.cc"
+                        "src/draco/io/texture_io.cc"
+                        "src/draco/io/tiny_gltf_utils.cc"
+                        "src/draco/mesh/mesh_splitter.cc"
+                        "src/draco/mesh/mesh_utils.cc"
+                    }
+                }
             }
         }
     }

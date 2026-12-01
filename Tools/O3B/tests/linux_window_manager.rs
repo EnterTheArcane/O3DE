@@ -48,7 +48,7 @@ fn linux_native_ui_selects_backends_independently() -> Result<()> {
             ),
         ] {
             assert_eq!(
-                ui.source_sets.iter().flat_map(|set| &set.files).any(|file| {
+                ui.source_groups.iter().flat_map(|set| &set.files).any(|file| {
                     matches!(file, o3b::files::FileSelection::Literal(path) if path.ends_with(source))
                 }),
                 enabled
@@ -67,7 +67,14 @@ fn linux_native_ui_selects_backends_independently() -> Result<()> {
                 enabled
             );
         }
-        assert_eq!(ui.wayland_protocols.len(), if wayland { 6 } else { 0 });
+        assert_eq!(
+            ui.source_groups
+                .iter()
+                .filter(|group| matches!(group.processing, o3b::model::SourceKind::Wayland))
+                .map(|group| group.files.len())
+                .sum::<usize>(),
+            if wayland { 6 } else { 0 }
+        );
     }
     Ok(())
 }
@@ -87,13 +94,25 @@ fn builds_and_consumes_a_generated_wayland_protocol() -> Result<()> {
 protocol = new Library {
     name = "Protocol"
     linkage = Linkage.STATIC
-    wayland_protocols { "stable/xdg-shell/xdg-shell.xml" }
+    sources {
+        new WaylandSources {
+            files {
+                "stable/xdg-shell/xdg-shell.xml"
+            }
+        }
+    }
     dependencies { private { system("wayland-client") } }
 }
 client = new Application {
     name = "Client"
     dependencies { private { "Protocol" } }
-    sources { "main.c" }
+    sources {
+        new {
+            files {
+                "main.c"
+            }
+        }
+    }
 }
 "#,
     )?;

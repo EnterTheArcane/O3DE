@@ -23,19 +23,23 @@ test_support = new Library {
     }
 
     sources {
-        "DocumentPropertyEditor/DocumentPropertyEditorFixture.h"
-        "DocumentPropertyEditor/DocumentPropertyEditorFixture.cpp"
-        "DeviceAttribute/TestDeviceAttribute.h"
-        "DeviceAttribute/TestDeviceAttribute.cpp"
-        "Mocks/MockSpawnableEntitiesInterface.h"
-        "Mocks/MockWindowRequests.h"
-        "Mocks/MockViewportRequests.h"
-        "Utils/Utils.h"
-        "Utils/Printers.h"
-        "Utils/Printers.cpp"
-        "FrameworkApplicationFixture.h"
-        "../AzFramework/Physics/Mocks/MockHeightfieldProviderBus.h"
-        "Mocks/Terrain/MockTerrainDataRequestBus.h"
+        new {
+            files {
+                "DocumentPropertyEditor/DocumentPropertyEditorFixture.h"
+                "DocumentPropertyEditor/DocumentPropertyEditorFixture.cpp"
+                "DeviceAttribute/TestDeviceAttribute.h"
+                "DeviceAttribute/TestDeviceAttribute.cpp"
+                "Mocks/MockSpawnableEntitiesInterface.h"
+                "Mocks/MockWindowRequests.h"
+                "Mocks/MockViewportRequests.h"
+                "Utils/Utils.h"
+                "Utils/Printers.h"
+                "Utils/Printers.cpp"
+                "FrameworkApplicationFixture.h"
+                "../AzFramework/Physics/Mocks/MockHeightfieldProviderBus.h"
+                "Mocks/Terrain/MockTerrainDataRequestBus.h"
+            }
+        }
     }
 
     includes {
@@ -63,8 +67,12 @@ process_launcher = new Application {
     compatibility = desktop_tests
 
     sources {
-        "ProcessLaunchMain.cpp"
-        "ProcessLaunchTestTokens.h"
+        new {
+            files {
+                "ProcessLaunchMain.cpp"
+                "ProcessLaunchTestTokens.h"
+            }
+        }
     }
 
     includes {
@@ -88,44 +96,48 @@ framework_tests = new Library {
     compatibility = desktop_tests
 
     sources {
-        "Main.cpp"
-        "Spawnable/SpawnableEntitiesInterfaceTests.cpp"
-        "Spawnable/SpawnableEntitiesManagerTests.cpp"
-        "Spawnable/SpawnableScriptMediatorTests.cpp"
-        "Spawnable/SpawnableTests.cpp"
-        "ArchiveCompressionTests.cpp"
-        "ArchiveTests.cpp"
-        "BehaviorEntityTests.cpp"
-        "BinToTextEncode.cpp"
-        "CameraInputTests.cpp"
-        "ClickDetectorTests.cpp"
-        "CursorStateTests.cpp"
-        "InputDeviceIdReflectionTests.cpp"
-        "InputDeviceMouseReflectionTests.cpp"
-        "EntityContext.cpp"
-        "FileIO.cpp"
-        "FileTagTests.cpp"
-        "GenAppDescriptors.cpp"
-        "OctreePerformanceTests.cpp"
-        "OctreeTests.cpp"
-        "AssetCatalog.cpp"
-        "AssetProcessorConnection.cpp"
-        "ProcessLaunchParseTests.cpp"
-        "Application.cpp"
-        "PlatformHelper.cpp"
-        "Scene.cpp"
-        "CameraState.cpp"
-        "DocumentPropertyEditor/AdapterBuilderTests.cpp"
-        "DocumentPropertyEditor/SchemaTests.cpp"
-        "DocumentPropertyEditor/CvarAdapterTests.cpp"
-        "DocumentPropertyEditor/SettingsRegistryAdapterTests.cpp"
-        "PaintBrush/MockPaintBrushNotificationHandler.h"
-        "PaintBrush/PaintBrushBaseTests.cpp"
-        "PaintBrush/PaintBrushPaintLocationTests.cpp"
-        "PaintBrush/PaintBrushPaintSettingsTests.cpp"
-        "PaintBrush/PaintBrushSmoothLocationTests.cpp"
-        "QualitySystemComponentTests.cpp"
-        "DeviceAttributeSystemComponentTests.cpp"
+        new {
+            files {
+                "Main.cpp"
+                "Spawnable/SpawnableEntitiesInterfaceTests.cpp"
+                "Spawnable/SpawnableEntitiesManagerTests.cpp"
+                "Spawnable/SpawnableScriptMediatorTests.cpp"
+                "Spawnable/SpawnableTests.cpp"
+                "ArchiveCompressionTests.cpp"
+                "ArchiveTests.cpp"
+                "BehaviorEntityTests.cpp"
+                "BinToTextEncode.cpp"
+                "CameraInputTests.cpp"
+                "ClickDetectorTests.cpp"
+                "CursorStateTests.cpp"
+                "InputDeviceIdReflectionTests.cpp"
+                "InputDeviceMouseReflectionTests.cpp"
+                "EntityContext.cpp"
+                "FileIO.cpp"
+                "FileTagTests.cpp"
+                "GenAppDescriptors.cpp"
+                "OctreePerformanceTests.cpp"
+                "OctreeTests.cpp"
+                "AssetCatalog.cpp"
+                "AssetProcessorConnection.cpp"
+                "ProcessLaunchParseTests.cpp"
+                "Application.cpp"
+                "PlatformHelper.cpp"
+                "Scene.cpp"
+                "CameraState.cpp"
+                "DocumentPropertyEditor/AdapterBuilderTests.cpp"
+                "DocumentPropertyEditor/SchemaTests.cpp"
+                "DocumentPropertyEditor/CvarAdapterTests.cpp"
+                "DocumentPropertyEditor/SettingsRegistryAdapterTests.cpp"
+                "PaintBrush/MockPaintBrushNotificationHandler.h"
+                "PaintBrush/PaintBrushBaseTests.cpp"
+                "PaintBrush/PaintBrushPaintLocationTests.cpp"
+                "PaintBrush/PaintBrushPaintSettingsTests.cpp"
+                "PaintBrush/PaintBrushSmoothLocationTests.cpp"
+                "QualitySystemComponentTests.cpp"
+                "DeviceAttributeSystemComponentTests.cpp"
+            }
+        }
     }
 
     includes {
@@ -157,9 +169,13 @@ native_ui_tests = new Library {
     compatibility = desktop_tests
 
     sources {
-        "Main.cpp"
-        "NativeWindow.cpp"
-        "InputTests.cpp"
+        new {
+            files {
+                "Main.cpp"
+                "NativeWindow.cpp"
+                "InputTests.cpp"
+            }
+        }
     }
 
     includes {
@@ -204,18 +220,22 @@ xcb_tests = new Library {
     }
 
     sources {
-        "Platform/Common/Xcb/Actions.h"
-        "Platform/Common/Xcb/Main.cpp"
-        "Platform/Common/Xcb/Matchers.h"
-        "Platform/Common/Xcb/MockXcbInterface.cpp"
-        "Platform/Common/Xcb/MockXcbInterface.h"
-        "Platform/Common/Xcb/Printers.cpp"
-        "Platform/Common/Xcb/Printers.h"
-        "Platform/Common/Xcb/XcbBaseTestFixture.cpp"
-        "Platform/Common/Xcb/XcbBaseTestFixture.h"
-        "Platform/Common/Xcb/XcbInputDeviceKeyboardTests.cpp"
-        "Platform/Common/Xcb/XcbInputDeviceMouseTests.cpp"
-        "Platform/Common/Xcb/XcbTestApplication.h"
+        new {
+            files {
+                "Platform/Common/Xcb/Actions.h"
+                "Platform/Common/Xcb/Main.cpp"
+                "Platform/Common/Xcb/Matchers.h"
+                "Platform/Common/Xcb/MockXcbInterface.cpp"
+                "Platform/Common/Xcb/MockXcbInterface.h"
+                "Platform/Common/Xcb/Printers.cpp"
+                "Platform/Common/Xcb/Printers.h"
+                "Platform/Common/Xcb/XcbBaseTestFixture.cpp"
+                "Platform/Common/Xcb/XcbBaseTestFixture.h"
+                "Platform/Common/Xcb/XcbInputDeviceKeyboardTests.cpp"
+                "Platform/Common/Xcb/XcbInputDeviceMouseTests.cpp"
+                "Platform/Common/Xcb/XcbTestApplication.h"
+            }
+        }
     }
 
     includes {

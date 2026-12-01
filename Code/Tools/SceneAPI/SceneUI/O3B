@@ -29,12 +29,48 @@ library = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "**/*.{cpp,h,ui,qrc}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "**/*.{cpp,h,ui,qrc}"
+                    }
+                    exclude {
+                        "Tests/**"
+                    }
+                }
             }
-            exclude {
-                "Tests/**"
+        }
+
+        new QtMetaObjectSources {
+            files {
+                glob("CommonWidgets/{ExpandCollapseToggler,JobWatcher,SceneSettingsCard}.h")
+                glob("Handlers/ProcessingHandlers/*.h")
+                new Glob {
+                    include {
+                        "RowWidgets/*.h"
+                    }
+                    exclude {
+                        "RowWidgets/ManifestVectorHandler.h"
+                    }
+                }
+                glob("SceneWidgets/*.h")
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("{RowWidgets,SceneWidgets}/*.ui")
+            }
+
+            ui_include_root = "."
+        }
+
+        new QtResourceSources {
+            files {
+                "SceneUI.qrc"
             }
         }
     }
@@ -68,30 +104,6 @@ library = new Library {
             "3rdParty/Qt/Widgets"
         }
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "."
-        meta_objects {
-            glob("CommonWidgets/{ExpandCollapseToggler,JobWatcher,SceneSettingsCard}.h")
-            glob("Handlers/ProcessingHandlers/*.h")
-            new Glob {
-                include {
-                    "RowWidgets/*.h"
-                }
-                exclude {
-                    "RowWidgets/ManifestVectorHandler.h"
-                }
-            }
-            glob("SceneWidgets/*.h")
-        }
-        user_interfaces {
-            glob("{RowWidgets,SceneWidgets}/*.ui")
-        }
-        resources {
-            "SceneUI.qrc"
-        }
-    }
 }
 
 tests = new Library {
@@ -101,8 +113,12 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Tests/TestsMain.cpp"
-        "Tests/RowWidgets/TransformRowWidgetTests.cpp"
+        new {
+            files {
+                "Tests/TestsMain.cpp"
+                "Tests/RowWidgets/TransformRowWidgetTests.cpp"
+            }
+        }
     }
 
     dependencies {

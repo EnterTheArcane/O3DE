@@ -6,8 +6,12 @@ implementation = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Platform/Windows/LmbrCentral_Traits_Platform.h"
-        "../../Code/Platform/Windows/LmbrCentral_Traits_Windows.h"
+        new {
+            files {
+                "../../Code/Platform/Windows/LmbrCentral_Traits_Platform.h"
+                "../../Code/Platform/Windows/LmbrCentral_Traits_Windows.h"
+            }
+        }
     }
 
     includes {

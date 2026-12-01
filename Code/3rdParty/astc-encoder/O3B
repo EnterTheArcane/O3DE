@@ -23,8 +23,12 @@ library = new Library {
     }
 
     sources {
-        glob("Source/astcenc_*.cpp")
-        "Source/astcenc.h"
+        new {
+            files {
+                glob("Source/astcenc_*.cpp")
+                "Source/astcenc.h"
+            }
+        }
     }
 
     system_headers {

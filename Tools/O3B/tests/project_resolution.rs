@@ -333,7 +333,13 @@ fn launcher_registers_and_installs_transitive_gem_modules_in_dependency_order() 
 launcher = new Library { name = "Launcher.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 game = new Library { name = "Launcher.Game.Static"; namespace = "AZ"; linkage = Linkage.INTERFACE }
 cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.INTERFACE }
-payload = new Library { name = "Payload"; linkage = Linkage.MODULE; sources { "payload.cpp" } }
+payload = new Library { name = "Payload"; linkage = Linkage.MODULE; sources {
+        new {
+            files {
+                "payload.cpp"
+            }
+        }
+    } }
 tool = new Application {
     name = "FixtureBuilder"
     compatibility {
@@ -342,7 +348,11 @@ tool = new Application {
     output_subdirectory = "Tools"
 
     sources {
-        "tool.cpp"
+        new {
+            files {
+                "tool.cpp"
+            }
+        }
     }
 }
 
@@ -359,7 +369,11 @@ asset_tool = new Application {
     }
 
     sources {
-        "tool.cpp"
+        new {
+            files {
+                "tool.cpp"
+            }
+        }
     }
 }
 
@@ -375,7 +389,11 @@ standalone = new Application {
     }
 
     sources {
-        "tool.cpp"
+        new {
+            files {
+                "tool.cpp"
+            }
+        }
     }
 }
 
@@ -467,7 +485,13 @@ int main()
 runtime = new Library {{
     name = "{name}.Runtime"
     namespace = "Gem"
-    sources {{ "module.cpp" }}
+    sources {{
+        new {{
+            files {{
+                "module.cpp"
+            }}
+        }}
+    }}
     {settings}
 }}
 

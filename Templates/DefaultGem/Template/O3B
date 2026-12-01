@@ -42,7 +42,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        glob("Code/Include/${Name}/*.h")
+        new {
+            files {
+                glob("Code/Include/${Name}/*.h")
+            }
+        }
     }
 
     includes {
@@ -85,7 +89,11 @@ runtime = new Library {
     compatibility = runtime_supported
 
     sources {
-        "Code/Source/Clients/${Name}Module.cpp"
+        new {
+            files {
+                "Code/Source/Clients/${Name}Module.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -105,7 +113,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/${Name}EditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/${Name}EditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -126,8 +138,12 @@ runtime_implementation = new Library {
     compatibility = runtime_supported
 
     sources {
-        glob("Code/Source/${Name}ModuleInterface.{cpp,h}")
-        glob("Code/Source/Clients/${Name}SystemComponent.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/${Name}ModuleInterface.{cpp,h}")
+                glob("Code/Source/Clients/${Name}SystemComponent.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -153,7 +169,11 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/Tools/${Name}EditorSystemComponent.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Tools/${Name}EditorSystemComponent.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -190,7 +210,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/Clients/${Name}Test.cpp"
+        new {
+            files {
+                "Code/Tests/Clients/${Name}Test.cpp"
+            }
+        }
     }
 
     includes = test_includes
@@ -225,7 +249,11 @@ editor_tests = new Library {
     }
 
     sources {
-        "Code/Tests/Tools/${Name}EditorTest.cpp"
+        new {
+            files {
+                "Code/Tests/Tools/${Name}EditorTest.cpp"
+            }
+        }
     }
 
     includes = test_includes

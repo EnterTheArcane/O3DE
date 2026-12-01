@@ -15,7 +15,11 @@ tests = new Library {
     }
 
     sources {
-        "testmain.cpp"
+        new {
+            files {
+                "testmain.cpp"
+            }
+        }
     }
 
     dependencies {

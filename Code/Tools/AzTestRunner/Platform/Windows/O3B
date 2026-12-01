@@ -6,7 +6,11 @@ extension = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "../Common/platform_host_main.cpp"
-        "platform_windows.cpp"
+        new {
+            files {
+                "../Common/platform_host_main.cpp"
+                "platform_windows.cpp"
+            }
+        }
     }
 }

@@ -16,9 +16,13 @@ library = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Include/ScriptCanvasDeveloper/ScriptCanvasDeveloperGem.h"
-        "Code/Include/ScriptCanvasDeveloper/ScriptCanvasDeveloperComponent.h"
-        "Code/Source/ScriptCanvasDeveloperComponent.cpp"
+        new {
+            files {
+                "Code/Include/ScriptCanvasDeveloper/ScriptCanvasDeveloperGem.h"
+                "Code/Include/ScriptCanvasDeveloper/ScriptCanvasDeveloperComponent.h"
+                "Code/Source/ScriptCanvasDeveloperComponent.cpp"
+            }
+        }
     }
 
     includes {
@@ -53,7 +57,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Game/Source/ScriptCanvasDeveloperGem.cpp"
+        new {
+            files {
+                "Code/Game/Source/ScriptCanvasDeveloperGem.cpp"
+            }
+        }
     }
 
     compile_definitions {
@@ -94,13 +102,25 @@ editor = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "Code/Editor/**/*.{cpp,h}"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Editor/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Editor/Include/ScriptCanvasDeveloperEditor/AutomationActions/NodePaletteFullCreation.h"
+                    }
+                }
             }
-            exclude {
-                "Code/Editor/Include/ScriptCanvasDeveloperEditor/AutomationActions/NodePaletteFullCreation.h"
+        }
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Editor/Source/EditorAutomationTestDialog.h"
             }
+
+            standalone_moc = true
         }
     }
 
@@ -136,13 +156,6 @@ editor = new Library {
     runtime_dependencies {
         "Gem/ScriptCanvas.Editor"
         "Gem/GraphCanvasWidgets"
-    }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Editor/Source/EditorAutomationTestDialog.h"
-        }
     }
 }
 

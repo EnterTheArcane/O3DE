@@ -23,17 +23,21 @@ support = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/DiffuseProbeGrid/*.h")
-        glob("Code/Source/Components/*.{cpp,h}")
-        new Glob {
-            include {
-                "Code/Source/Render/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Render/DiffuseProbeGridQueryFullscreenPassData.h"
+        new {
+            files {
+                glob("Code/Include/DiffuseProbeGrid/*.h")
+                glob("Code/Source/Components/*.{cpp,h}")
+                new Glob {
+                    include {
+                        "Code/Source/Render/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Render/DiffuseProbeGridQueryFullscreenPassData.h"
+                    }
+                }
+                ...platform_headers
             }
         }
-        ...platform_headers
     }
 
     includes {
@@ -66,9 +70,13 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/DiffuseProbeGridModule.h"
-        "Code/Source/DiffuseProbeGridModule.cpp"
-        ...platform_headers
+        new {
+            files {
+                "Code/Source/DiffuseProbeGridModule.h"
+                "Code/Source/DiffuseProbeGridModule.cpp"
+                ...platform_headers
+            }
+        }
     }
 
     includes {
@@ -114,10 +122,14 @@ editor = new Library {
     }
 
     sources {
-        glob("Code/Source/EditorComponents/*.{cpp,h}")
-        "Code/Source/DiffuseProbeGridModule.cpp"
-        "Code/Source/DiffuseProbeGridModule.h"
-        ...platform_headers
+        new {
+            files {
+                glob("Code/Source/EditorComponents/*.{cpp,h}")
+                "Code/Source/DiffuseProbeGridModule.cpp"
+                "Code/Source/DiffuseProbeGridModule.h"
+                ...platform_headers
+            }
+        }
     }
 
     compile_definitions {

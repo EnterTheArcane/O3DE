@@ -29,9 +29,41 @@ lua_ide = new Application {
     }
 
     sources {
-        glob("Source/**/*.{cpp,h,hxx,ui}")
+        new {
+            files {
+                glob("Source/**/*.{cpp,h,hxx,ui}")
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                glob("Source/LUA/{BreakpointPanel,ClassReferencePanel,DebugAttachmentButton}.hxx")
+                glob("Source/LUA/LUAEditor{BreakpointWidget,FindDialog,FindResults,FoldingWidget,GoToLineDialog,MainWindow,PlainTextEdit,SettingsDialog,SyntaxHighlighter,View}.hxx")
+                glob("Source/LUA/{StackPanel,TargetContextButton,WatchesPanel}.hxx")
+                glob("Source/LUA/CodeCompletion/LUA{Completer,CompletionModel}.hxx")
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Source/LUA/*.ui")
+            }
+
+            ui_include_root = "."
+        }
+
         when (windows) {
-            "Source/Editor/LuaEditor.rc"
+            new WindowsResourceSources {
+                files {
+                    "Source/Editor/LuaEditor.rc"
+                }
+
+                inputs {
+                    "Source/Editor/hex_lua.ico"
+                }
+            }
         }
     }
 
@@ -71,28 +103,8 @@ lua_ide = new Application {
         }
     }
 
-    windows_resource_inputs {
-        when (windows) {
-            "Source/Editor/hex_lua.ico"
-        }
-    }
-
     when (mac) {
         apple_bundle = new AppleBundle {}
-    }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "."
-        meta_objects {
-            glob("Source/LUA/{BreakpointPanel,ClassReferencePanel,DebugAttachmentButton}.hxx")
-            glob("Source/LUA/LUAEditor{BreakpointWidget,FindDialog,FindResults,FoldingWidget,GoToLineDialog,MainWindow,PlainTextEdit,SettingsDialog,SyntaxHighlighter,View}.hxx")
-            glob("Source/LUA/{StackPanel,TargetContextButton,WatchesPanel}.hxx")
-            glob("Source/LUA/CodeCompletion/LUA{Completer,CompletionModel}.hxx")
-        }
-        user_interfaces {
-            glob("Source/LUA/*.ui")
-        }
     }
 }
 

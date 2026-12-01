@@ -35,8 +35,12 @@ simucore = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/SimuCore/core/include/**/*.h")
-        glob("Code/SimuCore/core/src/**/*.cpp")
+        new {
+            files {
+                glob("Code/SimuCore/core/include/**/*.h")
+                glob("Code/SimuCore/core/src/**/*.cpp")
+            }
+        }
     }
 
     includes {
@@ -68,8 +72,12 @@ simucore_particle_modules = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/SimuCore/modules/particle/core/include/**/*.h")
-        glob("Code/SimuCore/modules/particle/core/src/**/*.{cpp,h}")
+        new {
+            files {
+                glob("Code/SimuCore/modules/particle/core/include/**/*.h")
+                glob("Code/SimuCore/modules/particle/core/src/**/*.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -98,7 +106,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/OpenParticleSystem/ParticleRequestBus.h"
+        new {
+            files {
+                "Code/Include/OpenParticleSystem/ParticleRequestBus.h"
+            }
+        }
     }
 
     includes {
@@ -116,16 +128,20 @@ runtime_library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/OpenParticleSystemBus.h"
-        "Code/Source/OpenParticleSystemModuleInterface.h"
-        "Code/Source/OpenParticleSystemSystemComponent.cpp"
-        "Code/Source/OpenParticleSystemSystemComponent.h"
-        new Glob {
-            include {
-                "Code/Source/Runtime/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Runtime/OpenParticleSystem/ParticleEditDataConfig.h"
+        new {
+            files {
+                "Code/Source/OpenParticleSystemBus.h"
+                "Code/Source/OpenParticleSystemModuleInterface.h"
+                "Code/Source/OpenParticleSystemSystemComponent.cpp"
+                "Code/Source/OpenParticleSystemSystemComponent.h"
+                new Glob {
+                    include {
+                        "Code/Source/Runtime/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Runtime/OpenParticleSystem/ParticleEditDataConfig.h"
+                    }
+                }
             }
         }
     }
@@ -155,7 +171,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/OpenParticleSystemModule.cpp"
+        new {
+            files {
+                "Code/Source/OpenParticleSystemModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -186,15 +206,27 @@ editor_library = new Library {
     }
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/{Document,Editor,Serializer,Thumbnail}/**/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/Editor/EditorParticleRequestBus.h"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/{Document,Editor,Serializer,Thumbnail}/**/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/Editor/EditorParticleRequestBus.h"
+                    }
+                }
+                "Code/Source/Runtime/OpenParticleSystem/ParticleEditDataConfig.h"
             }
         }
-        "Code/Source/Runtime/OpenParticleSystem/ParticleEditDataConfig.h"
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Thumbnail/ParticleMaterialThumbnail.h"
+            }
+
+            standalone_moc = true
+        }
     }
 
     compile_definitions {
@@ -219,13 +251,6 @@ editor_library = new Library {
             "Gem/AtomToolsFramework.Static"
         }
     }
-
-    qt {
-        standalone_moc = true
-        meta_objects {
-            "Code/Source/Thumbnail/ParticleMaterialThumbnail.h"
-        }
-    }
 }
 
 editor_tool = new Library {
@@ -236,9 +261,40 @@ editor_tool = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Tools/OpenParticleSystemEditor/{Viewport,Window}/**/*.{cpp,h,qrc,qss,ui}")
-        when (build.target.platform == "Windows") {
-            glob("Tools/OpenParticleSystemEditor/Platform/Windows/*.{cpp,h,rc}")
+        new {
+            files {
+                glob("Tools/OpenParticleSystemEditor/{Viewport,Window}/**/*.{cpp,h,qrc,qss,ui}")
+                when (build.target.platform == "Windows") {
+                    glob("Tools/OpenParticleSystemEditor/Platform/Windows/*.{cpp,h,rc}")
+                }
+            }
+        }
+
+        new QtMetaObjectSources {
+            files {
+                glob("Tools/OpenParticleSystemEditor/Window/{AssetWidget,ComboBoxWidget,EffectorInspector,EmitterInspector}.h")
+                glob("Tools/OpenParticleSystemEditor/Window/{EventHandlerWidget,EventHandlerWidgets,ExploreInspector,LevelOfDetailInspector}.h")
+                glob("Tools/OpenParticleSystemEditor/Window/{LightingPresetMenu,MaterialPropertyDialog,MaterialPropertyWidget,OpenParticleSystemEditorWindow}.h")
+                glob("Tools/OpenParticleSystemEditor/Window/{ParticleGraphicsView,ParticleItemWidget,PropertyEditorWidget,ViewInspector}.h")
+                glob("Tools/OpenParticleSystemEditor/Window/Controls/{CurveEditor,GradientColorDialog,GradientColorPickerWidget,GradientWidget}.h")
+                glob("Tools/OpenParticleSystemEditor/Window/Controls/{InfoLineEdit,InfoRadioButton,PropertyDistCtrl,PropertyGradientColorCtrl}.h")
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Tools/OpenParticleSystemEditor/Window/*.ui")
+            }
+
+            ui_include_root = "Tools/OpenParticleSystemEditor"
+        }
+
+        new QtResourceSources {
+            files {
+                "Tools/OpenParticleSystemEditor/Window/OpenParticleEditor.qrc"
+            }
         }
     }
 
@@ -278,25 +334,6 @@ editor_tool = new Library {
         "Gem/AtomToolsFramework.Editor"
         "Gem/AtomLyIntegration_CommonFeatures.Editor"
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "Tools/OpenParticleSystemEditor"
-        meta_objects {
-            glob("Tools/OpenParticleSystemEditor/Window/{AssetWidget,ComboBoxWidget,EffectorInspector,EmitterInspector}.h")
-            glob("Tools/OpenParticleSystemEditor/Window/{EventHandlerWidget,EventHandlerWidgets,ExploreInspector,LevelOfDetailInspector}.h")
-            glob("Tools/OpenParticleSystemEditor/Window/{LightingPresetMenu,MaterialPropertyDialog,MaterialPropertyWidget,OpenParticleSystemEditorWindow}.h")
-            glob("Tools/OpenParticleSystemEditor/Window/{ParticleGraphicsView,ParticleItemWidget,PropertyEditorWidget,ViewInspector}.h")
-            glob("Tools/OpenParticleSystemEditor/Window/Controls/{CurveEditor,GradientColorDialog,GradientColorPickerWidget,GradientWidget}.h")
-            glob("Tools/OpenParticleSystemEditor/Window/Controls/{InfoLineEdit,InfoRadioButton,PropertyDistCtrl,PropertyGradientColorCtrl}.h")
-        }
-        user_interfaces {
-            glob("Tools/OpenParticleSystemEditor/Window/*.ui")
-        }
-        resources {
-            "Tools/OpenParticleSystemEditor/Window/OpenParticleEditor.qrc"
-        }
-    }
 }
 
 editor = new Library {
@@ -307,10 +344,20 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Editor/OpenParticleSystemEditor.qrc"
-        "Code/Source/OpenParticleSystemEditorModule.cpp"
-        "Code/Source/OpenParticleSystemEditorSystemComponent.cpp"
-        "Code/Source/OpenParticleSystemEditorSystemComponent.h"
+        new {
+            files {
+                "Code/Source/Editor/OpenParticleSystemEditor.qrc"
+                "Code/Source/OpenParticleSystemEditorModule.cpp"
+                "Code/Source/OpenParticleSystemEditorSystemComponent.cpp"
+                "Code/Source/OpenParticleSystemEditorSystemComponent.h"
+            }
+        }
+
+        new QtResourceSources {
+            files {
+                "Code/Source/Editor/OpenParticleSystemEditor.qrc"
+            }
+        }
     }
 
     includes {
@@ -335,12 +382,6 @@ editor = new Library {
             "Gem/OpenParticleSystemEditor"
         }
     }
-
-    qt {
-        resources {
-            "Code/Source/Editor/OpenParticleSystemEditor.qrc"
-        }
-    }
 }
 
 builder_library = new Library {
@@ -351,7 +392,11 @@ builder_library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/Builder/{BuilderComponent,ParticleBuilder}.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/Builder/{BuilderComponent,ParticleBuilder}.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -383,7 +428,11 @@ builder = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Builder/BuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/Builder/BuilderModule.cpp"
+            }
+        }
     }
 
     includes {

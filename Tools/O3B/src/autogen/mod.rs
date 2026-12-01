@@ -13,7 +13,6 @@ use quick_xml::{Reader, XmlVersion};
 use serde::{Deserialize, Serialize};
 
 use crate::Result;
-use crate::files::FileIndex;
 use crate::ninja::{Action, Operation, path_text, write_changed};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -30,8 +29,8 @@ pub struct AutoGen {
 mod components;
 mod script_canvas;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum AutogenFamily {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AutogenFamily {
     #[default]
     AutoPackets,
     AutoComponents,
@@ -54,22 +53,19 @@ struct Generation {
     family: AutogenFamily,
     #[serde(default)]
     dispatcher: bool,
+    component_registry: bool,
     target: String,
     package: PathBuf,
     output: PathBuf,
     inputs: Vec<PathBuf>,
     templates: BTreeMap<String, PathBuf>,
+    template_directory: PathBuf,
 }
 
 impl Generation {
     fn jobs(&self) -> Result<Vec<(String, PathBuf, Vec<&Path>)>> {
         let mut jobs = Vec::new();
-        for input in &self.inputs {
-            for (template, output) in self.products(input)? {
-                jobs.push((template, output, vec![input.as_path()]));
-            }
-        }
-        if self.family == AutogenFamily::AutoComponents && !self.inputs.is_empty() {
+        if self.component_registry {
             let mut common = self.inputs[0].parent().ok_or("invalid component input")?;
             for input in &self.inputs[1..] {
                 while !input.starts_with(common) {
@@ -83,6 +79,12 @@ impl Generation {
                     directory.join(format!("AutoComponentTypes.{extension}")),
                     self.inputs.iter().map(PathBuf::as_path).collect(),
                 ));
+            }
+        } else {
+            for input in &self.inputs {
+                for (template, output) in self.products(input)? {
+                    jobs.push((template, output, vec![input.as_path()]));
+                }
             }
         }
         Ok(jobs)
@@ -183,51 +185,64 @@ impl Generation {
 }
 
 impl AutoGen {
-    pub(crate) fn action_for(
+    pub(crate) fn actions(
         &self,
         family: AutogenFamily,
         name: &str,
         root: &Path,
         executable: &Path,
-    ) -> Result<(Action, PathBuf, Vec<u8>)> {
-        let list = root.join(match family {
-            AutogenFamily::AutoPackets => "PacketInputs.json",
-            AutogenFamily::AutoComponents => "ComponentInputs.json",
-            AutogenFamily::ScriptCanvas => "ScriptCanvasInputs.json",
-        });
-        let mut templates = BTreeMap::new();
-        for file in FileIndex::default().files(&self.template_directory, true, false)? {
-            if family != AutogenFamily::AutoPackets
-                && file
-                    .extension()
-                    .is_none_or(|extension| extension != "jinja")
-            {
-                continue;
-            }
-            templates.insert(
-                path_text(file)?.replace(std::path::MAIN_SEPARATOR, "/"),
-                self.template_directory.join(file),
-            );
+    ) -> Result<Vec<(Action, PathBuf, Vec<u8>)>> {
+        let mut actions = Vec::with_capacity(self.inputs.len() + 1);
+        for input in &self.inputs {
+            actions.push(self.action_for(
+                family,
+                name,
+                root,
+                executable,
+                std::slice::from_ref(input),
+                false,
+            )?);
         }
-        let generation = Generation {
+        if family == AutogenFamily::AutoComponents && !self.inputs.is_empty() {
+            actions.push(self.action_for(family, name, root, executable, &self.inputs, true)?);
+        }
+        Ok(actions)
+    }
+
+    fn action_for(
+        &self,
+        family: AutogenFamily,
+        name: &str,
+        root: &Path,
+        executable: &Path,
+        inputs: &[PathBuf],
+        component_registry: bool,
+    ) -> Result<(Action, PathBuf, Vec<u8>)> {
+        let prefix = match family {
+            AutogenFamily::AutoPackets => "PacketInputs",
+            AutogenFamily::AutoComponents if component_registry => "ComponentRegistry",
+            AutogenFamily::AutoComponents => "ComponentInputs",
+            AutogenFamily::ScriptCanvas => "ScriptCanvasInputs",
+        };
+        let key = crate::ninja::digest(&serde_json::to_vec(inputs)?);
+        let list = root.join(format!("{prefix}_{}.json", &key[..16]));
+        let mut generation = Generation {
             family,
             dispatcher: self.dispatcher,
+            component_registry,
             target: name.into(),
             package: self.package.clone(),
             output: root.join(family.output_directory()),
-            inputs: self.inputs.clone(),
-            templates,
+            inputs: inputs.to_vec(),
+            templates: BTreeMap::new(),
+            template_directory: self.template_directory.clone(),
         };
         let mut outputs = Vec::new();
         let mut seen = BTreeSet::new();
+        let mut templates = BTreeMap::new();
         for (template, output, _) in generation.jobs()? {
-            if !generation.templates.contains_key(&template) {
-                return Err(format!(
-                    "{name}: missing AzAutoGen template {}",
-                    self.template_directory.join(template).display()
-                )
-                .into());
-            }
+            let path = self.template_directory.join(&template);
+            templates.insert(template, path);
             if !seen.insert(output.clone()) {
                 return Err(format!(
                     "{name}: multiple {family:?} inputs generate {}",
@@ -237,24 +252,24 @@ impl AutoGen {
             }
             outputs.push(output);
         }
+        generation.templates = templates;
         let action = Action {
             owner: name.into(),
             operation: Operation::AutoGen,
-            description: match self.inputs.as_slice() {
+            description: match inputs {
                 [input] => input.file_name().unwrap().to_string_lossy().into_owned(),
                 inputs => format!("{} XML inputs", inputs.len()),
             },
             program: executable.into(),
             arguments: vec!["internal-autogen".into(), path_text(&list)?.into()],
             outputs,
-            inputs: self
-                .inputs
+            inputs: inputs
                 .iter()
                 .chain(
                     generation
                         .templates
                         .values()
-                        .filter(|path| !self.inputs.contains(path)),
+                        .filter(|path| !inputs.contains(path)),
                 )
                 .cloned()
                 .collect(),
@@ -303,21 +318,34 @@ pub fn generate(manifest: &Path) -> Result<()> {
     if generation.family == AutogenFamily::AutoComponents {
         components::configure(&mut environment);
     }
-    let templates = generation.templates.clone();
+    let template_root = fs::canonicalize(&generation.template_directory)?;
+    let dependencies = Arc::new(std::sync::Mutex::new(BTreeSet::new()));
+    let loaded = Arc::clone(&dependencies);
     environment.set_loader(move |name| {
-        templates
-            .get(name)
-            .map(|path| {
-                fs::read_to_string(path)
-                    .map(|source| source.replace("\r\n", "\n").replace('\r', "\n"))
-                    .map_err(|error| {
-                        Error::new(
-                            ErrorKind::InvalidOperation,
-                            format!("{}: {error}", path.display()),
-                        )
-                    })
-            })
-            .transpose()
+        let read = || -> Result<Option<String>> {
+            let name = Path::new(name);
+            crate::ninja::validate_owned(name)?;
+            let path = template_root.join(name);
+            if !path.try_exists()? {
+                if let Some(parent) = path.ancestors().find(|parent| parent.is_dir()) {
+                    loaded.lock().unwrap().insert(parent.to_owned());
+                }
+                return Ok(None);
+            }
+            if !fs::canonicalize(&path)?.starts_with(&template_root) {
+                return Err(format!("template escapes its directory: {}", path.display()).into());
+            }
+            loaded
+                .lock()
+                .unwrap()
+                .insert(crate::ninja::native_path(path.clone()));
+            Ok(Some(
+                fs::read_to_string(path)?
+                    .replace("\r\n", "\n")
+                    .replace('\r', "\n"),
+            ))
+        };
+        read().map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))
     });
 
     let mut rendered = Vec::new();
@@ -388,10 +416,25 @@ pub fn generate(manifest: &Path) -> Result<()> {
         );
         rendered.push((output, contents));
     }
+    let first_output = rendered.first().ok_or("AutoGen has no outputs")?.0.clone();
     for (output, contents) in rendered {
         fs::create_dir_all(output.parent().unwrap())?;
         write_changed(&output, contents.as_bytes())?;
     }
+    let escape = |path: &Path| -> Result<String> {
+        Ok(path_text(path)?
+            .replace(std::path::MAIN_SEPARATOR, "/")
+            .replace('$', "$$")
+            .replace(' ', "\\ ")
+            .replace('#', "\\#"))
+    };
+    let mut depfile = format!("{}:", escape(&first_output)?);
+    for path in dependencies.lock().unwrap().iter() {
+        depfile.push(' ');
+        depfile.push_str(&escape(path)?);
+    }
+    depfile.push('\n');
+    fs::write(first_output.with_added_extension("d"), depfile)?;
     Ok(())
 }
 

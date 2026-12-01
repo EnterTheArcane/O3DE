@@ -6,24 +6,28 @@ runtime = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "AzFramework/AzFramework_Traits_Platform.h"
-        "AzFramework/AzFramework_Traits_Mac.h"
-        "AzFramework/API/ApplicationAPI_Platform.h"
-        "AzFramework/API/ApplicationAPI_Mac.h"
-        "AzFramework/Asset/AssetSystemComponentHelper_Mac.cpp"
-        "AzFramework/Process/ProcessUtils_Mac.cpp"
-        "AzFramework/Process/ProcessWatcher_Mac.cpp"
-        "AzFramework/Process/ProcessCommon.h"
-        "AzFramework/Process/ProcessCommunicator_Mac.cpp"
-        "../Common/Apple/AzFramework/Device/DeviceAttributesCommon_Apple.mm"
-        "../Common/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp"
-        "../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp"
-        "AzFramework/TargetManagement/TargetManagementComponent_Mac.cpp"
-        "AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Platform.h"
-        "AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Mac.h"
-        "AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm"
-        "AzFramework/Input/User/LocalUserId_Platform.h"
-        "../Common/Default/AzFramework/Input/User/LocalUserId_Default.h"
+        new {
+            files {
+                "AzFramework/AzFramework_Traits_Platform.h"
+                "AzFramework/AzFramework_Traits_Mac.h"
+                "AzFramework/API/ApplicationAPI_Platform.h"
+                "AzFramework/API/ApplicationAPI_Mac.h"
+                "AzFramework/Asset/AssetSystemComponentHelper_Mac.cpp"
+                "AzFramework/Process/ProcessUtils_Mac.cpp"
+                "AzFramework/Process/ProcessWatcher_Mac.cpp"
+                "AzFramework/Process/ProcessCommon.h"
+                "AzFramework/Process/ProcessCommunicator_Mac.cpp"
+                "../Common/Apple/AzFramework/Device/DeviceAttributesCommon_Apple.mm"
+                "../Common/UnixLike/AzFramework/IO/LocalFileIO_UnixLike.cpp"
+                "../Common/Unimplemented/AzFramework/StreamingInstall/StreamingInstall_Unimplemented.cpp"
+                "AzFramework/TargetManagement/TargetManagementComponent_Mac.cpp"
+                "AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Platform.h"
+                "AzFramework/Input/Buses/Notifications/RawInputNotificationBus_Mac.h"
+                "AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm"
+                "AzFramework/Input/User/LocalUserId_Platform.h"
+                "../Common/Default/AzFramework/Input/User/LocalUserId_Default.h"
+            }
+        }
     }
 
     includes {
@@ -38,12 +42,16 @@ native_ui = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "AzFramework/Components/NativeUISystemComponent_Mac.cpp"
-        "AzFramework/Application/Application_Mac.mm"
-        "AzFramework/Windowing/NativeWindow_Mac.mm"
-        "AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Mac.mm"
-        "AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm"
-        "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Mac.mm"
+        new {
+            files {
+                "AzFramework/Components/NativeUISystemComponent_Mac.cpp"
+                "AzFramework/Application/Application_Mac.mm"
+                "AzFramework/Windowing/NativeWindow_Mac.mm"
+                "AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard_Mac.mm"
+                "AzFramework/Input/Devices/Mouse/InputDeviceMouse_Mac.mm"
+                "AzFramework/Input/Devices/Gamepad/InputDeviceGamepad_Mac.mm"
+            }
+        }
     }
 
     includes {

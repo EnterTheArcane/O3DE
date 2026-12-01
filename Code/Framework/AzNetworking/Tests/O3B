@@ -18,26 +18,30 @@ tests = new Library {
     }
 
     sources {
-        "Main.cpp"
-        "ConnectionLayer/ConnectionMetricsTests.cpp"
-        "ConnectionLayer/SequenceGeneratorTests.cpp"
-        "DataStructures/FixedSizeBitsetTests.cpp"
-        "DataStructures/FixedSizeBitsetViewTests.cpp"
-        "DataStructures/FixedSizeVectorBitsetTests.cpp"
-        "DataStructures/RingBufferBitsetTests.cpp"
-        "DataStructures/TimeoutQueueTests.cpp"
-        "Serialization/DeltaSerializerTests.cpp"
-        "Serialization/HashSerializerTests.cpp"
-        "Serialization/NetworkInputOutputSerializerTests.cpp"
-        "Serialization/StringifySerializerTests.cpp"
-        "Serialization/TrackChangedSerializerTests.cpp"
-        "Serialization/TypeValidatingSerializerTests.cpp"
-        "TcpTransport/TcpTransportTests.cpp"
-        "UdpTransport/UdpTransportTests.cpp"
-        "Utilities/CidrAddressTests.cpp"
-        "Utilities/IpAddressTests.cpp"
-        "Utilities/NetworkCommonTests.cpp"
-        "Utilities/QuantizedValuesTests.cpp"
+        new {
+            files {
+                "Main.cpp"
+                "ConnectionLayer/ConnectionMetricsTests.cpp"
+                "ConnectionLayer/SequenceGeneratorTests.cpp"
+                "DataStructures/FixedSizeBitsetTests.cpp"
+                "DataStructures/FixedSizeBitsetViewTests.cpp"
+                "DataStructures/FixedSizeVectorBitsetTests.cpp"
+                "DataStructures/RingBufferBitsetTests.cpp"
+                "DataStructures/TimeoutQueueTests.cpp"
+                "Serialization/DeltaSerializerTests.cpp"
+                "Serialization/HashSerializerTests.cpp"
+                "Serialization/NetworkInputOutputSerializerTests.cpp"
+                "Serialization/StringifySerializerTests.cpp"
+                "Serialization/TrackChangedSerializerTests.cpp"
+                "Serialization/TypeValidatingSerializerTests.cpp"
+                "TcpTransport/TcpTransportTests.cpp"
+                "UdpTransport/UdpTransportTests.cpp"
+                "Utilities/CidrAddressTests.cpp"
+                "Utilities/IpAddressTests.cpp"
+                "Utilities/NetworkCommonTests.cpp"
+                "Utilities/QuantizedValuesTests.cpp"
+            }
+        }
     }
 
     includes {

@@ -36,7 +36,7 @@ local image_tools = List("iconvert", "idiff", "igrep", "iinfo", "maketx", "oiiot
 local color_tools = List("ociobakelut", "ociocheck", "ociochecklut", "ocioconvert", "ociolutimage", "ociomakeclf", "ocioperf", "ociowrite")
 local image_plugin = if (windows) "OpenImageIO.cp310-win_amd64.pyd" else "OpenImageIO.cpython-310-x86_64-linux-gnu.so"
 local color_plugin = if (windows) "OpenColorIO/lib/site-packages/PyOpenColorIO.pyd" else "OpenColorIO/lib/python3.10/site-packages/PyOpenColorIO.so"
-local archive: Source = new {
+local archive: SourcePipeline = new {
     new Archive {
         url = "https://prod.packages.o3debinaries.org/\(package).tar.xz"
         sha256 = if (windows)
@@ -320,7 +320,7 @@ image_python = new ImportedLibrary {
     local wheel_version = "3.2.2.0"
     local wheel_metadata = "openimageio-\(wheel_version).dist-info"
     local site_packages = "Resources/python/lib/python3.15/site-packages"
-    local python_wheel: Source = new {
+    local python_wheel: SourcePipeline = new {
         new Archive {
             url = if (apple_silicon)
                 "https://files.pythonhosted.org/packages/a1/3e/33b4a4e472084864cca07ce898e02139a5677848c3f2fde665585b1ac4dd/openimageio-3.2.2.0-cp315-cp315-macosx_11_0_arm64.whl"

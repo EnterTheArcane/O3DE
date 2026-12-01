@@ -6,9 +6,13 @@ extension = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Linux/SaveData_SystemComponent_Linux.cpp"
-        "../../Code/Source/Platform/Linux/SaveData_Traits_Platform.h"
-        "../../Code/Source/Platform/Linux/SaveData_Traits_Linux.h"
+        new {
+            files {
+                "../../Code/Source/Platform/Linux/SaveData_SystemComponent_Linux.cpp"
+                "../../Code/Source/Platform/Linux/SaveData_Traits_Platform.h"
+                "../../Code/Source/Platform/Linux/SaveData_Traits_Linux.h"
+            }
+        }
     }
 
     includes {

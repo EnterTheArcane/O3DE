@@ -51,9 +51,13 @@ components = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/FastNoise/Ebuses/*.h")
-        glob("Code/Source/FastNoise{Gradient,System}Component.{cpp,h}")
-        glob("Code/External/FastNoise/FastNoise.{cpp,h}")
+        new {
+            files {
+                glob("Code/Include/FastNoise/Ebuses/*.h")
+                glob("Code/Source/FastNoise{Gradient,System}Component.{cpp,h}")
+                glob("Code/External/FastNoise/FastNoise.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -82,7 +86,11 @@ runtime = new Library {
 
     compatibility = runtime_platforms
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     dependencies {
         private {
@@ -104,7 +112,11 @@ editor_components = new Library {
     compatibility = editor_compatibility
 
     sources {
-        glob("Code/Source/EditorFastNoiseGradientComponent.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/EditorFastNoiseGradientComponent.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -141,8 +153,12 @@ editor = new Library {
 
     compatibility = editor_compatibility
 
-    sources = (module_sources) {
-        glob("Code/Source/FastNoiseEditorModule.{cpp,h}")
+    sources {
+        new {
+            files = (module_sources) {
+                glob("Code/Source/FastNoiseEditorModule.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -173,9 +189,13 @@ tests = new Library {
         monolithic = false
     }
 
-    sources = (module_sources) {
-        "Code/Tests/FastNoiseBenchmarks.cpp"
-        "Code/Tests/FastNoiseTest.cpp"
+    sources {
+        new {
+            files = (module_sources) {
+                "Code/Tests/FastNoiseBenchmarks.cpp"
+                "Code/Tests/FastNoiseTest.cpp"
+            }
+        }
     }
 
     includes {
@@ -211,8 +231,12 @@ editor_tests = new Library {
 
     compatibility = editor_compatibility
 
-    sources = (module_sources) {
-        "Code/Tests/FastNoiseEditorTest.cpp"
+    sources {
+        new {
+            files = (module_sources) {
+                "Code/Tests/FastNoiseEditorTest.cpp"
+            }
+        }
     }
 
     includes {

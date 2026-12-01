@@ -6,12 +6,16 @@ extension = new TargetExtension {
     namespace = "AZ"
 
     sources {
-        "../Common/UnixLike/AzTest/ColorizedOutput_UnixLike.cpp"
-        "../Common/UnixLike/AzTest/Utils_UnixLike.cpp"
-        "ScopedAutoTempDirectory_Android.cpp"
-        "Platform_Android.cpp"
-        "AzTest_Traits_Platform.h"
-        "AzTest_Traits_Android.h"
+        new {
+            files {
+                "../Common/UnixLike/AzTest/ColorizedOutput_UnixLike.cpp"
+                "../Common/UnixLike/AzTest/Utils_UnixLike.cpp"
+                "ScopedAutoTempDirectory_Android.cpp"
+                "Platform_Android.cpp"
+                "AzTest_Traits_Platform.h"
+                "AzTest_Traits_Android.h"
+            }
+        }
     }
 
     includes {

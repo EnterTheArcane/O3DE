@@ -16,37 +16,41 @@ utilities = new Library {
     }
 
     sources {
-        "Code/Include/Atom/Utils/DdsFile.h"
-        "Code/Include/Atom/Utils/ImageComparison.h"
-        "Code/Include/Atom/Utils/ImGuiCullingDebug.h"
-        "Code/Include/Atom/Utils/ImGuiCullingDebug.inl"
-        "Code/Include/Atom/Utils/ImGuiGpuProfiler.h"
-        "Code/Include/Atom/Utils/ImGuiMaterialDetails.h"
-        "Code/Include/Atom/Utils/ImGuiMaterialDetails.inl"
-        "Code/Include/Atom/Utils/ImGuiPassTree.h"
-        "Code/Include/Atom/Utils/ImGuiPassTree.inl"
-        "Code/Include/Atom/Utils/ImGuiFrameVisualizer.h"
-        "Code/Include/Atom/Utils/ImGuiFrameVisualizer.inl"
-        "Code/Include/Atom/Utils/ImGuiShaderUtils.h"
-        "Code/Include/Atom/Utils/ImGuiShaderUtils.inl"
-        "Code/Include/Atom/Utils/ImGuiTransientAttachmentProfiler.h"
-        "Code/Include/Atom/Utils/ImGuiTransientAttachmentProfiler.inl"
-        "Code/Include/Atom/Utils/MaterialUtils.h"
-        "Code/Include/Atom/Utils/PngFile.h"
-        "Code/Include/Atom/Utils/PpmFile.h"
-        "Code/Include/Atom/Utils/StableDynamicArray.h"
-        "Code/Include/Atom/Utils/StableDynamicArray.inl"
-        "Code/Include/Atom/Utils/Utils.h"
-        "Code/Include/Atom/Utils/Utils.inl"
-        "Code/Include/Atom/Utils/AssetCollectionAsyncLoader.h"
-        "Code/Source/ImGuiGpuProfiler.cpp"
-        "Code/Source/DdsFile.cpp"
-        "Code/Source/ImageComparison.cpp"
-        "Code/Source/MaterialUtils.cpp"
-        "Code/Source/PngFile.cpp"
-        "Code/Source/PpmFile.cpp"
-        "Code/Source/Utils.cpp"
-        "Code/Source/AssetCollectionAsyncLoader.cpp"
+        new {
+            files {
+                "Code/Include/Atom/Utils/DdsFile.h"
+                "Code/Include/Atom/Utils/ImageComparison.h"
+                "Code/Include/Atom/Utils/ImGuiCullingDebug.h"
+                "Code/Include/Atom/Utils/ImGuiCullingDebug.inl"
+                "Code/Include/Atom/Utils/ImGuiGpuProfiler.h"
+                "Code/Include/Atom/Utils/ImGuiMaterialDetails.h"
+                "Code/Include/Atom/Utils/ImGuiMaterialDetails.inl"
+                "Code/Include/Atom/Utils/ImGuiPassTree.h"
+                "Code/Include/Atom/Utils/ImGuiPassTree.inl"
+                "Code/Include/Atom/Utils/ImGuiFrameVisualizer.h"
+                "Code/Include/Atom/Utils/ImGuiFrameVisualizer.inl"
+                "Code/Include/Atom/Utils/ImGuiShaderUtils.h"
+                "Code/Include/Atom/Utils/ImGuiShaderUtils.inl"
+                "Code/Include/Atom/Utils/ImGuiTransientAttachmentProfiler.h"
+                "Code/Include/Atom/Utils/ImGuiTransientAttachmentProfiler.inl"
+                "Code/Include/Atom/Utils/MaterialUtils.h"
+                "Code/Include/Atom/Utils/PngFile.h"
+                "Code/Include/Atom/Utils/PpmFile.h"
+                "Code/Include/Atom/Utils/StableDynamicArray.h"
+                "Code/Include/Atom/Utils/StableDynamicArray.inl"
+                "Code/Include/Atom/Utils/Utils.h"
+                "Code/Include/Atom/Utils/Utils.inl"
+                "Code/Include/Atom/Utils/AssetCollectionAsyncLoader.h"
+                "Code/Source/ImGuiGpuProfiler.cpp"
+                "Code/Source/DdsFile.cpp"
+                "Code/Source/ImageComparison.cpp"
+                "Code/Source/MaterialUtils.cpp"
+                "Code/Source/PngFile.cpp"
+                "Code/Source/PpmFile.cpp"
+                "Code/Source/Utils.cpp"
+                "Code/Source/AssetCollectionAsyncLoader.cpp"
+            }
+        }
     }
 
     includes {
@@ -98,8 +102,12 @@ test_utilities = new Library {
     }
 
     sources {
-        "Code/Include/Atom/Utils/TestUtils/AssetSystemStub.h"
-        "Code/Source/TestUtils/AssetSystemStub.cpp"
+        new {
+            files {
+                "Code/Include/Atom/Utils/TestUtils/AssetSystemStub.h"
+                "Code/Source/TestUtils/AssetSystemStub.cpp"
+            }
+        }
     }
 
     includes {
@@ -136,9 +144,13 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/ImageComparisonTests.cpp"
-        "Code/Tests/PngFileTests.cpp"
-        "Code/Tests/StableDynamicArrayTests.cpp"
+        new {
+            files {
+                "Code/Tests/ImageComparisonTests.cpp"
+                "Code/Tests/PngFileTests.cpp"
+                "Code/Tests/StableDynamicArrayTests.cpp"
+            }
+        }
     }
 
     includes {

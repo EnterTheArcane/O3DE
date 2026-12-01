@@ -21,7 +21,7 @@ use crate::toolchain::find_program;
 
 mod oci;
 
-pub type Source = Vec<Box<dyn SourceStep>>;
+pub type SourcePipeline = Vec<Box<dyn SourceStep>>;
 pub type ResolveFiles<'a> = dyn FnMut(&FileSelection) -> Result<Vec<(PathBuf, PathBuf)>> + 'a;
 
 #[typetag::serde(tag = "kind")]
@@ -55,14 +55,14 @@ pub struct SourceContext<'a> {
 
 #[derive(Debug)]
 pub struct PreparedSource {
-    steps: Source,
+    steps: SourcePipeline,
     cache_key: PathBuf,
     package: Option<String>,
 }
 
 impl PreparedSource {
     pub(crate) fn resolve(
-        mut steps: Source,
+        mut steps: SourcePipeline,
         build: &BuildContext<'_>,
         package: Option<&str>,
         mut resolve_files: impl FnMut(&FileSelection) -> Result<Vec<(PathBuf, PathBuf)>>,
@@ -551,22 +551,25 @@ pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: b
         if prepared.insert(&source.cache_key) {
             acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
         }
-        let options = target.source_options.values().chain(
+        let options = target.sources.options.values().chain(
             target
-                .source_sets
+                .source_groups
                 .iter()
-                .filter_map(|set| set.options.as_ref()),
+                .filter_map(crate::model::Sources::cxx_options),
         );
         for file in target
             .sources
+            .cxx
             .iter()
+            .chain(target.sources.ispc.keys())
             .chain(&target.library_file)
             .chain(&target.static_archives)
             .chain(&target.export_file)
             .chain(&target.runtime_files)
             .chain(&target.system_headers)
-            .chain(&target.staged_sources)
-            .chain(&target.windows_resource_inputs)
+            .chain(&target.sources.staged)
+            .chain(target.sources.windows_resources.keys())
+            .chain(target.sources.windows_resources.values().flatten())
             .chain(target.generated_headers.iter().map(|entry| &entry.input))
             .chain(&target.precompiled_header.file)
             .chain(
@@ -904,7 +907,7 @@ fn cached_download(package: &str, digest: &str, filename: &str) -> Option<PathBu
         })
 }
 
-fn file_hash(path: &Path) -> Result<String> {
+pub(crate) fn file_hash(path: &Path) -> Result<String> {
     let mut hash = Sha256::new();
     let mut file = File::open(path)?;
     let mut buffer = [0; 64 * 1024];

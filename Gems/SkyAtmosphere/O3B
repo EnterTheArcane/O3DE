@@ -35,7 +35,11 @@ api = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/SkyAtmosphere/*.h")
+        new {
+            files {
+                glob("Code/Include/SkyAtmosphere/*.h")
+            }
+        }
     }
 
     includes {
@@ -81,7 +85,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/Clients/SkyAtmosphereModule.cpp"
+        new {
+            files {
+                "Code/Source/Clients/SkyAtmosphereModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -101,7 +109,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/SkyAtmosphereEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/Tools/SkyAtmosphereEditorModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -122,12 +134,16 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/SkyAtmosphereModuleInterface.cpp"
-        "Code/Source/SkyAtmosphereModuleInterface.h"
-        "Code/Source/Clients/SkyAtmosphereSystemComponent.cpp"
-        "Code/Source/Clients/SkyAtmosphereSystemComponent.h"
-        glob("Code/Source/Components/*.{cpp,h}")
-        glob("Code/Source/Render/*.{cpp,h}")
+        new {
+            files {
+                "Code/Source/SkyAtmosphereModuleInterface.cpp"
+                "Code/Source/SkyAtmosphereModuleInterface.h"
+                "Code/Source/Clients/SkyAtmosphereSystemComponent.cpp"
+                "Code/Source/Clients/SkyAtmosphereSystemComponent.h"
+                glob("Code/Source/Components/*.{cpp,h}")
+                glob("Code/Source/Render/*.{cpp,h}")
+            }
+        }
     }
 
     dependencies {
@@ -157,10 +173,14 @@ editor_implementation = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/Tools/SkyAtmosphereEditorSystemComponent.cpp"
-        "Code/Source/Tools/SkyAtmosphereEditorSystemComponent.h"
-        "Code/Source/Tools/Components/EditorSkyAtmosphereComponent.h"
-        "Code/Source/Tools/Components/EditorSkyAtmosphereComponent.cpp"
+        new {
+            files {
+                "Code/Source/Tools/SkyAtmosphereEditorSystemComponent.cpp"
+                "Code/Source/Tools/SkyAtmosphereEditorSystemComponent.h"
+                "Code/Source/Tools/Components/EditorSkyAtmosphereComponent.h"
+                "Code/Source/Tools/Components/EditorSkyAtmosphereComponent.cpp"
+            }
+        }
     }
 
     dependencies {

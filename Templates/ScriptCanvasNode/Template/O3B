@@ -9,8 +9,18 @@ nodes = new Library {
     linkage = Linkage.OBJECT
 
     sources {
-        "Include/${Name}.h"
-        "Source/${Name}.cpp"
+        new {
+            files {
+                "Include/${Name}.h"
+                "Source/${Name}.cpp"
+            }
+        }
+
+        new ScriptCanvasSources {
+            files {
+                "Source/${Name}.ScriptCanvasNodeable.xml"
+            }
+        }
     }
 
     includes {
@@ -29,12 +39,6 @@ nodes = new Library {
             "AZ/AzFramework"
             "Gem/ScriptCanvas.API"
             "Gem/ScriptCanvas.Extensions"
-        }
-    }
-
-    script_canvas {
-        inputs {
-            "Source/${Name}.ScriptCanvasNodeable.xml"
         }
     }
 }

@@ -25,13 +25,17 @@ library = new Library {
     }
 
     sources {
-        "src/directive.c"
-        "src/eval.c"
-        "src/expand.c"
-        "src/main.c"
-        "src/mbchar.c"
-        "src/support.c"
-        "src/system.c"
+        new {
+            files {
+                "src/directive.c"
+                "src/eval.c"
+                "src/expand.c"
+                "src/main.c"
+                "src/mbchar.c"
+                "src/support.c"
+                "src/system.c"
+            }
+        }
     }
 
     compile_definitions {

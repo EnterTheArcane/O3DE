@@ -6,9 +6,13 @@ extension = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Windows/SaveData_SystemComponent_Windows.cpp"
-        "../../Code/Source/Platform/Windows/SaveData_Traits_Platform.h"
-        "../../Code/Source/Platform/Windows/SaveData_Traits_Windows.h"
+        new {
+            files {
+                "../../Code/Source/Platform/Windows/SaveData_SystemComponent_Windows.cpp"
+                "../../Code/Source/Platform/Windows/SaveData_Traits_Platform.h"
+                "../../Code/Source/Platform/Windows/SaveData_Traits_Windows.h"
+            }
+        }
     }
 
     includes {

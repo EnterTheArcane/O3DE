@@ -24,11 +24,21 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Include/AutomatedTesting/AutomatedTestingBus.h"
-        "Code/Source/AutomatedTestingModule.cpp"
-        glob("Code/Source/AutomatedTestingSystemComponent.{cpp,h}")
-        for (input in component_inputs) {
-            input
+        new {
+            files {
+                "Code/Include/AutomatedTesting/AutomatedTestingBus.h"
+                "Code/Source/AutomatedTestingModule.cpp"
+                glob("Code/Source/AutomatedTestingSystemComponent.{cpp,h}")
+                for (input in component_inputs) {
+                    input
+                }
+            }
+        }
+
+        new AutoComponentsSources {
+            source_root = "Code"
+            template_directory = "../../Gems/Multiplayer/Code/Include/Multiplayer/AutoGen"
+            files = component_inputs
         }
     }
 
@@ -51,12 +61,6 @@ runtime = new Library {
             "Gem/Atom_AtomBridge.Static"
             "Gem/Multiplayer.Unified.Static"
         }
-    }
-
-    auto_components {
-        source_root = "Code"
-        template_directory = "../../Gems/Multiplayer/Code/Include/Multiplayer/AutoGen"
-        inputs = component_inputs
     }
 }
 

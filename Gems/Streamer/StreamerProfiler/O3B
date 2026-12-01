@@ -6,7 +6,11 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        "Code/Source/StreamerProfilerModule.cpp"
+        new {
+            files {
+                "Code/Source/StreamerProfilerModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -22,9 +26,13 @@ runtime_implementation = new Library {
     linkage = Linkage.STATIC
 
     sources {
-        "Code/Source/StreamerProfilerModuleInterface.h"
-        "Code/Source/StreamerProfilerSystemComponent.cpp"
-        "Code/Source/StreamerProfilerSystemComponent.h"
+        new {
+            files {
+                "Code/Source/StreamerProfilerModuleInterface.h"
+                "Code/Source/StreamerProfilerSystemComponent.cpp"
+                "Code/Source/StreamerProfilerSystemComponent.h"
+            }
+        }
     }
 
     dependencies {
@@ -58,7 +66,11 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/StreamerProfilerTest.cpp"
+        new {
+            files {
+                "Code/Tests/StreamerProfilerTest.cpp"
+            }
+        }
     }
 
     includes {

@@ -44,6 +44,14 @@ fn compiler_path(path: &Path) -> Result<String> {
 }
 
 impl Ispc {
+    pub(crate) fn merge(&mut self, other: &Self) {
+        if !other.instruction_sets.is_empty() {
+            self.instruction_sets.clone_from(&other.instruction_sets);
+        }
+        self.compile_options
+            .extend_from_slice(&other.compile_options);
+    }
+
     pub(crate) fn outputs(
         &self,
         source: &Path,

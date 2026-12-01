@@ -14,8 +14,12 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/VideoPlaybackFrameworkModule.h"
-        "Code/Source/VideoPlaybackFrameworkModule.cpp"
+        new {
+            files {
+                "Code/Source/VideoPlaybackFrameworkModule.h"
+                "Code/Source/VideoPlaybackFrameworkModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -33,11 +37,15 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/VideoPlaybackFramework/VideoPlaybackFrameworkBus.h"
-        "Code/Include/VideoPlaybackFramework/VideoPlaybackBus.h"
-        "Code/Include/VideoPlaybackFramework/VideoPlaybackAsset.h"
-        "Code/Source/VideoPlaybackFrameworkSystemComponent.cpp"
-        "Code/Source/VideoPlaybackFrameworkSystemComponent.h"
+        new {
+            files {
+                "Code/Include/VideoPlaybackFramework/VideoPlaybackFrameworkBus.h"
+                "Code/Include/VideoPlaybackFramework/VideoPlaybackBus.h"
+                "Code/Include/VideoPlaybackFramework/VideoPlaybackAsset.h"
+                "Code/Source/VideoPlaybackFrameworkSystemComponent.cpp"
+                "Code/Source/VideoPlaybackFrameworkSystemComponent.h"
+            }
+        }
     }
 
     includes {
@@ -76,9 +84,13 @@ tests = new Library {
     }
 
     sources {
-        "Code/Source/VideoPlaybackFrameworkModule.cpp"
-        "Code/Source/VideoPlaybackFrameworkModule.h"
-        "Code/Tests/VideoPlaybackFrameworkTest.cpp"
+        new {
+            files {
+                "Code/Source/VideoPlaybackFrameworkModule.cpp"
+                "Code/Source/VideoPlaybackFrameworkModule.h"
+                "Code/Tests/VideoPlaybackFrameworkTest.cpp"
+            }
+        }
     }
 
     includes {

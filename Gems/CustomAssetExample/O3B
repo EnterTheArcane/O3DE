@@ -6,7 +6,11 @@ runtime = new Library {
     namespace = "Gem"
 
     sources {
-        "Code/Source/CustomAssetExample/CustomAssetExampleModule.cpp"
+        new {
+            files {
+                "Code/Source/CustomAssetExample/CustomAssetExampleModule.cpp"
+            }
+        }
     }
 
     dependencies {
@@ -41,8 +45,12 @@ editor = new Library {
     }
 
     sources {
-        "Code/Source/CustomAssetExample/CustomAssetExampleEditorModule.cpp"
-        glob("Code/Source/CustomAssetExample/Builder/*.{cpp,h}")
+        new {
+            files {
+                "Code/Source/CustomAssetExample/CustomAssetExampleEditorModule.cpp"
+                glob("Code/Source/CustomAssetExample/Builder/*.{cpp,h}")
+            }
+        }
     }
 
     dependencies {

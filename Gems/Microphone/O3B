@@ -15,15 +15,19 @@ library = new Library {
     compatibility = desktop
 
     sources {
-        glob("Code/Source/MicrophoneSystemComponent.{cpp,h}")
-        glob("Code/Source/SimpleDownsample.{cpp,h}")
-        when (build.target.platform == "Linux") {
-            "Code/Source/Platform/None/MicrophoneSystemComponent_None.cpp"
-        } else {
-            when (build.target.platform == "Windows") {
-                "Code/Source/Platform/Windows/MicrophoneSystemComponent_Windows.cpp"
-            } else {
-                "Code/Source/Platform/Mac/MicrophoneSystemComponent_Mac.mm"
+        new {
+            files {
+                glob("Code/Source/MicrophoneSystemComponent.{cpp,h}")
+                glob("Code/Source/SimpleDownsample.{cpp,h}")
+                when (build.target.platform == "Linux") {
+                    "Code/Source/Platform/None/MicrophoneSystemComponent_None.cpp"
+                } else {
+                    when (build.target.platform == "Windows") {
+                        "Code/Source/Platform/Windows/MicrophoneSystemComponent_Windows.cpp"
+                    } else {
+                        "Code/Source/Platform/Mac/MicrophoneSystemComponent_Mac.mm"
+                    }
+                }
             }
         }
     }
@@ -69,7 +73,11 @@ runtime = new Library {
     compatibility = desktop
 
     sources {
-        "Code/Source/MicrophoneModule.cpp"
+        new {
+            files {
+                "Code/Source/MicrophoneModule.cpp"
+            }
+        }
     }
 
     dependencies {

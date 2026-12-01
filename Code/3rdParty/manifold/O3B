@@ -35,8 +35,12 @@ library = new Library {
     }
 
     sources {
-        glob("src/*.cpp")
-        "src/cross_section/cross_section.cpp"
+        new {
+            files {
+                glob("src/*.cpp")
+                "src/cross_section/cross_section.cpp"
+            }
+        }
     }
 
     system_include_directories {

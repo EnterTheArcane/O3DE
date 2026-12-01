@@ -18,10 +18,14 @@ library = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Include/rapidxml/rapidxml.h"
-        "Include/rapidxml/rapidxml_iterators.h"
-        "Include/rapidxml/rapidxml_print.h"
-        "Include/rapidxml/rapidxml_utils.h"
+        new {
+            files {
+                "Include/rapidxml/rapidxml.h"
+                "Include/rapidxml/rapidxml_iterators.h"
+                "Include/rapidxml/rapidxml_print.h"
+                "Include/rapidxml/rapidxml_utils.h"
+            }
+        }
     }
 
     system_include_directories {

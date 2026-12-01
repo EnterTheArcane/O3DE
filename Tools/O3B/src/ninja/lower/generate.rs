@@ -41,7 +41,15 @@ impl<'a> Planner<'a> {
         self.stage_sources(build, inputs)?;
         self.autogen_sources(build, inputs)?;
         self.wayland_sources(build, inputs)?;
-        self.qt_sources(build, inputs)
+        if !build.target.sources.qt.is_empty() {
+            let outputs = self.generated_outputs.entry(build.name).or_default();
+            for qt in &build.target.sources.qt {
+                for ui in &qt.user_interfaces {
+                    outputs.push(qt.ui_header(&build.generated_dir.join("Qt"), ui)?);
+                }
+            }
+        }
+        Ok(())
     }
 
     fn python_scripts(
@@ -49,15 +57,30 @@ impl<'a> Planner<'a> {
         build: &TargetBuild<'a>,
         inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
-        if build.target.python_scripts.is_empty() {
+        if build.target.python_scripts.is_empty() && build.target.sources.python.is_empty() {
             return Ok(());
         }
         let directory = build.generated_dir.join("Python");
-        inputs.usage.includes.push(directory.clone());
-        for script in &build.target.python_scripts {
+        if !build.target.sources.python.is_empty() {
+            inputs.usage.includes.push(directory.clone());
+        }
+        for (script, generates_sources) in build
+            .target
+            .sources
+            .python
+            .iter()
+            .map(|script| (script, true))
+            .chain(
+                build
+                    .target
+                    .python_scripts
+                    .iter()
+                    .map(|script| (script, false)),
+            )
+        {
             let action = script.action(self.workspace, build.name, &directory, self.executable)?;
-            for output in &action.outputs {
-                if let Some(operation) = native_operation(output, build.target.compile_c_as_cpp) {
+            for output in action.outputs.iter().filter(|_| generates_sources) {
+                if let Some(operation) = native_operation(output) {
                     inputs
                         .units
                         .push(TranslationUnit::single(output, operation, output)?);
@@ -80,7 +103,7 @@ impl<'a> Planner<'a> {
     ) -> Result<()> {
         let stage = build.generated_dir.join("Sources");
         let target = build.target;
-        for original in &target.staged_sources {
+        for original in &target.sources.staged {
             let source = stage.join(staged_filename(original)?);
             self.plan.actions.push(copy_action(
                 build.name,
@@ -88,12 +111,12 @@ impl<'a> Planner<'a> {
                 original,
                 source.clone(),
             )?);
-            let as_cpp = target
-                .source_options
+            let language = target
+                .sources
+                .options
                 .get(original)
-                .and_then(|options| options.compile_c_as_cpp)
-                .unwrap_or(target.compile_c_as_cpp);
-            if let Some(operation) = translation_unit(build.name, &source, as_cpp)? {
+                .and_then(|options| options.language);
+            if let Some(operation) = translation_unit(build.name, &source, language)? {
                 inputs
                     .units
                     .push(TranslationUnit::single(&source, operation, original)?);
@@ -111,28 +134,30 @@ impl<'a> Planner<'a> {
         inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
         for (family, generation) in build.target.autogen() {
-            let (action, manifest, bytes) =
-                generation.action_for(family, build.name, &build.generated_dir, self.executable)?;
-            self.plan.files.insert(manifest.clone(), bytes);
-            self.plan
-                .artifacts
-                .entry(build.name.into())
-                .or_default()
-                .insert(manifest);
-            for source in action
-                .outputs
-                .iter()
-                .filter(|path| path.extension().is_some_and(|ext| ext == "cpp"))
+            for (action, manifest, bytes) in
+                generation.actions(family, build.name, &build.generated_dir, self.executable)?
             {
-                inputs
-                    .units
-                    .push(TranslationUnit::single(source, Operation::Cxx, source)?);
+                self.plan.files.insert(manifest.clone(), bytes);
+                self.plan
+                    .artifacts
+                    .entry(build.name.into())
+                    .or_default()
+                    .insert(manifest);
+                for source in action
+                    .outputs
+                    .iter()
+                    .filter(|path| path.extension().is_some_and(|ext| ext == "cpp"))
+                {
+                    inputs
+                        .units
+                        .push(TranslationUnit::single(source, Operation::Cxx, source)?);
+                }
+                self.generated_outputs
+                    .entry(build.name)
+                    .or_default()
+                    .extend(action.outputs.iter().cloned());
+                self.plan.actions.push(action);
             }
-            self.generated_outputs
-                .entry(build.name)
-                .or_default()
-                .extend(action.outputs.iter().cloned());
-            self.plan.actions.push(action);
         }
         Ok(())
     }
@@ -142,11 +167,11 @@ impl<'a> Planner<'a> {
         build: &TargetBuild<'a>,
         inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
-        if !build.target.wayland_protocols.is_empty() {
+        if !build.target.sources.wayland.is_empty() {
             let root = build.generated_dir.join("Wayland");
             for action in crate::generators::wayland_actions(
                 build.name,
-                &build.target.wayland_protocols,
+                &build.target.sources.wayland,
                 &root,
             )? {
                 let output = &action.outputs[0];
@@ -166,12 +191,12 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
-    fn qt_sources(
+    pub(super) fn qt_sources(
         &mut self,
         build: &TargetBuild<'a>,
         inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
-        if build.target.qt.is_empty() {
+        if build.target.sources.qt.is_empty() {
             return Ok(());
         }
         let usage = &inputs.usage;
@@ -182,25 +207,30 @@ impl<'a> Planner<'a> {
             )
             .into());
         }
-        for action in build.target.qt.actions(
-            build.name,
-            &build.generated_dir.join("Qt"),
-            &usage.includes,
-            &usage.system_includes,
-            &usage.definitions,
-            usage.qt_tools.first().map(PathBuf::as_path),
-        )? {
-            let output = &action.outputs[0];
-            if output.extension().is_some_and(|ext| ext == "cpp") {
-                inputs
-                    .units
-                    .push(TranslationUnit::single(output, Operation::Cxx, output)?);
+        for qt in &build.target.sources.qt {
+            for mut action in qt.actions(
+                build.name,
+                &build.generated_dir.join("Qt"),
+                &usage.includes,
+                &usage.system_includes,
+                &usage.definitions,
+                usage.qt_tools.first().map(PathBuf::as_path),
+            )? {
+                if action.operation == Operation::Moc && !qt.standalone_moc {
+                    action.order_only.extend_from_slice(&inputs.generated);
+                }
+                let output = &action.outputs[0];
+                if output.extension().is_some_and(|ext| ext == "cpp") {
+                    inputs
+                        .units
+                        .push(TranslationUnit::single(output, Operation::Cxx, output)?);
+                    self.generated_outputs
+                        .entry(build.name)
+                        .or_default()
+                        .push(output.clone());
+                }
+                self.plan.actions.push(action);
             }
-            self.generated_outputs
-                .entry(build.name)
-                .or_default()
-                .push(output.clone());
-            self.plan.actions.push(action);
         }
         Ok(())
     }
@@ -261,18 +291,22 @@ impl<'a> Planner<'a> {
 
 fn generated_include_paths(target: &Target, include: &Path, includes: &mut Vec<PathBuf>) {
     for (family, _) in target.autogen() {
-        includes.push(include.join(family.output_directory()));
+        let directory = include.join(family.output_directory());
+        if !includes.contains(&directory) {
+            includes.push(directory);
+        }
     }
-    if !target.qt.is_empty() {
-        let qt = include.join("Qt");
+    let qt = include.join("Qt");
+    if !target.sources.qt.is_empty() {
         includes.push(qt.clone());
-        if let Some(base) = &target.qt.ui_include_root {
+    }
+    for group in &target.sources.qt {
+        if let Some(base) = &group.ui_include_root {
             // Mirror visible source include roots that contain generated UI headers.
             let ui_includes: Vec<_> = includes
                 .iter()
                 .filter(|directory| {
-                    target
-                        .qt
+                    group
                         .user_interfaces
                         .iter()
                         .any(|ui| ui.starts_with(directory))
@@ -284,7 +318,7 @@ fn generated_include_paths(target: &Target, include: &Path, includes: &mut Vec<P
             includes.extend(ui_includes);
         }
     }
-    if !target.wayland_protocols.is_empty() {
+    if !target.sources.wayland.is_empty() {
         includes.push(include.join("Wayland"));
     }
     if target.has_ispc_sources() {

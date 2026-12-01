@@ -24,12 +24,16 @@ compiler = new Library {
     compatibility = host_tools
 
     sources {
-        new Glob {
-            include {
-                "Source/**/*.{cpp,h,tpl,g4,ps1,py}"
-            }
-            exclude {
-                "Source/Main.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Source/**/*.{cpp,h,tpl,g4,ps1,py}"
+                    }
+                    exclude {
+                        "Source/Main.cpp"
+                    }
+                }
             }
         }
 
@@ -71,7 +75,11 @@ azslc = new Application {
     compatibility = host_tools
 
     sources {
-        "Source/Main.cpp"
+        new {
+            files {
+                "Source/Main.cpp"
+            }
+        }
     }
 
     includes {

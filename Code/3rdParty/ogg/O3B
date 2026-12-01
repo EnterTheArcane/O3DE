@@ -30,9 +30,13 @@ library = new Library {
     }
 
     sources {
-        "src/bitwise.c"
-        "src/crctable.h"
-        "src/framing.c"
+        new {
+            files {
+                "src/bitwise.c"
+                "src/crctable.h"
+                "src/framing.c"
+            }
+        }
     }
 
     system_header_directory = "ogg"

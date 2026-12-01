@@ -75,27 +75,31 @@ implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/**/*.{h,cpp}"
-            }
-            exclude {
-                for (file in public_sources) {
-                    file
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/**/*.{h,cpp}"
+                    }
+                    exclude {
+                        for (file in public_sources) {
+                            file
+                        }
+                        "Code/Source/Platform/**"
+                        "Code/Source/Builders/**"
+                        "Code/Source/CommonModule.cpp"
+                        "Code/Source/CommonSystemComponent.h"
+                        "Code/Source/EditorCommonSystemComponent.*"
+                        "Code/Source/Utils/Editor*.cpp"
+                        "Code/Source/Material/*SourceData.*"
+                        "Code/Source/Material/MaterialConverterSystemComponent.*"
+                        "Code/Source/PostProcessing/ExposureControlRenderProxy.cpp"
+                    }
                 }
-                "Code/Source/Platform/**"
-                "Code/Source/Builders/**"
-                "Code/Source/CommonModule.cpp"
-                "Code/Source/CommonSystemComponent.h"
-                "Code/Source/EditorCommonSystemComponent.*"
-                "Code/Source/Utils/Editor*.cpp"
-                "Code/Source/Material/*SourceData.*"
-                "Code/Source/Material/MaterialConverterSystemComponent.*"
-                "Code/Source/PostProcessing/ExposureControlRenderProxy.cpp"
+                "\(platform_sources)/Atom_Feature_Traits_Platform.h"
+                "\(platform_sources)/Atom_Feature_Traits_\(build.target.platform).h"
             }
         }
-        "\(platform_sources)/Atom_Feature_Traits_Platform.h"
-        "\(platform_sources)/Atom_Feature_Traits_\(build.target.platform).h"
     }
 
     includes {
@@ -146,20 +150,24 @@ public = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/3rdParty/ACES/ACES/Aces.cpp"
-        "Code/3rdParty/ACES/ACES/Aces.h"
-        new Glob {
-            include {
-                "Code/Include/Atom/Feature/**/*.{h,inl}"
+        new {
+            files {
+                "Code/3rdParty/ACES/ACES/Aces.cpp"
+                "Code/3rdParty/ACES/ACES/Aces.h"
+                new Glob {
+                    include {
+                        "Code/Include/Atom/Feature/**/*.{h,inl}"
+                    }
+                    exclude {
+                        "Code/Include/Atom/Feature/Utils/Editor*.{h,inl}"
+                        "Code/Include/Atom/Feature/Debug/RayTracingDebugSettingsInterface.h"
+                        "Code/Include/Atom/Feature/Utils/IndexableList.h"
+                    }
+                }
+                for (file in public_sources) {
+                    file
+                }
             }
-            exclude {
-                "Code/Include/Atom/Feature/Utils/Editor*.{h,inl}"
-                "Code/Include/Atom/Feature/Debug/RayTracingDebugSettingsInterface.h"
-                "Code/Include/Atom/Feature/Utils/IndexableList.h"
-            }
-        }
-        for (file in public_sources) {
-            file
         }
     }
 
@@ -211,7 +219,11 @@ runtime = new Library {
 
     compatibility = runtime_platforms
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private {
@@ -245,7 +257,11 @@ headless = new Library {
         }
     }
 
-    sources = module_sources
+    sources {
+        new {
+            files = module_sources
+        }
+    }
 
     includes {
         private {
@@ -296,26 +312,30 @@ editor = new Library {
     }
 
     sources {
-        "Code/Include/Atom/Feature/RenderCommon.h"
-        "Code/Include/Atom/Feature/Utils/EditorRenderComponentAdapter.h"
-        "Code/Include/Atom/Feature/Utils/EditorRenderComponentAdapter.inl"
-        "Code/Include/Atom/Feature/Utils/EditorLightingPreset.h"
-        "Code/Source/Utils/EditorLightingPreset.cpp"
-        "Code/Include/Atom/Feature/Utils/EditorModelPreset.h"
-        "Code/Source/Utils/EditorModelPreset.cpp"
-        "Code/Source/EditorCommonSystemComponent.cpp"
-        "Code/Source/EditorCommonSystemComponent.h"
-        "Code/Source/CommonModule.cpp"
-        "Code/Source/Material/ConvertEmissiveUnitFunctorSourceData.cpp"
-        "Code/Source/Material/ConvertEmissiveUnitFunctorSourceData.h"
-        "Code/Source/Material/MaterialConverterSystemComponent.cpp"
-        "Code/Source/Material/MaterialConverterSystemComponent.h"
-        "Code/Source/Material/SubsurfaceTransmissionParameterFunctorSourceData.cpp"
-        "Code/Source/Material/SubsurfaceTransmissionParameterFunctorSourceData.h"
-        "Code/Source/Material/Transform2DFunctorSourceData.cpp"
-        "Code/Source/Material/Transform2DFunctorSourceData.h"
-        "Code/Source/Material/UseTextureFunctorSourceData.cpp"
-        "Code/Source/Material/UseTextureFunctorSourceData.h"
+        new {
+            files {
+                "Code/Include/Atom/Feature/RenderCommon.h"
+                "Code/Include/Atom/Feature/Utils/EditorRenderComponentAdapter.h"
+                "Code/Include/Atom/Feature/Utils/EditorRenderComponentAdapter.inl"
+                "Code/Include/Atom/Feature/Utils/EditorLightingPreset.h"
+                "Code/Source/Utils/EditorLightingPreset.cpp"
+                "Code/Include/Atom/Feature/Utils/EditorModelPreset.h"
+                "Code/Source/Utils/EditorModelPreset.cpp"
+                "Code/Source/EditorCommonSystemComponent.cpp"
+                "Code/Source/EditorCommonSystemComponent.h"
+                "Code/Source/CommonModule.cpp"
+                "Code/Source/Material/ConvertEmissiveUnitFunctorSourceData.cpp"
+                "Code/Source/Material/ConvertEmissiveUnitFunctorSourceData.h"
+                "Code/Source/Material/MaterialConverterSystemComponent.cpp"
+                "Code/Source/Material/MaterialConverterSystemComponent.h"
+                "Code/Source/Material/SubsurfaceTransmissionParameterFunctorSourceData.cpp"
+                "Code/Source/Material/SubsurfaceTransmissionParameterFunctorSourceData.h"
+                "Code/Source/Material/Transform2DFunctorSourceData.cpp"
+                "Code/Source/Material/Transform2DFunctorSourceData.h"
+                "Code/Source/Material/UseTextureFunctorSourceData.cpp"
+                "Code/Source/Material/UseTextureFunctorSourceData.h"
+            }
+        }
     }
 
     includes {
@@ -375,7 +395,11 @@ builders = new Library {
     }
 
     sources {
-        "Code/Source/Builders/BuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/Builders/BuilderModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -414,8 +438,12 @@ tests = new Library {
     }
 
     sources {
-        "Code/Mocks/MockMeshFeatureProcessor.h"
-        glob("Code/Tests/**/*.cpp")
+        new {
+            files {
+                "Code/Mocks/MockMeshFeatureProcessor.h"
+                glob("Code/Tests/**/*.cpp")
+            }
+        }
     }
 
     includes {

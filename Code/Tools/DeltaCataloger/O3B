@@ -28,16 +28,22 @@ application = new Application {
     compatibility = desktop
 
     sources {
-        "source/main.cpp"
-
-        when (build.target.platform == "Windows") {
-            "source/DeltaCataloger.rc"
+        new {
+            files {
+                "source/main.cpp"
+            }
         }
-    }
 
-    windows_resource_inputs {
         when (build.target.platform == "Windows") {
-            "source/DeltaCataloger.ico"
+            new WindowsResourceSources {
+                files {
+                    "source/DeltaCataloger.rc"
+                }
+
+                inputs {
+                    "source/DeltaCataloger.ico"
+                }
+            }
         }
     }
 
@@ -57,7 +63,11 @@ tests = new Library {
     compatibility = desktop
 
     sources {
-        "Tests/tests_main.cpp"
+        new {
+            files {
+                "Tests/tests_main.cpp"
+            }
+        }
     }
 
     dependencies {

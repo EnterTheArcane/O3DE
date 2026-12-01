@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use super::{CompileInputs, Planner, TargetBuild};
 use crate::Result;
-use crate::ispc::{self, Outputs};
+use crate::ispc::Outputs;
 use crate::model::{Kind, SourceOptions};
 use crate::ninja::{Action, Operation, native_path, path_text};
 
@@ -25,12 +25,12 @@ impl<'a> Planner<'a> {
     ) -> Result<Kernels> {
         let mut kernels = Kernels::default();
         let target = build.target;
-        for source in target
-            .sources
-            .iter()
-            .chain(inputs.staged.keys())
-            .filter(|path| ispc::is_source(path))
-        {
+        for (original, settings) in &target.sources.ispc {
+            let source = inputs
+                .staged
+                .iter()
+                .find_map(|(staged, &path)| (path == original).then_some(staged))
+                .unwrap_or(original);
             if matches!(target.kind, Kind::Interface | Kind::Imported) {
                 return Err(format!(
                     "{}: target has no compilation product for {}",
@@ -39,7 +39,7 @@ impl<'a> Planner<'a> {
                 )
                 .into());
             }
-            let outputs = target.ispc.outputs(
+            let outputs = settings.outputs(
                 source,
                 &build.intermediate,
                 &build.generated_dir.join("ISPC"),
@@ -78,14 +78,15 @@ impl<'a> Planner<'a> {
             let original = inputs.staged.get(&source).copied().unwrap_or(&source);
             let options = build
                 .target
-                .source_options
+                .sources
+                .options
                 .get(original)
                 .unwrap_or(&inherited);
             let includes = inputs
                 .usage
                 .includes_for(options)
                 .chain(inputs.usage.system_includes_for(options));
-            let arguments = build.target.ispc.arguments(
+            let arguments = build.target.sources.ispc[original].arguments(
                 &source,
                 &outputs,
                 self.configuration,
@@ -105,11 +106,10 @@ impl<'a> Planner<'a> {
                 })
                 .as_ref()
                 .map_err(|error| format!("{}: resolve ISPC compiler: {error}", build.name))?;
-            let implicit = inputs
+            let order_only = inputs
                 .generated
                 .iter()
                 .filter(|path| !kernels.headers.contains(*path))
-                .chain(compiler)
                 .cloned()
                 .collect();
             objects.extend(outputs.objects.iter().cloned());
@@ -121,8 +121,8 @@ impl<'a> Planner<'a> {
                 arguments,
                 outputs: outputs.objects.into_iter().chain(outputs.headers).collect(),
                 inputs: vec![source],
-                implicit,
-                order_only: Vec::new(),
+                implicit: compiler.iter().cloned().collect(),
+                order_only,
             });
         }
         Ok(objects)

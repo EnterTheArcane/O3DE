@@ -54,22 +54,26 @@ implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/HairModule.h"
-        glob("Code/Assets/*.{cpp,h}")
-        glob("Code/{Components,Rendering}/*.{cpp,h}")
-        new Glob {
-            include {
-                "Code/Passes/*.{cpp,h}"
-                "Assets/Passes/*.pass"
-                "Assets/Shaders/*.{azsl,azsli,shader}"
-                "External/Code/src/{Math,TressFX}/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Passes/HairParentPass.{cpp,h}"
-                "Assets/Passes/AtomTressFX_MainPipeline.pass"
-                "Assets/Passes/HairDepthToLinear.pass"
-                "External/Code/src/Math/Color.h"
-                "External/Code/src/Math/Matrix44.{cpp,h}"
+        new {
+            files {
+                "Code/HairModule.h"
+                glob("Code/Assets/*.{cpp,h}")
+                glob("Code/{Components,Rendering}/*.{cpp,h}")
+                new Glob {
+                    include {
+                        "Code/Passes/*.{cpp,h}"
+                        "Assets/Passes/*.pass"
+                        "Assets/Shaders/*.{azsl,azsli,shader}"
+                        "External/Code/src/{Math,TressFX}/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Passes/HairParentPass.{cpp,h}"
+                        "Assets/Passes/AtomTressFX_MainPipeline.pass"
+                        "Assets/Passes/HairDepthToLinear.pass"
+                        "External/Code/src/Math/Color.h"
+                        "External/Code/src/Math/Matrix44.{cpp,h}"
+                    }
+                }
             }
         }
 
@@ -112,12 +116,16 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/HairModule.{cpp,h}")
-        "Code/HairModuleUnsupported.cpp"
-        "Code/Rendering/HairBuffersSemantics.h"
-        "Code/Rendering/HairSharedBufferInterface.h"
-        "Code/Components/HairBus.h"
-        "Code/Components/HairSystemComponent.h"
+        new {
+            files {
+                glob("Code/HairModule.{cpp,h}")
+                "Code/HairModuleUnsupported.cpp"
+                "Code/Rendering/HairBuffersSemantics.h"
+                "Code/Rendering/HairSharedBufferInterface.h"
+                "Code/Components/HairBus.h"
+                "Code/Components/HairSystemComponent.h"
+            }
+        }
 
         when (host_tools) {
             new {
@@ -155,7 +163,11 @@ builders = new Library {
     compatibility = host_tools_compatibility
 
     sources {
-        glob("Code/Builders/HairBuilderModule.{cpp,h}")
+        new {
+            files {
+                glob("Code/Builders/HairBuilderModule.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -177,7 +189,11 @@ builders_implementation = new Library {
     compatibility = host_tools_compatibility
 
     sources {
-        glob("Code/Builders/{HairAssetBuilder,HairBuilderComponent}.{cpp,h}")
+        new {
+            files {
+                glob("Code/Builders/{HairAssetBuilder,HairBuilderComponent}.{cpp,h}")
+            }
+        }
     }
 
     includes {

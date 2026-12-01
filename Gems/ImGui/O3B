@@ -22,16 +22,20 @@ library = new Library {
     }
 
     sources {
-        "External/ImGui/v1.82/imgui/imconfig.h"
-        "External/ImGui/v1.82/imgui/imgui.cpp"
-        "External/ImGui/v1.82/imgui/imgui_demo.cpp"
-        "External/ImGui/v1.82/imgui/imgui.h"
-        "External/ImGui/v1.82/imgui/imgui_draw.cpp"
-        "External/ImGui/v1.82/imgui/imgui_internal.h"
-        "External/ImGui/v1.82/imgui/imgui_tables.cpp"
-        "External/ImGui/v1.82/imgui/imgui_user.h"
-        "External/ImGui/v1.82/imgui/imgui_user.inl"
-        "External/ImGui/v1.82/imgui/imgui_widgets.cpp"
+        new {
+            files {
+                "External/ImGui/v1.82/imgui/imconfig.h"
+                "External/ImGui/v1.82/imgui/imgui.cpp"
+                "External/ImGui/v1.82/imgui/imgui_demo.cpp"
+                "External/ImGui/v1.82/imgui/imgui.h"
+                "External/ImGui/v1.82/imgui/imgui_draw.cpp"
+                "External/ImGui/v1.82/imgui/imgui_internal.h"
+                "External/ImGui/v1.82/imgui/imgui_tables.cpp"
+                "External/ImGui/v1.82/imgui/imgui_user.h"
+                "External/ImGui/v1.82/imgui/imgui_user.inl"
+                "External/ImGui/v1.82/imgui/imgui_widgets.cpp"
+            }
+        }
     }
 
     includes {
@@ -78,12 +82,16 @@ utilities = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/LYImGuiUtils/HistogramContainer.h"
-        "Code/Include/LYImGuiUtils/HistogramGroup.h"
-        "Code/Include/LYImGuiUtils/ImGuiDrawHelpers.h"
-        "Code/Source/LYImGuiUtils/HistogramContainer.cpp"
-        "Code/Source/LYImGuiUtils/HistogramGroup.cpp"
-        "Code/Source/LYImGuiUtils/ImGuiDrawHelpers.cpp"
+        new {
+            files {
+                "Code/Include/LYImGuiUtils/HistogramContainer.h"
+                "Code/Include/LYImGuiUtils/HistogramGroup.h"
+                "Code/Include/LYImGuiUtils/ImGuiDrawHelpers.h"
+                "Code/Source/LYImGuiUtils/HistogramContainer.cpp"
+                "Code/Source/LYImGuiUtils/HistogramGroup.cpp"
+                "Code/Source/LYImGuiUtils/ImGuiDrawHelpers.cpp"
+            }
+        }
     }
 
     includes {
@@ -113,12 +121,16 @@ static_library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/ImGuiBus.h"
-        "Code/Include/ImGuiContextScope.h"
-        "Code/Source/ImGuiColorDefines.h"
-        "Code/Source/ImGuiManager.h"
-        "Code/Source/ImGuiManager.cpp"
-        glob("Code/Source/LYCommonMenu/ImGui*.{h,cpp}")
+        new {
+            files {
+                "Code/Include/ImGuiBus.h"
+                "Code/Include/ImGuiContextScope.h"
+                "Code/Source/ImGuiColorDefines.h"
+                "Code/Source/ImGuiManager.h"
+                "Code/Source/ImGuiManager.cpp"
+                glob("Code/Source/LYCommonMenu/ImGui*.{h,cpp}")
+            }
+        }
     }
 
     includes {
@@ -147,8 +159,12 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/ImGuiGem.h"
-        "Code/Source/ImGuiGem.cpp"
+        new {
+            files {
+                "Code/Source/ImGuiGem.h"
+                "Code/Source/ImGuiGem.cpp"
+            }
+        }
     }
 
     includes {
@@ -196,9 +212,13 @@ editor = new Library {
     }
 
     sources {
-        "Code/Editor/ImGuiEditorWindowModule.cpp"
-        "Code/Source/ImGuiGem.h"
-        "Code/Source/ImGuiGem.cpp"
+        new {
+            files {
+                "Code/Editor/ImGuiEditorWindowModule.cpp"
+                "Code/Source/ImGuiGem.h"
+                "Code/Source/ImGuiGem.cpp"
+            }
+        }
     }
 
     unity {

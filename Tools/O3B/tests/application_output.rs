@@ -15,7 +15,13 @@ fn installs_and_runs_a_tool_in_its_output_subdirectory() -> Result<()> {
 tool = new Application {
     name = "NestedTool"
     output_subdirectory = "Builders/Compiler"
-    sources { "tool.c" }
+    sources {
+        new {
+            files {
+                "tool.c"
+            }
+        }
+    }
 }
 "#;
     fs::write(root.join("O3B"), definition)?;

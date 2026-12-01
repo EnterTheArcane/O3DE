@@ -12,7 +12,11 @@ local linux_sources: Listing<String> = new {
 launcher = new TargetExtension {
     name = "Launcher.Static"
     namespace = "AZ"
-    sources = linux_sources
+    sources {
+        new {
+            files = linux_sources
+        }
+    }
 
     includes {
         private {
@@ -24,7 +28,11 @@ launcher = new TargetExtension {
 headless_launcher = new TargetExtension {
     name = "Launcher.Headless.Static"
     namespace = "AZ"
-    sources = linux_sources
+    sources {
+        new {
+            files = linux_sources
+        }
+    }
 
     includes {
         private {

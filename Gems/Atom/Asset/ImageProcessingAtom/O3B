@@ -28,7 +28,11 @@ headers = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/Atom/ImageProcessing/ImageProcessingDefines.h"
+        new {
+            files {
+                "Code/Include/Atom/ImageProcessing/ImageProcessingDefines.h"
+            }
+        }
     }
 
     includes {
@@ -56,19 +60,51 @@ editor_library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Include/**/*.h")
-        new Glob {
-            include {
-                "Code/Source/**/*.{h,cpp,ui,qrc}"
-            }
-            exclude {
-                "Code/Source/Platform/**"
-                "Code/Source/ImageProcessingModule.cpp"
+        new {
+            files {
+                glob("Code/Include/**/*.h")
+                new Glob {
+                    include {
+                        "Code/Source/**/*.{h,cpp,ui,qrc}"
+                    }
+                    exclude {
+                        "Code/Source/Platform/**"
+                        "Code/Source/ImageProcessingModule.cpp"
+                    }
+                }
+                glob("External/CubeMapGen/*.{cpp,h}")
+                "\(pal_source)/ImageProcessing_Traits_Platform.h"
+                "\(pal_source)/ImageProcessing_Traits_\(build.target.platform).h"
             }
         }
-        glob("External/CubeMapGen/*.{cpp,h}")
-        "\(pal_source)/ImageProcessing_Traits_Platform.h"
-        "\(pal_source)/ImageProcessing_Traits_\(build.target.platform).h"
+
+        new QtMetaObjectSources {
+            files {
+                "Code/Source/Editor/ImagePopup.h"
+                "Code/Source/Editor/MipmapSettingWidget.h"
+                "Code/Source/Editor/PresetInfoPopup.h"
+                glob("Code/Source/Editor/ResolutionSetting{ItemWidget,Widget}.h")
+                glob("Code/Source/Editor/Texture{PresetSelectionWidget,PreviewWidget,PropertyEditor}.h")
+                "Code/Source/Previewer/ImagePreviewer.h"
+                "Code/Source/Thumbnail/ImageThumbnail.h"
+            }
+
+            standalone_moc = true
+        }
+
+        new QtUserInterfaceSources {
+            files {
+                glob("Code/Source/**/*.ui")
+            }
+
+            ui_include_root = "Code"
+        }
+
+        new QtResourceSources {
+            files {
+                glob("Code/Source/**/*.qrc")
+            }
+        }
     }
 
     includes {
@@ -106,26 +142,6 @@ editor_library = new Library {
             "Gem/Atom_Utils.Static"
         }
     }
-
-    qt {
-        standalone_moc = true
-        ui_include_root = "Code"
-        meta_objects {
-            "Code/Source/Editor/ImagePopup.h"
-            "Code/Source/Editor/MipmapSettingWidget.h"
-            "Code/Source/Editor/PresetInfoPopup.h"
-            glob("Code/Source/Editor/ResolutionSetting{ItemWidget,Widget}.h")
-            glob("Code/Source/Editor/Texture{PresetSelectionWidget,PreviewWidget,PropertyEditor}.h")
-            "Code/Source/Previewer/ImagePreviewer.h"
-            "Code/Source/Thumbnail/ImageThumbnail.h"
-        }
-        user_interfaces {
-            glob("Code/Source/**/*.ui")
-        }
-        resources {
-            glob("Code/Source/**/*.qrc")
-        }
-    }
 }
 
 editor = new Library {
@@ -135,7 +151,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/ImageProcessingModule.cpp"
+        new {
+            files {
+                "Code/Source/ImageProcessingModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -161,7 +181,11 @@ tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/ImageProcessing_Test.cpp"
+        new {
+            files {
+                "Code/Tests/ImageProcessing_Test.cpp"
+            }
+        }
     }
 
     includes {

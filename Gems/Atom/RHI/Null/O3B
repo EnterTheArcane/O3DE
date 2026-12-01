@@ -17,8 +17,12 @@ reflect = new Library {
     compatibility = runtime_platforms
 
     sources {
-        glob("Code/Include/Atom/RHI.Reflect/Null/*.h")
-        glob("Code/Source/RHI.Reflect/*.cpp")
+        new {
+            files {
+                glob("Code/Include/Atom/RHI.Reflect/Null/*.h")
+                glob("Code/Source/RHI.Reflect/*.cpp")
+            }
+        }
     }
 
     includes {
@@ -43,7 +47,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/RHI/Module.cpp"
+        new {
+            files {
+                "Code/Source/RHI/Module.cpp"
+            }
+        }
     }
 
     includes {
@@ -70,12 +78,16 @@ runtime_implementation = new Library {
     compatibility = runtime_platforms
 
     sources {
-        new Glob {
-            include {
-                "Code/Source/RHI/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/RHI/Module.cpp"
+        new {
+            files {
+                new Glob {
+                    include {
+                        "Code/Source/RHI/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/RHI/Module.cpp"
+                    }
+                }
             }
         }
     }
@@ -126,7 +138,11 @@ builders = new Library {
     }
 
     sources {
-        "Code/Source/RHI.Builders/BuilderModule.cpp"
+        new {
+            files {
+                "Code/Source/RHI.Builders/BuilderModule.cpp"
+            }
+        }
     }
 
     includes {
@@ -153,7 +169,11 @@ builders_implementation = new Library {
     compatibility = builders.compatibility
 
     sources {
-        glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/RHI.Builders/ShaderPlatformInterface*.{cpp,h}")
+            }
+        }
     }
 
     includes {

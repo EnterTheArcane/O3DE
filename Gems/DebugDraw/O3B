@@ -13,7 +13,11 @@ api = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/DebugDraw/DebugDrawBus.h"
+        new {
+            files {
+                "Code/Include/DebugDraw/DebugDrawBus.h"
+            }
+        }
     }
 
     includes {
@@ -37,8 +41,12 @@ components = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/DebugDraw/DebugDrawBus.h"
-        glob("Code/Source/DebugDraw*Component.{cpp,h}")
+        new {
+            files {
+                "Code/Include/DebugDraw/DebugDrawBus.h"
+                glob("Code/Source/DebugDraw*Component.{cpp,h}")
+            }
+        }
     }
 
     includes {
@@ -68,8 +76,12 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/DebugDrawModule.cpp"
-        glob("Assets/Shaders/{ObbIntersection,SphereIntersection}.{azsl,shader}")
+        new {
+            files {
+                "Code/Source/DebugDrawModule.cpp"
+                glob("Assets/Shaders/{ObbIntersection,SphereIntersection}.{azsl,shader}")
+            }
+        }
     }
 
     dependencies {
@@ -103,9 +115,15 @@ editor = new Library {
         }
     }
 
-    sources = (components.sources) {
-        "Code/Source/DebugDrawModule.cpp"
-        glob("Code/Source/EditorDebugDraw*.{cpp,h}")
+    sources {
+        ...components.sources
+
+        new {
+            files {
+                "Code/Source/DebugDrawModule.cpp"
+                glob("Code/Source/EditorDebugDraw*.{cpp,h}")
+            }
+        }
     }
 
     compile_definitions {

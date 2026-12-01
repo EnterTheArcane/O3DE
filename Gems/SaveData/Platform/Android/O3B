@@ -6,9 +6,13 @@ extension = new TargetExtension {
     namespace = "Gem"
 
     sources {
-        "../../Code/Source/Platform/Android/SaveData_SystemComponent_Android.cpp"
-        "../../Code/Source/Platform/Android/SaveData_Traits_Platform.h"
-        "../../Code/Source/Platform/Android/SaveData_Traits_Android.h"
+        new {
+            files {
+                "../../Code/Source/Platform/Android/SaveData_SystemComponent_Android.cpp"
+                "../../Code/Source/Platform/Android/SaveData_Traits_Platform.h"
+                "../../Code/Source/Platform/Android/SaveData_Traits_Android.h"
+            }
+        }
     }
 
     includes {

@@ -16,7 +16,11 @@ public = new Library {
     linkage = Linkage.INTERFACE
 
     sources {
-        "Code/Include/AtomLyIntegration/AtomImGuiTools/AtomImGuiToolsBus.h"
+        new {
+            files {
+                "Code/Include/AtomLyIntegration/AtomImGuiTools/AtomImGuiToolsBus.h"
+            }
+        }
     }
 
     includes {
@@ -34,10 +38,14 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/AtomImGuiToolsSystemComponent.cpp"
-        "Code/Source/AtomImGuiToolsSystemComponent.h"
-        "Code/Source/MaterialShaderDetailsController.cpp"
-        "Code/Source/MaterialShaderDetailsController.h"
+        new {
+            files {
+                "Code/Source/AtomImGuiToolsSystemComponent.cpp"
+                "Code/Source/AtomImGuiToolsSystemComponent.h"
+                "Code/Source/MaterialShaderDetailsController.cpp"
+                "Code/Source/MaterialShaderDetailsController.h"
+            }
+        }
     }
 
     includes {
@@ -63,7 +71,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/AtomImGuiToolsModule.cpp"
+        new {
+            files {
+                "Code/Source/AtomImGuiToolsModule.cpp"
+            }
+        }
     }
 
     includes {

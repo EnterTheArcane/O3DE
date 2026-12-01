@@ -52,14 +52,18 @@ library = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Include/MotionMatching/MotionMatchingBus.h"
-        new Glob {
-            include {
-                "Code/Source/*.{cpp,h}"
-            }
-            exclude {
-                "Code/Source/MotionMatchingModule.cpp"
-                "Code/Source/MotionMatchingEditor*.{cpp,h}"
+        new {
+            files {
+                "Code/Include/MotionMatching/MotionMatchingBus.h"
+                new Glob {
+                    include {
+                        "Code/Source/*.{cpp,h}"
+                    }
+                    exclude {
+                        "Code/Source/MotionMatchingModule.cpp"
+                        "Code/Source/MotionMatchingEditor*.{cpp,h}"
+                    }
+                }
             }
         }
     }
@@ -83,7 +87,11 @@ runtime = new Library {
     compatibility = runtime_platforms
 
     sources {
-        "Code/Source/MotionMatchingModule.cpp"
+        new {
+            files {
+                "Code/Source/MotionMatchingModule.cpp"
+            }
+        }
     }
 
     includes = module_includes
@@ -105,7 +113,11 @@ editor_library = new Library {
     compatibility = host_tools
 
     sources {
-        glob("Code/Source/MotionMatchingEditorSystemComponent.{cpp,h}")
+        new {
+            files {
+                glob("Code/Source/MotionMatchingEditorSystemComponent.{cpp,h}")
+            }
+        }
     }
 
     includes = module_includes
@@ -126,7 +138,11 @@ editor = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Source/MotionMatchingEditorModule.cpp"
+        new {
+            files {
+                "Code/Source/MotionMatchingEditorModule.cpp"
+            }
+        }
     }
 
     includes = module_includes
@@ -147,9 +163,13 @@ tests = new Library {
     }
 
     sources {
-        "Code/Tests/Fixture.h"
-        "Code/Tests/MotionMatchingTest.cpp"
-        glob("Code/Tests/*Tests.cpp")
+        new {
+            files {
+                "Code/Tests/Fixture.h"
+                "Code/Tests/MotionMatchingTest.cpp"
+                glob("Code/Tests/*Tests.cpp")
+            }
+        }
     }
 
     includes = test_includes
@@ -173,7 +193,11 @@ editor_tests = new Library {
     compatibility = host_tools
 
     sources {
-        "Code/Tests/MotionMatchingEditorTest.cpp"
+        new {
+            files {
+                "Code/Tests/MotionMatchingEditorTest.cpp"
+            }
+        }
     }
 
     includes = test_includes

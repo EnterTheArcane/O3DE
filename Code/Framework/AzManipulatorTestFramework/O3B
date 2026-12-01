@@ -43,19 +43,23 @@ test_framework = new Library {
     }
 
     sources {
-        "Include/AzManipulatorTestFramework/AzManipulatorTestFramework.h"
-        "Include/AzManipulatorTestFramework/AzManipulatorTestFrameworkTestHelpers.h"
-        "Include/AzManipulatorTestFramework/ViewportInteraction.h"
-        "Include/AzManipulatorTestFramework/ActionDispatcher.h"
-        "Include/AzManipulatorTestFramework/DirectManipulatorViewportInteraction.h"
-        "Include/AzManipulatorTestFramework/IndirectManipulatorViewportInteraction.h"
-        "Include/AzManipulatorTestFramework/ImmediateModeActionDispatcher.h"
-        "Include/AzManipulatorTestFramework/AzManipulatorTestFrameworkUtils.h"
-        "Source/ViewportInteraction.cpp"
-        "Source/DirectManipulatorViewportInteraction.cpp"
-        "Source/IndirectManipulatorViewportInteraction.cpp"
-        "Source/ImmediateModeActionDispatcher.cpp"
-        "Source/AzManipulatorTestFrameworkUtils.cpp"
+        new {
+            files {
+                "Include/AzManipulatorTestFramework/AzManipulatorTestFramework.h"
+                "Include/AzManipulatorTestFramework/AzManipulatorTestFrameworkTestHelpers.h"
+                "Include/AzManipulatorTestFramework/ViewportInteraction.h"
+                "Include/AzManipulatorTestFramework/ActionDispatcher.h"
+                "Include/AzManipulatorTestFramework/DirectManipulatorViewportInteraction.h"
+                "Include/AzManipulatorTestFramework/IndirectManipulatorViewportInteraction.h"
+                "Include/AzManipulatorTestFramework/ImmediateModeActionDispatcher.h"
+                "Include/AzManipulatorTestFramework/AzManipulatorTestFrameworkUtils.h"
+                "Source/ViewportInteraction.cpp"
+                "Source/DirectManipulatorViewportInteraction.cpp"
+                "Source/IndirectManipulatorViewportInteraction.cpp"
+                "Source/ImmediateModeActionDispatcher.cpp"
+                "Source/AzManipulatorTestFrameworkUtils.cpp"
+            }
+        }
     }
 }
 
@@ -70,13 +74,17 @@ tests = new Library {
     }
 
     sources {
-        "Tests/AzManipulatorTestFrameworkTestFixtures.h"
-        "Tests/DirectCallTest.cpp"
-        "Tests/BusCallTest.cpp"
-        "Tests/WorldSpaceBuilderTest.cpp"
-        "Tests/GridSnappingTest.cpp"
-        "Tests/ViewportInteractionTest.cpp"
-        "Tests/Main.cpp"
+        new {
+            files {
+                "Tests/AzManipulatorTestFrameworkTestFixtures.h"
+                "Tests/DirectCallTest.cpp"
+                "Tests/BusCallTest.cpp"
+                "Tests/WorldSpaceBuilderTest.cpp"
+                "Tests/GridSnappingTest.cpp"
+                "Tests/ViewportInteractionTest.cpp"
+                "Tests/Main.cpp"
+            }
+        }
     }
 
     includes {

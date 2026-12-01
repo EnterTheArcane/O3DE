@@ -25,7 +25,11 @@ library = new Library {
     }
 
     sources {
-        glob("\(runtime_sources)/**/*.cpp")
+        new {
+            files {
+                glob("\(runtime_sources)/**/*.cpp")
+            }
+        }
     }
 
     unity {

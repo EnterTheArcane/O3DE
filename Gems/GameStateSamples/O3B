@@ -18,7 +18,11 @@ headers = new Library {
     compatibility = desktop
 
     sources {
-        glob("Code/Include/GameStateSamples/*.{h,inl}")
+        new {
+            files {
+                glob("Code/Include/GameStateSamples/*.{h,inl}")
+            }
+        }
     }
 
     includes {
@@ -53,9 +57,13 @@ runtime = new Library {
     }
 
     sources {
-        "Code/Source/GameStateSamplesModule.cpp"
-        "\(platform_include_directory)/GameStateSamples/GameStateSamples_Traits_Platform.h"
-        "\(platform_include_directory)/GameStateSamples/GameStateSamples_Traits_\(build.target.platform).h"
+        new {
+            files {
+                "Code/Source/GameStateSamplesModule.cpp"
+                "\(platform_include_directory)/GameStateSamples/GameStateSamples_Traits_Platform.h"
+                "\(platform_include_directory)/GameStateSamples/GameStateSamples_Traits_\(build.target.platform).h"
+            }
+        }
     }
 
     dependencies {

@@ -40,26 +40,33 @@ library = new Library {
     }
 
     sources {
-        "src/ispc_texcomp.cpp"
-        "src/ispc_texcomp_astc.cpp"
-        "src/kernel.ispc"
-        "src/kernel_astc.ispc"
-    }
-
-    ispc {
-        instruction_sets {
-            when (x64) {
-                "sse2-i32x4"
-                "avx1-i32x8"
-                "avx2-i32x8"
-                "avx512skx-x16"
-            }
-            when (a64) {
-                "neon-i32x4"
+        new {
+            files {
+                "src/ispc_texcomp.cpp"
+                "src/ispc_texcomp_astc.cpp"
             }
         }
-        compile_options {
-            "--opt=disable-fma"
+
+        new IspcSources {
+            files {
+                "src/kernel.ispc"
+                "src/kernel_astc.ispc"
+            }
+
+            instruction_sets {
+                when (x64) {
+                    "sse2-i32x4"
+                    "avx1-i32x8"
+                    "avx2-i32x8"
+                    "avx512skx-x16"
+                }
+                when (a64) {
+                    "neon-i32x4"
+                }
+            }
+            compile_options {
+                "--opt=disable-fma"
+            }
         }
     }
 
