@@ -403,6 +403,8 @@ Add `--archive` and give `--output` a `.zip` or `.tar.gz` suffix to package the 
 
 `install --sdk` also exports public headers, link files, and a target catalog in `SdkTargets.pkl` for a supported shared, static, or imported library. The catalog exposes public dependencies, preserves ordered archive groups and their private link dependencies, and records the runtime files each target needs. Add the SDK directory to the consuming project's `external_subdirectories` and use the usual canonical targets in its dependencies. Match the SDK's platform, architecture, configuration, modular or monolithic build mode, and C++ toolchain. When dependencies have attribution, the SDK preserves upstream provenance and license text in `SdkAttribution.json` so a later install of the consumer includes the original SDK dependencies in its SPDX manifest.
 
+Android SDK consumers use their selected NDK's C++ runtime and must target at least the Android API level used to build the SDK.
+
 SDKs using supported Qt packages on Windows, Linux, and macOS include the Qt public headers and the `moc`, `uic`, and `rcc` host tools with their QtCore runtime. Consumers run the tools from the relocated SDK.
 
 ## Migration baseline

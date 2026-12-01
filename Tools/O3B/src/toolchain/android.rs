@@ -9,6 +9,7 @@ use super::{Architecture, Family, Toolchain};
 use crate::{Result, ninja::native_path};
 
 pub const MIN_API: u32 = 24;
+pub(crate) const CXX_RUNTIME: &str = "libc++_shared.so";
 
 #[derive(Clone, Debug)]
 pub struct AndroidToolchain {
@@ -166,7 +167,7 @@ fn load_ndk(path: &Path, api: u32) -> Result<Toolchain> {
 
     let prebuilt = ndk.join("toolchains/llvm/prebuilt").join(host_tag()?);
     let sysroot = prebuilt.join("sysroot/usr/lib/aarch64-linux-android");
-    let runtime = sysroot.join("libc++_shared.so");
+    let runtime = sysroot.join(CXX_RUNTIME);
     if !runtime.is_file() {
         return Err(format!("Android A64 runtime is missing at {}", runtime.display()).into());
     }
@@ -225,7 +226,9 @@ mod tests {
         let tools = ndk.join("toolchains/llvm/prebuilt").join(host_tag()?);
         fs::create_dir_all(tools.join("sysroot/usr/lib/aarch64-linux-android"))?;
         fs::write(
-            tools.join("sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"),
+            tools
+                .join("sysroot/usr/lib/aarch64-linux-android")
+                .join(CXX_RUNTIME),
             "",
         )?;
         fs::create_dir_all(tools.join("bin"))?;

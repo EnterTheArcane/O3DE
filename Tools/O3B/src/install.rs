@@ -9,11 +9,11 @@ use serde_json::{Value, json};
 
 use crate::Result;
 use crate::files::publish_directory;
+use crate::frontend::PlatformInfo;
 use crate::model::{Kind, Workspace};
 use crate::ninja::{
     BuildDirectory, BuildPlan, Configuration, Operation, reparse_point, validate_owned,
 };
-use crate::toolchain::Architecture;
 
 #[derive(Clone, Copy)]
 pub enum Destination<'a> {
@@ -52,13 +52,14 @@ pub fn runtime(
     config: Configuration,
     target: &str,
     output: Destination<'_>,
-    sdk: Option<(Architecture, bool)>,
+    platform: &PlatformInfo<'_>,
+    sdk_monolithic: Option<bool>,
 ) -> Result<()> {
-    if sdk.is_none() && plan.linked_output(target).is_none() {
+    if sdk_monolithic.is_none() && plan.linked_output(target).is_none() {
         return Err(format!("{target}: no runtime product").into());
     }
     let bin = PathBuf::from("bin").join(config.name());
-    let closure = workspace.deployment_closure(target, sdk.is_some());
+    let closure = workspace.deployment_closure(target, sdk_monolithic.is_some());
     let files = runtime_files(workspace, plan, target, &closure, &bin)?;
     let project = workspace
         .module_loads
@@ -98,15 +99,15 @@ pub fn runtime(
         };
         copy_into(&source, &stage_root, &prefix.join(path))?;
     }
-    stage_descriptors(workspace, &closure, project, &stage_root)
+    stage_descriptors(workspace, &closure, project, platform.platform, &stage_root)
         .map_err(|error| format!("stage descriptors for {target}: {error}"))?;
-    if let Some((architecture, monolithic)) = sdk {
+    if let Some(monolithic) = sdk_monolithic {
         crate::sdk::stage(
             workspace,
             plan,
             build,
             config,
-            architecture,
+            platform,
             monolithic,
             target,
             &stage_root,
@@ -286,6 +287,7 @@ fn stage_descriptors(
     workspace: &Workspace,
     closure: &BTreeSet<&str>,
     project: Option<&Path>,
+    platform: &str,
     stage: &Path,
 ) -> Result<()> {
     let Some(engine) = &workspace.engine_root else {
@@ -372,10 +374,10 @@ fn stage_descriptors(
             &project_output,
             Path::new("Registry"),
         )?;
-        let assets = match std::env::consts::OS {
-            "windows" => "pc",
-            "macos" => "mac",
-            _ => "linux",
+        let assets = if platform == "Windows" {
+            "pc".into()
+        } else {
+            platform.to_ascii_lowercase()
         };
         let cache = Path::new("Cache").join(assets);
         copy_tree(&project.join(&cache), &project_output, &cache)?;
@@ -494,7 +496,18 @@ mod tests {
             engine_root: Some(engine),
             ..Workspace::default()
         };
-        stage_descriptors(&workspace, &BTreeSet::new(), Some(&project), &stage)?;
+        for platform in ["android", "pc", "linux"] {
+            let cache = project.join("Cache").join(platform);
+            fs::create_dir_all(&cache)?;
+            fs::write(cache.join("asset"), platform)?;
+        }
+        stage_descriptors(
+            &workspace,
+            &BTreeSet::new(),
+            Some(&project),
+            "Android",
+            &stage,
+        )?;
         assert_eq!(
             fs::read_to_string(stage.join("Registry/bootstrap.setreg"))?,
             "engine"
@@ -503,6 +516,12 @@ mod tests {
             fs::read_to_string(stage.join("Project/Registry/bootstrap.setreg"))?,
             "project"
         );
+        assert_eq!(
+            fs::read_to_string(stage.join("Project/Cache/android/asset"))?,
+            "android"
+        );
+        assert!(!stage.join("Project/Cache/pc").exists());
+        assert!(!stage.join("Project/Cache/linux").exists());
         Ok(())
     }
 }

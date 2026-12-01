@@ -14,6 +14,7 @@ mod linux;
 #[cfg(windows)]
 mod windows;
 
+pub(crate) use android::CXX_RUNTIME as ANDROID_CXX_RUNTIME;
 pub use android::{AndroidToolchain, MIN_API as ANDROID_MIN_API};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]

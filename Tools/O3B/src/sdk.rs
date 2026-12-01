@@ -6,10 +6,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::Result;
+use crate::frontend::PlatformInfo;
 use crate::install::{copy_into, imported_shared_filename, runtime_files};
 use crate::model::{Dependency, Kind, Target, Workspace, definition_arguments};
 use crate::ninja::{BuildDirectory, BuildPlan, Configuration, Operation, reparse_point};
-use crate::toolchain::Architecture;
+use crate::toolchain::ANDROID_CXX_RUNTIME;
 
 pub(crate) const TARGETS_FILE: &str = "SdkTargets.pkl";
 
@@ -19,7 +20,7 @@ pub(crate) fn stage(
     plan: &BuildPlan,
     build: &BuildDirectory,
     config: Configuration,
-    architecture: Architecture,
+    platform: &PlatformInfo<'_>,
     monolithic: bool,
     target: &str,
     stage: &Path,
@@ -47,18 +48,21 @@ pub(crate) fn stage(
         }
     }
 
-    let platform = match std::env::consts::OS {
-        "windows" => "Windows",
-        "linux" => "Linux",
-        "macos" => "Mac",
-        other => return Err(format!("unsupported SDK platform {other}").into()),
-    };
     let mut catalog = format!(
-        "local sdk_compatibility: Compatibility = new {{\n    platforms {{\n        \"{platform}\"\n    }}\n\n    architectures {{\n        \"{}\"\n    }}\n\n    configurations {{\n        \"{}\"\n    }}\n\n    monolithic = {monolithic}\n}}\n",
-        architecture.name(),
+        "local sdk_compatibility: Compatibility = new {{\n    platforms {{\n        {}\n    }}\n\n    architectures {{\n        \"{}\"\n    }}\n\n    configurations {{\n        \"{}\"\n    }}\n\n    monolithic = {monolithic}\n",
+        string(platform.platform)?,
+        platform.architecture.name(),
         config.name()
     );
+    if let Some(api) = platform.android_api {
+        writeln!(
+            catalog,
+            "\n    requires {{\n        (build.target.android_api ?? 0) >= {api}\n    }}"
+        )?;
+    }
+    catalog.push_str("}\n");
     let bin = Path::new("bin").join(config.name());
+    let android_runtime = (platform.platform == "Android").then(|| bin.join(ANDROID_CXX_RUNTIME));
     let mut include_bases = BTreeMap::new();
     crate::spdx::write_sdk(workspace, &names, stage)?;
     for (index, name) in names.into_iter().enumerate() {
@@ -109,7 +113,8 @@ pub(crate) fn stage(
                         )
                 })
                 .ok_or_else(|| format!("no SDK link artifact for {name}"))?;
-            let library = if decl.kind == Kind::Shared && cfg!(windows) {
+            let needs_import_library = decl.kind == Kind::Shared && platform.platform == "Windows";
+            let library = if needs_import_library {
                 artifact
                     .outputs
                     .iter()
@@ -118,7 +123,7 @@ pub(crate) fn stage(
             } else {
                 &artifact.outputs[0]
             };
-            let staged = if decl.kind == Kind::Shared && !cfg!(windows) {
+            let staged = if decl.kind == Kind::Shared && !needs_import_library {
                 library.clone()
             } else {
                 stage_library(&build.checked(library)?, stage, &library_dir)?
@@ -235,7 +240,11 @@ pub(crate) fn stage(
             writeln!(catalog, "        }}\n    }}")?;
         }
         let closure = workspace.deployment_closure(name, true);
-        let runtime = runtime_files(workspace, plan, name, &closure, &bin)?;
+        let mut runtime = runtime_files(workspace, plan, name, &closure, &bin)?;
+        if let Some(path) = &android_runtime {
+            // The consumer's NDK stages its own C++ runtime.
+            runtime.remove(path);
+        }
         if !runtime.is_empty() {
             writeln!(catalog, "    runtime_data {{")?;
             for path in runtime.into_keys() {
@@ -460,6 +469,96 @@ fn string(value: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frontend::{BuildContext, evaluate};
+    use crate::install::Destination;
+    use crate::ninja::Action;
+    use crate::toolchain::Architecture;
+
+    #[test]
+    fn cross_compiled_sdk_uses_the_target_platform_and_android_api_floor() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let build = BuildDirectory::open(&fixture.path().join("build"))?;
+        let output = fixture.path().join("sdk");
+        let library = PathBuf::from("bin/Profile/libProbe.so");
+        let binary = build.checked(&library)?;
+        fs::create_dir_all(binary.parent().unwrap())?;
+        fs::write(binary, b"shared library")?;
+        let runtime = library.with_file_name(ANDROID_CXX_RUNTIME);
+        fs::write(build.checked(&runtime)?, b"NDK C++ runtime")?;
+
+        let mut workspace = Workspace::default();
+        workspace.targets.insert(
+            "Probe".into(),
+            Target {
+                kind: Kind::Shared,
+                ..Target::default()
+            },
+        );
+        let mut plan = BuildPlan::default();
+        plan.targets
+            .insert("Probe".into(), vec![library.clone(), runtime.clone()]);
+        plan.includes.insert("Probe".into(), Vec::new());
+        plan.artifacts.insert("Probe".into(), BTreeSet::new());
+        plan.artifacts
+            .insert(String::new(), BTreeSet::from([runtime.clone()]));
+        plan.actions.push(Action {
+            owner: "Probe".into(),
+            operation: Operation::Link,
+            description: String::new(),
+            program: PathBuf::new(),
+            arguments: Vec::new(),
+            outputs: vec![library.clone()],
+            inputs: Vec::new(),
+            implicit: Vec::new(),
+            order_only: Vec::new(),
+        });
+        let mut android = PlatformInfo::new("Android", Architecture::A64);
+        android.android_api = Some(26);
+        crate::install::runtime(
+            &workspace,
+            &plan,
+            &build,
+            Configuration::Profile,
+            "Probe",
+            Destination::Directory(&output),
+            &android,
+            Some(false),
+        )?;
+
+        assert_eq!(fs::read(output.join(&library))?, b"shared library");
+        assert_eq!(fs::read(output.join(&runtime))?, b"NDK C++ runtime");
+        let catalog = output.join(TARGETS_FILE);
+        let source = fs::read_to_string(&catalog)?;
+        let mut context = BuildContext {
+            host: PlatformInfo::new("Windows", Architecture::X64),
+            target: android,
+            toolchain: Default::default(),
+            configuration: "Profile",
+            monolithic: false,
+            features: BTreeSet::new(),
+            engine_build_version: 0,
+        };
+        for (api, compatible) in [(24, false), (26, true), (28, true)] {
+            context.target.android_api = Some(api);
+            let declarations = evaluate(&catalog, &source, &context)?;
+            let probe = &declarations.targets["Probe"];
+            assert_eq!(probe.compatibility.platforms, ["Android"]);
+            assert_eq!(probe.compatibility.architectures, [Architecture::A64]);
+            assert_eq!(probe.compatibility.requires, [compatible]);
+            assert!(
+                probe
+                    .target
+                    .runtime_data
+                    .iter()
+                    .all(|entry| entry.input != runtime)
+            );
+            assert_eq!(
+                probe.target.library_file.as_deref(),
+                Some(library.as_path())
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn exports_extensionless_qt_headers_with_one_shared_include_tree() -> Result<()> {

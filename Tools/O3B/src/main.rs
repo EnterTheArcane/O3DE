@@ -853,7 +853,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 configuration,
                 target,
                 destination,
-                sdk.then_some((context.target.architecture, context.monolithic)),
+                &context.target,
+                sdk.then_some(context.monolithic),
             )?;
         }
         return Ok(ExitCode::from(
