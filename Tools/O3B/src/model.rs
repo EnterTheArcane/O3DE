@@ -199,7 +199,8 @@ pub struct Target {
     pub asset_scan_gems_by_role: BTreeMap<String, Vec<String>>,
     pub tests: BTreeMap<String, TestInvocation>,
     pub warnings_disabled: bool,
-    pub spirv_tools_revision: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub python_scripts: Vec<crate::python::PythonScript>,
     pub auto_packets: AutoGen,
     pub auto_components: AutoGen,
     pub script_canvas: AutoGen,

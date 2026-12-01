@@ -1,6 +1,18 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local upstream_revision = "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
+
+local function header_file(path: String): ScriptInput = new {
+    input = "include/spirv/\(path)"
+    from_target = "3rdParty/spirv-headers"
+}
+
+local function instruction_set(name: String, tag: String): ScriptInput =
+    (header_file("unified1/extinst.\(name).grammar.json")) {
+        prefix = "--extinst=\(tag),"
+    }
+
 tools = new Library {
     name = "spirv-tools"
     namespace = "3rdParty"
@@ -18,11 +30,77 @@ tools = new Library {
     source {
         new GitHub {
             repository = "KhronosGroup/SPIRV-Tools"
-            revision = "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
+            revision = upstream_revision
         }
     }
 
-    spirv_tools_revision = "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
+    python_scripts {
+        new {
+            script = "utils/ggt.py"
+
+            inputs {
+                new Glob {
+                    include {
+                        "utils/Table/*.py"
+                    }
+
+                    exclude {
+                        "utils/Table/*_test.py"
+                    }
+                }
+            }
+
+            arguments {
+                "--core-tables-body-output"
+                output_file("core_tables_body.inc")
+                "--core-tables-header-output"
+                output_file("core_tables_header.inc")
+                "--spirv-core-grammar"
+                header_file("unified1/spirv.core.grammar.json")
+
+                instruction_set("glsl.std.450", "")
+                instruction_set("opencl.std.100", "")
+                instruction_set("opencl.debuginfo.100", "CLDEBUG100_")
+                instruction_set("nonsemantic.shader.debuginfo", "SHDEBUG100_")
+                instruction_set("spv-amd-shader-explicit-vertex-parameter", "")
+                instruction_set("spv-amd-shader-trinary-minmax", "")
+                instruction_set("spv-amd-gcn-shader", "")
+                instruction_set("spv-amd-shader-ballot", "")
+                instruction_set("debuginfo", "")
+                instruction_set("nonsemantic.clspvreflection", "")
+                instruction_set("nonsemantic.vkspreflection", "")
+                instruction_set("tosa.001000.1", "TOSA_")
+                instruction_set("arm.motion-engine.100", "")
+                instruction_set("nonsemantic.graph.debuginfo", "")
+                instruction_set("arm.experimental-ml-operations", "")
+                instruction_set("nonsemantic.debugprintf", "")
+            }
+        }
+
+        new {
+            script = "utils/generate_registry_tables.py"
+
+            arguments {
+                "--xml"
+                header_file("spir-v.xml")
+                "--generator-output"
+                output_file("generators.inc")
+            }
+        }
+
+        new {
+            script = "utils/update_build_version.py"
+
+            arguments {
+                input_file("CHANGES")
+                output_file("build-version.inc")
+            }
+
+            environment {
+                ["FORCED_BUILD_VERSION_DESCRIPTION"] = upstream_revision
+            }
+        }
+    }
 
     sources {
         new Glob {

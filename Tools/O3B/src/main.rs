@@ -173,11 +173,14 @@ enum Commands {
     #[command(hide = true)]
     InternalAutogen { manifest: PathBuf },
     #[command(hide = true)]
-    InternalSpirvTables {
-        tools: PathBuf,
-        headers: PathBuf,
-        output: PathBuf,
-        revision: String,
+    InternalPython {
+        #[arg(long)]
+        interpreter: Option<PathBuf>,
+        #[arg(long = "env")]
+        environment: Vec<String>,
+        script: PathBuf,
+        #[arg(allow_hyphen_values = true)]
+        arguments: Vec<String>,
     },
     #[command(hide = true)]
     InternalMacAssetCatalog {
@@ -287,14 +290,14 @@ fn run() -> Result<ExitCode> {
         println!("{json}");
         return Ok(ExitCode::SUCCESS);
     }
-    if let Commands::InternalSpirvTables {
-        tools,
-        headers,
-        output,
-        revision,
+    if let Commands::InternalPython {
+        interpreter,
+        environment,
+        script,
+        arguments,
     } = &cli.command
     {
-        o3b::spirv_tools::generate(tools, headers, output, revision)?;
+        o3b::python::run(interpreter.as_deref(), environment, script, arguments)?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalMacAssetCatalog {

@@ -148,6 +148,83 @@ fn checksum(bytes: &[u8]) -> String {
 }
 
 #[test]
+#[ignore = "requires host Python 3"]
+fn acquired_python_helpers_invalidate_a_target_with_no_other_file_selectors() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let legacy = root.join("downloads");
+    let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
+    for (path, code) in [
+        (
+            "wrapped/emit.py",
+            "import sys, helper\nopen(sys.argv[1], 'w').write(helper.value)\n",
+        ),
+        ("wrapped/helper.py", "value = 'original'\n"),
+    ] {
+        let mut header = tar::Header::new_gnu();
+        header.set_mode(0o644);
+        header.set_size(code.len() as u64);
+        tar.append_data(&mut header, path, code.as_bytes())?;
+    }
+    let bytes = tar.into_inner()?.finish()?;
+    let digest = checksum(&bytes);
+    let (download, source) = fixture(root, &legacy, &bytes)?;
+    fs::write(download, bytes)?;
+    fs::write(
+        root.join("fixture/O3B"),
+        r#"
+library = new Library {
+    name = "fixture"
+    namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    source {
+        new Archive {
+            url = "https://example.invalid/fixture.tar.gz"
+            sha256 = "CHECKSUM"
+        }
+    }
+
+    python_scripts {
+        new {
+            script = "emit.py"
+
+            inputs {
+                glob("help*.py")
+            }
+
+            arguments {
+                output_file("value.inc")
+            }
+        }
+    }
+}
+"#
+        .replace("CHECKSUM", &digest),
+    )?;
+    let build = ["build", "--target", "3rdParty/fixture"];
+    successful(&command(root, &legacy, &build)?);
+    let warm = command(root, &legacy, &build)?;
+    successful(&warm);
+    assert!(String::from_utf8_lossy(&warm.stdout).contains("no work to do"));
+    fs::write(
+        source.join("helper.py"),
+        "raise ValueError('changed helper')\n",
+    )?;
+    let changed = command(root, &legacy, &build)?;
+    assert!(!changed.status.success(), "{changed:?}");
+    assert!(
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&changed.stdout),
+            String::from_utf8_lossy(&changed.stderr)
+        )
+        .contains("changed helper")
+    );
+    Ok(())
+}
+
+#[test]
 fn fetches_a_flat_python_wheel_from_the_verified_archive_cache() -> Result<()> {
     verify_flat_zip(
         "example-1.0-py3-none-any.whl",

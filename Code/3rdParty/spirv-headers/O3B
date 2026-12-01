@@ -27,4 +27,13 @@ library = new Library {
             "include"
         }
     }
+
+    generated_headers {
+        for (header in List("DebugInfo.h", "OpenCLDebugInfo100.h")) {
+            new {
+                input = "include/spirv/unified1/\(header)"
+                name = header
+            }
+        }
+    }
 }

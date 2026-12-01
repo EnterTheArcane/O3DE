@@ -2,9 +2,12 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{CompileInputs, Planner, TargetBuild, TranslationUnit, compile::translation_unit};
+use super::{
+    CompileInputs, Planner, TargetBuild, TranslationUnit,
+    compile::{native_operation, translation_unit},
+};
 use crate::Result;
-use crate::model::{Dependency, Target};
+use crate::model::Target;
 use crate::ninja::{
     GENERATED_DIRECTORY, Operation, copy_action, digest, header_directory, staged_filename,
     validate_leaf,
@@ -16,7 +19,7 @@ impl<'a> Planner<'a> {
         build: &TargetBuild<'a>,
         inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
-        self.spirv_tables(build, inputs)?;
+        self.python_scripts(build, inputs)?;
         if let Some(modules) = self
             .workspace
             .module_loads
@@ -41,40 +44,32 @@ impl<'a> Planner<'a> {
         self.qt_sources(build, inputs)
     }
 
-    fn spirv_tables(
+    fn python_scripts(
         &mut self,
-        build: &TargetBuild<'_>,
-        inputs: &mut CompileInputs<'_>,
+        build: &TargetBuild<'a>,
+        inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
-        let target = build.target;
-        let Some(revision) = &target.spirv_tools_revision else {
+        if build.target.python_scripts.is_empty() {
             return Ok(());
-        };
-        let tools_source = target
-            .source
-            .as_ref()
-            .ok_or("SPIRV-Tools tables require an acquired tools source")?;
-        let header_source = target
-            .dependencies
-            .own()
-            .filter_map(Dependency::target)
-            .find(|name| *name == "3rdParty/spirv-headers")
-            .and_then(|name| self.workspace.targets[name].source.as_ref())
-            .ok_or("SPIRV-Tools tables require an acquired 3rdParty/spirv-headers dependency")?;
-        let directory = build.generated_dir.join("SPIRV");
-        let action = crate::spirv_tools::action(
-            build.name,
-            self.executable,
-            &tools_source.source_path(&self.workspace.source_workspace),
-            &header_source
-                .source_path(&self.workspace.source_workspace)
-                .join("include"),
-            &directory,
-            revision,
-        )?;
-        inputs.usage.includes.push(directory);
-        inputs.generated.extend(action.outputs.iter().cloned());
-        self.plan.actions.push(action);
+        }
+        let directory = build.generated_dir.join("Python");
+        inputs.usage.includes.push(directory.clone());
+        for script in &build.target.python_scripts {
+            let action = script.action(self.workspace, build.name, &directory, self.executable)?;
+            for output in &action.outputs {
+                if let Some(operation) = native_operation(output, build.target.compile_c_as_cpp) {
+                    inputs
+                        .units
+                        .push(TranslationUnit::single(output, operation, output)?);
+                } else {
+                    inputs.generated.push(output.clone());
+                }
+            }
+            inputs
+                .private_outputs
+                .extend(action.outputs.iter().cloned());
+            self.plan.actions.push(action);
+        }
         Ok(())
     }
 

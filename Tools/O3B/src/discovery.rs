@@ -821,6 +821,9 @@ fn resolve_path_fields(
     base: &Path,
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<()> {
+    for script in &mut target.python_scripts {
+        script.resolve_paths(&resolve)?;
+    }
     if let Some(file) = &mut target.prebuilt_file {
         let candidate = crate::packages::relative_path(file, base)?;
         // A package can supply just the roles and configurations selected for its product.
@@ -1014,6 +1017,13 @@ fn resolve_file_lists(
     project: bool,
     resolve: impl Fn(&Path) -> Result<PathBuf>,
 ) -> Result<()> {
+    for script in &mut target.python_scripts {
+        if !script.inputs.is_empty() {
+            script.input_files =
+                select_files(&script.inputs, files, root, project, true, &resolve)?;
+            script.inputs.clear();
+        }
+    }
     for (list, selections) in std::mem::take(&mut target.file_selections) {
         let mut selected = select_files(&selections, files, root, project, true, &resolve)?;
         let paths = list.paths(target)?;
@@ -1075,6 +1085,10 @@ fn resolve_prepared_files(
         }
         if target.source_sets.is_empty()
             && target.file_selections.is_empty()
+            && target
+                .python_scripts
+                .iter()
+                .all(|script| script.inputs.is_empty())
             && target.runtime_data.is_empty()
             && !has_source_licenses
         {

@@ -238,6 +238,31 @@ class GeneratedHeader {
     name: String
 }
 
+class ScriptInput {
+    input: String
+    from_target: String?
+    prefix: String = ""
+}
+
+class ScriptOutput {
+    output: String
+}
+
+class PythonScript {
+    script: String
+    arguments: Listing<String | ScriptInput | ScriptOutput> = new {}
+    inputs: Listing<FileSelection> = new {}
+    environment: Mapping<String, String> = new {}
+
+    local function input_file(path: String): ScriptInput = new {
+        input = path
+    }
+
+    local function output_file(path: String): ScriptOutput = new {
+        output = path
+    }
+}
+
 open class AutoGenSettings {
     inputs: Listing<FileSelection> = new {}
     template_directory: String = ""
@@ -351,7 +376,7 @@ open class TargetSettings {
     runtime_dependencies: Listing<String> = new {}
     tests: Mapping<String, TestInvocation> = new {}
     warnings_disabled: Boolean = false
-    spirv_tools_revision: String?
+    python_scripts: Listing<PythonScript> = new {}
     auto_packets: AutoPacketsSettings = new {}
     auto_components: AutoGenSettings = new {}
     script_canvas: AutoGenSettings = new {}

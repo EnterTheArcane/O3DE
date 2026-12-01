@@ -87,6 +87,7 @@ struct CompileInputs<'a> {
     usage: CompileUsage,
     staged: BTreeMap<PathBuf, &'a PathBuf>,
     generated: Vec<PathBuf>,
+    private_outputs: Vec<PathBuf>,
     units: Vec<TranslationUnit>,
 }
 
@@ -190,6 +191,7 @@ impl<'a> Planner<'a> {
             usage: self.workspace.compile_usage_for(name, self.configuration)?,
             staged: BTreeMap::new(),
             generated: Vec::new(),
+            private_outputs: Vec::new(),
             units: Vec::new(),
         };
         self.generate_sources(&build, &mut inputs)?;

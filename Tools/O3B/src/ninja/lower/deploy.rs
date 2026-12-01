@@ -28,6 +28,7 @@ impl<'a> Planner<'a> {
         let target = build.target;
         let name = build.name;
         let mut selected = product.outputs.clone();
+        selected.extend(inputs.private_outputs);
         if let Some(registry) = self.module_registry(build)? {
             selected.push(registry);
         }

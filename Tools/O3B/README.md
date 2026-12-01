@@ -400,6 +400,29 @@ An `ImportedLibrary` can use the same verified `source` pipeline for an existing
 
 An `Application` can compile a verified source pipeline too. Set `output_subdirectory` to place the executable beneath `bin/<configuration>`, for example in `Builders/SPIRVCross`.
 
+### Python generators
+
+Use `python_scripts` for upstream generators that run during the native build. O3B finds Python 3 on the build host, including when cross-compiling. Set `O3B_PYTHON` to select a particular interpreter or virtual environment executable.
+
+```pkl
+python_scripts {
+    new {
+        script = "tools/generate.py"
+
+        inputs {
+            glob("tools/helpers/*.py")
+        }
+
+        arguments {
+            input_file("schema.json")
+            output_file("tables.inc")
+        }
+    }
+}
+```
+
+Each argument is passed separately. Use `input_file` for a file the script receives, `inputs` for additional files it reads, and `output_file` for each file it writes beneath the target's generated directory. Generated headers are available to that target, and generated C or C++ sources compile with it. The SPIRV-Tools recipe also shows how to pass inputs from a dependency's acquired source tree and set script-specific environment variables. [SPIRV-Tools recipe](../../Code/3rdParty/spirv-tools/O3B)
+
 `Patch.file` is relative to the O3B file. A patch glob applies its matches in sorted order. `Move.from` and `Move.to` are relative to the acquired source tree. When `Move.from` is a glob, `Move.to` names the destination directory and matched files keep their basenames. The `github()`, `patch()`, and `move()` functions are shorthand for the typed step objects.
 
 To add a step, declare a Pkl `SourceStep` subclass and register its Rust implementation with `typetag`.

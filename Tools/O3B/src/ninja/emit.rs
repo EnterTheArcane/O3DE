@@ -162,6 +162,7 @@ impl Rules {
             | Operation::Runpath
             | Operation::WindowsResource
             | Operation::AutoGen
+            | Operation::Python
             | Operation::Rcc
             | Operation::Uic
             | Operation::WaylandScanner

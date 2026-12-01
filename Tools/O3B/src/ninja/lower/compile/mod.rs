@@ -272,19 +272,28 @@ fn resource_action(
     })
 }
 
+pub(super) fn native_operation(source: &Path, compile_c_as_cpp: bool) -> Option<Operation> {
+    match source.extension()?.to_str()? {
+        "c" if compile_c_as_cpp => Some(Operation::Cxx),
+        "c" => Some(Operation::C),
+        "cpp" | "cxx" | "cc" | "C" => Some(Operation::Cxx),
+        "mm" => Some(Operation::ObjectiveCxx),
+        "S" => Some(Operation::Assembly),
+        ext if ext.eq_ignore_ascii_case("rc") => Some(Operation::WindowsResource),
+        _ => None,
+    }
+}
+
 pub(super) fn translation_unit(
     owner: &str,
     source: &Path,
     compile_c_as_cpp: bool,
 ) -> Result<Option<Operation>> {
+    if let Some(op) = native_operation(source, compile_c_as_cpp) {
+        return Ok(Some(op));
+    }
     let extension = source.extension().and_then(OsStr::to_str).unwrap_or("");
     match extension {
-        "c" if compile_c_as_cpp => Ok(Some(Operation::Cxx)),
-        "c" => Ok(Some(Operation::C)),
-        "cpp" | "cxx" | "cc" | "C" => Ok(Some(Operation::Cxx)),
-        "mm" => Ok(Some(Operation::ObjectiveCxx)),
-        "S" => Ok(Some(Operation::Assembly)),
-        ext if ext.eq_ignore_ascii_case("rc") => Ok(Some(Operation::WindowsResource)),
         ext if ext.eq_ignore_ascii_case("ispc") || ext.eq_ignore_ascii_case("isph") => Ok(None),
         "h" | "hpp" | "hxx" | "hh" | "inl" | "inc" | "ipp" | "natvis" | "natstepfilter"
         | "natjmc" | "jinja" | "json" | "xml" | "xsd" | "ui" | "qrc" | "txt" => Ok(None),
