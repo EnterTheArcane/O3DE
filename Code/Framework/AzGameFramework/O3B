@@ -20,7 +20,11 @@ game_framework = new Library {
     namespace = "AZ"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility {
+        requires {
+            build.target.traits.desktop || build.target.platform == Platform.ANDROID
+        }
+    }
 
     sources = game_sources
 

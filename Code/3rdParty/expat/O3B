@@ -3,7 +3,7 @@
 
 local windows = build.target.platform == "Windows"
 local linux = build.target.platform == "Linux"
-local mac = build.target.platform == Platform.MAC
+local arc4random = build.target.traits.apple || build.target.platform == Platform.ANDROID
 
 library = new Library {
     name = "expat"
@@ -24,6 +24,7 @@ library = new Library {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
     }
 
@@ -51,7 +52,7 @@ library = new Library {
             "expat/lib/random_getrandom.c"
             "expat/lib/random_linux.c"
         }
-        when (mac) {
+        when (arc4random) {
             "expat/lib/random_arc4random_buf.c"
         }
     }
@@ -64,7 +65,7 @@ library = new Library {
 
     compile_definitions {
         private {
-            when (mac) {
+            when (arc4random) {
                 "HAVE_ARC4RANDOM_BUF"
                 "HAVE_STRINGS_H"
                 "HAVE_UNISTD_H"

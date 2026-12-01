@@ -173,7 +173,11 @@ pub(crate) fn add_launchers(
             continue;
         }
         let mut target = Target {
-            kind: Kind::Executable,
+            kind: if platform == "Android" {
+                Kind::Module
+            } else {
+                Kind::Executable
+            },
             sources: vec![source.clone()],
             ..Target::default()
         };
@@ -195,6 +199,11 @@ pub(crate) fn add_launchers(
             };
             target.link_options.private.push(subsystem.into());
             windows_resources(&mut target, &engine, resolution.project.as_deref())?;
+        } else if platform == "Android" {
+            target
+                .link_options
+                .private
+                .push("-Wl,-u,ANativeActivity_onCreate".into());
         } else if platform == "Mac" && role == "client" {
             target.apple_bundle = resolution
                 .project

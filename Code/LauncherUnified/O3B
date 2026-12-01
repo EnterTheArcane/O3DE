@@ -14,6 +14,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local game_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 local launcher_sources: Listing<String> = new {
     "Launcher.cpp"
     "Launcher.h"
@@ -24,7 +30,7 @@ launcher = new Library {
     namespace = "AZ"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = game_platforms
 
     sources = launcher_sources
 
@@ -72,7 +78,7 @@ game_launcher = new Library {
     namespace = "AZ"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = game_platforms
 
     sources {
         "Game.cpp"
