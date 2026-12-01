@@ -1,9 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     requires {
-        build.target.traits.desktop
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
     }
 }
 
@@ -18,7 +18,7 @@ runtime = new Library {
     name = "Maestro"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/MaestroModule.cpp"
@@ -113,7 +113,7 @@ runtime_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/Maestro/MaestroBus.h"

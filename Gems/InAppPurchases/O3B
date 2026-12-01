@@ -1,9 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     requires {
-        build.target.traits.desktop
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
     }
 }
 
@@ -11,7 +11,7 @@ runtime = new Library {
     name = "InAppPurchases"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/InAppPurchasesModule.cpp"
@@ -38,13 +38,19 @@ runtime_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Include/InAppPurchases/*.h")
         "Code/Source/InAppPurchasesInterface.cpp"
         glob("Code/Source/InAppPurchasesSystemComponent.{cpp,h}")
-        "Code/Source/Platform/Common/Unimplemented/InAppPurchases_Unimplemented.cpp"
+
+        when (build.target.platform == Platform.ANDROID) {
+            "Code/Source/Platform/Android/InAppPurchasesAndroid.cpp"
+            "Code/Source/Platform/Android/InAppPurchasesAndroid.h"
+        } else {
+            "Code/Source/Platform/Common/Unimplemented/InAppPurchases_Unimplemented.cpp"
+        }
     }
 
     includes {

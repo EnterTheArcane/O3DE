@@ -7,6 +7,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 local host_tools: Compatibility = (desktop) {
     monolithic = false
 
@@ -86,7 +92,7 @@ runtime = new Library {
     name = "AudioSystem"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         module_sources
@@ -156,7 +162,7 @@ runtime_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Source/Engine/*.{cpp,h}")

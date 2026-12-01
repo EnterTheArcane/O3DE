@@ -1,9 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     requires {
-        build.target.traits.desktop
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
     }
 }
 local platform_sources = "Code/Source/Platform/\(build.target.platform)"
@@ -28,7 +28,7 @@ runtime = new Library {
     name = "ScriptAutomation"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/ScriptAutomationModule.cpp"
@@ -49,13 +49,13 @@ runtime_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Source/ImageComparison{Config,Settings}.{cpp,h}")
         glob("Code/Source/ScriptAutomation{ScriptBindings,SystemComponent}.{cpp,h}")
         "\(platform_sources)/Utils_\(build.target.platform).cpp"
-        when (build.target.platform == "Windows") {
+        when (build.target.platform == Platform.WINDOWS || build.target.platform == Platform.ANDROID) {
             "\(platform_sources)/ScriptAutomation_Traits.h"
         }
     }
