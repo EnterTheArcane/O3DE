@@ -61,14 +61,16 @@ fn deployment_platform_default() -> bool {
 fn deployment_platform<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<bool, D::Error> {
-    match plist::Value::deserialize(deserializer)? {
-        plist::Value::Boolean(b) => Ok(b),
-        plist::Value::String(s) if s.eq_ignore_ascii_case("yes") => Ok(true),
-        plist::Value::String(s) if s.eq_ignore_ascii_case("no") => Ok(false),
-        _ => Err(serde::de::Error::custom(
-            "IsDeploymentPlatform must be a boolean, YES or NO",
-        )),
-    }
+    Ok(match plist::Value::deserialize(deserializer)? {
+        plist::Value::Boolean(value) => value,
+        plist::Value::Integer(value) => value != 0.into(),
+        // Swift Build interprets a string flag by its first UTF-8 byte.
+        plist::Value::String(value) => matches!(
+            value.as_bytes().first(),
+            Some(b'y' | b'Y' | b't' | b'T' | b'1'..=b'9')
+        ),
+        _ => deployment_platform_default(),
+    })
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -551,6 +553,22 @@ impl AppleSdks {
             else {
                 continue;
             };
+            let valid_family = match (
+                platform.family_platforms.get("Device"),
+                platform.family_platforms.get("Simulator"),
+            ) {
+                (None, None) => true,
+                (Some(device), Some(simulator)) => {
+                    device != simulator && (device == &platform.name || simulator == &platform.name)
+                }
+                _ => false,
+            };
+            if !valid_family {
+                return Err(format!(
+                    "{}: FamilyPlatforms must name distinct Device and Simulator platforms and include '{}'",
+                    path.join("Info.plist").display(), platform.name
+                ).into());
+            }
             if platform.name.is_empty()
                 || platform.identifier.is_empty()
                 || platforms.contains_key(&platform.name)

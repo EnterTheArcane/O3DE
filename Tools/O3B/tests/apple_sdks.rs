@@ -104,6 +104,78 @@ fn xcode_uses_metadata_for_platforms_variants_and_llvm_targets() -> Result<()> {
 }
 
 #[test]
+fn platform_deployment_flags_follow_swift_build_plist_values() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    json_sdk(
+        &tmp.path().join("SDKs"),
+        "Device.sdk",
+        json!({"CanonicalName":"device1.0"}),
+    )?;
+    let info = tmp.path().join("Platforms/Device.platform/Info.plist");
+    for (value, expected) in [
+        (json!(0), false),
+        (json!(-2), true),
+        (json!(true), true),
+        (json!("false"), false),
+        (json!("true"), true),
+        (json!("YES"), true),
+        (json!("2"), true),
+        (json!("01"), false),
+        (json!(""), false),
+        (json!([]), true),
+    ] {
+        plist_file(
+            &info,
+            &json!({"Name":"device","Identifier":"com.test.device","IsDeploymentPlatform":value}),
+            true,
+        )?;
+        let registry = AppleSdks::discover(Some(tmp.path()))?;
+        assert_eq!(
+            registry.platforms["device"].is_deployment_platform, expected,
+            "{value}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn platform_family_pairs_must_identify_the_declaring_platform() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    json_sdk(
+        &tmp.path().join("SDKs"),
+        "Device.sdk",
+        json!({"CanonicalName":"device1.0"}),
+    )?;
+    let info = tmp.path().join("Platforms/Device.platform/Info.plist");
+    for (pair, valid) in [
+        (json!({}), true),
+        (json!({"Device":"device","Simulator":"sim"}), true),
+        (json!({"Device":"other","Simulator":"device"}), true),
+        (json!({"Device":"device"}), false),
+        (json!({"Simulator":"device"}), false),
+        (json!({"Device":"device","Simulator":"device"}), false),
+        (json!({"Device":"another","Simulator":"sim"}), false),
+    ] {
+        plist_file(
+            &info,
+            &json!({"Name":"device","Identifier":"com.test.device","FamilyPlatforms":pair}),
+            false,
+        )?;
+        let result = AppleSdks::discover(Some(tmp.path()));
+        if valid {
+            result?;
+        } else {
+            let message = result.unwrap_err().to_string();
+            assert!(
+                message.contains("FamilyPlatforms") && message.contains("Device.platform"),
+                "{message}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn standalone_tools_resolve_names_aliases_and_numeric_versions() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let sdks = tmp.path().join("SDKs");
