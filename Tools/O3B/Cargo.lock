@@ -1118,6 +1118,7 @@ dependencies = [
  "notify",
  "pep440_rs",
  "pkl",
+ "plist",
  "quick-xml",
  "ruzstd",
  "serde",
@@ -1228,6 +1229,19 @@ dependencies = [
  "ureq",
  "url",
  "zip",
+]
+
+[[package]]
+name = "plist"
+version = "1.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb7a42747bbcc4374e6922a15040dccacf720e4ce48a77e668f7116b9aa19a0a"
+dependencies = [
+ "base64",
+ "indexmap",
+ "quick-xml",
+ "serde",
+ "time",
 ]
 
 [[package]]

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 
 mod android;
+pub mod apple;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
@@ -16,6 +17,7 @@ mod windows;
 
 pub(crate) use android::CXX_RUNTIME as ANDROID_CXX_RUNTIME;
 pub use android::{AndroidToolchain, MIN_API as ANDROID_MIN_API};
+pub use apple::AppleSdks;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
 pub enum Architecture {
@@ -80,7 +82,7 @@ pub struct ToolchainInfo {
     pub compiler_version: Option<String>,
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn unix_compilers() -> Result<(PathBuf, PathBuf)> {
     #[cfg(target_os = "linux")]
     return linux::compilers();
@@ -96,6 +98,8 @@ pub struct Toolchain {
     pub architecture: Architecture,
     pub family: Family,
     pub android: Option<AndroidToolchain>,
+    #[cfg(target_os = "macos")]
+    pub(crate) apple: Option<apple::AppleTarget>,
     pub c: PathBuf,
     pub cpp: PathBuf,
     pub linker: PathBuf,
@@ -106,6 +110,25 @@ pub struct Toolchain {
 }
 
 impl Toolchain {
+    pub fn supported_architectures(&self) -> Vec<Architecture> {
+        if self.family == Family::Msvc {
+            vec![Architecture::X64, Architecture::A64]
+        } else if let Some(apple) = self.apple_target()
+            && !apple.supported_architectures.is_empty()
+        {
+            apple.supported_architectures.clone()
+        } else {
+            vec![self.architecture]
+        }
+    }
+
+    pub(crate) fn apple_target(&self) -> Option<&apple::AppleTarget> {
+        #[cfg(target_os = "macos")]
+        return self.apple.as_ref();
+        #[cfg(not(target_os = "macos"))]
+        None
+    }
+
     pub fn discover() -> Result<Self> {
         Self::for_architecture(Architecture::host()?)
     }
@@ -119,7 +142,9 @@ impl Toolchain {
     pub fn for_architecture(architecture: Architecture) -> Result<Self> {
         #[cfg(windows)]
         return windows::discover(architecture);
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        return AppleSdks::discover(None)?.mac_toolchain(architecture);
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             if architecture != Architecture::host()? {
                 return Err("this toolchain requires the host architecture".into());

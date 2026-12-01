@@ -181,7 +181,7 @@ impl BuildPlan {
         let mut generated_outputs = BTreeMap::<String, Vec<PathBuf>>::new();
         let bin = PathBuf::from("bin").join(configuration.name());
         let msvc = tools.family == Family::Msvc;
-        let apple_target = cfg!(target_os = "macos") && tools.android.is_none();
+        let apple_target = tools.apple_target().is_some();
         #[cfg(target_os = "linux")]
         let lld = tools.linux_lld();
         // GNU ld needs an explicit group to resolve references to earlier archives.
@@ -658,6 +658,9 @@ impl BuildPlan {
                     .as_ref()
                     .map(|android| android.compile_arguments(operation.is_cpp()))
                     .unwrap_or_default();
+                if let Some(apple) = tools.apple_target() {
+                    arguments.extend(apple.arguments()?);
+                }
                 if options
                     .warnings_disabled
                     .unwrap_or(target.warnings_disabled)
@@ -1173,7 +1176,7 @@ impl BuildPlan {
             products.insert(name, product);
         }
 
-        if apple_target {
+        if let Some(apple) = tools.apple_target() {
             for (name, target) in workspace.compatible_targets() {
                 if let Some(bundle) = &target.apple_bundle {
                     bundle.lower(
@@ -1188,6 +1191,7 @@ impl BuildPlan {
                         ),
                         executable,
                         mac_sign_identity.unwrap_or("-"),
+                        apple,
                     )?;
                 }
             }
@@ -1840,7 +1844,7 @@ fn link_outputs(
     let filename = if shared && msvc {
         format!("{stem}.dll")
     } else if shared {
-        let extension = if cfg!(target_os = "macos") && tools.android.is_none() {
+        let extension = if tools.apple_target().is_some() {
             "dylib"
         } else {
             "so"
@@ -1886,7 +1890,10 @@ fn link_outputs(
         args
     } else {
         let mut args = vec!["-o".into(), path_text(&output)?.into()];
-        let macos = cfg!(target_os = "macos") && tools.android.is_none();
+        if let Some(apple) = tools.apple_target() {
+            args.extend(apple.arguments()?);
+        }
+        let macos = tools.apple_target().is_some();
         if let Some(android) = &tools.android {
             args.extend([
                 android.target_argument(),
@@ -1947,6 +1954,9 @@ pub fn fresh_archive(archiver: &Path, destination: &Path, response: &Path) -> Re
 
 fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {
     let mut stamp = format!("{tools:?}\n");
+    if let Some(apple) = tools.apple_target() {
+        apple.append_sdk_stamp(&mut stamp)?;
+    }
     for tool in [&tools.c, &tools.cpp, &tools.linker, &tools.librarian]
         .into_iter()
         .chain(&tools.resource_compiler)

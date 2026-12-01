@@ -189,6 +189,8 @@ fn load_ndk(path: &Path, api: u32) -> Result<Toolchain> {
     Ok(Toolchain {
         architecture: Architecture::A64,
         family: Family::Unix,
+        #[cfg(target_os = "macos")]
+        apple: None,
         android: Some(AndroidToolchain {
             ndk,
             api,

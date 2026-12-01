@@ -94,6 +94,18 @@ impl From<Mode> for Configuration {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Inspect installed Apple platforms and SDKs as JSON.
+    AppleSdks {
+        /// An Xcode bundle, developer directory, or Command Line Tools directory.
+        #[arg(long)]
+        developer_dir: Option<PathBuf>,
+        /// Select an SDK by canonical name, alias, unversioned family, or path.
+        #[arg(long)]
+        sdk: Option<String>,
+        /// Print the named variant of the selected SDK.
+        #[arg(long, requires = "sdk")]
+        variant: Option<String>,
+    },
     /// Validate workspace definitions.
     Check,
     /// List the logical targets in the selected configuration.
@@ -167,6 +179,12 @@ enum Commands {
         contents: PathBuf,
         #[arg(long)]
         app_icon: String,
+        #[arg(long)]
+        developer_dir: PathBuf,
+        #[arg(long)]
+        sdk: PathBuf,
+        #[arg(long)]
+        deployment_target: String,
     },
     #[command(hide = true)]
     InternalMacSignFramework {
@@ -242,6 +260,26 @@ fn run() -> Result<ExitCode> {
     let _trace = start_tracing(cli.trace.as_deref(), cli.timings)?;
     let invocation = tracing::info_span!("cli.invocation", command = %matches.subcommand_name().unwrap_or_default());
     let _entered = invocation.enter();
+    if let Commands::AppleSdks {
+        developer_dir,
+        sdk,
+        variant,
+    } = &cli.command
+    {
+        let registry = o3b::toolchain::AppleSdks::discover(developer_dir.as_deref())?;
+        let json = if let Some(selector) = sdk {
+            let sdk = registry.resolve(selector)?;
+            if let Some(variant) = variant {
+                serde_json::to_string_pretty(sdk.variant(Some(variant))?)?
+            } else {
+                serde_json::to_string_pretty(&sdk)?
+            }
+        } else {
+            serde_json::to_string_pretty(&registry)?
+        };
+        println!("{json}");
+        return Ok(ExitCode::SUCCESS);
+    }
     if let Commands::InternalSpirvTables {
         tools,
         headers,
@@ -257,9 +295,20 @@ fn run() -> Result<ExitCode> {
         info_plist,
         contents,
         app_icon,
+        developer_dir,
+        sdk,
+        deployment_target,
     } = &cli.command
     {
-        o3b::apple_bundle::compile_asset_catalog(catalog, info_plist, contents, app_icon)?;
+        o3b::apple_bundle::compile_asset_catalog(
+            catalog,
+            info_plist,
+            contents,
+            app_icon,
+            developer_dir,
+            sdk,
+            deployment_target,
+        )?;
         return Ok(ExitCode::SUCCESS);
     }
     if let Commands::InternalMacSignFramework {
@@ -379,6 +428,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     } else {
         host_architecture
     });
+    #[cfg(target_os = "macos")]
+    let apple_sdks = std::cell::OnceCell::new();
     let toolchain = |architecture| {
         if android {
             if architecture != Architecture::A64 {
@@ -390,13 +441,20 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 cli.android_api.unwrap_or(ANDROID_MIN_API),
             )
         } else if target_platform == platform {
+            #[cfg(target_os = "macos")]
+            return apple_sdks
+                .get_or_init(|| o3b::toolchain::AppleSdks::discover(None))
+                .as_ref()
+                .map_err(|e| e.to_string())?
+                .mac_toolchain(architecture);
+            #[cfg(not(target_os = "macos"))]
             Toolchain::for_architecture(architecture)
         } else {
             Err(format!("no configured toolchain for {target_platform}").into())
         }
     };
     let tools = toolchain(architecture);
-    if android
+    if (android || (cfg!(target_os = "macos") && target_platform == "Mac"))
         && matches!(
             command,
             Commands::Configure
@@ -465,7 +523,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         && !matches!(command, Commands::Fetch | Commands::Licenses { .. })
         && (context.target.platform != context.host.platform
             || (context.target.architecture != host_architecture
-                && !(cfg!(windows)
+                && !(cfg!(any(windows, target_os = "macos"))
                     && matches!(
                         context.target.architecture,
                         Architecture::X64 | Architecture::A64
@@ -655,12 +713,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         let executable = std::env::current_exe()?;
         let primary = (context.target.architecture, configuration);
+        let architectures = tools.supported_architectures();
         let mut primary_input = Some((workspace, tools, tuple.clone(), Some(output)));
-        let architectures = if android {
-            vec![Architecture::A64]
-        } else {
-            o3b::ide::architectures()?
-        };
         let secondary = architectures
             .iter()
             .copied()

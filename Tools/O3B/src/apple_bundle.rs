@@ -9,13 +9,14 @@ use crate::Result;
 use crate::files::FileIndex;
 use crate::model::{AppleBundle, Kind, Workspace};
 use crate::ninja::{Action, BuildPlan, Operation, path_text, validate_owned};
+use crate::toolchain::apple::AppleTarget;
 
 const CODESIGN: &str = "/usr/bin/codesign";
 const INSTALL_NAME_TOOL: &str = "/usr/bin/install_name_tool";
 const PLUTIL: &str = "/usr/bin/plutil";
-const XCRUN: &str = "/usr/bin/xcrun";
 
 impl AppleBundle {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
         &self,
         plan: &mut BuildPlan,
@@ -24,6 +25,7 @@ impl AppleBundle {
         bin: &Path,
         o3b: &Path,
         identity: &str,
+        apple: &AppleTarget,
     ) -> Result<()> {
         let raw = plan
             .linked_output(owner)
@@ -210,11 +212,19 @@ impl AppleBundle {
                     path_text(&info_plist)?.into(),
                     path_text(&contents)?.into(),
                     format!("--app-icon={}", catalog.icon),
+                    format!("--developer-dir={}", path_text(&apple.developer_dir)?),
+                    format!("--sdk={}", path_text(&apple.sdk)?),
+                    format!("--deployment-target={}", apple.deployment),
                 ],
                 description: path_text(&catalog.directory)?.into(),
                 outputs: outputs.into(),
                 inputs: inputs.into_iter().collect(),
-                implicit: vec![o3b.into(), XCRUN.into(), PLUTIL.into()],
+                implicit: vec![
+                    o3b.into(),
+                    apple.developer_dir.join("usr/bin/actool"),
+                    PLUTIL.into(),
+                    "Toolchain.stamp".into(),
+                ],
                 order_only: vec![],
             });
         }
@@ -639,6 +649,9 @@ pub fn compile_asset_catalog(
     info_plist: &Path,
     contents: &Path,
     app_icon: &str,
+    developer_dir: &Path,
+    sdk: &Path,
+    deployment_target: &str,
 ) -> Result<()> {
     if !cfg!(target_os = "macos") {
         return Err("asset catalog compilation requires macOS".into());
@@ -662,21 +675,25 @@ pub fn compile_asset_catalog(
     let partial = stage.path().join("IconInfo.plist");
     let plist = stage.path().join("Info.plist");
     fs::create_dir(&resources)?;
-    let compiled = Command::new(XCRUN)
-        .args(["--sdk", "macosx", "actool", "--compile"])
+    let actool = developer_dir.join("usr/bin/actool");
+    let compiled = Command::new(&actool)
+        .env("DEVELOPER_DIR", developer_dir)
+        .env("SDKROOT", sdk)
+        .arg("--compile")
         .arg(&resources)
         .args([
             "--platform",
             "macosx",
             "--minimum-deployment-target",
-            "15.0",
+            deployment_target,
             "--app-icon",
             app_icon,
         ])
         .arg("--output-partial-info-plist")
         .arg(&partial)
         .arg(catalog)
-        .status()?;
+        .status()
+        .map_err(|e| format!("{}: {e}", actool.display()))?;
     if !compiled.success() {
         return Err(format!("actool failed for {}", catalog.display()).into());
     }
@@ -891,6 +908,13 @@ mod tests {
                 relocate_apple_rpath: None,
             }],
         };
+        let apple = AppleTarget {
+            developer_dir: "/Developer".into(),
+            sdk: "/SDKs/Mac.sdk".into(),
+            deployment: "15.0".to_owned().try_into()?,
+            triple: "arm64-apple-macos15.0".into(),
+            supported_architectures: vec![crate::toolchain::Architecture::A64],
+        };
         bundle.lower(
             &mut plan,
             &workspace,
@@ -898,6 +922,7 @@ mod tests {
             Path::new("bin/Profile"),
             Path::new("o3b"),
             "Example signing identity",
+            &apple,
         )?;
         let outer = plan.actions.last().unwrap();
         assert_eq!(outer.operation, Operation::Bundle);
@@ -937,6 +962,18 @@ mod tests {
             .iter()
             .find(|action| action.operation == Operation::Actool)
             .unwrap();
+        for selected in [
+            "--sdk=/SDKs/Mac.sdk",
+            "--deployment-target=15.0",
+            "--developer-dir=/Developer",
+        ] {
+            assert!(
+                icon_action
+                    .arguments
+                    .iter()
+                    .any(|argument| argument == selected)
+            );
+        }
         assert_eq!(
             icon_action.outputs,
             [
@@ -969,7 +1006,8 @@ mod tests {
                     "Probe",
                     Path::new("bin/Profile"),
                     Path::new("o3b"),
-                    "-"
+                    "-",
+                    &apple,
                 )
                 .is_err()
         );

@@ -11,6 +11,16 @@ cargo test --locked
 
 The release executable is `target/release/O3B.exe` on Windows and `target/release/O3B` on Linux and macOS.
 
+On macOS, O3B reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.
+
+`O3B apple-sdks` prints the platform and SDK inventory as JSON and works outside an engine or project. Use `--developer-dir` to inspect a specific installation, `--sdk` to select one SDK, and `--variant` to inspect one of its supported targets.
+
+```text
+O3B apple-sdks --sdk macosx --variant iosmac
+O3B apple-sdks --sdk iphonesimulator
+O3B apple-sdks --developer-dir /Library/Developer/CommandLineTools
+```
+
 O3B generates AutoPackets C++ from XML and Jinja templates in Rust. The `auto_packets` block declares its XML inputs and template directory. Set `dispatcher = true` to also generate the packet dispatch header and inline definitions. Ninja tracks the inputs, templates, and O3B executable for regeneration.
 
 The `script_canvas` block uses the same settings to generate C++ headers and sources from ScriptCanvas Grammar, Nodeable, and Function XML. Set `source_root` when generated paths should be relative to a directory inside the O3B package. Targets that depend on the generator can include its generated headers.

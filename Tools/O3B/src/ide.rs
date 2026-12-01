@@ -47,14 +47,6 @@ impl Variant {
     }
 }
 
-pub fn architectures() -> Result<Vec<Architecture>> {
-    if cfg!(windows) {
-        Ok(vec![Architecture::X64, Architecture::A64])
-    } else {
-        Ok(vec![Architecture::host()?])
-    }
-}
-
 fn project_platform(architecture: Architecture) -> &'static str {
     match architecture {
         Architecture::X64 => "x64",
