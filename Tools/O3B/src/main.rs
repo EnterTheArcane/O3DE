@@ -620,7 +620,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             configuration: config.name(),
                             ..context.clone()
                         };
-                        let mut workspace = {
+                        let workspace = {
                             let _cache = BuildDirectory::open_workspace(
                                 &root,
                                 cache_path.strip_prefix(&root)?,
@@ -631,21 +631,12 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                                 &mut discovery_session,
                             )?
                         };
-                        let target = cli.target.as_deref().filter(|name| {
-                            workspace
-                                .targets
-                                .get(*name)
-                                .is_some_and(|target| target.incompatibility.is_none())
-                        });
-                        discovery::validate_installed(&workspace, target)?;
-                        o3b::packages::prepare(&root, &workspace, target, cli.offline)?;
-                        discovery::resolve_acquired_files(&mut workspace, &root)?;
                         let directory =
                             tuple_directory(&path, label, &variant_context, cli.no_unity);
                         Ok((workspace, tools, directory, None))
                     })
                 };
-                let (workspace, tools, directory, output) = match input {
+                let (mut workspace, tools, directory, output) = match input {
                     Ok(input) => input,
                     Err(error) => {
                         finish(architecture, config, Err(error))?;
@@ -664,6 +655,17 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 let executable = &executable;
                 let task = scope.spawn(move || {
                     variant.in_scope(|| {
+                        if output.is_none() {
+                            let target = cli.target.as_deref().filter(|name| {
+                                workspace
+                                    .targets
+                                    .get(*name)
+                                    .is_some_and(|target| target.incompatibility.is_none())
+                            });
+                            discovery::validate_installed(&workspace, target)?;
+                            o3b::packages::prepare(root, &workspace, target, cli.offline)?;
+                            discovery::resolve_acquired_files(&mut workspace, root)?;
+                        }
                         let plan = BuildPlan::lower(
                             &workspace,
                             &tools,

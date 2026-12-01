@@ -1045,6 +1045,7 @@ fn resolve_prepared_files(
     Ok(())
 }
 
+#[tracing::instrument(name = "workspace.resolve_paths", level = "debug", skip_all)]
 fn resolve_paths(
     target: &mut Target,
     base: &Path,
@@ -1057,6 +1058,7 @@ fn resolve_paths(
     resolve_attribution(target, resolve)?;
     resolve_file_lists(target, files, base, true, resolve)?;
     for collection in &target.qt.resources {
+        let _resource = tracing::debug_span!("workspace.qt_resource_inputs").entered();
         let mut inputs = Vec::new();
         for path in crate::generators::resource_files(collection)? {
             let path = fs::canonicalize(&path).map_err(|error| {

@@ -127,32 +127,7 @@ impl FileSelection {
     ) -> Result<Vec<PathBuf>> {
         match self {
             Self::Literal(path) => Ok(vec![path.clone()]),
-            Self::Glob(glob) => {
-                let matcher = glob.matcher()?;
-                let include_assets = project
-                    && glob.include.iter().any(|pattern| {
-                        pattern
-                            .split('/')
-                            .take_while(|part| !part.contains(['*', '?', '[', '{']))
-                            .any(|directory| directory.eq_ignore_ascii_case("assets"))
-                    });
-                let matches: Vec<_> = index
-                    .files(root, project, include_assets)?
-                    .iter()
-                    .filter(|path| matcher.matches(path))
-                    .cloned()
-                    .collect();
-                if matches.is_empty() {
-                    return Err(format!(
-                        "glob matched no files in {}: include {:?}, exclude {:?}",
-                        root.display(),
-                        glob.include,
-                        glob.exclude
-                    )
-                    .into());
-                }
-                Ok(matches)
-            }
+            Self::Glob(glob) => index.expand_glob(root, project, glob),
         }
     }
 }
@@ -163,7 +138,7 @@ impl From<PathBuf> for FileSelection {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Glob {
     pub include: Vec<String>,
@@ -231,6 +206,7 @@ pub(crate) struct Entry {
 pub(crate) struct FileIndex {
     directories: BTreeMap<PathBuf, Arc<[Entry]>>,
     trees: BTreeMap<(PathBuf, bool, bool), Vec<PathBuf>>,
+    matches: BTreeMap<(PathBuf, bool, Glob), Vec<PathBuf>>,
     excluded: BTreeSet<PathBuf>,
     known_files: HashSet<OsString>,
 }
@@ -284,6 +260,39 @@ impl FileIndex {
         self.directories
             .insert(directory.to_owned(), entries.clone());
         Ok(entries)
+    }
+
+    #[tracing::instrument(name = "files.expand_glob", level = "debug", skip_all)]
+    fn expand_glob(&mut self, root: &Path, project: bool, glob: &Glob) -> Result<Vec<PathBuf>> {
+        let key = (root.to_owned(), project, glob.clone());
+        if let Some(matches) = self.matches.get(&key) {
+            return Ok(matches.clone());
+        }
+        let matcher = glob.matcher()?;
+        let include_assets = project
+            && glob.include.iter().any(|pattern| {
+                pattern
+                    .split('/')
+                    .take_while(|part| !part.contains(['*', '?', '[', '{']))
+                    .any(|directory| directory.eq_ignore_ascii_case("assets"))
+            });
+        let matches: Vec<_> = self
+            .files(root, project, include_assets)?
+            .iter()
+            .filter(|path| matcher.matches(path))
+            .cloned()
+            .collect();
+        if matches.is_empty() {
+            return Err(format!(
+                "glob matched no files in {}: include {:?}, exclude {:?}",
+                root.display(),
+                glob.include,
+                glob.exclude
+            )
+            .into());
+        }
+        self.matches.insert(key, matches.clone());
+        Ok(matches)
     }
 
     pub(crate) fn files(
@@ -343,6 +352,42 @@ impl FileIndex {
                 files.push(path);
             }
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glob_results_are_specific_to_the_root_and_search_mode() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        let nested = root.join("nested");
+        fs::create_dir(&nested)?;
+        fs::write(root.join("a.cpp"), "")?;
+        fs::write(nested.join("O3B"), "")?;
+        fs::write(nested.join("z.cpp"), "")?;
+
+        let mut index = FileIndex::default();
+        let mut glob = Glob {
+            include: vec!["**/*.cpp".into()],
+            exclude: Vec::new(),
+        };
+        let own = [PathBuf::from("a.cpp")];
+        assert_eq!(index.expand_glob(root, true, &glob)?, own);
+        assert_eq!(
+            index.expand_glob(root, false, &glob)?,
+            [PathBuf::from("a.cpp"), PathBuf::from("nested/z.cpp")]
+        );
+        assert_eq!(index.expand_glob(root, true, &glob)?, own);
+        assert_eq!(
+            index.expand_glob(&nested, true, &glob)?,
+            [PathBuf::from("z.cpp")]
+        );
+        glob.exclude.push("nested/**".into());
+        assert_eq!(index.expand_glob(root, false, &glob)?, own);
         Ok(())
     }
 }
