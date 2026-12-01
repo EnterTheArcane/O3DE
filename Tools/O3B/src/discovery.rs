@@ -725,48 +725,53 @@ fn restricted_overlay(package: &Path, platform: &str) -> Result<Option<(PathBuf,
     ) {
         return Ok(None);
     }
+    let mut location = None;
     for owner in package.ancestors() {
         let Some(descriptor_path) = descriptor(owner) else {
             continue;
         };
         let config: Descriptor = serde_json::from_slice(&fs::read(&descriptor_path)?)?;
-        let Some(restricted) = config.restricted else {
-            continue;
-        };
-        let mut root = owner.join("restricted");
-        let profile = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
-        if let Some(profile) = profile {
-            let path = PathBuf::from(profile).join(".o3de/o3de_manifest.json");
-            if let Some(manifest) = optional_json::<Manifest>(&path)? {
-                for directory in manifest.restricted {
-                    if optional_json::<Restricted>(&directory.join("restricted.json"))?
-                        .is_some_and(|marker| marker.restricted_name == restricted)
-                    {
-                        root = directory;
-                        break;
-                    }
-                }
-            }
+        if let Some(name) = config.restricted.filter(|name| !name.is_empty()) {
+            location = Some((owner, Some(name)));
+            break;
         }
-        let path = root
-            .join(platform)
-            .join(package.strip_prefix(owner)?)
-            .join("O3B");
-        if path.is_file() {
-            let root = fs::canonicalize(root)?;
-            let path = fs::canonicalize(path)?;
-            if !path.starts_with(&root) {
-                return Err(format!(
-                    "restricted extension escapes registration: {}",
-                    path.display()
-                )
-                .into());
-            }
-            return Ok(Some((path, root)));
-        }
-        break;
+        // An explicit ancestor registration takes precedence over the nearest object's local tree.
+        location.get_or_insert((owner, None));
     }
-    Ok(None)
+    let Some((owner, name)) = location else {
+        return Ok(None);
+    };
+    let mut root = owner.join("restricted");
+    if let Some(name) = name
+        && let Some(path) = crate::project::manifest_path()
+        && let Some(manifest) = optional_json::<Manifest>(&path)?
+    {
+        for directory in manifest.restricted {
+            if optional_json::<Restricted>(&directory.join("restricted.json"))?
+                .is_some_and(|marker| marker.restricted_name == name)
+            {
+                root = directory;
+                break;
+            }
+        }
+    }
+    let path = root
+        .join(platform)
+        .join(package.strip_prefix(owner)?)
+        .join("O3B");
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let root = fs::canonicalize(root)?;
+    let path = fs::canonicalize(path)?;
+    if !path.starts_with(&root) {
+        return Err(format!(
+            "restricted extension escapes registration: {}",
+            path.display()
+        )
+        .into());
+    }
+    Ok(Some((path, root)))
 }
 
 pub(crate) fn optional_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {

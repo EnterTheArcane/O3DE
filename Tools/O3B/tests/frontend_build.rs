@@ -2246,6 +2246,13 @@ extension = new TargetExtension { name = "Optional"; namespace = "AZ"; compatibi
     let result = run(root.path(), &["targets", "--platform", "ExampleConsole"]);
     assert_eq!(String::from_utf8(result.stdout)?.trim(), "AZ/Always");
 
+    fs::write(
+        root.path().join("engine.json"),
+        r#"{"engine_name":"Fixture"}"#,
+    )?;
+    let result = run(root.path(), &["targets", "--platform", "ExampleConsole"]);
+    assert_eq!(String::from_utf8(result.stdout)?.trim(), "AZ/Always");
+
     let public = root.path().join("Code/Platform/ExampleConsole");
     fs::create_dir_all(&public)?;
     fs::write(

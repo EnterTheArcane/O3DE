@@ -32,6 +32,73 @@ fn targets(root: &Path, home: &Path, args: &[&str]) -> Result<Output> {
 }
 
 #[test]
+fn a_gem_uses_its_local_restricted_tree_unless_an_ancestor_names_a_registration() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let engine = fixture.path().join("Engine");
+    let gem = engine.join("Gems/Example");
+    let registered = fixture.path().join("Registered");
+    descriptor(&gem, "gem.json", json!({"gem_name":"Example"}))?;
+    descriptor(
+        &registered,
+        "restricted.json",
+        json!({"restricted_name":"FixturePAL"}),
+    )?;
+    descriptor(
+        &fixture.path().join(".o3de"),
+        "o3de_manifest.json",
+        json!({"restricted":[registered]}),
+    )?;
+    fs::write(
+        gem.join("O3B"),
+        r#"
+first = new Library {
+    name = "First"
+    linkage = Linkage.INTERFACE
+}
+
+second = new Library {
+    name = "Second"
+    linkage = Linkage.INTERFACE
+}
+"#,
+    )?;
+    for (directory, name) in [
+        (gem.join("restricted/ExampleConsole"), "First"),
+        (registered.join("ExampleConsole/Gems/Example"), "Second"),
+    ] {
+        fs::create_dir_all(&directory)?;
+        fs::write(
+            directory.join("O3B"),
+            format!(
+                r#"extension = new TargetExtension {{
+    name = "{name}"
+
+    compatibility {{
+        requires {{
+            false
+        }}
+    }}
+}}
+"#
+            ),
+        )?;
+    }
+    for (config, expected) in [
+        (json!({"engine_name":"Engine"}), "Second"),
+        (
+            json!({"engine_name":"Engine","restricted":"FixturePAL"}),
+            "First",
+        ),
+    ] {
+        descriptor(&engine, "engine.json", config)?;
+        let result = targets(&engine, fixture.path(), &["--platform", "ExampleConsole"])?;
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(String::from_utf8(result.stdout)?.trim(), expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn discovers_instantiated_targets_without_loading_template_sources() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let project = fixture.path().join("Project");
