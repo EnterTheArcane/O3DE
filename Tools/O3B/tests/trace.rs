@@ -123,6 +123,72 @@ application = new Application {
 }
 
 #[test]
+fn aggregate_tests_prepare_only_the_selected_dependency_graph_once() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let root = workspace.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"Suites"}"#)?;
+    fs::write(root.join("main.cpp"), "int main() { return 0; }\n")?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+shared = new Library {
+    name = "Shared"
+    linkage = Linkage.INTERFACE
+}
+
+first = new Application {
+    name = "First"
+
+    sources {
+        "main.cpp"
+    }
+
+    dependencies {
+        private {
+            "Shared"
+        }
+    }
+
+    tests {
+        ["main"] {}
+    }
+}
+
+second = new Application {
+    name = "Second"
+    sources = first.sources
+    dependencies = first.dependencies
+    tests = first.tests
+}
+
+unselected = new Library {
+    name = "Uninstalled"
+    linkage = Linkage.STATIC
+    prebuilt_file = "missing.a"
+}
+"#,
+    )?;
+    let trace = root.join("suites.json");
+    let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+        .current_dir(root)
+        .args(["test", "--offline", "--trace"])
+        .arg(&trace)
+        .output()?;
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout)?;
+    for test in ["First", "Second"] {
+        assert!(
+            stdout.contains(&format!("[TEST] {test} (main)")),
+            "{stdout}"
+        );
+    }
+    let events: Vec<Value> = serde_json::from_reader(File::open(trace)?)?;
+    assert_eq!(span_count(&events, "packages.prepare"), 1);
+    assert_eq!(span_count(&events, "workspace.validate_installed"), 1);
+    Ok(())
+}
+
+#[test]
 fn generate_reads_and_prepares_a_recipe_once_across_variants() -> Result<()> {
     let workspace = tempfile::tempdir()?;
     let root = workspace.path();

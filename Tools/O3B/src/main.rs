@@ -620,30 +620,24 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let output = output.unwrap();
+    let targets = if let Commands::Test { suite, .. } = command {
+        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        workspace.order_from(tests.into_iter().map(|(name, _)| name))?
+    } else {
+        workspace.order_for(cli.target.as_deref())?
+    };
+    discovery::validate_installed(&workspace, &targets)?;
     if let Commands::Licenses { output } = command {
-        discovery::validate_installed(&workspace, cli.target.as_deref())?;
-        o3b::packages::prepare_licenses(&root, &workspace, cli.target.as_deref(), cli.offline)?;
+        o3b::packages::prepare_licenses(&root, &workspace, &targets, cli.offline)?;
         discovery::resolve_acquired_files(&mut workspace, &root)?;
         o3b::spdx::write(&workspace, cli.target.as_deref(), output)?;
         return Ok(ExitCode::SUCCESS);
     }
-    let prepare = |target: Option<&str>| {
-        discovery::validate_installed(&workspace, target)?;
-        o3b::packages::prepare(&root, &workspace, target, cli.offline)
-    };
+    o3b::packages::prepare(&root, &workspace, &targets, cli.offline)?;
+    discovery::resolve_acquired_files(&mut workspace, &root)?;
     if matches!(command, Commands::Fetch) {
-        prepare(cli.target.as_deref())?;
-        discovery::resolve_acquired_files(&mut workspace, &root)?;
         return Ok(ExitCode::SUCCESS);
     }
-    if let Commands::Test { suite, .. } = command {
-        for (target, _) in o3b::testing::select(&workspace, cli.target.as_deref(), suite)? {
-            prepare(Some(target))?;
-        }
-    } else {
-        prepare(cli.target.as_deref())?;
-    }
-    discovery::resolve_acquired_files(&mut workspace, &root)?;
     let tools = tools?;
     if matches!(command, Commands::Generate) {
         let _generation = tracing::info_span!("cli.generate").entered();
@@ -803,8 +797,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                                     .get(*name)
                                     .is_some_and(|target| target.incompatibility.is_none())
                             });
-                            discovery::validate_installed(&workspace, target)?;
-                            o3b::packages::prepare(root, &workspace, target, cli.offline)?;
+                            let targets = workspace.order_for(target)?;
+                            discovery::validate_installed(&workspace, &targets)?;
+                            o3b::packages::prepare(root, &workspace, &targets, cli.offline)?;
                             discovery::resolve_acquired_files(&mut workspace, root)?;
                         }
                         let plan = BuildPlan::lower(

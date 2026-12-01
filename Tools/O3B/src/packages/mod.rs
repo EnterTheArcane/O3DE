@@ -538,15 +538,10 @@ pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
     Ok(resolved)
 }
 
-#[tracing::instrument(name = "packages.prepare", skip_all, fields(target = target, offline = offline))]
-pub fn prepare(
-    workspace: &Path,
-    graph: &Workspace,
-    target: Option<&str>,
-    offline: bool,
-) -> Result<()> {
+#[tracing::instrument(name = "packages.prepare", skip_all, fields(targets = targets.len(), offline = offline))]
+pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: bool) -> Result<()> {
     let mut prepared = BTreeSet::new();
-    for name in graph.order_for(target)? {
+    for &name in targets {
         let target = &graph.targets[name];
         let Some(source) = &target.source else {
             continue;
@@ -616,14 +611,14 @@ pub fn prepare(
     Ok(())
 }
 
-#[tracing::instrument(name = "packages.prepare_licenses", skip_all, fields(target = target, offline = offline))]
+#[tracing::instrument(name = "packages.prepare_licenses", skip_all, fields(targets = targets.len(), offline = offline))]
 pub fn prepare_licenses(
     workspace: &Path,
     graph: &Workspace,
-    target: Option<&str>,
+    targets: &[&str],
     offline: bool,
 ) -> Result<()> {
-    for name in graph.order_for(target)? {
+    for &name in targets {
         let target = &graph.targets[name];
         if let Some(attribution) = &target.attribution
             && !attribution.source_license_files.is_empty()

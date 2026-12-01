@@ -575,23 +575,29 @@ impl Workspace {
     }
 
     pub fn order(&self) -> Result<Vec<&str>> {
-        self.order_for(None)
+        self.order_from(self.compatible_targets().map(|(name, _)| name.as_str()))
     }
 
     pub fn order_for(&self, target: Option<&str>) -> Result<Vec<&str>> {
+        let Some(target) = target else {
+            return self.order();
+        };
+        let (name, _) = self
+            .targets
+            .get_key_value(target)
+            .ok_or_else(|| format!("missing target {target}"))?;
+        self.order_from([name.as_str()])
+    }
+
+    pub fn order_from<'a>(
+        &'a self,
+        roots: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Vec<&'a str>> {
         let mut path = Vec::new();
         let mut visited = BTreeSet::new();
         let mut ordered = Vec::new();
-        if let Some(target) = target {
-            let (name, _) = self
-                .targets
-                .get_key_value(target)
-                .ok_or_else(|| format!("missing target {target}"))?;
+        for name in roots {
             self.visit(name, &mut path, &mut visited, &mut ordered)?;
-        } else {
-            for (name, _) in self.compatible_targets() {
-                self.visit(name, &mut path, &mut visited, &mut ordered)?;
-            }
         }
         Ok(ordered)
     }

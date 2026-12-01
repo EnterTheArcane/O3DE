@@ -1169,10 +1169,10 @@ fn resolve_installed(target: &mut Target, directory: &Path, files: &mut FileInde
     Ok(())
 }
 
-#[tracing::instrument(name = "workspace.validate_installed", skip_all, fields(target = target))]
-pub fn validate_installed(workspace: &Workspace, target: Option<&str>) -> Result<()> {
+#[tracing::instrument(name = "workspace.validate_installed", skip_all, fields(targets = targets.len()))]
+pub fn validate_installed(workspace: &Workspace, targets: &[&str]) -> Result<()> {
     let mut selected = BTreeMap::<&str, Vec<&PathBuf>>::new();
-    for name in workspace.order_for(target)? {
+    for &name in targets {
         let target = &workspace.targets[name];
         if let Some(file) = &target.prebuilt_file
             && target.source.is_none()
