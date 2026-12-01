@@ -44,7 +44,7 @@ class TestEditorMenuBarAutomation(object):
         expected_lines = [
             "QtForPython Is Ready",
             "Value allWindows greater than zero",
-            "GetMainWindowId",
+            "Get Editor main window ID",
             "Get QtWidgets.QMainWindow",
             "Value menuBar is valid",
             "Found File action",

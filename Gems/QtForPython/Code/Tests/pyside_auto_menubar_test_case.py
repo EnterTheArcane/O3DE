@@ -15,7 +15,7 @@ def printOrExcept(expression, message):
     if(expression):
         print (message)
         return
-    failed = 'FAILED - '.format(message)
+    failed = f'FAILED - {message}'
     print (failed)
     general.exit_no_prompt()
     raise Exception(failed)
@@ -34,13 +34,16 @@ except:
 allWindows = QtGui.QGuiApplication.allWindows()
 printOrExcept(len(allWindows) > 0, 'Value allWindows greater than zero')
 
-azMainWidgetId = azlmbr.qt.QtForPythonRequestBus(azlmbr.bus.Broadcast, 'GetMainWindowId')
-printOrExcept(azMainWidgetId != 0, 'GetMainWindowId')
+bootstrapParameters = azlmbr.qt.QtForPythonRequestBus(azlmbr.bus.Broadcast, 'GetQtBootstrapParameters')
+printOrExcept(bootstrapParameters is not None and bootstrapParameters.mainWindowId != 0, 'Get Editor main window ID')
 
-mainWidgetWindow = QtWidgets.QWidget.find(azMainWidgetId)
+mainWidgetWindow = QtWidgets.QWidget.find(bootstrapParameters.mainWindowId)
 mainWindow = wrapInstance(int(getCppPointer(mainWidgetWindow)[0]), QtWidgets.QMainWindow)
 printOrExcept(mainWindow is not None, 'Get QtWidgets.QMainWindow')
 
+# The action manager populates the menu bar on the first system tick.
+general.idle_enable(True)
+general.idle_wait_frames(1)
 menuBar = mainWindow.menuBar()
 printOrExcept(menuBar is not None, 'Value menuBar is valid')
 for action in menuBar.actions():
