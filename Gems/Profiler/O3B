@@ -1,9 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     requires {
-        build.target.traits.desktop
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
     }
 }
 
@@ -12,7 +12,7 @@ support = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/Profiler/ProfilerImGuiBus.h"
@@ -43,7 +43,7 @@ runtime = new Library {
     name = "Profiler"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/ProfilerModule.cpp"
@@ -60,7 +60,7 @@ visualization = new Library {
     name = "ProfilerImGui"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/Profiler/ImGuiTreemap.h"

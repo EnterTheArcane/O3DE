@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local mac = build.target.platform == "Mac"
-local desktop: Compatibility = new {
+local android = build.target.platform == Platform.ANDROID
+local runtime_platforms: Compatibility = new {
     requires {
-        build.target.traits.desktop
+        build.target.traits.desktop || android
     }
 }
 local platform_sources = "Code/Source/Platform/\(build.target.platform)"
@@ -71,7 +72,7 @@ implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         new Glob {
@@ -142,7 +143,7 @@ public = new Library {
         source_url = "https://developer.nvidia.com/high-dynamic-range-display-development"
     }
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/3rdParty/ACES/ACES/Aces.cpp"
@@ -208,7 +209,7 @@ runtime = new Library {
     name = "Atom_Feature_Common"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources = module_sources
 
@@ -238,7 +239,11 @@ headless = new Library {
     name = "Atom_Feature_Common.Headless"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility {
+        requires {
+            build.target.traits.desktop
+        }
+    }
 
     sources = module_sources
 
@@ -447,7 +452,13 @@ gem = new Gem {
     name = "Atom_Feature_Common"
 
     modules {
-        runtime
+        [runtime] {
+            roles {
+                when (android) {
+                    CLIENT
+                }
+            }
+        }
         headless
         editor
         [builders] {
