@@ -7,12 +7,18 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 support = new Library {
     name = "ScriptEvents.Static"
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Include/ScriptEvents/**/*.{cpp,h}")
@@ -44,7 +50,7 @@ runtime = new Library {
     name = "ScriptEvents"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/ScriptEventsGem.cpp"

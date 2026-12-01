@@ -7,6 +7,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
 local host_tools: Compatibility = (desktop) {
     architectures {
         when (build.target.platform != Platform.MAC) {
@@ -26,7 +32,7 @@ api = new Library {
     namespace = "Gem"
     linkage = Linkage.INTERFACE
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Include/SkyAtmosphere/*.h")
@@ -72,7 +78,7 @@ runtime = new Library {
     name = "SkyAtmosphere"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/Clients/SkyAtmosphereModule.cpp"
@@ -113,7 +119,7 @@ runtime_implementation = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/SkyAtmosphereModuleInterface.cpp"
