@@ -390,16 +390,7 @@ tests = new Library {
         "Gem/TextureAtlas"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:LyShine.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 editor_tests = new Library {
@@ -447,16 +438,7 @@ editor_tests = new Library {
         "Gem/TextureAtlas.Editor"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:LyShine.Editor.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

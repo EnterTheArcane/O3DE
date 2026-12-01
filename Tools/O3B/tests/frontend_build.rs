@@ -32,6 +32,96 @@ const CONTEXT: BuildContext<'static> = BuildContext {
 };
 
 #[test]
+fn google_test_suites_preserve_the_runner_filters_and_reports() -> Result<()> {
+    let source = r#"
+module_tests = new Library {
+    name = "Example.Tests"
+    namespace = "Gem"
+
+    tests {
+        ...google_tests(List("main", "sandbox"))
+        ["benchmark"] = google_benchmark("Example.Benchmarks.json")
+    }
+}
+
+single = new Library {
+    name = "Single"
+
+    tests = google_tests("main")
+}
+
+standalone = new Application {
+    name = "Standalone.Tests"
+
+    tests {
+        ["main"] {
+            arguments {
+                "--unittest"
+                ...google_test_arguments(name, "main")
+            }
+        }
+    }
+}
+"#;
+    let result = evaluate(Path::new("O3B"), source, &CONTEXT)?;
+    let suites = &result.targets["Gem/Example.Tests"].target.tests;
+    assert_eq!(suites.len(), 3);
+    let main = &suites["main"];
+    assert_eq!(main.runner.as_deref(), Some("AZ/AzTestRunner"));
+    let filter = "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*";
+    assert_eq!(
+        main.arguments,
+        [
+            "AzRunUnitTests",
+            filter,
+            "--gtest_output=xml:Example.Tests.main.xml"
+        ]
+    );
+    assert_eq!(
+        suites["sandbox"].arguments,
+        [
+            "AzRunUnitTests",
+            "--gtest_filter=*SUITE_sandbox*",
+            "--gtest_output=xml:Example.Tests.sandbox.xml"
+        ]
+    );
+    let benchmark = &suites["benchmark"];
+    assert_eq!(benchmark.runner.as_deref(), Some("AZ/AzTestRunner"));
+    assert_eq!(
+        benchmark.arguments,
+        [
+            "AzRunBenchmarks",
+            "--benchmark_out_format=json",
+            "--benchmark_out=Example.Benchmarks.json"
+        ]
+    );
+    assert_eq!(
+        result.targets["Single"].target.tests["main"].arguments[2],
+        "--gtest_output=xml:Single.main.xml"
+    );
+    let direct = &result.targets["Standalone.Tests"].target.tests["main"];
+    assert!(direct.runner.is_none());
+    assert_eq!(
+        direct.arguments,
+        [
+            "--unittest",
+            filter,
+            "--gtest_output=xml:Standalone.Tests.main.xml"
+        ]
+    );
+    let linux = BuildContext {
+        target: PlatformInfo::new("Linux", Architecture::X64),
+        ..CONTEXT
+    };
+    let result = evaluate(Path::new("O3B"), source, &linux)?;
+    assert_eq!(
+        &result.targets["Standalone.Tests"].target.tests["main"].arguments[3..],
+        ["--platform", "minimal"]
+    );
+    Ok(())
+}
+
+#[test]
 fn exposes_typed_platform_traits_and_toolchain_metadata() -> Result<()> {
     let source = r#"
 library = new Library {

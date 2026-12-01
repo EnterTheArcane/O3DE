@@ -189,14 +189,7 @@ editor_core_tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 local native_editor: Compatibility = new {
@@ -666,14 +659,7 @@ editor_lib_tests = new Library {
         "Gem/LmbrCentral"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem_loading = new GemLoading {

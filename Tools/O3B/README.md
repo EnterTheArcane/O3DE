@@ -267,7 +267,17 @@ O3B test --target AZ/AzCore.Tests --suite sandbox
 O3B test --target AZ/AzCore.Tests --suite benchmark -- --benchmark_filter=UuidBenchmark
 ```
 
-A target registers suites with keyed blocks such as `["main"] { … }` inside `tests`. Each suite runs the target's executable or passes its test module to a runner such as `AZ/AzTestRunner`. Test processes start in the binary directory. `runtime_dependencies` build additional targets for runtime loading, and `runtime_data` stages files at explicit paths relative to that directory. The AzCore suites write GoogleTest XML and benchmark JSON there.
+A test library can register its main Google Test suite with `tests = google_tests("main")`. Pass a list to register additional suites. Each suite runs through `AZ/AzTestRunner`, applies the corresponding O3DE test filter, and writes `<target>.<suite>.xml` in the binary directory. For example, AzCore also registers a benchmark that writes JSON.
+
+```pkl
+tests {
+    ...google_tests(List("main", "sandbox"))
+
+    ["benchmark"] = google_benchmark("AzCore.Benchmarks.json")
+}
+```
+
+A standalone test executable can append `...google_test_arguments(name, "main")` after its own arguments to use the same filter and report. Custom invocations use keyed blocks such as `["main"] { … }` inside `tests`. Test processes start in the binary directory. `runtime_dependencies` build additional targets for runtime loading, and `runtime_data` stages files relative to that directory.
 
 To collect Python coverage in an O3B-built AutomatedTesting editor, set `/O3DE/TestImpactFramework/ConfigFile` in its Settings Registry to the path of an existing `tiaf.json` file.
 

@@ -59,20 +59,9 @@ framework_tests = new Library {
     }
 
     tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:AzToolsFramework.Tests.main.xml"
-            }
-        }
-        ["benchmark"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunBenchmarks"
-            }
-        }
+        ...google_tests("main")
+
+        ["benchmark"] = google_benchmark("AzToolsFramework.Benchmarks.json")
     }
 
     sources {

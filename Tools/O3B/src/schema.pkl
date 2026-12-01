@@ -296,6 +296,28 @@ class TestInvocation {
     timeout_seconds: Int = 1500
 }
 
+local function google_test_arguments(target_name: String, suite: String): Listing<String> = new {
+    if (suite == "main")
+        "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+    else
+        "--gtest_filter=*SUITE_\(suite)*"
+    "--gtest_output=xml:\(target_name).\(suite).xml"
+
+    when (build.target.platform == Platform.LINUX) {
+        "--platform"
+        "minimal"
+    }
+}
+
+local function google_benchmark(report: String): TestInvocation = new {
+    runner = "AZ/AzTestRunner"
+    arguments {
+        "AzRunBenchmarks"
+        "--benchmark_out_format=json"
+        "--benchmark_out=\(report)"
+    }
+}
+
 open class TargetSettings {
     compatibility: Compatibility = new {}
     output_name: String? = null
@@ -357,6 +379,19 @@ class Library extends TargetSettings {
     source: Source?
     asset_scan_gems: Listing<String> = new {}
     asset_scan_gems_by_role: Mapping<String, Listing<String>> = new {}
+
+    local function google_tests(suites: String | List<String>): Mapping<String, TestInvocation> =
+        let (target_name = name) new {
+            for (suite in (if (suites is String) List(suites) else suites)) {
+                [suite] {
+                    runner = "AZ/AzTestRunner"
+                    arguments {
+                        "AzRunUnitTests"
+                        ...google_test_arguments(target_name, suite)
+                    }
+                }
+            }
+        }
 }
 
 typealias Source = Listing<SourceStep>

@@ -151,14 +151,7 @@ tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

@@ -139,15 +139,6 @@ builders = new Library {
     prebuilt_file = module_file("${Name}.Builders")
 }
 
-local function invocation(product: String): TestInvocation = new TestInvocation {
-    runner = "AZ/AzTestRunner"
-    arguments {
-        "AzRunUnitTests"
-        "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-        "--gtest_output=xml:\(product).main.xml"
-    }
-}
-
 tests = new Library {
     name = "${Name}.Tests"
     namespace = "Gem"
@@ -165,9 +156,7 @@ tests = new Library {
 
     prebuilt_file = module_file("${Name}.Tests")
 
-    tests {
-        ["main"] = invocation("${Name}.Tests")
-    }
+    tests = google_tests("main")
 }
 
 tools_tests = new Library {
@@ -179,9 +168,7 @@ tools_tests = new Library {
 
     prebuilt_file = module_file("${Name}.Tools.Tests")
 
-    tests {
-        ["main"] = invocation("${Name}.Tools.Tests")
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

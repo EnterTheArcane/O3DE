@@ -28,7 +28,6 @@ local host_tools: Compatibility = new {
     }
 }
 local tests_supported = false
-local test_filter = "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
 local test_includes: StringsByVisibility = new {
     private {
         "Code/Tests"
@@ -204,16 +203,7 @@ tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                test_filter
-                "--gtest_output=xml:${Name}.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 editor_tests = new Library {
@@ -247,16 +237,7 @@ editor_tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                test_filter
-                "--gtest_output=xml:${Name}.Editor.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

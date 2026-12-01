@@ -218,22 +218,9 @@ tests = new Library {
     }
 
     tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:Terrain.Tests.main.xml"
-            }
-        }
-        ["benchmark"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunBenchmarks"
-                "--benchmark_out_format=json"
-                "--benchmark_out=Terrain.Benchmarks.json"
-            }
-        }
+        ...google_tests("main")
+
+        ["benchmark"] = google_benchmark("Terrain.Benchmarks.json")
     }
 }
 

@@ -318,16 +318,7 @@ tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:AudioSystem.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 editor_tests = new Library {
@@ -363,16 +354,7 @@ editor_tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:AudioSystem.Editor.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

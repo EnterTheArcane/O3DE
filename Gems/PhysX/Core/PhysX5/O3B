@@ -630,16 +630,7 @@ tests = new Library {
         "Gem/LmbrCentral"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:PhysX5.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 editor_tests = new Library {
@@ -715,16 +706,7 @@ editor_tests = new Library {
         "Gem/LmbrCentral.Editor"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:PhysX5.Editor.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

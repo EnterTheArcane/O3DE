@@ -255,6 +255,7 @@ tests = new Application {
         ["main"] {
             arguments {
                 "--unittest"
+                ...google_test_arguments(name, "main")
             }
         }
     }

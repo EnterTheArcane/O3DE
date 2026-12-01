@@ -435,7 +435,6 @@ local test_assets: Listing<RuntimeFile> = new {
     }
 }
 
-local test_filter = "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
 
 tests = new Library {
     name = "EMotionFX.Tests"
@@ -498,16 +497,7 @@ tests = new Library {
 
     runtime_data = test_assets
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                test_filter
-                "--gtest_output=xml:EMotionFX.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 editor_tests = new Library {
@@ -570,16 +560,7 @@ editor_tests = new Library {
 
     runtime_data = test_assets
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                test_filter
-                "--gtest_output=xml:EMotionFX.Editor.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

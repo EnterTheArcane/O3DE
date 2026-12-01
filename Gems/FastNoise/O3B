@@ -199,22 +199,9 @@ tests = new Library {
     }
 
     tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:FastNoise.Tests.main.xml"
-            }
-        }
-        ["benchmark"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunBenchmarks"
-                "--benchmark_out_format=json"
-                "--benchmark_out=FastNoise.Benchmarks.json"
-            }
-        }
+        ...google_tests("main")
+
+        ["benchmark"] = google_benchmark("FastNoise.Benchmarks.json")
     }
 }
 
@@ -246,16 +233,7 @@ editor_tests = new Library {
         "Gem/GradientSignal"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:FastNoise.Editor.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 gem = new Gem {

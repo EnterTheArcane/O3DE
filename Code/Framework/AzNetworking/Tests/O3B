@@ -61,22 +61,5 @@ tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:AzNetworking.Tests.main.xml"
-            }
-        }
-        ["sandbox"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=*SUITE_sandbox*"
-                "--gtest_output=xml:AzNetworking.Tests.sandbox.xml"
-            }
-        }
-    }
+    tests = google_tests(List("main", "sandbox"))
 }

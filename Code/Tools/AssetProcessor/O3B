@@ -407,34 +407,9 @@ tests = new Library {
     }
 
     tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-            }
-        }
-        ["periodic"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=*SUITE_periodic*"
-            }
-        }
-        ["sandbox"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=*SUITE_sandbox*"
-            }
-        }
-        ["benchmark"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunBenchmarks"
-                "--benchmark_out_format=json"
-            }
-        }
+        ...google_tests(List("main", "periodic", "sandbox"))
+
+        ["benchmark"] = google_benchmark("AssetProcessor.Benchmarks.json")
     }
 }
 

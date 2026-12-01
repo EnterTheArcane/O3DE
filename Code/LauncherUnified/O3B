@@ -193,14 +193,5 @@ tests = new Library {
         }
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_output=xml:Launcher.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }

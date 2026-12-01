@@ -147,16 +147,7 @@ framework_tests = new Library {
         "AZ/ProcessLaunchTest"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:AzFramework.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 native_ui_tests = new Library {
@@ -191,16 +182,7 @@ native_ui_tests = new Library {
         "AZ/ProcessLaunchTest"
     }
 
-    tests {
-        ["main"] {
-            runner = "AZ/AzTestRunner"
-            arguments {
-                "AzRunUnitTests"
-                "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
-                "--gtest_output=xml:AzFramework.NativeUI.Tests.main.xml"
-            }
-        }
-    }
+    tests = google_tests("main")
 }
 
 // Keep the XCB test module buildable. The shared NativeUI library prevents these mocks from replacing XCB calls.
