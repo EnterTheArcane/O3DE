@@ -143,7 +143,6 @@ struct Product {
 #[derive(Clone, Copy)]
 enum LinkInput<'a> {
     File(&'a PathBuf),
-    ArchiveGroup(&'a [PathBuf]),
     System(&'a str),
     Framework(&'a str),
 }
@@ -183,8 +182,10 @@ impl BuildPlan {
         let bin = PathBuf::from("bin").join(configuration.name());
         let msvc = tools.family == Family::Msvc;
         let apple_target = cfg!(target_os = "macos") && tools.android.is_none();
-        // The Android NDK's LLD can resolve references to earlier archives.
-        let linker_rescans_archives = msvc || apple_target || tools.android.is_some();
+        #[cfg(target_os = "linux")]
+        let lld = tools.linux_lld();
+        // GNU ld needs an explicit group to resolve references to earlier archives.
+        let group_libraries = !msvc && !apple_target && tools.android.is_none();
         if cfg!(windows) && !msvc {
             plan.archive_helper = Some(executable.to_owned());
         }
@@ -753,7 +754,7 @@ impl BuildPlan {
                 product.objects.push(output);
             }
 
-            let dependencies = workspace.link_dependencies(name, linker_rescans_archives);
+            let dependencies = workspace.link_dependencies(name);
             let mut link_inputs: Vec<_> = product.objects.iter().map(LinkInput::File).collect();
             let mut included_objects = BTreeSet::new();
             let mut order_only = Vec::new();
@@ -772,7 +773,7 @@ impl BuildPlan {
                 let archives = &workspace.targets[name].static_archives;
                 let dependency = &products[name];
                 if !archives.is_empty() {
-                    link_inputs.push(LinkInput::ArchiveGroup(archives));
+                    link_inputs.extend(archives.iter().map(LinkInput::File));
                 } else if let Some(input) = &dependency.link_input {
                     link_inputs.push(LinkInput::File(input));
                 } else if dependency.outputs.is_empty() && *include_objects {
@@ -863,6 +864,11 @@ impl BuildPlan {
                         };
                         let (outputs, mut args, link_input) =
                             link_outputs(tools, configuration, output_kind, &output_dir, stem)?;
+                        #[cfg(target_os = "linux")]
+                        if let Some(lld) = &lld {
+                            args.push("-fuse-ld=lld".into());
+                            implicit.push(lld.clone());
+                        }
                         if android_activity {
                             args.push("-Wl,-u,ANativeActivity_onCreate".into());
                         }
@@ -922,22 +928,20 @@ impl BuildPlan {
                         let mut seen = BTreeSet::new();
                         let mut seen_libraries = BTreeSet::new();
                         let mut seen_frameworks = BTreeSet::new();
-                        for input in link_inputs {
-                            let rescan = matches!(input, LinkInput::ArchiveGroup(_))
-                                && !linker_rescans_archives;
-                            if rescan {
+                        let grouped = group_libraries && link_inputs.len() > product.objects.len();
+                        for (index, input) in link_inputs.into_iter().enumerate() {
+                            if grouped && index == product.objects.len() {
                                 args.push("-Wl,--start-group".into());
                             }
-                            let paths = match input {
+                            match input {
                                 LinkInput::System(library) => {
-                                    if !linker_rescans_archives || seen_libraries.insert(library) {
+                                    if seen_libraries.insert(library) {
                                         args.push(if msvc {
                                             format!("{library}.lib")
                                         } else {
                                             format!("-l{library}")
                                         });
                                     }
-                                    continue;
                                 }
                                 LinkInput::Framework(framework) => {
                                     if !apple_target {
@@ -946,21 +950,17 @@ impl BuildPlan {
                                     if seen_frameworks.insert(framework) {
                                         args.extend(["-framework".into(), framework.into()]);
                                     }
-                                    continue;
                                 }
-                                LinkInput::File(path) => std::slice::from_ref(path),
-                                LinkInput::ArchiveGroup(paths) => paths,
-                            };
-                            for path in paths {
-                                if linker_rescans_archives && !seen.insert(path) {
-                                    continue;
+                                LinkInput::File(path) => {
+                                    if seen.insert(path) {
+                                        args.push(path_text(path)?.into());
+                                        inputs.push(path.clone());
+                                    }
                                 }
-                                args.push(path_text(path)?.into());
-                                inputs.push(path.clone());
                             }
-                            if rescan {
-                                args.push("-Wl,--end-group".into());
-                            }
+                        }
+                        if grouped {
+                            args.push("-Wl,--end-group".into());
                         }
                         for dependency in dependencies.iter().filter_map(|(dep, _)| dep.target()) {
                             args.extend(

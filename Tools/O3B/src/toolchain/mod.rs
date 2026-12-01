@@ -202,6 +202,14 @@ impl Toolchain {
         Some(environment.to_owned())
     }
 
+    #[cfg(target_os = "linux")]
+    pub(crate) fn linux_lld(&self) -> Option<PathBuf> {
+        if self.android.is_some() {
+            return None;
+        }
+        linux::lld(&self.linker)
+    }
+
     pub fn command(&self, program: &Path) -> Command {
         let mut command = Command::new(program);
         if self.family == Family::Msvc {

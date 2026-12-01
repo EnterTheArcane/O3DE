@@ -2,6 +2,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use super::find_program;
 use crate::Result;
@@ -14,6 +15,18 @@ pub(super) fn compilers() -> Result<(PathBuf, PathBuf)> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let directories: Vec<_> = std::env::split_paths(&path).collect();
     select(&directories, c, cpp)
+}
+
+pub(super) fn lld(driver: &Path) -> Option<PathBuf> {
+    let output = Command::new(driver)
+        .arg("-print-prog-name=ld.lld")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let path = Path::new(std::str::from_utf8(&output.stdout).ok()?.trim());
+    (path.is_absolute() && executable(path)).then(|| path.to_owned())
 }
 
 fn select(
@@ -119,6 +132,27 @@ fn sibling(tool: &Path, pairs: &[(&str, &str)]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn uses_only_an_executable_lld_found_by_the_driver() -> Result<()> {
+        let temporary = tempfile::tempdir()?;
+        let driver = temporary.path().join("c++");
+        let linker = temporary.path().join("c++.lld");
+        std::fs::write(
+            &driver,
+            "#!/bin/sh\n[ \"$1\" = -print-prog-name=ld.lld ] || exit 1\nprintf '%s\\n' \"$0.lld\"\n",
+        )?;
+        let permissions = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&driver, permissions.clone())?;
+        assert_eq!(lld(&driver), None);
+        std::fs::write(&linker, "#!/bin/sh\n")?;
+        assert_eq!(lld(&driver), None);
+        std::fs::set_permissions(&linker, permissions)?;
+        assert_eq!(lld(&driver), Some(linker));
+        std::fs::write(&driver, "#!/bin/sh\nprintf '%s\\n' ld.lld\n")?;
+        assert_eq!(lld(&driver), None);
+        Ok(())
+    }
 
     #[test]
     fn prefers_paired_clang_and_respects_compiler_overrides() -> Result<()> {

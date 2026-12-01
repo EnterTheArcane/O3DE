@@ -311,14 +311,13 @@ probe = new Application {{
         .lines()
         .find(|line| line.trim_start().starts_with("arguments = ") && line.contains(&archives[1]))
         .ok_or("missing Probe link arguments")?;
-    let expected = if cfg!(any(windows, target_os = "macos")) {
-        1
-    } else {
-        2
-    };
     let system_library = if cfg!(windows) { "version.lib" } else { "-lm" };
     for operand in [archives[0].as_str(), archives[1].as_str(), system_library] {
-        assert_eq!(arguments.matches(operand).count(), expected, "{arguments}");
+        assert_eq!(arguments.matches(operand).count(), 1, "{arguments}");
+    }
+    if cfg!(target_os = "linux") {
+        assert_eq!(arguments.matches("--start-group").count(), 1, "{arguments}");
+        assert_eq!(arguments.matches("--end-group").count(), 1, "{arguments}");
     }
     let exported = fixture.path().join("archive SDK");
     let installed = run(
