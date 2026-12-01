@@ -133,6 +133,9 @@ backend = new Library {
         }
         private {
             "Gem/OpenSSL_md5"
+            when (build.features.contains("pix")) {
+                "3rdParty/pix"
+            }
             system("d3d12")
             system("dxgi")
             system("dxguid")

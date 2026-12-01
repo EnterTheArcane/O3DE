@@ -32,6 +32,36 @@ const CONTEXT: BuildContext<'static> = BuildContext {
 };
 
 #[test]
+fn monolithic_pix_consumers_stage_the_selected_architectures_runtime() -> Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Code/3rdParty/pix/O3B");
+    let source = fs::read_to_string(&path)?;
+    for (architecture, directory) in [
+        (Architecture::X64, "bin/x64"),
+        (Architecture::A64, "bin/ARM64"),
+    ] {
+        let build = BuildContext {
+            target: PlatformInfo::new("Windows", architecture),
+            monolithic: true,
+            configuration: "Release",
+            features: ["pix".to_owned()].into(),
+            ..CONTEXT
+        };
+        let recipe = evaluate(&path, &source, &build)?;
+        let pix = &recipe.targets["3rdParty/pix"].target;
+        let directory = Path::new(directory);
+        assert_eq!(
+            pix.library_file,
+            Some(directory.join("WinPixEventRuntime.lib"))
+        );
+        assert_eq!(
+            pix.runtime_files,
+            [directory.join("WinPixEventRuntime.dll")]
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn google_test_suites_preserve_the_runner_filters_and_reports() -> Result<()> {
     let source = r#"
 module_tests = new Library {

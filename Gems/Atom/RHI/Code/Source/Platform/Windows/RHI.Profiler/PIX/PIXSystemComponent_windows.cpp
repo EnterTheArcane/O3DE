@@ -18,27 +18,34 @@ namespace AZ::RHI::Internal
     AZ::IO::FixedMaxPathString GetLatestWinPixGpuCapturerPath()
     {
         LPWSTR programFilesPath = nullptr;
-        SHGetKnownFolderPath(FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, nullptr, &programFilesPath);
+        const HRESULT result = SHGetKnownFolderPath(FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, nullptr, &programFilesPath);
+        if (FAILED(result))
+        {
+            CoTaskMemFree(programFilesPath);
+            return {};
+        }
 
         std::filesystem::path pixInstallationPath = programFilesPath;
+        CoTaskMemFree(programFilesPath);
         pixInstallationPath /= "Microsoft PIX";
 
         std::wstring newestVersionFound;
-
-        for (auto const& directory_entry : std::filesystem::directory_iterator(pixInstallationPath))
+        std::error_code error;
+        for (std::filesystem::directory_iterator entry(pixInstallationPath, error), end; entry != end; entry.increment(error))
         {
-            if (directory_entry.is_directory())
+            if (entry->is_directory(error))
             {
-                if (newestVersionFound.empty() || newestVersionFound < directory_entry.path().filename().c_str())
+                const auto version = entry->path().filename().wstring();
+                if (newestVersionFound < version)
                 {
-                    newestVersionFound = directory_entry.path().filename().c_str();
+                    newestVersionFound = version;
                 }
             }
         }
 
         if (newestVersionFound.empty())
         {
-            return "";
+            return {};
         }
 
         std::wstring finalPathW = pixInstallationPath / newestVersionFound / L"WinPixGpuCapturer.dll";

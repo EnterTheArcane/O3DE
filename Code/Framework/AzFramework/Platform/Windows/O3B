@@ -67,6 +67,9 @@ native_ui = new TargetExtension {
 
     dependencies {
         private {
+            when (build.features.contains("pix")) {
+                "3rdParty/pix"
+            }
             system("gdi32")
         }
     }

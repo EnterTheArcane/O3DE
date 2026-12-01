@@ -91,6 +91,50 @@ renderdoc = new Library {
     }
 }
 
+local pix_enabled = build.target.platform == Platform.WINDOWS && build.features.contains("pix")
+
+pix = new Library {
+    name = "Atom_RHI.Profiler.PIX"
+    namespace = "Gem"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        requires {
+            build.features.contains("pix")
+        }
+    }
+
+    sources {
+        glob("Code/Source/RHI.Profiler/PIX/*.{cpp,h}")
+        "Code/Source/Platform/Windows/RHI.Profiler/PIX/PIXSystemComponent_windows.cpp"
+    }
+
+    includes {
+        private {
+            "Code/Source"
+            "Code/Source/Platform/Windows"
+        }
+
+        public {
+            "Code/Include"
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/Atom_RHI.Profiler"
+            "3rdParty/pix"
+            system("ole32")
+            system("shell32")
+        }
+    }
+}
+
 reflect = new Library {
     name = "Atom_RHI.Reflect"
     namespace = "Gem"
@@ -602,6 +646,9 @@ runtime = new Library {
         when (renderdoc_enabled) {
             "Gem/Atom_RHI.Profiler.RenderDoc"
         }
+        when (pix_enabled) {
+            "Gem/Atom_RHI.Profiler.PIX"
+        }
     }
 }
 
@@ -745,6 +792,9 @@ gem = new Gem {
 
         when (renderdoc_enabled) {
             renderdoc
+        }
+        when (pix_enabled) {
+            pix
         }
     }
 }

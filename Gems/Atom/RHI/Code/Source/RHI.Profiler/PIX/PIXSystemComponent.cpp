@@ -79,11 +79,21 @@ namespace AZ::RHI
 
     void PIXSystemComponent::Activate()
     {
-        bool loadPIX = RHI::ShouldLoadProfiler("PIX");
-        // Get the path to the latest pix install directory
-        m_dynamicModule = DynamicModuleHandle::Create(Internal::GetLatestWinPixGpuCapturerPath().c_str());
+        AZ::IO::FixedMaxPathString capturePath = "WinPixGpuCapturer.dll";
+        auto flags = DynamicModuleHandle::LoadFlags::NoLoad;
+        if (RHI::ShouldLoadProfiler("PIX"))
+        {
+            capturePath = Internal::GetLatestWinPixGpuCapturerPath();
+            if (capturePath.empty())
+            {
+                AZ_Warning("PIXSystemComponent", false, "Could not find the installed PIX GPU capturer.");
+                return;
+            }
+            flags = DynamicModuleHandle::LoadFlags::None;
+        }
+        m_dynamicModule = DynamicModuleHandle::Create(capturePath.c_str());
         AZ_Assert(m_dynamicModule, "Failed to create PIX dynamic module");
-        if (m_dynamicModule->Load(loadPIX ? DynamicModuleHandle::LoadFlags::None : DynamicModuleHandle::LoadFlags::NoLoad))
+        if (m_dynamicModule && m_dynamicModule->Load(flags))
         {
             GraphicsProfilerBus::Handler::BusConnect();
             AZ_Printf("PIXSystemComponent", "PIX profiler connected. Capture path is %s.\n", Internal::GetCaptureFolderPath().c_str());

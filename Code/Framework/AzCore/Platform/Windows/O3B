@@ -111,6 +111,9 @@ extension = new TargetExtension {
 
     dependencies {
         private {
+            when (build.features.contains("pix")) {
+                "3rdParty/pix"
+            }
             system("kernel32")
             system("user32")
             system("gdi32")

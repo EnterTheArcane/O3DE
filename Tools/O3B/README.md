@@ -66,6 +66,8 @@ O3B uses `Debug`, `Profile`, and `Release` in build definitions and output paths
 
 Pass `--feature NAME` to enable an optional workspace feature. Definitions can check `build.features.contains("name")`. O3B keeps feature combinations in separate output directories and preserves the flags in generated IDE build commands. For example, `O3B build --feature script_canvas_standalone --target Gem/ScriptCanvasApplication` builds the standalone tool. The same feature selects standalone ScriptCanvas when building the Editor.
 
+Atom RHI supports `--feature pix` on Windows and `--feature renderdoc` on modular Windows and Linux builds and on Android. O3B acquires the PIX event runtime or RenderDoc API header when needed. For GPU captures, install the corresponding capture tool and pass `--rhi-gpu-profiler=PIX` or `--rhi-gpu-profiler=RenderDoc` to the built application.
+
 On Linux, O3B searches `PATH` for the highest versioned `clang` with a companion `clang++` in the same directory. It prefers a matching version suffix and also accepts unversioned `clang++`. The remaining choices are unversioned Clang, GCC and the system `cc`/`c++`. Set `CC` and `CXX` to override discovery. With one override, O3B uses its sibling frontend when available.
 
 Use `O3B build --platform Android --project AutomatedTesting --target AZ/AutomatedTesting.GameLauncher` to build the native Android A64 launcher and its Gem modules. Use `install --output <directory>` with the same platform, project, and target to stage the shared libraries, the module registry, and the NDK C++ runtime. Use the existing CMake Android project workflow for APK packaging.

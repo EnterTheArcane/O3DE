@@ -1,0 +1,60 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local binaries = if (build.target.architecture == Architecture.A64) "bin/ARM64" else "bin/x64"
+
+library = new ImportedLibrary {
+    name = "pix"
+    namespace = "3rdParty"
+
+    attribution {
+        name = "WinPixEventRuntime"
+        version = "1.0.240308001"
+        license = "MIT"
+        source_license_files {
+            "license.txt"
+            "ThirdPartyNotices.txt"
+        }
+    }
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.X64
+            Architecture.A64
+        }
+
+        requires {
+            build.features.contains("pix")
+        }
+    }
+
+    source {
+        new Archive {
+            url = "https://api.nuget.org/v3-flatcontainer/winpixeventruntime/1.0.240308001/winpixeventruntime.1.0.240308001.nupkg"
+            sha256 = "726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4"
+            strip_top_directory = false
+        }
+    }
+
+    library_file = "\(binaries)/WinPixEventRuntime.lib"
+
+    system_include_directories {
+        interface {
+            "Include"
+        }
+    }
+
+    compile_definitions {
+        interface {
+            "USE_PIX"
+        }
+    }
+
+    runtime_files {
+        "\(binaries)/WinPixEventRuntime.dll"
+    }
+}

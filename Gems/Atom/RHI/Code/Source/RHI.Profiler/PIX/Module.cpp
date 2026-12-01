@@ -37,7 +37,7 @@ namespace AZ::RHI
 }
 
 #if defined(O3DE_GEM_NAME)
-AZ_DECLARE_MODULE_CLASS(AZ_JOIN(Gem_, O3DE_GEM_NAME), AZ::RHI::PIXModule)
+AZ_DECLARE_MODULE_CLASS(AZ_JOIN(Gem_, O3DE_GEM_NAME, _Profiler_PIX), AZ::RHI::PIXModule)
 #else
 AZ_DECLARE_MODULE_CLASS(Gem_Atom_RHI_Profiler_PIX, AZ::RHI::PIXModule)
 #endif

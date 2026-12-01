@@ -1437,6 +1437,46 @@ mod tests {
     use crate::toolchain::Architecture;
 
     #[test]
+    fn opt_in_rhi_profilers_match_the_registered_runtime_dependencies() -> Result<()> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Gems/Atom/RHI/O3B");
+        let source = fs::read_to_string(&path)?;
+        for (platform, monolithic, features, pix, renderdoc) in [
+            ("Windows", false, &[][..], false, false),
+            ("Windows", false, &["pix"], true, false),
+            ("Windows", false, &["renderdoc"], false, true),
+            ("Windows", false, &["pix", "renderdoc"], true, true),
+            ("Windows", true, &["pix", "renderdoc"], true, false),
+            ("Linux", false, &["pix", "renderdoc"], false, true),
+            ("Android", true, &["renderdoc"], false, true),
+            ("Mac", false, &["pix", "renderdoc"], false, false),
+        ] {
+            let build = BuildContext {
+                host: frontend::PlatformInfo::new("Windows", Architecture::X64),
+                target: frontend::PlatformInfo::new(platform, Architecture::X64),
+                toolchain: Default::default(),
+                configuration: "Profile",
+                monolithic,
+                features: features.iter().map(|name| String::from(*name)).collect(),
+                engine_build_version: 0,
+            };
+            let recipe = frontend::evaluate(&path, &source, &build)?;
+            let dependencies = &recipe.targets["Gem/Atom_RHI.Private"]
+                .target
+                .runtime_dependencies;
+            let gem = recipe.gem.unwrap();
+            for (name, enabled) in [("PIX", pix), ("RenderDoc", renderdoc)] {
+                let id = format!("Gem/Atom_RHI.Profiler.{name}");
+                let compatible =
+                    incompatibility(&recipe.targets[&id].compatibility, &build).is_none();
+                assert_eq!(compatible, enabled, "{id} on {platform}");
+                assert_eq!(dependencies.contains(&id), enabled, "{id} on {platform}");
+                assert_eq!(gem.modules.contains(&id), enabled, "{id} on {platform}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn cached_qt_resources_are_checked_against_each_packages_roots() -> Result<()> {
         let fixture = tempfile::tempdir()?;
         let root = fs::canonicalize(fixture.path())?;
