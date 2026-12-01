@@ -153,12 +153,14 @@ fn standalone_tools_resolve_names_aliases_and_numeric_versions() -> Result<()> {
         custom.path(),
         "External.sdk",
         json!({
-            "CanonicalName":"external2.4", "SupportedTargets":{"first":{},"second":{}}
+            "CanonicalName":"external2.4",
+            "SupportedTargets":{"second":{},"first":{"Archs":["arm64"]}}
         }),
     )?;
     let external = registry.resolve(external.to_str().unwrap())?;
     assert_eq!(external.canonical_name, "external2.4");
-    assert!(external.variant(None).is_err());
+    assert_eq!(external.default_variant.as_deref(), Some("first"));
+    assert_eq!(external.variant(None)?.architectures, ["arm64"]);
     external.variant(Some("second"))?;
     Ok(())
 }
@@ -178,6 +180,7 @@ fn diagnoses_conflicts_and_malformed_authoritative_metadata() -> Result<()> {
         json!({"CanonicalName":"two1.0","Aliases":["same"]}),
     )?;
     let registry = AppleSdks::discover(Some(tmp.path()))?;
+    assert!(registry.resolve("one1.0")?.variant(None).is_err());
     let error = registry.resolve("same").unwrap_err().to_string();
     assert!(
         error.contains("one1.0") && error.contains("two1.0"),
@@ -369,31 +372,54 @@ fn installed_sdks_match_apple_tools() -> Result<()> {
         }
         Ok(String::from_utf8(out.stdout)?.trim().to_owned())
     }
-    let xcode = AppleSdks::discover(None)?;
-    let rows: Vec<Value> = serde_json::from_str(&run(
-        "/usr/bin/xcodebuild",
-        &["-showsdks", "-json"],
-        &xcode.developer_dir,
-    )?)?;
-    let mut observed = BTreeSet::new();
-    for row in rows {
-        let name = row["canonicalName"]
-            .as_str()
-            .ok_or("missing canonicalName")?;
-        let sdk = xcode.resolve(name)?;
-        assert_eq!(
-            sdk.resolved_path,
-            fs::canonicalize(row["sdkPath"].as_str().ok_or("missing sdkPath")?)?
-        );
-        observed.insert(name.to_owned());
-    }
-    assert_eq!(observed, xcode.sdks.keys().cloned().collect());
+    let active = AppleSdks::discover(None)?;
     let clt = Path::new("/Library/Developer/CommandLineTools");
-    let mut inventories = vec![xcode];
-    if clt.join("SDKs").is_dir() {
+    let mut inventories = Vec::new();
+    if clt.join("SDKs").is_dir() && fs::canonicalize(clt)? != active.developer_dir {
         inventories.push(AppleSdks::discover(Some(clt))?);
     }
+    inventories.push(active);
     for inventory in inventories {
+        if inventory.developer_dir.join("usr/bin/xcodebuild").is_file() {
+            let rows: Vec<Value> = serde_json::from_str(&run(
+                "/usr/bin/xcodebuild",
+                &["-showsdks", "-json"],
+                &inventory.developer_dir,
+            )?)?;
+            let mut observed = BTreeSet::new();
+            for row in rows {
+                let name = row["canonicalName"]
+                    .as_str()
+                    .ok_or("missing canonicalName")?;
+                let sdk = inventory.resolve(name)?;
+                assert_eq!(
+                    serde_json::to_value(&sdk.version)?,
+                    row["sdkVersion"],
+                    "{name}"
+                );
+                if let Some(build) = row["productBuildVersion"].as_str() {
+                    assert_eq!(sdk.product_build_version.as_deref(), Some(build), "{name}");
+                }
+                assert_eq!(
+                    sdk.resolved_path,
+                    fs::canonicalize(row["sdkPath"].as_str().ok_or("missing sdkPath")?)?
+                );
+                let platform_name = row["platform"].as_str().ok_or("missing platform")?;
+                assert_eq!(sdk.platform.as_deref(), Some(platform_name), "{name}");
+                let platform = &inventory.platforms[platform_name];
+                assert_eq!(
+                    serde_json::to_value(&platform.version)?,
+                    row["platformVersion"],
+                    "{platform_name}"
+                );
+                assert_eq!(
+                    fs::canonicalize(&platform.path)?,
+                    fs::canonicalize(row["platformPath"].as_str().ok_or("missing platformPath")?)?
+                );
+                observed.insert(name.to_owned());
+            }
+            assert_eq!(observed, inventory.sdks.keys().cloned().collect());
+        }
         for name in inventory.sdks.keys().map(String::as_str).chain(["macosx"]) {
             let path = run(
                 "/usr/bin/xcrun",

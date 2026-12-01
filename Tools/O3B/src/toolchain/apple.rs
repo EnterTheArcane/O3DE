@@ -292,7 +292,7 @@ fn read_sdk(
     let default_variant = settings
         .default_variant
         .map(|n| variant_name(&n).to_string())
-        .or_else(|| (variants.len() == 1).then(|| variants.keys().next().unwrap().clone()));
+        .or_else(|| variants.keys().next().cloned());
     if let Some(name) = &default_variant
         && !variants.contains_key(name)
     {
