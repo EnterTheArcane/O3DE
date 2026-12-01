@@ -233,6 +233,9 @@ fn standalone_tools_resolve_names_aliases_and_numeric_versions() -> Result<()> {
     );
     let sdk = registry.resolve("macosx")?;
     assert_eq!(sdk.canonical_name, "macosx15.10");
+    for selector in ["", "/"] {
+        assert_eq!(registry.resolve(selector)?.resolved_path, sdk.resolved_path);
+    }
     assert_eq!(
         sdk.variant(Some("macosx"))?.architectures,
         ["arm64", "x86_64"]
@@ -317,7 +320,7 @@ fn shared_sdk_aliases_respect_cohorts_and_diagnose_version_ties() -> Result<()> 
             &dir,
             bundle,
             json!({
-                "CanonicalName":name,"Aliases":["driver"],"CohortPlatforms":[cohort]
+                "CanonicalName":name,"Aliases":["driver", "macosx"],"CohortPlatforms":[cohort]
             }),
         )?;
     }
@@ -329,13 +332,30 @@ fn shared_sdk_aliases_respect_cohorts_and_diagnose_version_ties() -> Result<()> 
     json_sdk(
         &dir,
         "Generic.sdk",
-        json!({"CanonicalName":"generic1.0","Aliases":["driver"]}),
+        json!({"CanonicalName":"generic1.0","Aliases":["driver", "macosx"]}),
     )?;
-    assert_eq!(
-        AppleSdks::discover(Some(tmp.path()))?
-            .resolve("driver")?
-            .canonical_name,
-        "generic1.0"
+    let registry = AppleSdks::discover(Some(tmp.path()))?;
+    assert_eq!(registry.resolve("driver")?.canonical_name, "generic1.0");
+    for selector in ["", "/"] {
+        assert_eq!(
+            registry
+                .resolve_for_platform(selector, Some("phone"))?
+                .canonical_name,
+            "generic1.0"
+        );
+    }
+    for (platform, expected) in [("phone", "driver.phone2.0"), ("pad", "driver.pad3.0")] {
+        assert_eq!(
+            registry
+                .resolve_for_platform("driver", Some(platform))?
+                .canonical_name,
+            expected
+        );
+    }
+    assert!(
+        registry
+            .resolve_for_platform("driver", Some("other"))
+            .is_err()
     );
     json_sdk(
         &dir,
@@ -473,6 +493,7 @@ fn installed_sdks_match_apple_tools() -> Result<()> {
         let out = Command::new(program)
             .args(args)
             .env("DEVELOPER_DIR", developer)
+            .env_remove("SDKROOT")
             .output()?;
         if !out.status.success() {
             return Err(String::from_utf8_lossy(&out.stderr).into_owned().into());
@@ -526,6 +547,17 @@ fn installed_sdks_match_apple_tools() -> Result<()> {
                 observed.insert(name.to_owned());
             }
             assert_eq!(observed, inventory.sdks.keys().cloned().collect());
+        }
+        let mac_path = run(
+            "/usr/bin/xcrun",
+            &["--show-sdk-path"],
+            &inventory.developer_dir,
+        )?;
+        for selector in ["", "/"] {
+            assert_eq!(
+                inventory.resolve(selector)?.resolved_path,
+                fs::canonicalize(&mac_path)?
+            );
         }
         for name in inventory.sdks.keys().map(String::as_str).chain(["macosx"]) {
             let path = run(

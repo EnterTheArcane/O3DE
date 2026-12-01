@@ -387,11 +387,8 @@ fn sdk_stamp_tracks_in_place_metadata_changes() -> Result<()> {
 impl AppleSdks {
     pub fn mac_toolchain(&self, architecture: super::Architecture) -> Result<super::Toolchain> {
         let selector = std::env::var("SDKROOT").unwrap_or_default();
-        let sdk = self.resolve(if selector.is_empty() || selector == "auto" {
-            "macosx"
-        } else {
-            &selector
-        })?;
+        let selector = if selector == "auto" { "" } else { &selector };
+        let sdk = self.resolve_for_platform(selector, Some("macosx"))?;
         if sdk
             .platform
             .as_deref()
@@ -662,6 +659,19 @@ impl AppleSdks {
     }
 
     pub fn resolve(&self, selector: &str) -> Result<Cow<'_, AppleSdk>> {
+        self.resolve_for_platform(selector, None)
+    }
+
+    /// A configured build uses its destination platform to disambiguate shared SDK aliases.
+    pub fn resolve_for_platform(
+        &self,
+        selector: &str,
+        platform: Option<&str>,
+    ) -> Result<Cow<'_, AppleSdk>> {
+        let (selector, platform) = match selector {
+            "" | "/" => ("macosx", None),
+            other => (other, platform),
+        };
         let path = Path::new(selector);
         if path.is_absolute()
             || path.components().count() > 1
@@ -715,16 +725,22 @@ impl AppleSdks {
         if candidates.len() == 1 {
             return Ok(Cow::Borrowed(candidates[0]));
         }
-        // Without an Xcode run destination, an unqualified alias selects the generic cohort.
-        if candidates.iter().any(|sdk| sdk.cohort_platforms.is_empty()) {
-            candidates.retain(|sdk| sdk.cohort_platforms.is_empty());
+        let mut cohorts = BTreeSet::new();
+        for sdk in &candidates {
+            if sdk.cohort_platforms.is_empty() {
+                cohorts.insert(None);
+            }
+            cohorts.extend(sdk.cohort_platforms.iter().map(|name| Some(name.as_str())));
         }
-        let cohorts: BTreeSet<_> = candidates
-            .iter()
-            .flat_map(|sdk| &sdk.cohort_platforms)
-            .collect();
+        let ambiguous_cohort = cohorts.len() > 1 && !cohorts.contains(&platform);
+        if cohorts.len() > 1 && !ambiguous_cohort {
+            candidates.retain(|sdk| match platform {
+                Some(platform) => sdk.cohort_platforms.contains(platform),
+                None => sdk.cohort_platforms.is_empty(),
+            });
+        }
         candidates.sort_by(|a, b| b.version.cmp(&a.version));
-        if cohorts.len() > 1
+        if ambiguous_cohort
             || candidates
                 .windows(2)
                 .any(|pair| pair[0].version == pair[1].version)
