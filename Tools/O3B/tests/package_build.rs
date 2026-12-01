@@ -149,26 +149,43 @@ fn checksum(bytes: &[u8]) -> String {
 
 #[test]
 fn fetches_a_flat_python_wheel_from_the_verified_archive_cache() -> Result<()> {
+    verify_flat_zip(
+        "example-1.0-py3-none-any.whl",
+        &[
+            ("example/__init__.py", "answer = 42\n"),
+            (
+                "example-1.0.dist-info/METADATA",
+                "Name: example\nVersion: 1.0\n",
+            ),
+        ],
+    )
+}
+
+#[test]
+fn fetches_a_flat_nuget_package_from_the_verified_archive_cache() -> Result<()> {
+    verify_flat_zip(
+        "example.1.0.nupkg",
+        &[
+            ("Include/example.h", "#pragma once\n"),
+            ("license.txt", "MIT\n"),
+        ],
+    )
+}
+
+fn verify_flat_zip(filename: &str, files: &[(&str, &str)]) -> Result<()> {
     let workspace = tempfile::tempdir()?;
     let legacy = tempfile::tempdir()?;
-    let mut wheel = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let files = [
-        ("example/__init__.py", "answer = 42\n"),
-        (
-            "example-1.0.dist-info/METADATA",
-            "Name: example\nVersion: 1.0\n",
-        ),
-    ];
-    for (name, contents) in files {
-        wheel.start_file(name, zip::write::SimpleFileOptions::default())?;
-        wheel.write_all(contents.as_bytes())?;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for &(name, contents) in files {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+        zip.write_all(contents.as_bytes())?;
     }
-    let bytes = wheel.finish()?.into_inner();
+    let bytes = zip.finish()?.into_inner();
     let digest = checksum(&bytes);
-    fs::write(legacy.path().join("example-1.0-py3-none-any.whl"), bytes)?;
+    fs::write(legacy.path().join(filename), bytes)?;
     fs::write(
         workspace.path().join("project.json"),
-        r#"{"project_name":"Wheels"}"#,
+        r#"{"project_name":"Archives"}"#,
     )?;
     fs::write(
         workspace.path().join("O3B"),
@@ -178,7 +195,7 @@ example = new ImportedLibrary {{
     name = "Example"
     source {{
         new Archive {{
-            url = "https://example.invalid/example-1.0-py3-none-any.whl"
+            url = "https://example.invalid/{filename}"
             sha256 = "{digest}"
             strip_top_directory = false
         }}
@@ -196,7 +213,7 @@ example = new ImportedLibrary {{
     let source = workspace
         .path()
         .join(format!("Build/Native/Packages/zip-v1-{digest}-flat/source"));
-    for (name, contents) in files {
+    for &(name, contents) in files {
         assert_eq!(fs::read_to_string(source.join(name))?, contents);
     }
     Ok(())

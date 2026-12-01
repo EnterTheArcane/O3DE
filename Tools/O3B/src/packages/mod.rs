@@ -223,7 +223,9 @@ impl Archive {
         self.filename()
             .and_then(|name| name.rsplit_once('.'))
             .is_some_and(|(_, extension)| {
-                extension.eq_ignore_ascii_case("zip") || extension.eq_ignore_ascii_case("whl")
+                ["zip", "whl", "nupkg"]
+                    .iter()
+                    .any(|format| extension.eq_ignore_ascii_case(format))
             })
     }
 
