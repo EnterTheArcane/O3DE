@@ -119,12 +119,20 @@ namespace AZ::Test
     char** SplitCommandLine(int& size, char* const cmdLine)
     {
         std::vector<char*> tokens;
-        [[maybe_unused]] char* next_token = nullptr;
-        char* tok = azstrtok(cmdLine, 0, " ", &next_token);
-        while (tok != nullptr)
+        for (char* token = cmdLine; token != nullptr;)
         {
-            tokens.push_back(tok);
-            tok = azstrtok(nullptr, 0, " ", &next_token);
+            token += std::strspn(token, " ");
+            if (*token == '\0')
+            {
+                break;
+            }
+            tokens.push_back(token);
+            token = std::strchr(token, ' ');
+            if (token != nullptr)
+            {
+                *token = '\0';
+                ++token;
+            }
         }
         size = (int)tokens.size();
         char** token_array = new char*[size];

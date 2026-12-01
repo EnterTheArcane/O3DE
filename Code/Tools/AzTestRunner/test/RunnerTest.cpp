@@ -13,6 +13,24 @@ class AzTestRunnerTest
 {
 };
 
+TEST_F(AzTestRunnerTest, SplitCommandLineSkipsRepeatedSpaces)
+{
+    char commandLine[] = "  first  second ";
+    int count = 0;
+    char** tokens = AZ::Test::SplitCommandLine(count, commandLine);
+    EXPECT_EQ(count, 2);
+    if (count == 2)
+    {
+        EXPECT_STREQ(tokens[0], "first");
+        EXPECT_STREQ(tokens[1], "second");
+    }
+    for (int index = 0; index < count; ++index)
+    {
+        delete[] tokens[index];
+    }
+    delete[] tokens;
+}
+
 //-------------------------------------------------------------------------------------------------
 struct EndsWithParam
 {
