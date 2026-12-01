@@ -56,6 +56,8 @@ Pass `--feature NAME` to enable an optional workspace feature. Definitions can c
 
 On Linux, O3B searches `PATH` for the highest versioned `clang` with a companion `clang++` in the same directory. It prefers a matching version suffix and also accepts unversioned `clang++`. The remaining choices are unversioned Clang, GCC and the system `cc`/`c++`. Set `CC` and `CXX` to override discovery. With one override, O3B uses its sibling frontend when available.
 
+Use `O3B build --platform Android --target AZ/AzCore` to build the native Android A64 library. Android defaults to API 24 and uses the newest installed side-by-side NDK that supports the requested API. O3B looks for the SDK in `ANDROID_HOME` and the standard Android Studio install directory for the host. Set `ANDROID_NDK_HOME` for a standalone NDK, or pass `--android-sdk`, `--android-ndk`, or `--android-api` to override discovery and the API level.
+
 `build.target.architecture` is one of `X64`, `A64`, `W32`, and `W64`. `--arch` accepts those values and normalizes `x86_64` and `amd64` to `X64`, `aarch64` and `arm64` to `A64`, and `wasm32` and `wasm64` to `W32` and `W64`. Architecture names are case insensitive at the CLI.
 
 `build.host` and `build.target` each expose `platform`, `architecture`, and read-only `traits`. The target is the platform configured for that graph. A separate host-tool build in a cross-platform workspace uses the host tuple as its target. `build.cross_compiling` compares the platform, architecture, and known ABI or environment of the two.

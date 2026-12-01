@@ -179,6 +179,7 @@ pub fn discover(target: Architecture) -> Result<Toolchain> {
         return Ok(Toolchain {
             architecture: target,
             family: Family::Msvc,
+            android: None,
             c: bin.join("cl.exe"),
             cpp: bin.join("cl.exe"),
             linker: bin.join("link.exe"),

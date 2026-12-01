@@ -8,10 +8,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 
+mod android;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
 mod windows;
+
+pub use android::{AndroidToolchain, MIN_API as ANDROID_MIN_API};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
 pub enum Architecture {
@@ -91,6 +94,7 @@ fn unix_compilers() -> Result<(PathBuf, PathBuf)> {
 pub struct Toolchain {
     pub architecture: Architecture,
     pub family: Family,
+    pub android: Option<AndroidToolchain>,
     pub c: PathBuf,
     pub cpp: PathBuf,
     pub linker: PathBuf,
@@ -103,6 +107,11 @@ pub struct Toolchain {
 impl Toolchain {
     pub fn discover() -> Result<Self> {
         Self::for_architecture(Architecture::host()?)
+    }
+
+    #[tracing::instrument(name = "toolchain.discover_android", skip_all, fields(api))]
+    pub fn for_android(sdk: Option<&Path>, ndk: Option<&Path>, api: u32) -> Result<Self> {
+        android::discover(sdk, ndk, api)
     }
 
     #[tracing::instrument(name = "toolchain.discover", skip_all, fields(architecture = %architecture.name()))]
@@ -118,6 +127,7 @@ impl Toolchain {
             Ok(Self {
                 architecture,
                 family: Family::Unix,
+                android: None,
                 c,
                 linker: cpp.clone(),
                 cpp,

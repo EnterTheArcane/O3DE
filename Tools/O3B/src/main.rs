@@ -8,7 +8,7 @@ use o3b::Result;
 use o3b::discovery;
 use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
 use o3b::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, native_path};
-use o3b::toolchain::{Architecture, Toolchain, find_program};
+use o3b::toolchain::{ANDROID_MIN_API, Architecture, Toolchain, find_program};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -33,6 +33,15 @@ struct Cli {
     platform: Option<String>,
     #[arg(long, global = true, value_enum, ignore_case = true)]
     arch: Option<Architecture>,
+    /// Override the Android SDK directory used for NDK discovery.
+    #[arg(long, global = true)]
+    android_sdk: Option<PathBuf>,
+    /// Override the Android NDK directory.
+    #[arg(long, global = true)]
+    android_ndk: Option<PathBuf>,
+    /// Android native API level (defaults to 24).
+    #[arg(long, global = true)]
+    android_api: Option<u32>,
     /// Linux NativeUI backends to compile (defaults to xcb).
     #[arg(long, global = true, value_enum)]
     linux_window_manager: Option<LinuxWindowManager>,
@@ -133,6 +142,12 @@ enum Commands {
     InternalCopy {
         source: PathBuf,
         destination: PathBuf,
+    },
+    #[command(hide = true)]
+    InternalArchive {
+        archiver: PathBuf,
+        destination: PathBuf,
+        response: PathBuf,
     },
     #[command(hide = true)]
     InternalEvaluate,
@@ -301,6 +316,15 @@ fn run() -> Result<ExitCode> {
         o3b::autogen::generate(manifest)?;
         return Ok(ExitCode::SUCCESS);
     }
+    if let Commands::InternalArchive {
+        archiver,
+        destination,
+        response,
+    } = &cli.command
+    {
+        o3b::ninja::fresh_archive(archiver, destination, response)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     if let Commands::InternalCopy {
         source,
         destination,
@@ -336,6 +360,13 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         other => return Err(format!("unsupported host platform {other}").into()),
     };
     let target_platform = cli.platform.as_deref().unwrap_or(platform);
+    let android = target_platform.eq_ignore_ascii_case("Android");
+    let target_platform = if android { "Android" } else { target_platform };
+    if !android
+        && (cli.android_sdk.is_some() || cli.android_ndk.is_some() || cli.android_api.is_some())
+    {
+        return Err("Android toolchain overrides require --platform Android".into());
+    }
     if cli.linux_window_manager.is_some() && target_platform != "Linux" {
         return Err("--linux-window-manager requires a Linux target".into());
     }
@@ -343,12 +374,41 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Err("--mac-sign-identity requires a Mac target".into());
     }
     let host_architecture = Architecture::host()?;
-    let architecture = cli.arch.unwrap_or(host_architecture);
-    let tools = if target_platform == platform {
-        Toolchain::for_architecture(architecture)
+    let architecture = cli.arch.unwrap_or(if android {
+        Architecture::A64
     } else {
-        Err(format!("no configured toolchain for {target_platform}").into())
+        host_architecture
+    });
+    let toolchain = |architecture| {
+        if android {
+            if architecture != Architecture::A64 {
+                return Err("Android builds currently support A64".into());
+            }
+            Toolchain::for_android(
+                cli.android_sdk.as_deref(),
+                cli.android_ndk.as_deref(),
+                cli.android_api.unwrap_or(ANDROID_MIN_API),
+            )
+        } else if target_platform == platform {
+            Toolchain::for_architecture(architecture)
+        } else {
+            Err(format!("no configured toolchain for {target_platform}").into())
+        }
     };
+    let tools = toolchain(architecture);
+    if android
+        && matches!(
+            command,
+            Commands::Configure
+                | Commands::Generate
+                | Commands::Build
+                | Commands::Rebuild
+                | Commands::Install { .. }
+        )
+        && let Err(error) = &tools
+    {
+        return Err(error.to_string().into());
+    }
     let direct3d12_available = cfg!(windows)
         && std::env::var_os("SystemRoot")
             .is_some_and(|root| PathBuf::from(root).join("System32/d3d12.dll").is_file());
@@ -398,6 +458,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     let project = o3b::project::path(&root, cli.project.as_deref())?;
     let checking = matches!(command, Commands::Check | Commands::Targets);
     if !checking
+        && !android
         && !matches!(command, Commands::Fetch | Commands::Licenses { .. })
         && (context.target.platform != context.host.platform
             || (context.target.architecture != host_architecture
@@ -569,11 +630,37 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         if let Some(identity) = &cli.mac_sign_identity {
             arguments.push(format!("--mac-sign-identity={identity}"));
         }
+        if android {
+            arguments.push("--platform=Android".into());
+            for (flag, path) in [
+                ("--android-sdk", &cli.android_sdk),
+                ("--android-ndk", &cli.android_ndk),
+            ] {
+                if let Some(path) = path {
+                    arguments.extend([
+                        flag.into(),
+                        std::path::absolute(path)?
+                            .into_os_string()
+                            .into_string()
+                            .map_err(|_| "IDE requires a UTF-8 Android toolchain path")?,
+                    ]);
+                }
+            }
+            if let Some(api) = cli.android_api {
+                arguments.push(format!("--android-api={api}"));
+            }
+        }
         let executable = std::env::current_exe()?;
         let primary = (context.target.architecture, configuration);
         let mut primary_input = Some((workspace, tools, tuple.clone(), Some(output)));
-        let secondary = o3b::ide::architectures()?
-            .into_iter()
+        let architectures = if android {
+            vec![Architecture::A64]
+        } else {
+            o3b::ide::architectures()?
+        };
+        let secondary = architectures
+            .iter()
+            .copied()
             .flat_map(|architecture| Configuration::ALL.map(|config| (architecture, config)))
             .filter(|variant| *variant != primary);
         let mut variants = Vec::new();
@@ -610,7 +697,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                     Ok(input)
                 } else {
                     variant.in_scope(|| -> Result<_> {
-                        let tools = Toolchain::for_architecture(architecture)?;
+                        let tools = toolchain(architecture)?;
                         let variant_context = BuildContext {
                             target: PlatformInfo {
                                 architecture,
@@ -702,7 +789,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             Ok(())
         })?;
         drop(discovery_session);
-        let files = o3b::ide::generate(&variants, &executable, &arguments)?;
+        let files = o3b::ide::generate(&variants, architectures, &executable, &arguments)?;
         let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
         println!("{}", native_path(output.write_ide(files)?).display());
         return Ok(ExitCode::SUCCESS);

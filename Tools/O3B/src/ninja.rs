@@ -129,6 +129,7 @@ pub struct BuildPlan {
     pub artifacts: BTreeMap<String, BTreeSet<PathBuf>>,
     pub includes: BTreeMap<String, Vec<PathBuf>>,
     pub compile_definitions: BTreeMap<String, Vec<String>>,
+    archive_helper: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -180,6 +181,10 @@ impl BuildPlan {
         let mut generated_outputs = BTreeMap::<String, Vec<PathBuf>>::new();
         let bin = PathBuf::from("bin").join(configuration.name());
         let msvc = tools.family == Family::Msvc;
+        let apple_target = cfg!(target_os = "macos") && tools.android.is_none();
+        if cfg!(windows) && !msvc {
+            plan.archive_helper = Some(executable.to_owned());
+        }
         let mut header_compilers = BTreeMap::<PathBuf, HeaderCompiler>::new();
         let order = workspace.order()?;
         plan.files
@@ -644,7 +649,11 @@ impl BuildPlan {
                     continue;
                 }
                 let optimization = options.optimization.or(target.optimization);
-                let mut arguments = Vec::new();
+                let mut arguments = tools
+                    .android
+                    .as_ref()
+                    .map(|android| android.compile_arguments(operation.is_cpp()))
+                    .unwrap_or_default();
                 if options
                     .warnings_disabled
                     .unwrap_or(target.warnings_disabled)
@@ -830,7 +839,7 @@ impl BuildPlan {
                         )
                     }
                     _ => {
-                        let bundled = cfg!(target_os = "macos") && target.apple_bundle.is_some();
+                        let bundled = apple_target && target.apple_bundle.is_some();
                         let mut output_dir = if bundled {
                             intermediate.clone()
                         } else {
@@ -844,7 +853,7 @@ impl BuildPlan {
                         }
                         let (outputs, mut args, link_input) =
                             link_outputs(tools, configuration, target.kind, &output_dir, stem)?;
-                        if cfg!(target_os = "macos") && target.kind == Kind::Executable {
+                        if apple_target && target.kind == Kind::Executable {
                             // Nested helpers share the binary directory or the bundle's Frameworks.
                             let depth = target
                                 .output_subdirectory
@@ -862,8 +871,7 @@ impl BuildPlan {
                                 "-Wl,-rpath,@executable_path/{parents}../Frameworks"
                             ));
                         }
-                        let apple_linker = cfg!(target_os = "macos") && !msvc;
-                        let linker_rescans_archives = msvc || apple_linker;
+                        let linker_rescans_archives = msvc || apple_target;
                         if !msvc {
                             // Resolve explicitly linked archives before dylibs that export the same symbols.
                             let direct_archives = target
@@ -884,7 +892,7 @@ impl BuildPlan {
                             if msvc {
                                 args.push(format!("/DEF:{path}"));
                             } else {
-                                let option = if apple_linker {
+                                let option = if apple_target {
                                     "-exported_symbols_list"
                                 } else {
                                     "--version-script"
@@ -920,7 +928,7 @@ impl BuildPlan {
                                     continue;
                                 }
                                 LinkInput::Framework(framework) => {
-                                    if !apple_linker {
+                                    if !apple_target {
                                         return Err(format!("{name}: framework {framework:?} requires an Apple linker").into());
                                     }
                                     if seen_frameworks.insert(framework) {
@@ -981,7 +989,7 @@ impl BuildPlan {
 
             let mut selected = product.outputs.clone();
             if let Some(modules) = modules.filter(|modules| !modules.monolithic) {
-                let directory = if cfg!(target_os = "macos") && target.apple_bundle.is_some() {
+                let directory = if apple_target && target.apple_bundle.is_some() {
                     intermediate
                 } else {
                     bin.join(
@@ -1055,7 +1063,15 @@ impl BuildPlan {
                     .map(|header| generated_root.join(&header.name)),
             );
             let mut runtime_files = Vec::new();
-            for source in &target.runtime_files {
+            let android_runtime = tools
+                .android
+                .as_ref()
+                .filter(|_| matches!(target.kind, Kind::Shared | Kind::Module | Kind::Executable));
+            for source in target
+                .runtime_files
+                .iter()
+                .chain(android_runtime.map(|android| &android.runtime))
+            {
                 let filename = source.file_name().ok_or("runtime file has no filename")?;
                 runtime_files.push((source, bin.join(filename), None, None));
             }
@@ -1077,7 +1093,7 @@ impl BuildPlan {
                     }
                 } else {
                     let action = if let Some(rpath) = apple_rpath {
-                        if !cfg!(target_os = "macos")
+                        if !apple_target
                             || elf_runpath.is_some()
                             || !(rpath == "@loader_path"
                                 || rpath.starts_with("@loader_path/")
@@ -1145,7 +1161,7 @@ impl BuildPlan {
             products.insert(name, product);
         }
 
-        if cfg!(target_os = "macos") {
+        if apple_target {
             for (name, target) in workspace.compatible_targets() {
                 if let Some(bundle) = &target.apple_bundle {
                     bundle.lower(
@@ -1365,6 +1381,23 @@ impl BuildPlan {
             .rule("run", "$program @$response")
             .description("$description")
             .rspfile("$response", "$arguments");
+        let fresh_archive = if let Some(helper) = &self.archive_helper {
+            ninja.variable(
+                "archive_helper",
+                escape(&command_argument(path_text(helper)?)).into_owned(),
+            );
+            Some(
+                ninja
+                    .rule(
+                        "fresh_archive",
+                        "$archive_helper internal-archive $program $archive_output \"$response\"",
+                    )
+                    .description("$description")
+                    .rspfile("$response", "$arguments"),
+            )
+        } else {
+            None
+        };
         let elf_shared_link = (cfg!(target_os = "linux") && family == Family::Unix).then(|| {
             // Preserve the SONAME and linker-created permissions. Only publish a complete ELF.
             ninja.rule(
@@ -1420,6 +1453,7 @@ impl BuildPlan {
                 | Operation::Uic
                 | Operation::WaylandScanner => &copy,
                 Operation::Actool | Operation::Sign | Operation::Bundle => &copy,
+                Operation::Archive if fresh_archive.is_some() => fresh_archive.as_ref().unwrap(),
                 Operation::Archive if family == Family::Unix => {
                     let rule = ninja
                         .rule(
@@ -1465,7 +1499,21 @@ impl BuildPlan {
                     "program",
                     escape(&command_argument(path_text(&action.program)?)).into_owned(),
                 );
-            let arguments = arguments(action, family)?;
+            let arguments = if action.operation == Operation::Archive && fresh_archive.is_some() {
+                edge = edge.variable(
+                    "archive_output",
+                    escape(&command_argument(path_text(&action.outputs[0])?)).into_owned(),
+                );
+                action
+                    .arguments
+                    .iter()
+                    .skip(2)
+                    .map(|argument| quote_windows(argument))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            } else {
+                arguments(action, family)?
+            };
             // Argument validation rules out line breaks, leaving only dollars to escape.
             let arguments = if arguments.contains('$') {
                 escape(&arguments).into_owned()
@@ -1780,7 +1828,7 @@ fn link_outputs(
     let filename = if shared && msvc {
         format!("{stem}.dll")
     } else if shared {
-        let extension = if cfg!(target_os = "macos") {
+        let extension = if cfg!(target_os = "macos") && tools.android.is_none() {
             "dylib"
         } else {
             "so"
@@ -1826,15 +1874,24 @@ fn link_outputs(
         args
     } else {
         let mut args = vec!["-o".into(), path_text(&output)?.into()];
-        let macos = cfg!(target_os = "macos");
-        args.push(
-            if macos {
-                "-Wl,-rpath,@loader_path"
-            } else {
-                "-Wl,-rpath,$ORIGIN"
-            }
-            .into(),
-        );
+        let macos = cfg!(target_os = "macos") && tools.android.is_none();
+        if let Some(android) = &tools.android {
+            args.extend([
+                android.target_argument(),
+                "-Wl,--no-undefined".into(),
+                "-Wl,--build-id".into(),
+                "-Wl,-z,max-page-size=16384".into(),
+            ]);
+        } else {
+            args.push(
+                if macos {
+                    "-Wl,-rpath,@loader_path"
+                } else {
+                    "-Wl,-rpath,$ORIGIN"
+                }
+                .into(),
+            );
+        }
         if shared {
             if macos && kind == Kind::Module {
                 args.push("-bundle".into());
@@ -1856,6 +1913,24 @@ fn link_outputs(
         args.extend(["/OPT:REF".into(), "/OPT:ICF".into()]);
     }
     Ok((outputs, args, link_input))
+}
+
+pub fn fresh_archive(archiver: &Path, destination: &Path, response: &Path) -> Result<()> {
+    let parent = destination.parent().ok_or("archive must have a parent")?;
+    let temporary = tempfile::tempdir_in(parent)?;
+    let archive = temporary.path().join("archive.a");
+    let mut response_argument = std::ffi::OsString::from("@");
+    response_argument.push(response);
+    let status = std::process::Command::new(archiver)
+        .arg("rcs")
+        .arg(&archive)
+        .arg(response_argument)
+        .status()?;
+    if !status.success() {
+        return Err(format!("archiving {} failed with {status}", destination.display()).into());
+    }
+    fs::rename(archive, destination)?;
+    Ok(())
 }
 
 fn fingerprint(tools: &Toolchain) -> Result<Vec<u8>> {

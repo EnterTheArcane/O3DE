@@ -105,4 +105,12 @@ extension = new TargetExtension {
             "."
         }
     }
+
+    dependencies {
+        private {
+            system("android")
+            system("dl")
+            system("log")
+        }
+    }
 }

@@ -66,6 +66,7 @@ fn project_platform(architecture: Architecture) -> &'static str {
 #[tracing::instrument(name = "ide.render", skip_all, fields(variants = variants.len()))]
 pub fn generate(
     variants: &[Variant],
+    mut architectures: Vec<Architecture>,
     executable: &Path,
     arguments: &[String],
 ) -> Result<BTreeMap<PathBuf, String>> {
@@ -73,7 +74,6 @@ pub fn generate(
     // Some solution readers use the first declared combination as their default.
     let mut configurations = Configuration::ALL;
     configurations.sort_by_key(|configuration| *configuration != primary.configuration);
-    let mut architectures = architectures()?;
     architectures.sort_by_key(|architecture| *architecture != primary.architecture);
     let variants_by_combination = |configuration, architecture| {
         variants.iter().find(|variant| {
