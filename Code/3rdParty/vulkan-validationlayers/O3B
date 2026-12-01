@@ -3,6 +3,9 @@
 
 local windows = build.target.platform == "Windows"
 local linux = build.target.platform == "Linux"
+local android = build.target.platform == Platform.ANDROID
+local requires_newer_api = android && (build.target.android_api ?? 24) < 26
+local android_layer_target = "--target=aarch64-linux-android26"
 
 library = new Library {
     name = "vulkan-validationlayers"
@@ -24,6 +27,7 @@ library = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.ANDROID
         }
     }
 
@@ -33,8 +37,10 @@ library = new Library {
             repository = "KhronosGroup/Vulkan-ValidationLayers"
             revision = "317cff060893783f96d4174f50491e6374eb3714"
         }
-        patch(if (windows) "manifest_windows.patch" else "manifest_linux.patch")
-        move("layers/VkLayer_khronos_validation.json.in", "layers/VkLayer_khronos_validation.json")
+        when (!android) {
+            patch(if (windows) "manifest_windows.patch" else "manifest_linux.patch")
+            move("layers/VkLayer_khronos_validation.json.in", "layers/VkLayer_khronos_validation.json")
+        }
     }
 
     sources {
@@ -68,8 +74,12 @@ library = new Library {
             "3rdParty/spirv-tools"
             "3rdParty/vulkan-memory-allocator"
             "3rdParty/vulkan-utility-libraries"
-            when (linux) {
+            when (linux || android) {
                 system("dl")
+            }
+            when (android) {
+                system("android")
+                system("log")
             }
         }
     }
@@ -100,10 +110,17 @@ library = new Library {
                 "-fvisibility-inlines-hidden"
                 "-pthread"
             }
+            when (android) {
+                "-frtti"
+            }
+            when (requires_newer_api) {
+                android_layer_target
+            }
         }
     }
 
-    export_file = if (windows) "layers/VkLayer_khronos_validation.def" else "layers/VkLayer_khronos_validation.map"
+    export_file = if (windows) "layers/VkLayer_khronos_validation.def" else
+        if (android) "layers/VkLayer_khronos_validation-android.map" else "layers/VkLayer_khronos_validation.map"
 
     when (linux) {
         link_options {
@@ -113,10 +130,20 @@ library = new Library {
         }
     }
 
-    runtime_data {
-        new {
-            input = "layers/VkLayer_khronos_validation.json"
-            destination = "VkLayer_khronos_validation.json"
+    when (requires_newer_api) {
+        link_options {
+            private {
+                android_layer_target
+            }
+        }
+    }
+
+    when (!android) {
+        runtime_data {
+            new {
+                input = "layers/VkLayer_khronos_validation.json"
+                destination = "VkLayer_khronos_validation.json"
+            }
         }
     }
 

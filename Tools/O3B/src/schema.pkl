@@ -62,6 +62,7 @@ class PlatformTraits {
 class PlatformInfo {
     platform: PlatformValue
     architecture: ArchitectureValue
+    android_api: Int?
     traits: PlatformTraits
 }
 
@@ -84,6 +85,7 @@ class BuildContext {
 local const function __o3b_platform(input: Map<String, Any>): PlatformInfo = new PlatformInfo {
     platform = input["platform"]
     architecture = input["architecture"]
+    android_api = input["android_api"]
 
     traits = new PlatformTraits {
         native_desktop = input["traits"]["desktop"]

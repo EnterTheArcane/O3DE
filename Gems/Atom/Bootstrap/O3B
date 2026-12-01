@@ -30,6 +30,7 @@ runtime = new Library {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
     }
 
@@ -58,6 +59,14 @@ runtime = new Library {
             "AZ/AzFramework"
             "Legacy/CryCommon"
             "Gem/Atom_RPI.Public"
+        }
+    }
+
+    runtime_dependencies {
+        when (build.target.platform == Platform.ANDROID) {
+            "Gem/Atom_RPI.Private"
+            "Gem/Atom_RHI_Vulkan.Private"
+            "Gem/Atom_RHI_Null.Private"
         }
     }
 }

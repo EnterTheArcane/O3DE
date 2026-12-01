@@ -62,6 +62,8 @@ pub enum LinuxWindowManager {
 pub struct PlatformInfo<'a> {
     pub platform: &'a str,
     pub architecture: Architecture,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android_api: Option<u32>,
     #[serde(default)]
     pub environment: Option<String>,
     #[serde(default)]
@@ -75,6 +77,7 @@ impl<'a> PlatformInfo<'a> {
         Self {
             platform,
             architecture,
+            android_api: None,
             environment: None,
             linux_window_manager: LinuxWindowManager::Xcb,
             direct3d12_available: false,
@@ -661,6 +664,12 @@ fn build_inputs(context: &BuildContext<'_>) -> Result<ObjectMap> {
         Ok(pkl_map([
             ("platform", pkl_string(info.platform)?),
             ("architecture", pkl_string(info.architecture.name())?),
+            (
+                "android_api",
+                info.android_api
+                    .map(|api| PklValue::Int(api.into()))
+                    .unwrap_or(PklValue::Null),
+            ),
             ("traits", traits),
         ]))
     };

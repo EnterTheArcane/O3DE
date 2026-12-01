@@ -1,0 +1,27 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+rhi_public = new TargetExtension {
+    name = "Atom_RHI.Public"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Source/Platform/Android/Atom_RHI_Traits_Platform.h"
+        "../../Code/Source/Platform/Android/Atom_RHI_Traits_Android.h"
+    }
+
+    includes {
+        private {
+            "../../Code/Source/Platform/Android"
+        }
+    }
+}
+
+rhi_private = new TargetExtension {
+    name = "Atom_RHI.Private.Implementation"
+    namespace = "Gem"
+
+    sources {
+        "../../Code/Source/Platform/Common/Unimplemented/Empty_Unimplemented.cpp"
+    }
+}

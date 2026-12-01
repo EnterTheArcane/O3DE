@@ -424,6 +424,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         };
     }
     let mut target = PlatformInfo::new(target_platform, architecture);
+    if android {
+        target.android_api = Some(cli.android_api.unwrap_or(ANDROID_MIN_API));
+    }
     target.direct3d12_available = target_platform == "Windows" && direct3d12_available;
     target.linux_window_manager = cli.linux_window_manager.unwrap_or_default();
     if target_platform == "Linux" {

@@ -1,9 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     requires {
-        build.target.traits.desktop
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
     }
 }
 
@@ -37,7 +37,7 @@ public = new Library {
     name = "Atom_RPI.Public"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         new Glob {
@@ -160,7 +160,7 @@ runtime = new Library {
     name = "Atom_RPI.Private"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Source/RPI.Private/*.{cpp,h}")

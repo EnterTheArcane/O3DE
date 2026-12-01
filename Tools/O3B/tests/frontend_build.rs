@@ -16,6 +16,7 @@ const CONTEXT: BuildContext<'static> = BuildContext {
     target: PlatformInfo {
         platform: "Windows",
         architecture: Architecture::X64,
+        android_api: None,
         environment: None,
         linux_window_manager: o3b::frontend::LinuxWindowManager::Xcb,
         direct3d12_available: true,
@@ -57,6 +58,7 @@ library = new Library {
         }
     }
 }
+
 "#;
     for (platform, expected) in [
         (
@@ -114,6 +116,51 @@ library = new Library {
         .err()
         .unwrap();
     assert!(error.to_string().contains("fixed property"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn android_api_is_available_to_recipes_and_part_of_the_definition_cache_key() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"AndroidApiProbe"}"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+probe = new Library {
+    name = if (build.host.android_api == null && (build.target.android_api ?? 0) >= 26)
+        "CurrentApi" else "EarlierApi"
+    linkage = Linkage.INTERFACE
+}
+"#,
+    )?;
+    for (api, expected) in [
+        ("24", "EarlierApi"),
+        ("26", "CurrentApi"),
+        ("24", "EarlierApi"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root)
+            .args([
+                "targets",
+                "--platform",
+                "Android",
+                "--android-api",
+                api,
+                "--android-ndk",
+            ])
+            .arg(root.join("missing-ndk"))
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8(output.stdout)?.trim(), expected);
+    }
     Ok(())
 }
 
