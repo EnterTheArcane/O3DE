@@ -11,6 +11,14 @@
 # we don't include the tests in the installer.
 
 o3de_pal_dir(pal_aztest_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
+if(PAL_PLATFORM_NAME_LOWERCASE IN_LIST PAL_RESTRICTED_PLATFORMS AND
+    NOT EXISTS "${pal_aztest_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake")
+    o3de_pal_dir(legacy_pal_dir ${CMAKE_CURRENT_LIST_DIR}/AzTest/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
+    if(EXISTS "${legacy_pal_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake")
+        set(pal_aztest_dir "${legacy_pal_dir}")
+    endif()
+endif()
+o3de_get_pal_include_dir(pal_include_dir "${pal_aztest_dir}")
 
 if (PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
     ly_add_target(
@@ -22,7 +30,7 @@ if (PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
         INCLUDE_DIRECTORIES
             PUBLIC
                 Include
-                ${pal_aztest_dir}/Include
+                ${pal_include_dir}
             PRIVATE
                 Source
                 ${pal_aztest_dir}/Source

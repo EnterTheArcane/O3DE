@@ -7,12 +7,8 @@
 #
 
 o3de_pal_dir(pal_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
+o3de_get_pal_include_dir(pal_include_dir "${pal_dir}")
 set(common_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/Common)
-
-set(pal_include_dir "")
-if(IS_DIRECTORY "${pal_dir}/Include")
-    set(pal_include_dir "${pal_dir}/Include")
-endif()
 
 # Keep the generated packet include paths independent of the XML location.
 set(packet_output_dir "${CMAKE_CURRENT_BINARY_DIR}/Azcg/Generated/AzNetworking/AzNetworking/AutoGen")

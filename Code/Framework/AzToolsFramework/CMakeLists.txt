@@ -11,6 +11,7 @@ if(NOT PAL_TRAIT_BUILD_HOST_TOOLS)
 endif()
 
 o3de_pal_dir(pal_dir ${CMAKE_CURRENT_LIST_DIR}/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
+o3de_get_pal_include_dir(pal_include_dir "${pal_dir}")
 
 ly_add_target(
     NAME AzToolsFramework.Static STATIC
@@ -50,7 +51,7 @@ ly_add_target(
         PUBLIC
             Include
             Include/AzToolsFramework
-            ${pal_dir}/Include
+            ${pal_include_dir}
     COMPILE_DEFINITIONS
         PRIVATE
             AZTF_EXPORTS
