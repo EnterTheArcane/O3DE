@@ -10,6 +10,29 @@ fn listing_default_amends_untyped_elements() {
 }
 
 #[test]
+fn deferred_listing_amendment_retains_the_receivers_default() {
+    let value = eval(
+        r#"
+abstract class Item {}
+class NamedItem extends Item { label: String = "" }
+class Group {
+    name: String
+    items: Listing<Item> = new {
+        default = (_) -> new NamedItem {}
+    }
+}
+result = new Group {
+    items {
+        new { label = name }
+    }
+    name = "example"
+}
+"#,
+    );
+    assert_eq!(value["result"]["items"][0]["label"], "example");
+}
+
+#[test]
 fn listing_default_lambda_gets_the_index() {
     let v = eval("l = new Listing {\n  default { i -> new Dynamic { idx = i } }\n  new {}\n}\n");
     assert_eq!(v["l"], serde_json::json!([[{"idx": 0}]]));

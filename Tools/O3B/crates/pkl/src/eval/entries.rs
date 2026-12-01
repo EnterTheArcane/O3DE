@@ -1477,19 +1477,7 @@ impl Evaluator {
             st.failed_properties.push((entry_index, message));
             return Ok(());
         }
-        // eval_property amends the value bound for the name in the
-        // receiver's own scope. A generator body can amend both a
-        // member previously generated in this body and one held by
-        // its enclosing receiver.
-        if prop.value.is_none()
-            && prop.body.is_some()
-            && let Some(existing) = st.all_props.get(prop.name.as_ref()).or_else(|| {
-                cx.receiver_members
-                    .and_then(|members| members.get(prop.name.as_ref()))
-            })
-        {
-            active_scope.set(&prop.name, existing.clone());
-        }
+        bind_amendment_base(cx, st, prop, &mut active_scope);
         // A member declared later in this body shadows an enclosing or
         // inherited binding of the name, so a read of it waits for the member
         // rather than seeing the stale value.
@@ -1843,13 +1831,14 @@ impl Evaluator {
                 let Entry::Property(prop) = &cx.entries[entry_index] else {
                     unreachable!("only properties are deferred");
                 };
-                let active_scope = scope_for_object_entry(
+                let mut active_scope = scope_for_object_entry(
                     entry_index,
                     &st.child_scope,
                     cx.entry_scopes,
                     &cx.entry_owners,
                     cx.own_body_scope(),
                 );
+                bind_amendment_base(cx, st, prop, &mut active_scope);
                 let deferred_before = self.unresolved_deferred;
                 let evaluated = self.eval_property(prop, &active_scope, cx.depth);
                 let evaluated = match evaluated {
@@ -2615,6 +2604,22 @@ fn names_constrained_dynamic(ty: &crate::parser::TypeExpr, scope: &Scope) -> boo
         }
     }
     false
+}
+
+fn bind_amendment_base(cx: &BodyContext, st: &BodyState, prop: &Property, scope: &mut Scope) {
+    // eval_property amends the value bound for the name in the
+    // receiver's own scope. A generator body can amend both a
+    // member previously generated in this body and one held by
+    // its enclosing receiver.
+    if prop.value.is_none()
+        && prop.body.is_some()
+        && let Some(existing) = st.all_props.get(prop.name.as_ref()).or_else(|| {
+            cx.receiver_members
+                .and_then(|members| members.get(prop.name.as_ref()))
+        })
+    {
+        scope.set(&prop.name, existing.clone());
+    }
 }
 
 /// Remove from `map` the members of `generated` that `base` declares hidden.
