@@ -182,6 +182,8 @@ impl BuildPlan {
         let bin = PathBuf::from("bin").join(configuration.name());
         let msvc = tools.family == Family::Msvc;
         let apple_target = cfg!(target_os = "macos") && tools.android.is_none();
+        // The Android NDK's LLD can resolve references to earlier archives.
+        let linker_rescans_archives = msvc || apple_target || tools.android.is_some();
         if cfg!(windows) && !msvc {
             plan.archive_helper = Some(executable.to_owned());
         }
@@ -750,7 +752,7 @@ impl BuildPlan {
                 product.objects.push(output);
             }
 
-            let dependencies = workspace.link_dependencies(name);
+            let dependencies = workspace.link_dependencies(name, linker_rescans_archives);
             let mut link_inputs: Vec<_> = product.objects.iter().map(LinkInput::File).collect();
             let mut included_objects = BTreeSet::new();
             let mut order_only = Vec::new();
@@ -871,7 +873,6 @@ impl BuildPlan {
                                 "-Wl,-rpath,@executable_path/{parents}../Frameworks"
                             ));
                         }
-                        let linker_rescans_archives = msvc || apple_target;
                         if !msvc {
                             // Resolve explicitly linked archives before dylibs that export the same symbols.
                             let direct_archives = target

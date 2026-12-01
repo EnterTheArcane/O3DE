@@ -454,6 +454,57 @@ impl Workspace {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rescanning_linkers_visit_shared_dependencies_once_per_object_visibility() {
+        let target = |kind, private: &[&str]| Target {
+            kind,
+            dependencies: Visibility {
+                private: private
+                    .iter()
+                    .map(|name| Dependency::Target((*name).into()))
+                    .collect(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut workspace = Workspace::default();
+        for (name, target) in [
+            ("App", target(Kind::Executable, &["Left", "Right", "Parts"])),
+            ("Left", target(Kind::Static, &["Common"])),
+            ("Right", target(Kind::Static, &["Common"])),
+            ("Common", target(Kind::Static, &["Parts"])),
+            ("Parts", target(Kind::Object, &[])),
+        ] {
+            workspace.targets.insert(name.into(), target);
+        }
+
+        let dependencies = |rescans| {
+            workspace
+                .link_dependencies("App", rescans)
+                .into_iter()
+                .map(|(dependency, include_objects)| {
+                    (dependency.target().unwrap(), include_objects)
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            dependencies(true),
+            [
+                ("Left", true),
+                ("Common", false),
+                ("Parts", false),
+                ("Right", true),
+                ("Parts", true),
+            ]
+        );
+        assert_eq!(dependencies(false).len(), 7);
+    }
+}
+
 #[derive(Default)]
 pub struct CompileUsage {
     pub qt_tools: BTreeSet<PathBuf>,
@@ -732,11 +783,15 @@ impl Workspace {
         }
     }
 
-    // Keep repeated archives and declaration order for linkers that scan left to right.
-    pub fn link_dependencies(&self, name: &str) -> Vec<(&Dependency, bool)> {
+    pub fn link_dependencies(
+        &self,
+        name: &str,
+        linker_rescans_archives: bool,
+    ) -> Vec<(&Dependency, bool)> {
         let mut ordered = Vec::new();
+        let mut visited = linker_rescans_archives.then(BTreeSet::new);
         for dependency in self.targets[name].dependencies.own() {
-            self.collect_link(dependency, true, &mut ordered);
+            self.collect_link(dependency, true, &mut visited, &mut ordered);
         }
         ordered
     }
@@ -745,8 +800,16 @@ impl Workspace {
         &'a self,
         dependency: &'a Dependency,
         include_objects: bool,
+        visited: &mut Option<BTreeSet<(&'a str, bool)>>,
         ordered: &mut Vec<(&'a Dependency, bool)>,
     ) {
+        // An object reached through an archive may also be needed directly.
+        if let Some(name) = dependency.target()
+            && let Some(visited) = visited
+            && !visited.insert((name, include_objects))
+        {
+            return;
+        }
         ordered.push((dependency, include_objects));
         let Some(name) = dependency.target() else {
             return;
@@ -756,11 +819,11 @@ impl Workspace {
         let include_objects = include_objects && !static_library;
         if static_library || target.kind == Kind::Object {
             for dependency in &target.dependencies.private {
-                self.collect_link(dependency, include_objects, ordered);
+                self.collect_link(dependency, include_objects, visited, ordered);
             }
         }
         for dependency in target.dependencies.exported() {
-            self.collect_link(dependency, include_objects, ordered);
+            self.collect_link(dependency, include_objects, visited, ordered);
         }
     }
 }
