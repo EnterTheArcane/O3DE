@@ -6,6 +6,16 @@ library = new Library {
     namespace = "3rdParty"
     linkage = Linkage.INTERFACE
 
+    attribution {
+        name = "RenderDoc"
+        version = "1.47"
+        license = "MIT"
+
+        source_license_files {
+            "LICENSE.md"
+        }
+    }
+
     compatibility {
         platforms {
             Platform.WINDOWS
@@ -16,16 +26,6 @@ library = new Library {
         requires {
             build.features.contains("renderdoc")
             !build.monolithic || build.target.platform == Platform.ANDROID
-        }
-    }
-
-    attribution {
-        name = "RenderDoc"
-        version = "1.47"
-        license = "MIT"
-
-        source_license_files {
-            "LICENSE.md"
         }
     }
 
