@@ -29,6 +29,23 @@ local host_tools: Compatibility = new {
     }
 }
 
+local common_sources: SourceSet = new {
+    files {
+        "Code/Include/AFR/AFRFeatureProcessor.h"
+        "Code/Source/AFRFeatureProcessor.cpp"
+        glob("Code/Source/AFRModuleInterface.{cpp,h}")
+        glob("Code/Source/Clients/AFRSystemComponent.{cpp,h}")
+    }
+}
+
+local common_dependencies: Listing<Dependency> = new {
+    "AZ/AzCore"
+    "AZ/AzFramework"
+    "Gem/Atom_RPI.Public"
+    "Gem/Atom_Feature_Common.Public"
+    "Gem/DiffuseProbeGrid.Static"
+}
+
 runtime = new Library {
     name = "AFR"
     namespace = "Gem"
@@ -37,12 +54,11 @@ runtime = new Library {
 
     sources {
         "Code/Source/Clients/AFRModule.cpp"
+        common_sources
     }
 
     dependencies {
-        private {
-            "Gem/AFR.Implementation"
-        }
+        private = common_dependencies
     }
 }
 
@@ -54,71 +70,14 @@ editor = new Library {
 
     sources {
         "Code/Source/Tools/AFREditorModule.cpp"
-    }
-
-    dependencies {
-        private {
-            "Gem/AFR.Editor.Implementation"
-        }
-    }
-}
-
-runtime_implementation = new Library {
-    name = "AFR.Implementation"
-    namespace = "Gem"
-    linkage = Linkage.STATIC
-
-    compatibility = desktop
-
-    sources {
-        "Code/Include/AFR/AFRFeatureProcessor.h"
-        "Code/Source/AFRFeatureProcessor.cpp"
-        glob("Code/Source/AFRModuleInterface.{cpp,h}")
-        glob("Code/Source/Clients/AFRSystemComponent.{cpp,h}")
-    }
-
-    dependencies {
-        private {
-            "Gem/Atom_Feature_Common.Public"
-            "Gem/DiffuseProbeGrid.Static"
-        }
-        public {
-            "AZ/AzCore"
-            "AZ/AzFramework"
-            "Gem/Atom_RPI.Public"
-        }
-    }
-
-    includes {
-        private {
-            "Code/Include"
-            "Code/Source"
-        }
-    }
-}
-
-editor_implementation = new Library {
-    name = "AFR.Editor.Implementation"
-    namespace = "Gem"
-    linkage = Linkage.STATIC
-
-    compatibility = host_tools
-
-    sources {
         glob("Code/Source/Tools/AFREditorSystemComponent.{cpp,h}")
+        common_sources
     }
 
     dependencies {
-        public {
-            "AZ/AzToolsFramework"
-            "Gem/AFR.Implementation"
-        }
-    }
-
-    includes {
         private {
-            "Code/Include"
-            "Code/Source"
+            "AZ/AzToolsFramework"
+            ...common_dependencies
         }
     }
 }

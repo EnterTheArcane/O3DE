@@ -5,6 +5,8 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  *
  */
+#pragma once
+
 #include <AzCore/Memory/Memory_fwd.h>
 #include <AzCore/Module/Module.h>
 #include <AzCore/RTTI/RTTIMacros.h>
