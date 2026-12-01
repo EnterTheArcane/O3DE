@@ -37,6 +37,7 @@ tests = new Library {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
 
         monolithic = false

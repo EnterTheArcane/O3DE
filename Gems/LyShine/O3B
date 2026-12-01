@@ -352,7 +352,7 @@ tests = new Library {
     name = "LyShine.Tests"
     namespace = "Gem"
 
-    compatibility = (desktop) {
+    compatibility = (runtime_compatibility) {
         monolithic = false
     }
 

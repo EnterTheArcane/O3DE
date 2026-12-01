@@ -467,10 +467,6 @@ tests = new Library {
 
     compatibility = (supported) {
         monolithic = false
-
-        requires {
-            !android
-        }
     }
 
     sources {

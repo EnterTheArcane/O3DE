@@ -15,7 +15,7 @@ local runtime_platforms = (desktop) {
     }
 }
 
-local test_build = (desktop) {
+local test_build = (runtime_platforms) {
     monolithic = false
 }
 

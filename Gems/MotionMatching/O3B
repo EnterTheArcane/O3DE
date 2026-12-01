@@ -1,11 +1,12 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
         Platform.MAC
+        Platform.ANDROID
     }
 }
 
@@ -48,7 +49,7 @@ library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/MotionMatching/MotionMatchingBus.h"
@@ -79,7 +80,7 @@ runtime = new Library {
     name = "MotionMatching"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/MotionMatchingModule.cpp"
@@ -141,13 +142,7 @@ tests = new Library {
     name = "MotionMatching.Tests"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.MAC
-        }
-
+    compatibility = (runtime_platforms) {
         monolithic = false
     }
 

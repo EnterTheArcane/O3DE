@@ -127,7 +127,7 @@ tests = new Library {
     name = "SurfaceData.Tests"
     namespace = "Gem"
 
-    compatibility = (desktop) {
+    compatibility = (runtime_platforms) {
         monolithic = false
     }
 

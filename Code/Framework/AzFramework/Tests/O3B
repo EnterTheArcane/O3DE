@@ -14,7 +14,13 @@ test_support = new Library {
     namespace = "AZ"
     linkage = Linkage.STATIC
 
-    compatibility = desktop_tests
+    compatibility {
+        monolithic = false
+
+        requires {
+            build.target.traits.desktop || build.target.platform == Platform.ANDROID
+        }
+    }
 
     sources {
         "DocumentPropertyEditor/DocumentPropertyEditorFixture.h"
