@@ -10,6 +10,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms = (desktop) {
+    platforms {
+        Platform.ANDROID
+    }
+}
+
 local function runtime_modules(headless: Boolean): Listing<String> = new {
     "Gem/Atom_RHI.Private"
     "Gem/Atom_RPI.Private"
@@ -41,7 +47,7 @@ static = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Include/AtomBridge/AtomBridgeBus.h"
@@ -86,7 +92,7 @@ runtime = new Library {
     name = "Atom_AtomBridge"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/AtomBridgeModule.cpp"

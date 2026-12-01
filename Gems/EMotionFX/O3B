@@ -9,6 +9,12 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms = (desktop) {
+    platforms {
+        Platform.ANDROID
+    }
+}
+
 local test_build = (desktop) {
     monolithic = false
 }
@@ -35,7 +41,7 @@ library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/EMotionFX/CommandSystem/Source/*.{cpp,h,inl}")
@@ -93,7 +99,7 @@ integration = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources = integration_files
 
@@ -108,7 +114,7 @@ runtime = new Library {
     name = "EMotionFX"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/Integration/System/AnimationModule.cpp"

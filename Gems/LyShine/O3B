@@ -1,13 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local runtime_compatibility: Compatibility = new {
+local desktop: Compatibility = new {
     requires {
         build.target.traits.desktop
     }
 }
 
-local host_tools: Compatibility = (runtime_compatibility) {
+local runtime_compatibility: Compatibility = new {
+    requires {
+        build.target.traits.desktop || build.target.platform == Platform.ANDROID
+    }
+}
+
+local host_tools: Compatibility = (desktop) {
     architectures {
         when (build.target.platform != Platform.MAC) {
             Architecture.X64
@@ -346,7 +352,7 @@ tests = new Library {
     name = "LyShine.Tests"
     namespace = "Gem"
 
-    compatibility = (runtime_compatibility) {
+    compatibility = (desktop) {
         monolithic = false
     }
 

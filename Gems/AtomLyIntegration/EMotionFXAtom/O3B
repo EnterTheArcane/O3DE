@@ -9,12 +9,18 @@ local desktop: Compatibility = new {
     }
 }
 
+local runtime_platforms = (desktop) {
+    platforms {
+        Platform.ANDROID
+    }
+}
+
 library = new Library {
     name = "EMotionFX_Atom.Static"
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         glob("Code/Source/Actor{Asset,SystemComponent}.{cpp,h}")
@@ -45,7 +51,7 @@ runtime = new Library {
     name = "EMotionFX_Atom"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/ActorModule.cpp"

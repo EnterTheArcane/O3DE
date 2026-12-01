@@ -1,11 +1,12 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-local desktop: Compatibility = new {
+local runtime_platforms: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
         Platform.MAC
+        Platform.ANDROID
     }
 }
 
@@ -14,7 +15,7 @@ library = new Library {
     namespace = "Gem"
     linkage = Linkage.STATIC
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/DebugConsole.cpp"
@@ -42,7 +43,7 @@ runtime = new Library {
     name = "ImguiAtom"
     namespace = "Gem"
 
-    compatibility = desktop
+    compatibility = runtime_platforms
 
     sources {
         "Code/Source/ImguiAtomModule.cpp"
