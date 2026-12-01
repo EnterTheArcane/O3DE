@@ -56,7 +56,7 @@ Pass `--feature NAME` to enable an optional workspace feature. Definitions can c
 
 On Linux, O3B searches `PATH` for the highest versioned `clang` with a companion `clang++` in the same directory. It prefers a matching version suffix and also accepts unversioned `clang++`. The remaining choices are unversioned Clang, GCC and the system `cc`/`c++`. Set `CC` and `CXX` to override discovery. With one override, O3B uses its sibling frontend when available.
 
-Use `O3B build --platform Android --project AutomatedTesting --target AZ/AutomatedTesting.GameLauncher` to build the native Android launcher as an A64 shared library. Use `install --output <directory>` with the same platform, project, and target to stage the launcher, its runtime dependencies, and the NDK C++ runtime.
+Use `O3B build --platform Android --project AutomatedTesting --target AZ/AutomatedTesting.GameLauncher` to build the native Android A64 launcher and its Gem modules. Use `install --output <directory>` with the same platform, project, and target to stage the shared libraries, the module registry, and the NDK C++ runtime. Use the existing CMake Android project workflow for APK packaging.
 
 Android defaults to API 24 and uses the newest installed side-by-side NDK that supports the requested API. O3B looks for the SDK in `ANDROID_HOME` and the standard Android Studio install directory for the host. Set `ANDROID_NDK_HOME` for a standalone NDK, or pass `--android-sdk`, `--android-ndk`, or `--android-api` to override discovery and the API level.
 

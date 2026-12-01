@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local mac = build.target.platform == Platform.MAC
+local android = build.target.platform == Platform.ANDROID
 local desktop = build.target.traits.desktop &&
     (build.target.architecture == Architecture.X64 || (mac && build.target.architecture == Architecture.A64))
+local native = desktop || (android && build.target.architecture == Architecture.A64)
 local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
         Platform.MAC
+        Platform.ANDROID
     }
 
     architectures {
-        Architecture.X64
+        if (android) Architecture.A64 else Architecture.X64
         when (mac) {
             Architecture.A64
         }
@@ -23,6 +26,7 @@ local host_tools: Compatibility = (supported) {
     monolithic = false
 
     requires {
+        !android
         build.host.platform == build.target.platform
     }
 }
@@ -36,7 +40,7 @@ runtime = new Library {
 
     compatibility {
         requires {
-            desktop || stub
+            native || stub
         }
     }
 
@@ -58,7 +62,7 @@ runtime = new Library {
             "AZ/AzCore"
         }
         private {
-            when (desktop) {
+            when (native) {
                 "Gem/NvCloth.Implementation"
             }
         }
@@ -182,6 +186,10 @@ tests = new Library {
 
     compatibility = (supported) {
         monolithic = false
+
+        requires {
+            !android
+        }
     }
 
     sources {
@@ -289,7 +297,7 @@ gem = new Gem {
     modules {
         [runtime] {
             roles {
-                when (desktop) {
+                when (native) {
                     CLIENT
                     SERVER
                     UNIFIED

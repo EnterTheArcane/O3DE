@@ -1,16 +1,19 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local android = build.target.platform == Platform.ANDROID
+
 local supported: Compatibility = new {
     platforms {
         Platform.WINDOWS
         Platform.LINUX
         Platform.MAC
+        Platform.ANDROID
     }
 
     architectures {
         when (build.target.platform != Platform.MAC) {
-            Architecture.X64
+            if (android) Architecture.A64 else Architecture.X64
         }
     }
 }
@@ -19,6 +22,7 @@ local host_tools: Compatibility = (supported) {
     monolithic = false
 
     requires {
+        !android
         build.host.platform == build.target.platform
     }
 }
@@ -105,6 +109,7 @@ common = new Library {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
     }
 
@@ -462,6 +467,10 @@ tests = new Library {
 
     compatibility = (supported) {
         monolithic = false
+
+        requires {
+            !android
+        }
     }
 
     sources {

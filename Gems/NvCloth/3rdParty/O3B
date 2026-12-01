@@ -3,11 +3,13 @@
 
 local windows = build.target.platform == Platform.WINDOWS
 local mac = build.target.platform == Platform.MAC
+local android = build.target.platform == Platform.ANDROID
 local mac_arm64 = mac && build.target.architecture == Architecture.A64
 local package_version = if (mac_arm64) "1.1.6" else "1.1.6-4-gd243404-pr58"
 local platform = if (windows) "windows"
     else if (mac_arm64) "mac-arm64"
     else if (mac) "mac"
+    else if (android) "android"
     else "linux"
 local suffix = if (build.configuration == Configuration.RELEASE) "" else build.configuration.toUpperCase()
 local library_directory = "NvCloth/NvCloth/lib"
@@ -30,10 +32,11 @@ sdk = new ImportedLibrary {
             Platform.WINDOWS
             Platform.LINUX
             Platform.MAC
+            Platform.ANDROID
         }
 
         architectures {
-            Architecture.X64
+            if (android) Architecture.A64 else Architecture.X64
             when (mac) {
                 Architecture.A64
             }
@@ -49,6 +52,8 @@ sdk = new ImportedLibrary {
                 "8e896bfc6a8bc1531aa595b5bcdb7e0ddb0c485730ba7c15943998d0727c8448"
             else if (mac)
                 "9156548da6fc35f89b592306cc512257042159e3c9c2ce5f483d8d0701b63716"
+            else if (android)
+                "01eb0bc7fae91bb088a7d4c0f9555743a2c442f7b823a89072eacad361a20b42"
             else
                 "c2e469c909fb358105ffe854476e87d9c69626aa16bd0ca0bcd941522adadc6d"
             strip_top_directory = false
@@ -61,6 +66,8 @@ sdk = new ImportedLibrary {
         "\(library_directory)/libNvCloth\(suffix).a"
     else if (mac)
         "\(library_directory)/osx64-cmake/libNvCloth\(suffix).a"
+    else if (android)
+        "\(library_directory)/android-arm64-v8a-cmake/libNvCloth\(suffix).a"
     else
         "\(library_directory)/linux64-cmake/libNvCloth\(suffix).a"
 

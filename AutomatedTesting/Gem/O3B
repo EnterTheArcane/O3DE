@@ -15,10 +15,11 @@ runtime = new Library {
         platforms {
             Platform.WINDOWS
             Platform.LINUX
+            Platform.ANDROID
         }
 
         architectures {
-            Architecture.X64
+            if (build.target.platform == Platform.ANDROID) Architecture.A64 else Architecture.X64
         }
     }
 
