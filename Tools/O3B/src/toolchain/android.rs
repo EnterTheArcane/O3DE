@@ -287,6 +287,63 @@ mod tests {
     }
 
     #[test]
+    fn mixed_sources_use_the_android_target_and_their_own_compiler_options() -> Result<()> {
+        let ndk = tempfile::tempdir()?;
+        write_ndk(ndk.path(), "30.0.4", 24)?;
+        let tools = discover(None, Some(ndk.path()), 24)?;
+        let mut target = Target {
+            kind: Kind::Static,
+            sources: ["one.c", "two.cpp", "custom.cpp", "three.cpp", "kernel.ispc"]
+                .map(PathBuf::from)
+                .into(),
+            ..Target::default()
+        };
+        target
+            .source_options
+            .entry("custom.cpp".into())
+            .or_default()
+            .compile_options
+            .push("-fno-inline".into());
+        target.ispc.compile_options.push("--woff".into());
+        let mut workspace = Workspace::default();
+        workspace.targets.insert("Mixed".into(), target);
+        let plan = BuildPlan::lower(
+            &workspace,
+            &tools,
+            Configuration::Profile,
+            false,
+            Path::new("O3B"),
+            None,
+        )?;
+        for (file, cpp, kernel) in [
+            ("one.c", false, false),
+            ("two.cpp", true, false),
+            ("custom.cpp", true, false),
+            ("three.cpp", true, false),
+            ("kernel.ispc", false, true),
+        ] {
+            let action = plan
+                .actions
+                .iter()
+                .find(|action| {
+                    action
+                        .inputs
+                        .first()
+                        .is_some_and(|input| input == Path::new(file))
+                })
+                .unwrap();
+            let has = |arg: &str| action.arguments.iter().any(|value| value == arg);
+            assert_eq!(has("--target=aarch64-linux-android24"), !kernel, "{file}");
+            assert_eq!(has("-fms-extensions"), cpp, "{file}");
+            assert_eq!(has("-fno-inline"), file == "custom.cpp", "{file}");
+            for flag in ["--target-os=android", "--arch=aarch64", "--pic", "--woff"] {
+                assert_eq!(has(flag), kernel, "{file}: {flag}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn native_activity_links_as_a_shared_library_and_console_apps_stay_executable() -> Result<()> {
         let ndk = tempfile::tempdir()?;
         write_ndk(ndk.path(), "30.0.4", 24)?;

@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::path::{Path, PathBuf};
+
+use super::{CompileInputs, Planner, TargetBuild, TranslationUnit, compile::translation_unit};
+use crate::Result;
+use crate::model::{Dependency, Target};
+use crate::ninja::{
+    GENERATED_DIRECTORY, Operation, copy_action, digest, header_directory, staged_filename,
+    validate_leaf,
+};
+
+impl<'a> Planner<'a> {
+    pub(super) fn generate_sources(
+        &mut self,
+        build: &TargetBuild<'a>,
+        inputs: &mut CompileInputs<'a>,
+    ) -> Result<()> {
+        self.spirv_tables(build, inputs)?;
+        if let Some(modules) = self
+            .workspace
+            .module_loads
+            .get(build.name)
+            .filter(|modules| modules.monolithic)
+        {
+            let header = build.generated_dir.join("StaticModules.inl");
+            self.plan
+                .files
+                .insert(header.clone(), modules.static_header()?);
+            self.plan
+                .artifacts
+                .entry(build.name.into())
+                .or_default()
+                .insert(header.clone());
+            inputs.usage.includes.push(build.generated_dir.clone());
+            inputs.generated.push(header);
+        }
+        self.stage_sources(build, inputs)?;
+        self.autogen_sources(build, inputs)?;
+        self.wayland_sources(build, inputs)?;
+        self.qt_sources(build, inputs)
+    }
+
+    fn spirv_tables(
+        &mut self,
+        build: &TargetBuild<'_>,
+        inputs: &mut CompileInputs<'_>,
+    ) -> Result<()> {
+        let target = build.target;
+        let Some(revision) = &target.spirv_tools_revision else {
+            return Ok(());
+        };
+        let tools_source = target
+            .source
+            .as_ref()
+            .ok_or("SPIRV-Tools tables require an acquired tools source")?;
+        let header_source = target
+            .dependencies
+            .own()
+            .filter_map(Dependency::target)
+            .find(|name| *name == "3rdParty/spirv-headers")
+            .and_then(|name| self.workspace.targets[name].source.as_ref())
+            .ok_or("SPIRV-Tools tables require an acquired 3rdParty/spirv-headers dependency")?;
+        let directory = build.generated_dir.join("SPIRV");
+        let action = crate::spirv_tools::action(
+            build.name,
+            self.executable,
+            &tools_source.source_path(&self.workspace.source_workspace),
+            &header_source
+                .source_path(&self.workspace.source_workspace)
+                .join("include"),
+            &directory,
+            revision,
+        )?;
+        inputs.usage.includes.push(directory);
+        inputs.generated.extend(action.outputs.iter().cloned());
+        self.plan.actions.push(action);
+        Ok(())
+    }
+
+    fn stage_sources(
+        &mut self,
+        build: &TargetBuild<'a>,
+        inputs: &mut CompileInputs<'a>,
+    ) -> Result<()> {
+        let stage = build.generated_dir.join("Sources");
+        let target = build.target;
+        for original in &target.staged_sources {
+            let source = stage.join(staged_filename(original)?);
+            self.plan.actions.push(copy_action(
+                build.name,
+                self.executable,
+                original,
+                source.clone(),
+            )?);
+            let as_cpp = target
+                .source_options
+                .get(original)
+                .and_then(|options| options.compile_c_as_cpp)
+                .unwrap_or(target.compile_c_as_cpp);
+            if let Some(operation) = translation_unit(build.name, &source, as_cpp)? {
+                inputs
+                    .units
+                    .push(TranslationUnit::single(&source, operation, original)?);
+            } else {
+                inputs.generated.push(source.clone());
+            }
+            inputs.staged.insert(source, original);
+        }
+        Ok(())
+    }
+
+    fn autogen_sources(
+        &mut self,
+        build: &TargetBuild<'a>,
+        inputs: &mut CompileInputs<'a>,
+    ) -> Result<()> {
+        for (family, generation) in build.target.autogen() {
+            let (action, manifest, bytes) =
+                generation.action_for(family, build.name, &build.generated_dir, self.executable)?;
+            self.plan.files.insert(manifest.clone(), bytes);
+            self.plan
+                .artifacts
+                .entry(build.name.into())
+                .or_default()
+                .insert(manifest);
+            for source in action
+                .outputs
+                .iter()
+                .filter(|path| path.extension().is_some_and(|ext| ext == "cpp"))
+            {
+                inputs
+                    .units
+                    .push(TranslationUnit::single(source, Operation::Cxx, source)?);
+            }
+            self.generated_outputs
+                .entry(build.name)
+                .or_default()
+                .extend(action.outputs.iter().cloned());
+            self.plan.actions.push(action);
+        }
+        Ok(())
+    }
+
+    fn wayland_sources(
+        &mut self,
+        build: &TargetBuild<'a>,
+        inputs: &mut CompileInputs<'a>,
+    ) -> Result<()> {
+        if !build.target.wayland_protocols.is_empty() {
+            let root = build.generated_dir.join("Wayland");
+            for action in crate::generators::wayland_actions(
+                build.name,
+                &build.target.wayland_protocols,
+                &root,
+            )? {
+                let output = &action.outputs[0];
+                if output.extension().is_some_and(|ext| ext == "c") {
+                    inputs
+                        .units
+                        .push(TranslationUnit::single(output, Operation::C, output)?);
+                } else {
+                    self.generated_outputs
+                        .entry(build.name)
+                        .or_default()
+                        .push(output.clone());
+                }
+                self.plan.actions.push(action);
+            }
+        }
+        Ok(())
+    }
+
+    fn qt_sources(
+        &mut self,
+        build: &TargetBuild<'a>,
+        inputs: &mut CompileInputs<'a>,
+    ) -> Result<()> {
+        if build.target.qt.is_empty() {
+            return Ok(());
+        }
+        let usage = &inputs.usage;
+        if usage.qt_tools.len() > 1 {
+            return Err(format!(
+                "{}: dependencies provide conflicting Qt tool directories",
+                build.name
+            )
+            .into());
+        }
+        for action in build.target.qt.actions(
+            build.name,
+            &build.generated_dir.join("Qt"),
+            &usage.includes,
+            &usage.system_includes,
+            &usage.definitions,
+            usage.qt_tools.first().map(PathBuf::as_path),
+        )? {
+            let output = &action.outputs[0];
+            if output.extension().is_some_and(|ext| ext == "cpp") {
+                inputs
+                    .units
+                    .push(TranslationUnit::single(output, Operation::Cxx, output)?);
+            }
+            self.generated_outputs
+                .entry(build.name)
+                .or_default()
+                .push(output.clone());
+            self.plan.actions.push(action);
+        }
+        Ok(())
+    }
+
+    pub(super) fn generated_headers(
+        &mut self,
+        build: &TargetBuild<'_>,
+        inputs: &mut CompileInputs<'_>,
+    ) -> Result<()> {
+        for owner in &inputs.usage.generated_by {
+            let generator = &self.workspace.targets[owner];
+            let include = Path::new(GENERATED_DIRECTORY).join(&digest(owner.as_bytes())[..16]);
+            inputs.usage.includes.push(include.clone());
+            if let Some(outputs) = self.generated_outputs.get(owner.as_str()) {
+                generated_include_paths(generator, &include, &mut inputs.usage.includes);
+                inputs.generated.extend(
+                    outputs
+                        .iter()
+                        .filter(|path| path.extension().is_some_and(|ext| ext != "cpp"))
+                        .cloned(),
+                );
+            }
+            for header in &generator.generated_headers {
+                validate_leaf(&header.name)?;
+                let output = include.join(&header.name);
+                inputs.generated.push(output.clone());
+                if owner == build.name {
+                    self.plan.actions.push(copy_action(
+                        build.name,
+                        self.executable,
+                        &header.input,
+                        output,
+                    )?);
+                }
+            }
+            if !generator.system_headers.is_empty() {
+                let system = include.join("SystemHeaders");
+                let directory =
+                    header_directory(system.clone(), generator.system_header_directory.as_deref())?;
+                for header in &generator.system_headers {
+                    let output = directory.join(staged_filename(header)?);
+                    inputs.generated.push(output.clone());
+                    if owner == build.name {
+                        self.plan.actions.push(copy_action(
+                            build.name,
+                            self.executable,
+                            header,
+                            output,
+                        )?);
+                    }
+                }
+                inputs.usage.system_includes.push(system);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn generated_include_paths(target: &Target, include: &Path, includes: &mut Vec<PathBuf>) {
+    for (family, _) in target.autogen() {
+        includes.push(include.join(family.output_directory()));
+    }
+    if !target.qt.is_empty() {
+        let qt = include.join("Qt");
+        includes.push(qt.clone());
+        if let Some(base) = &target.qt.ui_include_root {
+            // Mirror visible source include roots that contain generated UI headers.
+            let ui_includes: Vec<_> = includes
+                .iter()
+                .filter(|directory| {
+                    target
+                        .qt
+                        .user_interfaces
+                        .iter()
+                        .any(|ui| ui.starts_with(directory))
+                })
+                .filter_map(|directory| directory.strip_prefix(base).ok())
+                .filter(|relative| !relative.as_os_str().is_empty())
+                .map(|relative| qt.join(relative))
+                .collect();
+            includes.extend(ui_includes);
+        }
+    }
+    if !target.wayland_protocols.is_empty() {
+        includes.push(include.join("Wayland"));
+    }
+    if target.has_ispc_sources() {
+        includes.push(include.join("ISPC"));
+    }
+}

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 use crate::model::{Optimization, SourceOptions, Target};
 use crate::ninja::{Configuration, digest, path_text};
-use crate::toolchain::Architecture;
+use crate::toolchain::{Architecture, Toolchain};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -101,13 +101,18 @@ impl Ispc {
         source: &Path,
         outputs: &Outputs,
         configuration: Configuration,
-        architecture: Architecture,
+        tools: &Toolchain,
         target: &Target,
         options: &SourceOptions,
         includes: impl Iterator<Item = &'a PathBuf>,
         definitions: Vec<String>,
     ) -> Result<Vec<String>> {
-        let (architecture, baseline) = ispc_target(architecture)?;
+        let (architecture, baseline) = ispc_target(tools.architecture)?;
+        let target_os = if tools.android.is_some() {
+            "android"
+        } else {
+            std::env::consts::OS
+        };
         let instruction_sets = if self.instruction_sets.is_empty() {
             baseline.into()
         } else {
@@ -115,7 +120,7 @@ impl Ispc {
         };
         let mut arguments = vec![
             format!("--arch={architecture}"),
-            format!("--target-os={}", std::env::consts::OS),
+            format!("--target-os={target_os}"),
             format!("--target={instruction_sets}"),
             match options.optimization.or(target.optimization) {
                 Some(Optimization::None) => "-O0",
@@ -129,7 +134,7 @@ impl Ispc {
         if !matches!(configuration, Configuration::Release) {
             arguments.push("-g".into());
         }
-        if !cfg!(windows) {
+        if target_os != "windows" {
             arguments.push("--pic".into());
         }
         if options

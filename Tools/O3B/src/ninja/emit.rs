@@ -1,0 +1,419 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::path::{Path, PathBuf};
+
+use ninja_writer::{
+    BuildRef, BuildVariables, Ninja, PoolRef, RuleRef, RuleVariables, Variables, escape,
+    escape_build,
+};
+
+use super::{Action, BuildPlan, JobPools, Operation, alias, check_text, digest, path_text};
+use crate::Result;
+use crate::ispc;
+use crate::toolchain::Family;
+
+impl BuildPlan {
+    #[tracing::instrument(name = "ninja.emit", skip_all, fields(actions = self.actions.len()))]
+    pub fn emit(&self, family: Family, pools: JobPools) -> Result<String> {
+        let ninja = Ninja::new();
+        let rules = Rules::declare(&ninja, family, pools, self.archive_helper.as_deref())?;
+        for action in &self.actions {
+            rules.emit_action(&ninja, action)?;
+        }
+        let mut defaults = Vec::with_capacity(self.targets.len());
+        for (name, paths) in &self.targets {
+            let target = alias(name);
+            ninja
+                .phony(tokens(std::slice::from_ref(&target))?)
+                .with(tokens(paths)?);
+            defaults.push(target);
+        }
+        if !defaults.is_empty() {
+            ninja.defaults(tokens(&defaults)?);
+        }
+        Ok(ninja.to_string())
+    }
+}
+
+struct Rules {
+    family: Family,
+    compile_pool: Option<PoolRef>,
+    link_pool: Option<PoolRef>,
+    compile: RuleRef,
+    run: RuleRef,
+    fresh_archive: Option<RuleRef>,
+    elf_shared_link: Option<RuleRef>,
+    unicode_compile: RuleRef,
+    unicode_run: RuleRef,
+    copy: RuleRef,
+    moc: RuleRef,
+    ispc: RuleRef,
+}
+
+impl Rules {
+    fn declare(
+        ninja: &Ninja,
+        family: Family,
+        pools: JobPools,
+        archive_helper: Option<&Path>,
+    ) -> Result<Self> {
+        for depth in [pools.compile, pools.link].into_iter().flatten() {
+            i32::try_from(depth.get())
+                .map_err(|_| format!("Ninja pool depth {depth} exceeds {}", i32::MAX))?;
+        }
+        ninja.comment("Generated build graph. Regenerate from the build definitions.");
+        ninja.variable("ninja_required_version", "1.10");
+        let compile_pool = pools
+            .compile
+            .map(|depth| ninja.pool("Compile", depth.get()));
+        let link_pool = pools.link.map(|depth| ninja.pool("Link", depth.get()));
+        let rule = |name, command| ninja.rule(name, command).description("$description");
+        let response_rule = |name, command| rule(name, command).rspfile("$response", "$arguments");
+        let compile = response_rule("compile", "$program @$response");
+        let compile = if family == Family::Msvc {
+            compile.deps_msvc()
+        } else {
+            compile.deps_gcc().depfile("$out.d")
+        };
+        let run = response_rule("run", "$program @$response");
+        let fresh_archive = if let Some(helper) = archive_helper {
+            ninja.variable(
+                "archive_helper",
+                escape_dollars(command_argument(path_text(helper)?)),
+            );
+            Some(response_rule(
+                "fresh_archive",
+                "$archive_helper internal-archive $program $archive_output \"$response\"",
+            ))
+        } else {
+            None
+        };
+        let elf_shared_link = (cfg!(target_os = "linux") && family == Family::Unix).then(|| {
+            // Preserve the SONAME and linker-created permissions. Only publish a complete ELF.
+            response_rule(
+                "elf_shared_link",
+                concat!(
+                    "dir=$$(mktemp -d -- \"$$(dirname -- $out)/.Link_XXXXXX\") && ",
+                    "trap 'rm -f -- \"$$dir/product\"; rmdir -- \"$$dir\"' EXIT && ",
+                    "$program @$response -o \"$$dir/product\" && mv -fT -- \"$$dir/product\" $out",
+                ),
+            )
+        });
+        let unicode_compile = rule("compile_unicode", "$program @$response").deps_msvc();
+        let unicode_run = rule("run_unicode", "$program @$response");
+        let copy = rule("copy", "$program $arguments").restat();
+        let moc = rule("moc", "$program $arguments")
+            .depfile("$out.d")
+            .deps_gcc()
+            .restat();
+        let ispc = rule("ispc", "$program $arguments")
+            .depfile("$depfile")
+            .deps_gcc();
+
+        Ok(Self {
+            family,
+            compile_pool,
+            link_pool,
+            compile,
+            run,
+            fresh_archive,
+            elf_shared_link,
+            unicode_compile,
+            unicode_run,
+            copy,
+            moc,
+            ispc,
+        })
+    }
+
+    fn pool(&self, edge: BuildRef, operation: Operation) -> BuildRef {
+        let pool = match operation {
+            Operation::Link | Operation::Archive => &self.link_pool,
+            Operation::WindowsResource => &self.compile_pool,
+            operation if operation.is_compilation() => &self.compile_pool,
+            _ => return edge,
+        };
+        match pool {
+            Some(pool) => edge.pool(pool),
+            None => edge,
+        }
+    }
+
+    fn rule(&self, action: &Action, unicode: bool) -> &RuleRef {
+        match action.operation {
+            Operation::C | Operation::Cxx if unicode => &self.unicode_compile,
+            Operation::C | Operation::Cxx | Operation::ObjectiveCxx | Operation::Assembly => {
+                &self.compile
+            }
+            Operation::Archive | Operation::Link if unicode => &self.unicode_run,
+            Operation::Archive => self.fresh_archive.as_ref().unwrap_or(&self.run),
+            Operation::Link
+                if action.outputs.len() == 1
+                    && action.arguments.iter().any(|arg| arg == "-shared") =>
+            {
+                self.elf_shared_link.as_ref().unwrap_or(&self.run)
+            }
+            Operation::Link => &self.run,
+            Operation::Moc => &self.moc,
+            Operation::Ispc => &self.ispc,
+            Operation::Copy
+            | Operation::PrebuiltArchive
+            | Operation::PrebuiltModule
+            | Operation::Runpath
+            | Operation::WindowsResource
+            | Operation::AutoGen
+            | Operation::Rcc
+            | Operation::Uic
+            | Operation::WaylandScanner
+            | Operation::Actool
+            | Operation::Sign
+            | Operation::Bundle => &self.copy,
+        }
+    }
+
+    fn emit_action(&self, ninja: &Ninja, action: &Action) -> Result<()> {
+        if action.operation == Operation::Archive
+            && self.family == Family::Unix
+            && self.fresh_archive.is_none()
+        {
+            return self.emit_unix_archive(ninja, action);
+        }
+        let unicode = unicode_response(action, self.family)?;
+        let rule = self.rule(action, unicode.is_some());
+        let edge = self
+            .pool(rule.build(tokens(&action.outputs)?), action.operation)
+            .with(tokens(&action.inputs)?)
+            .with_implicit(tokens(&action.implicit)?)
+            .with_order_only(tokens(&action.order_only)?)
+            .variable("description", description(action)?)
+            .variable(
+                "program",
+                escape_dollars(command_argument(path_text(&action.program)?)),
+            );
+        self.bind_arguments(edge, action, unicode.as_deref())
+    }
+
+    fn bind_arguments(
+        &self,
+        mut edge: BuildRef,
+        action: &Action,
+        unicode: Option<&Path>,
+    ) -> Result<()> {
+        let arguments = if action.operation == Operation::Archive && self.fresh_archive.is_some() {
+            edge = edge.variable(
+                "archive_output",
+                escape_dollars(command_argument(path_text(&action.outputs[0])?)),
+            );
+            joined_arguments(
+                action.arguments.get(2..).unwrap_or_default(),
+                write_windows_argument,
+            )?
+        } else {
+            arguments(action, self.family)?
+        };
+        edge = edge.variable("arguments", escape_dollars(arguments));
+        if self.family == Family::Msvc
+            && action.operation == Operation::Link
+            && action.outputs.len() > 1
+        {
+            // MSVC can keep the existing import library when the exports are unchanged.
+            edge = edge.variable("restat", "1");
+        }
+        if action.operation == Operation::Ispc {
+            edge.variable(
+                "depfile",
+                path_text(&ispc::depfile(&action.outputs[0]))?.to_owned(),
+            );
+        } else if let Some(response) = unicode {
+            edge.variable("response", path_text(response)?);
+        } else if action.operation.uses_response_file() {
+            edge.variable(
+                "response",
+                format!("{}.rsp", path_text(&action.outputs[0])?),
+            );
+        }
+
+        Ok(())
+    }
+
+    fn emit_unix_archive(&self, ninja: &Ninja, action: &Action) -> Result<()> {
+        let output = path_text(&action.outputs[0])?;
+        let rule = ninja
+            .rule(format!("archive_{}", digest(output.as_bytes())), "$command")
+            .description("$description");
+        let mut command = String::from("rm -f -- ");
+        write_unix_argument(&mut command, output);
+        command.push_str(" && ");
+        write_unix_argument(&mut command, path_text(&action.program)?);
+        for argument in &action.arguments {
+            command.push(' ');
+            write_unix_argument(&mut command, argument);
+        }
+        self.pool(rule.build(tokens(&action.outputs)?), action.operation)
+            .with(tokens(&action.inputs)?)
+            .with_implicit(tokens(&action.implicit)?)
+            .variable("command", escape(&command).into_owned())
+            .variable("description", description(action)?);
+        Ok(())
+    }
+}
+
+fn escape_dollars(value: String) -> String {
+    if value.contains('$') {
+        value.replace('$', "$$")
+    } else {
+        value
+    }
+}
+
+pub(super) fn unicode_response(action: &Action, family: Family) -> Result<Option<PathBuf>> {
+    if family == Family::Msvc
+        && action.operation.uses_response_file()
+        && action.arguments.iter().any(|arg| !arg.is_ascii())
+    {
+        return Ok(Some(PathBuf::from(format!(
+            "{}.utf16.rsp",
+            path_text(&action.outputs[0])?
+        ))));
+    }
+    Ok(None)
+}
+
+fn description(action: &Action) -> Result<String> {
+    let description = format!(
+        "{:<8}  {}  {}",
+        action.operation.label(),
+        action.owner,
+        action.description
+    );
+    check_text(&description)?;
+    Ok(escape_dollars(description))
+}
+
+pub(super) fn arguments(action: &Action, family: Family) -> Result<String> {
+    match (action.operation.uses_response_file(), family) {
+        (true, Family::Unix) => joined_arguments(&action.arguments, write_unix_response_argument),
+        (false, _) if !cfg!(windows) => joined_arguments(&action.arguments, write_unix_argument),
+        _ => joined_arguments(&action.arguments, write_windows_argument),
+    }
+}
+
+fn joined_arguments(arguments: &[String], quote: impl Fn(&mut String, &str)) -> Result<String> {
+    let capacity = arguments.iter().map(|arg| arg.len() + 3).sum();
+    let mut result = String::with_capacity(capacity);
+    for argument in arguments {
+        check_text(argument)?;
+        if !result.is_empty() {
+            result.push(' ');
+        }
+        quote(&mut result, argument);
+    }
+    Ok(result)
+}
+
+pub(crate) fn command_argument(value: &str) -> String {
+    let mut output = String::with_capacity(value.len() + 2);
+    if cfg!(windows) {
+        write_windows_argument(&mut output, value);
+    } else {
+        write_unix_argument(&mut output, value);
+    }
+    output
+}
+
+fn write_unix_argument(output: &mut String, mut value: &str) {
+    output.push('\'');
+    while let Some((before, after)) = value.split_once('\'') {
+        output.push_str(before);
+        output.push_str("'\\''");
+        value = after;
+    }
+    output.push_str(value);
+    output.push('\'');
+}
+
+fn write_unix_response_argument(output: &mut String, mut value: &str) {
+    output.push('"');
+    while let Some(index) = value.find(['\\', '"']) {
+        output.push_str(&value[..index]);
+        output.push('\\');
+        output.push(char::from(value.as_bytes()[index]));
+        value = &value[index + 1..];
+    }
+    output.push_str(value);
+    output.push('"');
+}
+
+fn write_windows_argument(output: &mut String, mut value: &str) {
+    output.push('"');
+    // Only backslashes immediately before an embedded or closing quote need doubling.
+    while let Some((before, after)) = value.split_once('"') {
+        output.push_str(before);
+        let backslashes = before.len() - before.trim_end_matches('\\').len();
+        output.extend(std::iter::repeat_n('\\', backslashes + 1));
+        output.push('"');
+        value = after;
+    }
+    output.push_str(value);
+    if value.ends_with('\\') {
+        output.extend(std::iter::repeat_n(
+            '\\',
+            value.len() - value.trim_end_matches('\\').len(),
+        ));
+    }
+    output.push('"');
+}
+
+#[test]
+fn ninja_paths_and_windows_arguments_preserve_special_characters() -> Result<()> {
+    for value in ["", "a", "C:/café.cpp", "a:b:c", "two words", "a$ b:c"] {
+        assert_eq!(tokens(&[value.into()])?, [escape_build(value).as_ref()]);
+    }
+    for invalid in ["line\nbreak", "a|b"] {
+        assert!(tokens(&[invalid.into()]).is_err());
+    }
+    for (value, expected) in [
+        ("", "\"\""),
+        (r"C:\two words\café\", r#""C:\two words\café\\""#),
+        (r#"x\"y"#, r#""x\\\"y""#),
+        (r#""""#, r#""\"\"""#),
+        (r#"/DTITLE="day""#, r#""/DTITLE=\"day\"""#),
+    ] {
+        let mut quoted = String::new();
+        write_windows_argument(&mut quoted, value);
+        assert_eq!(quoted, expected);
+    }
+    Ok(())
+}
+
+fn tokens(paths: &[PathBuf]) -> Result<Vec<String>> {
+    paths
+        .iter()
+        .map(|path| {
+            let text = path_text(path)?;
+            if text.contains('|') {
+                return Err(format!("Ninja path contains a pipe: {text}").into());
+            }
+            // Most build paths only need a Windows drive colon escaped.
+            if text.contains('$') || text.contains(' ') {
+                Ok(escape_build(text).into_owned())
+            } else {
+                Ok(text.replace(':', "$:"))
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn unix_shell_and_response_files_use_their_own_quoting() -> Result<()> {
+    let values = ["", "a b", r#"don't \"quote\$cafe"#].map(String::from);
+    assert_eq!(
+        joined_arguments(&values, write_unix_argument)?,
+        r#"'' 'a b' 'don'\''t \"quote\$cafe'"#
+    );
+    assert_eq!(
+        joined_arguments(&values, write_unix_response_argument)?,
+        r#""" "a b" "don't \\\"quote\\$cafe""#
+    );
+    Ok(())
+}
