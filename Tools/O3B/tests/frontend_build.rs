@@ -1748,6 +1748,84 @@ application = new Application {
 }
 
 #[test]
+fn script_canvas_node_template_uses_its_api_dependency_templates() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fs::canonicalize(fixture.path())?;
+    fs::write(root.join("project.json"), r#"{"project_name":"Canvas"}"#)?;
+    let provider = root.join("Provider");
+    let templates = provider.join("templates");
+    fs::create_dir_all(&templates)?;
+    for family in ["Function", "Nodeable"] {
+        for part in ["Header", "Source"] {
+            fs::write(
+                templates.join(format!("ScriptCanvas{family}_{part}.jinja")),
+                "",
+            )?;
+        }
+    }
+    fs::write(
+        provider.join("Api.ScriptCanvasFunction.xml"),
+        "<ScriptCanvas/>",
+    )?;
+    fs::write(
+        provider.join("O3B"),
+        r#"
+core = new Library { name = "AzCore"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+framework = new Library { name = "AzFramework"; namespace = "AZ"; linkage = Linkage.INTERFACE }
+extensions = new Library { name = "ScriptCanvas.Extensions"; namespace = "Gem"; linkage = Linkage.INTERFACE }
+api = new Library {
+    name = "ScriptCanvas.API"
+    namespace = "Gem"
+    script_canvas {
+        inputs { "Api.ScriptCanvasFunction.xml" }
+        template_directory = "templates"
+    }
+}
+"#,
+    )?;
+    let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Templates/ScriptCanvasNode");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(template.join("template.json"))?)?;
+    let node = root.join("ExternalGem/Code/Source/MyNode");
+    for entry in manifest["copyFiles"].as_array().unwrap() {
+        let relative = entry["file"].as_str().unwrap();
+        let destination = node.join(relative.replace("${Name}", "MyNode"));
+        fs::create_dir_all(destination.parent().unwrap())?;
+        let mut text = fs::read_to_string(template.join("Template").join(relative))?;
+        if entry["isTemplated"] == true {
+            text = text
+                .replace("${Name}", "MyNode")
+                .replace("${SanitizedCppName}", "MyNode");
+        }
+        fs::write(destination, text)?;
+    }
+    run(
+        fixture.path(),
+        &["configure", "--target", "ScriptCanvasNodes/MyNode"],
+    );
+    let pattern = format!(
+        "{}/Build/**/ScriptCanvasInputs.json",
+        fixture.path().display()
+    );
+    for manifest in glob::glob(&pattern)? {
+        let job: serde_json::Value = serde_json::from_slice(&fs::read(manifest?)?)?;
+        if job["target"] == "ScriptCanvasNodes/MyNode" {
+            let header = "ScriptCanvasNodeable_Header.jinja";
+            assert_eq!(
+                fs::canonicalize(job["templates"][header].as_str().unwrap())?,
+                templates.join(header)
+            );
+            assert_eq!(
+                fs::canonicalize(job["inputs"][0].as_str().unwrap())?,
+                node.join("Source/MyNode.ScriptCanvasNodeable.xml")
+            );
+            return Ok(());
+        }
+    }
+    Err("missing generator for the instantiated Script Canvas node".into())
+}
+
+#[test]
 fn script_canvas_generation_is_available_to_consumers_and_rebuilds_on_template_edits() -> Result<()>
 {
     let fixture = tempfile::tempdir()?;

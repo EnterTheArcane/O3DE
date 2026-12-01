@@ -15,6 +15,10 @@
     "icon_path": "preview.png",
     "copyFiles": [
         {
+            "file": "O3B",
+            "isTemplated": true
+        },
+        {
             "file": "Source/${Name}.cpp",
             "isTemplated": true
         },

@@ -1,0 +1,40 @@
+// {BEGIN_LICENSE}
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+// {END_LICENSE}
+
+nodes = new Library {
+    name = "${Name}"
+    namespace = "ScriptCanvasNodes"
+    linkage = Linkage.OBJECT
+
+    sources {
+        "Include/${Name}.h"
+        "Source/${Name}.cpp"
+    }
+
+    includes {
+        private {
+            "Source"
+        }
+
+        public {
+            "Include"
+        }
+    }
+
+    dependencies {
+        public {
+            "AZ/AzCore"
+            "AZ/AzFramework"
+            "Gem/ScriptCanvas.API"
+            "Gem/ScriptCanvas.Extensions"
+        }
+    }
+
+    script_canvas {
+        inputs {
+            "Source/${Name}.ScriptCanvasNodeable.xml"
+        }
+    }
+}

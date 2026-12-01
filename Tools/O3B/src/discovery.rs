@@ -419,6 +419,23 @@ pub fn load_with_session(
             )?;
         }
     }
+    let script_canvas_templates = workspace
+        .targets
+        .get("Gem/ScriptCanvas.API")
+        .map(|provider| &provider.script_canvas.template_directory)
+        .filter(|path| path.is_absolute())
+        .cloned();
+    for (name, target) in &mut workspace.targets {
+        let generation = &mut target.script_canvas;
+        if target.incompatibility.is_none()
+            && !generation.inputs.is_empty()
+            && generation.template_directory.as_os_str().is_empty()
+        {
+            generation.template_directory = script_canvas_templates.clone().ok_or_else(|| {
+                format!("{name}: set script_canvas.template_directory or provide the templates through Gem/ScriptCanvas.API")
+            })?;
+        }
+    }
     crate::launcher::add_launchers(
         &mut workspace,
         resolution,
@@ -1083,13 +1100,25 @@ fn resolve_paths(
             return Err(format!("imported library is not a file: {}", path.display()).into());
         }
     }
-    for generation in [
-        &mut target.auto_packets,
-        &mut target.auto_components,
-        &mut target.script_canvas,
+    let inherit_script_canvas_templates = !target.script_canvas.inputs.is_empty()
+        && target
+            .script_canvas
+            .template_directory
+            .as_os_str()
+            .is_empty()
+        && target
+            .dependencies
+            .own()
+            .any(|dependency| dependency.target() == Some("Gem/ScriptCanvas.API"));
+    for (generation, inherit_templates) in [
+        (&mut target.auto_packets, false),
+        (&mut target.auto_components, false),
+        (&mut target.script_canvas, inherit_script_canvas_templates),
     ] {
         if !generation.inputs.is_empty() {
-            generation.template_directory = resolve(&generation.template_directory)?;
+            if !inherit_templates {
+                generation.template_directory = resolve(&generation.template_directory)?;
+            }
             generation.package = generation
                 .source_root
                 .as_deref()
