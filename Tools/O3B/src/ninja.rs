@@ -9,7 +9,6 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
 use ninja_writer::{BuildVariables, Ninja, RuleVariables, Variables, escape, escape_build};
-use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -2190,6 +2189,46 @@ pub struct BuildDirectory {
 }
 
 #[test]
+fn compilation_database_preserves_each_argument_when_command_lengths_change() -> Result<()> {
+    let temporary = tempfile::tempdir()?;
+    let directory = BuildDirectory::open(temporary.path())?;
+    let mut plan = BuildPlan::default();
+    assert_eq!(directory.compilation_database(&plan)?, b"[]");
+    let definition = r#"-DTITLE="café""#;
+    let include = r#"-IC:\Program Files\Headers"#;
+    let commands: &[&[&str]] = &[
+        &[definition, "", include],
+        &[definition, "two\nlines", include, "-g"],
+        &[],
+        &[include, "", definition],
+        &[include],
+    ];
+    for command in commands {
+        plan.actions.push(Action {
+            owner: "Example".into(),
+            operation: Operation::Cxx,
+            description: String::new(),
+            program: "compiler".into(),
+            arguments: command.iter().map(|arg| (*arg).to_owned()).collect(),
+            outputs: vec!["example.o".into()],
+            inputs: vec!["source file.cpp".into()],
+            implicit: vec![],
+            order_only: vec![],
+        });
+    }
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_slice(&directory.compilation_database(&plan)?)?;
+    assert_eq!(rows.len(), commands.len());
+    for (row, command) in rows.iter().zip(commands) {
+        let expected: Vec<_> = std::iter::once("compiler")
+            .chain(command.iter().copied())
+            .collect();
+        assert_eq!(row["arguments"], serde_json::json!(expected));
+    }
+    Ok(())
+}
+
+#[test]
 fn ide_publication_keeps_the_previous_solution_if_a_project_write_fails() -> Result<()> {
     let root = tempfile::tempdir()?;
     let directory = BuildDirectory::open(root.path())?;
@@ -2469,32 +2508,49 @@ impl BuildDirectory {
 
     #[tracing::instrument(name = "ninja.render_compilation_database", skip_all)]
     fn compilation_database(&self, plan: &BuildPlan) -> Result<Vec<u8>> {
-        #[derive(Serialize)]
-        struct Entry<'a> {
-            directory: &'a Path,
-            file: PathBuf,
-            output: PathBuf,
-            arguments: Vec<&'a str>,
+        let mut actions = plan
+            .actions
+            .iter()
+            .filter(|action| action.operation.is_compilation())
+            .peekable();
+        if actions.peek().is_none() {
+            return Ok(b"[]".to_vec());
         }
         let directory = native_path(self.path.clone());
-        let mut bytes = Vec::new();
-        let mut serializer = serde_json::Serializer::pretty(&mut bytes);
-        let mut entries = serde::Serializer::serialize_seq(&mut serializer, None)?;
-        for action in &plan.actions {
-            if !action.operation.is_compilation() {
-                continue;
+        let encoded_directory = serde_json::to_vec(&directory)?;
+        let mut bytes = Vec::with_capacity(4096);
+        bytes.push(b'[');
+        let mut previous: Vec<Option<(&str, std::ops::Range<usize>)>> = Vec::new();
+        for (index, action) in actions.enumerate() {
+            if index != 0 {
+                bytes.push(b',');
             }
-            let mut arguments = Vec::with_capacity(action.arguments.len() + 1);
-            arguments.push(path_text(&action.program)?);
-            arguments.extend(action.arguments.iter().map(String::as_str));
-            entries.serialize_element(&Entry {
-                directory: &directory,
-                file: directory.join(&action.inputs[0]),
-                output: directory.join(&action.outputs[0]),
-                arguments,
-            })?;
+            bytes.extend_from_slice(b"\n  {\n    \"directory\": ");
+            bytes.extend_from_slice(&encoded_directory);
+            bytes.extend_from_slice(b",\n    \"file\": ");
+            serde_json::to_writer(&mut bytes, &directory.join(&action.inputs[0]))?;
+            bytes.extend_from_slice(b",\n    \"output\": ");
+            serde_json::to_writer(&mut bytes, &directory.join(&action.outputs[0]))?;
+            bytes.extend_from_slice(b",\n    \"arguments\": [\n      ");
+            serde_json::to_writer(&mut bytes, path_text(&action.program)?)?;
+
+            // Adjacent commands usually keep definitions and include paths at the same positions.
+            previous.resize(action.arguments.len(), None);
+            for (argument, slot) in action.arguments.iter().zip(&mut previous) {
+                if let Some((text, encoded)) = slot
+                    && *text == argument
+                {
+                    bytes.extend_from_within(encoded.clone());
+                } else {
+                    let start = bytes.len();
+                    bytes.extend_from_slice(b",\n      ");
+                    serde_json::to_writer(&mut bytes, argument)?;
+                    *slot = Some((argument, start..bytes.len()));
+                }
+            }
+            bytes.extend_from_slice(b"\n    ]\n  }");
         }
-        entries.end()?;
+        bytes.extend_from_slice(b"\n]");
         Ok(bytes)
     }
 
