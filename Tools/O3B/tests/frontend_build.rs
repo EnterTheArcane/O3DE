@@ -1663,7 +1663,7 @@ packets = new Application {
     let outputs = packet_manifest(root)?
         .parent()
         .unwrap()
-        .join("packets/data");
+        .join("Packets/data");
     let header = outputs.join("Test.AutoPackets.h");
     let header_modified = header.metadata()?.modified()?;
 
