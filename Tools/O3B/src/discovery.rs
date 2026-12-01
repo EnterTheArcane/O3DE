@@ -1061,13 +1061,9 @@ fn resolve_paths(
         let _resource = tracing::debug_span!("workspace.qt_resource_inputs").entered();
         let mut inputs = Vec::new();
         for path in crate::generators::resource_files(collection)? {
-            let path = fs::canonicalize(&path).map_err(|error| {
-                format!(
-                    "{}: Qt resource {}: {error}",
-                    collection.display(),
-                    path.display()
-                )
-            })?;
+            let path = paths
+                .canonicalize(path)
+                .map_err(|error| format!("{}: Qt resource {error}", collection.display()))?;
             if !allowed.iter().any(|root| path.starts_with(root)) {
                 return Err(
                     format!("Qt resource escapes all admitted roots: {}", path.display()).into(),
@@ -1198,6 +1194,21 @@ pub fn validate_installed(workspace: &Workspace, target: Option<&str>) -> Result
 struct SourcePaths(RefCell<HashMap<OsString, PathBuf>>);
 
 impl SourcePaths {
+    fn canonicalize(&self, input: PathBuf) -> Result<PathBuf> {
+        // Keep the spelling intact because path separators can affect filesystem resolution.
+        let mut paths = self.0.borrow_mut();
+        let canonical = match paths.entry(input.into_os_string()) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                let path = Path::new(entry.key());
+                let canonical = fs::canonicalize(path)
+                    .map_err(|error| format!("{}: {error}", path.display()))?;
+                entry.insert(canonical)
+            }
+        };
+        Ok(canonical.clone())
+    }
+
     fn resolve(&self, path: &Path, base: &Path, allowed: &BTreeSet<PathBuf>) -> Result<PathBuf> {
         if path.is_absolute()
             || matches!(
@@ -1212,18 +1223,7 @@ impl SourcePaths {
             )
             .into());
         }
-        // Keep the spelling intact because path separators can affect filesystem resolution.
-        let input = base.join(path).into_os_string();
-        let mut paths = self.0.borrow_mut();
-        let canonical = match paths.entry(input) {
-            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                let path = Path::new(entry.key());
-                let canonical = fs::canonicalize(path)
-                    .map_err(|error| format!("{}: {error}", path.display()))?;
-                entry.insert(canonical)
-            }
-        };
+        let canonical = self.canonicalize(base.join(path))?;
         if !allowed.iter().any(|root| canonical.starts_with(root)) {
             return Err(format!(
                 "source path escapes all admitted roots: {}",
@@ -1231,7 +1231,7 @@ impl SourcePaths {
             )
             .into());
         }
-        Ok(crate::ninja::native_path(canonical.to_owned()))
+        Ok(crate::ninja::native_path(canonical))
     }
 }
 
@@ -1362,6 +1362,52 @@ mod tests {
     use super::*;
     use crate::model::TestInvocation;
     use crate::toolchain::Architecture;
+
+    #[test]
+    fn cached_qt_resources_are_checked_against_each_packages_roots() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fs::canonicalize(fixture.path())?;
+        let package = root.join("package");
+        fs::create_dir(&package)?;
+        fs::write(root.join("asset.txt"), "resource")?;
+        fs::write(
+            package.join("resources.qrc"),
+            "<RCC><qresource><file>../asset.txt</file></qresource></RCC>",
+        )?;
+        let target = || {
+            let mut target = Target::default();
+            target.qt.resources.push("resources.qrc".into());
+            target
+        };
+        let paths = SourcePaths::default();
+        let mut files = FileIndex::default();
+        let mut admitted = target();
+        resolve_paths(
+            &mut admitted,
+            &package,
+            &[root.clone()].into_iter().collect(),
+            &mut files,
+            &paths,
+        )?;
+        assert_eq!(
+            admitted.qt.resource_inputs.values().next().unwrap(),
+            &[crate::ninja::native_path(root.join("asset.txt"))],
+        );
+        let error = resolve_paths(
+            &mut target(),
+            &package,
+            &[package.clone()].into_iter().collect(),
+            &mut files,
+            &paths,
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("Qt resource escapes all admitted roots")
+        );
+        Ok(())
+    }
 
     #[test]
     fn runtime_directory_applies_runpath_to_shared_objects() -> Result<()> {
