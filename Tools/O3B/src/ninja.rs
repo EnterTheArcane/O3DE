@@ -8,6 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
 use ninja_writer::{BuildVariables, Ninja, RuleVariables, Variables, escape, escape_build};
+use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -2413,7 +2414,9 @@ impl BuildDirectory {
             arguments: Vec<&'a str>,
         }
         let directory = native_path(self.path.clone());
-        let mut entries = Vec::new();
+        let mut bytes = Vec::new();
+        let mut serializer = serde_json::Serializer::pretty(&mut bytes);
+        let mut entries = serde::Serializer::serialize_seq(&mut serializer, None)?;
         for action in &plan.actions {
             if !action.operation.is_compilation() {
                 continue;
@@ -2421,14 +2424,15 @@ impl BuildDirectory {
             let mut arguments = Vec::with_capacity(action.arguments.len() + 1);
             arguments.push(path_text(&action.program)?);
             arguments.extend(action.arguments.iter().map(String::as_str));
-            entries.push(Entry {
+            entries.serialize_element(&Entry {
                 directory: &directory,
                 file: directory.join(&action.inputs[0]),
                 output: directory.join(&action.outputs[0]),
                 arguments,
-            });
+            })?;
         }
-        Ok(serde_json::to_vec_pretty(&entries)?)
+        entries.end()?;
+        Ok(bytes)
     }
 
     #[tracing::instrument(name = "ninja.run", skip_all, fields(jobs = jobs))]
