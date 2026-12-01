@@ -90,6 +90,7 @@ Online generation prepares packages for each configuration and architecture. Wit
 
 Pass `--trace <file>` to any command to record its wall-clock timeline in Chrome Trace Event format.
 When a command evaluates uncached definitions, each evaluator worker writes a separate `<file>.pkl-<pid>-<sequence>.json` trace with lexer, parser, module evaluation, and JSON conversion timings.
+During solution generation, `pkl.prepare_recipe` identifies each file parsed by a worker. Compare it with `pkl.eval_prepared` to see which build variants reuse the parsed definition.
 
 ```text
 O3B generate --trace generate.json
@@ -455,4 +456,6 @@ In a separate Windows release-build probe, `O3B check` discovered and evaluated 
 
 The Windows x64 project launcher targets use the selected project's name, such as `AZ/Example.GameLauncher`. Modular launchers generate a Settings Registry file for the selected role. Monolithic launchers generate the corresponding static factory list. Each project gets a separate build directory. A project still needs O3B declarations for its engine and Gem dependencies.
 
-Engine migration still needs additional target and platform ports, wider SDK export coverage, system installer formats, and qualification in real IDE sessions. The generated Ninja inputs are internal to O3B. Use the CLI or its generated IDE commands so input validation runs before Ninja.
+The AutomatedTesting Profile editor and monolithic Release game launcher have built and run on Windows X64 and Linux X64. Standalone consumers on both platforms have built against relocated RapidJSON and AzFramework SDK exports. Visual Studio 2022 opened a generated solution, and Visual Studio 2026 built a generated C++ fixture for Debug, Profile, and Release on X64 and A64.
+
+O3B installs to staging directories and ZIP archives. The CMake workflow also supports system installers. Use the O3B CLI or its generated IDE commands to validate build inputs before running Ninja.
