@@ -62,6 +62,8 @@ O3B watch
 
 O3B uses `Debug`, `Profile`, and `Release` in build definitions and output paths. `--config` accepts any capitalization and defaults to `Profile`.
 
+`--jobs` limits Ninja's total concurrency. Use `--compile-jobs` and `--link-jobs` to cap compilers and linkers separately. Static archives share the link pool. For example, `O3B build --jobs 16 --link-jobs 2` allows up to two link or archive operations among the 16 active jobs. Pass the pool limits to `generate` to keep them in the IDE's build commands.
+
 Pass `--feature NAME` to enable an optional workspace feature. Definitions can check `build.features.contains("name")`. O3B keeps feature combinations in separate output directories and preserves the flags in generated IDE build commands. For example, `O3B build --feature script_canvas_standalone --target Gem/ScriptCanvasApplication` builds the standalone tool. The same feature selects standalone ScriptCanvas when building the Editor.
 
 On Linux, O3B searches `PATH` for the highest versioned `clang` with a companion `clang++` in the same directory. It prefers a matching version suffix and also accepts unversioned `clang++`. The remaining choices are unversioned Clang, GCC and the system `cc`/`c++`. Set `CC` and `CXX` to override discovery. With one override, O3B uses its sibling frontend when available.

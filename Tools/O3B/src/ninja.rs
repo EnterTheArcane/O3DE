@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
+use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
@@ -21,6 +22,12 @@ pub const BUILD_ROOT: &str = "Build/Native";
 pub(crate) const GENERATED_DIRECTORY: &str = "Generated";
 const INTERMEDIATE_DIRECTORY: &str = "Intermediate";
 const OUTPUT_MANIFEST: &str = "BuildOutputs.json";
+
+#[derive(Clone, Copy, Default)]
+pub struct JobPools {
+    pub compile: Option<NonZeroUsize>,
+    pub link: Option<NonZeroUsize>,
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Configuration {
@@ -1360,10 +1367,30 @@ impl BuildPlan {
     }
 
     #[tracing::instrument(name = "ninja.emit", skip_all, fields(actions = self.actions.len()))]
-    pub fn emit(&self, family: Family) -> Result<String> {
+    pub fn emit(&self, family: Family, pools: JobPools) -> Result<String> {
+        for depth in [pools.compile, pools.link].into_iter().flatten() {
+            i32::try_from(depth.get())
+                .map_err(|_| format!("Ninja pool depth {depth} exceeds {}", i32::MAX))?;
+        }
         let ninja = Ninja::new();
         ninja.comment("Generated build graph. Regenerate from the build definitions.");
         ninja.variable("ninja_required_version", "1.10");
+        let compile_pool = pools
+            .compile
+            .map(|depth| ninja.pool("Compile", depth.get()));
+        let link_pool = pools.link.map(|depth| ninja.pool("Link", depth.get()));
+        let assign_pool = |edge: ninja_writer::BuildRef, operation: Operation| {
+            let pool = match operation {
+                Operation::Link | Operation::Archive => link_pool.as_ref(),
+                Operation::WindowsResource => compile_pool.as_ref(),
+                operation if operation.is_compilation() => compile_pool.as_ref(),
+                _ => None,
+            };
+            match pool {
+                Some(pool) => edge.pool(pool),
+                None => edge,
+            }
+        };
         let compile = ninja
             .rule("compile", "$program @$response")
             .description("$description")
@@ -1470,7 +1497,7 @@ impl BuildPlan {
                         command.push(' ');
                         command.push_str(&quote_unix(arg));
                     }
-                    rule.build(tokens(&action.outputs)?)
+                    assign_pool(rule.build(tokens(&action.outputs)?), action.operation)
                         .with(tokens(&action.inputs)?)
                         .with_implicit(tokens(&action.implicit)?)
                         .variable("command", escape(&command).into_owned())
@@ -1485,8 +1512,7 @@ impl BuildPlan {
                 }
                 Operation::Archive | Operation::Link => &run,
             };
-            let mut edge = rule
-                .build(tokens(&action.outputs)?)
+            let mut edge = assign_pool(rule.build(tokens(&action.outputs)?), action.operation)
                 .with(tokens(&action.inputs)?)
                 .with_implicit(tokens(&action.implicit)?)
                 .with_order_only(tokens(&action.order_only)?)
@@ -2403,8 +2429,8 @@ impl BuildDirectory {
     }
 
     #[tracing::instrument(name = "ninja.publish", skip_all, fields(actions = plan.actions.len()))]
-    pub fn publish(&self, plan: &BuildPlan, family: Family) -> Result<()> {
-        let manifest = plan.emit(family)?;
+    pub fn publish(&self, plan: &BuildPlan, family: Family, pools: JobPools) -> Result<()> {
+        let manifest = plan.emit(family, pools)?;
         let outputs = tracing::info_span!("ninja.validate_outputs").entered();
         let mut checked_directories = HashSet::new();
         let mut checked_outputs = HashSet::new();

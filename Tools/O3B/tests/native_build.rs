@@ -12,6 +12,117 @@ use o3b::model::{
 use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, Operation};
 use o3b::toolchain::{Toolchain, find_program};
 
+#[test]
+fn job_limits_follow_compile_and_link_edges_without_invalidating_products() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"Pools"}"#)?;
+    fs::write(root.join("lib.c"), "int value(void) { return 0; }\n")?;
+    fs::write(
+        root.join("main.cpp"),
+        "extern \"C\" int value();\nint main() { return value(); }\n",
+    )?;
+    fs::write(root.join("data.txt"), "fixture")?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+library = new Library {
+    name = "Core"
+    linkage = Linkage.STATIC
+
+    sources {
+        "lib.c"
+    }
+}
+
+application = new Application {
+    name = "Runner"
+
+    sources {
+        "main.cpp"
+    }
+
+    dependencies {
+        private {
+            "Core"
+        }
+    }
+
+    runtime_data {
+        new {
+            input = "data.txt"
+            destination = "data.txt"
+        }
+    }
+}
+"#,
+    )?;
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root)
+            .args(["--offline", "--target", "Runner"])
+            .args(args)
+            .output()
+    };
+    let generated = run(&["generate", "--jobs=5", "--compile-jobs=3", "--link-jobs=1"])?;
+    assert!(generated.status.success(), "{generated:?}");
+    let stdout = String::from_utf8(generated.stdout)?;
+    let ide = Path::new(stdout.lines().last().unwrap()).parent().unwrap();
+    let project = fs::read_to_string(
+        ide.join(o3b::ninja::alias("Runner"))
+            .with_extension("vcxproj"),
+    )?;
+    let commands: Vec<_> = project
+        .lines()
+        .filter(|line| line.contains("CommandLine>") && line.contains("<NMake"))
+        .collect();
+    assert!(commands.len() >= 3);
+    for line in commands {
+        for flag in ["--jobs=5", "--compile-jobs=3", "--link-jobs=1"] {
+            assert!(line.contains(flag), "{line}");
+        }
+    }
+    let manifest = ide.parent().unwrap().join("build.ninja");
+    let graph = fs::read_to_string(&manifest)?;
+    for (pool, depth) in [("Compile", 3), ("Link", 1)] {
+        assert!(
+            graph.contains(&format!("pool {pool}\n  depth = {depth}\n")),
+            "{graph}"
+        );
+    }
+    for (operation, pool) in [
+        ("C", Some("Compile")),
+        ("CXX", Some("Compile")),
+        ("ARCHIVE", Some("Link")),
+        ("LINK", Some("Link")),
+        ("COPY", None),
+    ] {
+        let edge = graph
+            .split("\nbuild ")
+            .find(|edge| edge.contains(&format!("description = {operation} ")))
+            .unwrap();
+        assert_eq!(
+            edge.lines()
+                .find_map(|line| line.trim().strip_prefix("pool = ")),
+            pool,
+            "{edge}"
+        );
+    }
+    let initial = run(&["build", "--compile-jobs=3", "--link-jobs=1"])?;
+    assert!(initial.status.success(), "{initial:?}");
+    let repeated = run(&["build", "--link-jobs=2"])?;
+    assert!(repeated.status.success(), "{repeated:?}");
+    assert!(String::from_utf8(repeated.stdout)?.contains("no work to do"));
+    let graph = fs::read_to_string(manifest)?;
+    assert!(!graph.contains("pool Compile"));
+    assert!(graph.contains("pool Link\n  depth = 2\n"));
+    assert!(!run(&["build", "--link-jobs=0"])?.status.success());
+    let oversized = run(&["generate", "--compile-jobs=2147483648"])?;
+    assert!(!oversized.status.success());
+    assert!(String::from_utf8(oversized.stderr)?.contains("exceeds 2147483647"));
+    Ok(())
+}
+
 #[cfg(windows)]
 #[test]
 fn adding_an_unrelated_path_entry_preserves_msvc_outputs() -> Result<()> {
@@ -435,7 +546,7 @@ fn package_system_header_precedes_windows_sdk_headers() -> Result<()> {
         None,
     )?;
     let output = BuildDirectory::open(&root.join("output"))?;
-    output.publish(&plan, tools.family)?;
+    output.publish(&plan, tools.family, Default::default())?;
     let ninja = find_program("ninja")?;
     assert!(
         output
@@ -858,7 +969,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         None,
     )?;
     let dir = BuildDirectory::open(&build)?;
-    dir.publish(&plan, tools.family)?;
+    dir.publish(&plan, tools.family, Default::default())?;
     assert!(
         dir.build(&ninja, &tools, Some("AZ/Example"), Some(4), false)?
             .success()
@@ -870,7 +981,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
     });
     assert!(Command::new(&output).status()?.success());
     let before = fs::metadata(&output)?.modified()?;
-    dir.publish(&plan, tools.family)?;
+    dir.publish(&plan, tools.family, Default::default())?;
     assert!(
         dir.build(&ninja, &tools, Some("AZ/Example"), Some(4), false)?
             .success()
@@ -916,7 +1027,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
         Path::new(env!("CARGO_BIN_EXE_O3B")),
         None,
     )?;
-    consumer.publish(&plan, tools.family)?;
+    consumer.publish(&plan, tools.family, Default::default())?;
     assert!(
         consumer
             .build(&ninja, &tools, Some("AZ/Example"), Some(4), false)?

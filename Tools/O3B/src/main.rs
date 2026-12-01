@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -7,7 +8,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use o3b::Result;
 use o3b::discovery;
 use o3b::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
-use o3b::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, native_path};
+use o3b::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, JobPools, native_path};
 use o3b::toolchain::{ANDROID_MIN_API, Architecture, Toolchain, find_program};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::{LevelFilter, Targets};
@@ -62,6 +63,12 @@ struct Cli {
     target: Option<String>,
     #[arg(short = 'j', long, global = true, value_parser = clap::value_parser!(u32).range(1..))]
     jobs: Option<u32>,
+    /// Maximum simultaneous compiler jobs within Ninja's overall job limit.
+    #[arg(long, global = true)]
+    compile_jobs: Option<NonZeroUsize>,
+    /// Maximum simultaneous linker and archiver jobs within Ninja's overall job limit.
+    #[arg(long, global = true)]
+    link_jobs: Option<NonZeroUsize>,
     #[arg(short, long, global = true)]
     verbose: bool,
     /// Write a wall-clock trace for Perfetto or Chrome's trace viewer.
@@ -639,6 +646,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let tools = tools?;
+    let pools = JobPools {
+        compile: cli.compile_jobs,
+        link: cli.link_jobs,
+    };
     if matches!(command, Commands::Generate) {
         let _generation = tracing::info_span!("cli.generate").entered();
         let mut discovery_session = discovery_session.unwrap();
@@ -666,6 +677,17 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         if cli.monolithic {
             arguments.push("--monolithic".into());
+        }
+        if let Some(jobs) = cli.jobs {
+            arguments.push(format!("--jobs={jobs}"));
+        }
+        for (flag, limit) in [
+            ("--compile-jobs", pools.compile),
+            ("--link-jobs", pools.link),
+        ] {
+            if let Some(limit) = limit {
+                arguments.push(format!("{flag}={limit}"));
+            }
         }
         arguments.extend(
             context
@@ -816,7 +838,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                                 BuildDirectory::open_workspace(root, directory.strip_prefix(root)?)?
                             }
                         };
-                        output.publish(&plan, tools.family)?;
+                        output.publish(&plan, tools.family, pools)?;
                         Ok(o3b::ide::Variant::new(
                             architecture,
                             config,
@@ -854,7 +876,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     if matches!(command, Commands::Rebuild) {
         output.clean(cli.target.as_deref())?;
     }
-    output.publish(&plan, tools.family)?;
+    output.publish(&plan, tools.family, pools)?;
     if let Commands::Test { suite, arguments } = command {
         let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
         let ninja = find_program("ninja")?;
