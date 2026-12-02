@@ -841,6 +841,8 @@ fn oci_fetch(root: &Path, offline: bool) -> Result<Output> {
             "Mac",
             "--arch",
             "X64",
+            "--config",
+            "Debug",
             "fetch",
             "--target",
             "Package",
@@ -954,6 +956,7 @@ package = new ImportedLibrary {{
     source {{
         new Oci {{
             reference = "http://{registry_address}/fixture/package@{index_digest}"
+            configuration = Configuration.RELEASE
             layer = 1
             strip_top_directory = true
         }}

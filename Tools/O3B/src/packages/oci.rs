@@ -17,7 +17,12 @@ use url::{Host, Position, Url};
 use super::{
     ArchiveOutput, ResolveFiles, SourceContext, SourceStep, extract_tar, file_hash, validate_sha256,
 };
-use crate::{Result, frontend::BuildContext, ninja::digest, toolchain::Architecture};
+use crate::{
+    Result,
+    frontend::BuildContext,
+    ninja::{Configuration, digest},
+    toolchain::Architecture,
+};
 
 const IMAGE: &str = "application/vnd.oci.image.manifest.v1+json";
 const INDEX: &str = "application/vnd.oci.image.index.v1+json";
@@ -31,13 +36,15 @@ const MANIFEST_LIMIT: u64 = 8 * 1024 * 1024;
 struct Oci {
     reference: String,
     platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    configuration: Option<Configuration>,
     layer: Option<usize>,
     #[serde(default)]
     strip_top_directory: bool,
     #[serde(skip)]
     index_platform: String,
     #[serde(skip)]
-    configuration: String,
+    index_configuration: String,
 }
 
 #[typetag::serde(name = "oci")]
@@ -78,8 +85,15 @@ impl SourceStep for Oci {
             };
             format!("{os}/{architecture}")
         });
-        self.configuration = build.configuration.to_owned();
-        Ok(format!("{}/{}", self.index_platform, self.configuration))
+        let configuration = match self.configuration {
+            Some(configuration) => configuration.name(),
+            None => build.configuration,
+        };
+        self.index_configuration = configuration.to_owned();
+        Ok(format!(
+            "{}/{}",
+            self.index_platform, self.index_configuration
+        ))
     }
 
     fn apply(&self, context: &SourceContext<'_>) -> Result<()> {
@@ -93,15 +107,14 @@ impl SourceStep for Oci {
         let reference = Reference::parse(&self.reference)?;
         let mut client = Registry::new(&reference)?;
         let mut document = client.manifest(reference.checksum, None)?;
-        if self.platform.is_some() && matches!(document, Document::Image(_)) {
-            return Err(
-                "OCI platform applies to an image index. Use the single manifest without platform"
-                    .into(),
-            );
+        if (self.platform.is_some() || self.configuration.is_some())
+            && matches!(document, Document::Image(_))
+        {
+            return Err("OCI platform and configuration overrides require an image index".into());
         }
         let mut depth = 0;
         while let Document::Index(entries) = document {
-            let entry = select_platform(&entries, &self.index_platform, &self.configuration)?;
+            let entry = select_platform(&entries, &self.index_platform, &self.index_configuration)?;
             depth += 1;
             if depth > 4 {
                 return Err("OCI image indexes are nested too deeply".into());

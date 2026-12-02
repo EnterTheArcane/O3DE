@@ -470,6 +470,7 @@ class Oci extends SourceStep {
     fixed kind = "oci"
     reference: String
     platform: String? = null
+    configuration: ConfigurationValue? = null
     layer: Int? = null
     strip_top_directory: Boolean = false
 }

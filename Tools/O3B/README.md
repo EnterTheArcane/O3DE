@@ -433,6 +433,8 @@ Use an explicit registry and an `@sha256:` digest. Pin the image index to use th
 
 O3B selects the only layer by default. If the manifest has multiple layers, set the zero-based `layer` to the standalone archive you want. O3B supports uncompressed, gzip-compressed, and Zstandard-compressed tar layers. Archive paths stay relative to the layer root unless `strip_top_directory = true`.
 
+Set `configuration = Configuration.RELEASE` when the index supplies a standalone tool only in its Release package, even when the consuming target is built in Debug.
+
 O3B fetches and checks the manifest and layer in Rust. It can reuse a prepared source pipeline with `--offline`. Public registries can authenticate with an anonymous Bearer challenge. For private registries, set `O3B_OCI_AUTH_FILE` to a JSON file keyed by registry authority, including the port when applicable. Each entry provides `username` and `password`. Set `token_origin` to an HTTPS origin if the registry uses a separate trusted token server.
 
 An `ImportedLibrary` can use the same verified `source` pipeline for an existing binary distribution. Its `library_file`, headers, and runtime inputs are relative to the prepared tree. For a package that ships several mutually dependent static libraries, list their paths in link order in `static_archives`. ELF linkers rescan that group, and changing any member relinks its consumers. A package that supplies runtime files only can omit both library fields.
