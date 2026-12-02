@@ -132,6 +132,7 @@ namespace UnitTest
     void GradientSignalBaseFixture::TearDownCoreSystems()
     {
         m_materialSystem->Shutdown();
+        m_materialSystem.reset();
         m_imageSystem->Shutdown();
         m_rpiSystem->Shutdown();
 
