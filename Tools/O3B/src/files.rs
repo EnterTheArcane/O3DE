@@ -179,8 +179,14 @@ pub(crate) struct Entry {
 }
 
 #[derive(Default)]
+pub(crate) struct DirectoryEntries {
+    pub(crate) children: Vec<Entry>,
+    pub(crate) workspace_boundary: bool,
+}
+
+#[derive(Default)]
 pub(crate) struct FileIndex {
-    directories: BTreeMap<PathBuf, Arc<[Entry]>>,
+    directories: BTreeMap<PathBuf, Arc<DirectoryEntries>>,
     trees: BTreeMap<(PathBuf, bool, bool), Vec<PathBuf>>,
     matches: BTreeMap<(PathBuf, bool, Glob), Vec<PathBuf>>,
     excluded: BTreeSet<PathBuf>,
@@ -206,15 +212,26 @@ impl FileIndex {
         true
     }
 
-    pub(crate) fn entries(&mut self, directory: &Path) -> Result<Arc<[Entry]>> {
+    pub(crate) fn entries(&mut self, directory: &Path) -> Result<Arc<DirectoryEntries>> {
         if let Some(entries) = self.directories.get(directory) {
             return Ok(entries.clone());
         }
-        let mut entries = Vec::new();
+        let mut entries = DirectoryEntries::default();
         for entry in
             fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?
         {
             let entry = entry?;
+            let name = entry.file_name();
+            // A linked descriptor can mark a nested workspace even though links are never traversed.
+            if !entries.workspace_boundary {
+                entries.workspace_boundary = crate::discovery::WORKSPACE_MARKERS
+                    .into_iter()
+                    .chain([crate::discovery::TEMPLATE_MARKER])
+                    .any(|marker| {
+                        name.as_encoded_bytes().eq_ignore_ascii_case(marker.as_bytes())
+                            && directory.join(marker).is_file()
+                    });
+            }
             #[cfg(windows)]
             let kind = {
                 let metadata = entry.metadata()?;
@@ -226,13 +243,13 @@ impl FileIndex {
             #[cfg(not(windows))]
             let kind = entry.file_type()?;
             if kind.is_file() || kind.is_dir() {
-                entries.push(Entry {
-                    name: entry.file_name(),
+                entries.children.push(Entry {
+                    name,
                     directory: kind.is_dir(),
                 });
             }
         }
-        let entries: Arc<[Entry]> = entries.into();
+        let entries = Arc::new(entries);
         self.directories
             .insert(directory.to_owned(), entries.clone());
         Ok(entries)
@@ -303,7 +320,7 @@ impl FileIndex {
         let entries = self.entries(&directory)?;
         if project
             && !relative.as_os_str().is_empty()
-            && entries.iter().any(|entry| {
+            && entries.children.iter().any(|entry| {
                 !entry.directory
                     && (entry.name == "O3B"
                         || entry.name == crate::sdk::TARGETS_FILE
@@ -313,7 +330,7 @@ impl FileIndex {
         {
             return Ok(());
         }
-        for entry in entries.iter() {
+        for entry in &entries.children {
             let path = relative.join(&entry.name);
             if entry.directory {
                 if !project

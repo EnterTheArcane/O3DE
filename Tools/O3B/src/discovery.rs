@@ -223,6 +223,7 @@ pub fn load_with_session(
             .is_some_and(|name| name == crate::sdk::TARGETS_FILE)
             && files
                 .entries(base)?
+                .children
                 .iter()
                 .any(|entry| !entry.directory && entry.name == crate::spdx::SDK_ATTRIBUTION_FILE)
         {
@@ -650,8 +651,11 @@ fn configure_gem(
     Ok(())
 }
 
+pub(crate) const WORKSPACE_MARKERS: [&str; 2] = ["project.json", "engine.json"];
+pub(crate) const TEMPLATE_MARKER: &str = "template.json";
+
 fn marker(path: &Path) -> Option<PathBuf> {
-    ["project.json", "engine.json"]
+    WORKSPACE_MARKERS
         .iter()
         .map(|name| path.join(name))
         .find(|path| path.is_file())
@@ -672,15 +676,24 @@ fn walk(
     overlays: &mut BTreeSet<PathBuf>,
     files: &mut FileIndex,
 ) -> Result<()> {
-    if root != directory
-        && (marker(directory).is_some() || directory.join("template.json").is_file())
-    {
+    if visited.contains(directory) {
         return Ok(());
     }
-    if !visited.insert(directory.into()) {
+    let entries = match files.entries(directory) {
+        Ok(entries) => entries,
+        Err(_)
+            if root != directory
+                && (marker(directory).is_some() || directory.join(TEMPLATE_MARKER).is_file()) =>
+        {
+            return Ok(());
+        }
+        Err(error) => return Err(error),
+    };
+    if root != directory && entries.workspace_boundary {
         return Ok(());
     }
-    for entry in files.entries(directory)?.iter() {
+    visited.insert(directory.into());
+    for entry in &entries.children {
         let path = directory.join(&entry.name);
         if entry.name == "O3B" && !entry.directory {
             if directory
@@ -1426,6 +1439,63 @@ mod tests {
     use super::*;
     use crate::model::TestInvocation;
     use crate::toolchain::Architecture;
+
+    #[test]
+    fn nested_workspace_markers_stop_discovery_without_hiding_registered_roots() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        for (directory, marker) in [
+            ("project", "project.json"),
+            ("engine", "engine.json"),
+            ("template", "template.json"),
+        ] {
+            fs::create_dir(root.join(directory))?;
+            fs::write(root.join(directory).join(marker), "")?;
+            fs::write(root.join(directory).join("O3B"), "")?;
+        }
+        fs::create_dir_all(root.join("ordinary/project.json"))?;
+        fs::write(root.join("ordinary/O3B"), "")?;
+        fs::create_dir(root.join("different_case"))?;
+        fs::write(root.join("different_case/PROJECT.JSON"), "")?;
+        fs::write(root.join("different_case/O3B"), "")?;
+        #[cfg(unix)]
+        {
+            fs::create_dir(root.join("linked"))?;
+            fs::write(root.join("linked/O3B"), "")?;
+            std::os::unix::fs::symlink(
+                "../project/project.json",
+                root.join("linked/project.json"),
+            )?;
+        }
+        let mut visited = BTreeSet::new();
+        let mut packages = BTreeSet::new();
+        let mut overlays = BTreeSet::new();
+        let mut files = FileIndex::default();
+        walk(
+            root,
+            root,
+            &mut visited,
+            &mut packages,
+            &mut overlays,
+            &mut files,
+        )?;
+        let mut expected = BTreeSet::from([root.join("ordinary/O3B")]);
+        if !root.join("different_case/project.json").is_file() {
+            expected.insert(root.join("different_case/O3B"));
+        }
+        assert_eq!(packages, expected);
+        let registered = root.join("project");
+        walk(
+            &registered,
+            &registered,
+            &mut visited,
+            &mut packages,
+            &mut overlays,
+            &mut files,
+        )?;
+        assert!(packages.contains(&registered.join("O3B")));
+        Ok(())
+    }
 
     #[test]
     fn opt_in_rhi_profilers_match_the_registered_runtime_dependencies() -> Result<()> {
