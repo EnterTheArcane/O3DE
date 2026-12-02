@@ -16,7 +16,9 @@ local host_tools: Compatibility = new {
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform == Platform.LINUX) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -209,7 +211,9 @@ editor_tests = new Library {
         }
 
         architectures {
-            Architecture.X64
+            when (build.target.platform == Platform.LINUX) {
+                Architecture.X64
+            }
         }
 
         monolithic = false

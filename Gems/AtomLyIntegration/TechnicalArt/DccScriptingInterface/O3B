@@ -8,7 +8,9 @@ local host_tools: Compatibility = new {
     }
 
     architectures {
-        Architecture.X64
+        when (build.target.platform == Platform.LINUX) {
+            Architecture.X64
+        }
     }
 
     monolithic = false
@@ -50,22 +52,7 @@ editor = new Library {
     name = "DccScriptingInterface.Editor"
     namespace = "Gem"
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-        }
-
-        architectures {
-            Architecture.X64
-        }
-
-        monolithic = false
-
-        requires {
-            build.host.platform == build.target.platform
-        }
-    }
+    compatibility = host_tools
 
     sources {
         new {
