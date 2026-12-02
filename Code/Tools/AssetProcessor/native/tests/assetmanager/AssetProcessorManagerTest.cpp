@@ -2319,7 +2319,9 @@ void PathDependencyTest::CaptureJobs(AZStd::vector<AssetProcessor::JobDetails>& 
     // tell the APM about the file:
     m_isIdling = false;
     QMetaObject::invokeMethod(m_assetProcessorManager.get(), "AssessModifiedFile", Qt::QueuedConnection, Q_ARG(QString, absPath));
-    ASSERT_TRUE(BlockUntilIdle(5000));
+    const bool completed = BlockUntilIdle(5000);
+    QObject::disconnect(connection);
+    ASSERT_TRUE(completed);
 
     // Some tests intentionally finish with mixed slashes, so only use the corrected path to perform the job comparison.
     AZStd::string absPathCorrectSeparator(absPath.toUtf8().constData());
@@ -2342,8 +2344,6 @@ void PathDependencyTest::CaptureJobs(AZStd::vector<AssetProcessor::JobDetails>& 
     }
 
     ASSERT_TRUE(foundJob);
-
-    QObject::disconnect(connection);
 }
 
 bool PathDependencyTest::ProcessAsset(TestAsset& asset, const OutputAssetSet& outputAssets, const AssetBuilderSDK::ProductPathDependencySet& dependencies, const AZStd::string& folderPath, const AZStd::string& extension)

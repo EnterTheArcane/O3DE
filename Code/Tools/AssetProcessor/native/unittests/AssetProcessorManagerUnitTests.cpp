@@ -1070,6 +1070,12 @@ namespace AssetProcessor
 
         // --------- same result as above ----------
         EXPECT_EQ(m_processResults.size(), 4); // pc and android
+        if (m_processResults.size() != 4)
+        {
+            connection.BusDisconnect(1);
+            mockAppManager.BusDisconnect();
+            return;
+        }
         EXPECT_EQ(m_processResults[0].m_jobEntry.m_platformInfo.m_identifier, m_processResults[1].m_jobEntry.m_platformInfo.m_identifier);
         EXPECT_EQ(m_processResults[2].m_jobEntry.m_platformInfo.m_identifier, m_processResults[3].m_jobEntry.m_platformInfo.m_identifier);
         EXPECT_EQ(m_processResults[0].m_jobEntry.m_platformInfo.m_identifier, "android");
