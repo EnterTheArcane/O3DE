@@ -508,9 +508,9 @@ TEST_F(APConnectionTest, TestConnection)
     EXPECT_TRUE(WaitForConnectionStateToNotBeEqual(apConnection, SocketConnection::EConnectionState::Disconnected));
     EXPECT_TRUE(WaitForConnectionStateToBeEqual(apConnection, SocketConnection::EConnectionState::Disconnected));
 
-    // Test listening on separate port.  This is NOT the port that the connecting one is trying to reach.
+    // Let the OS choose a free port while the client is disconnected.
     EXPECT_TRUE(apListener.GetConnectionState() == SocketConnection::EConnectionState::Disconnected);
-    EXPECT_TRUE(apListener.Listen(54321));
+    EXPECT_TRUE(apListener.Listen(0));
 
     // we should end up listening, not connected.
     EXPECT_TRUE(WaitForConnectionStateToBeEqual(apListener, SocketConnection::EConnectionState::Listening));
