@@ -559,17 +559,19 @@ pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: b
         );
         for file in target
             .sources
-            .cxx
-            .iter()
-            .chain(target.sources.ispc.keys())
+            .code_files()
+            .chain(target.sources.supporting_files())
+            .chain(
+                target
+                    .python_scripts
+                    .iter()
+                    .flat_map(|script| script.files()),
+            )
             .chain(&target.library_file)
             .chain(&target.static_archives)
             .chain(&target.export_file)
             .chain(&target.runtime_files)
             .chain(&target.system_headers)
-            .chain(&target.sources.staged)
-            .chain(target.sources.windows_resources.keys())
-            .chain(target.sources.windows_resources.values().flatten())
             .chain(target.generated_headers.iter().map(|entry| &entry.input))
             .chain(&target.precompiled_header.file)
             .chain(

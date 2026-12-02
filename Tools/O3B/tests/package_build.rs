@@ -154,6 +154,51 @@ fn checksum(bytes: &[u8]) -> String {
 }
 
 #[test]
+fn fetch_checks_generator_inputs_on_first_acquisition_and_cache_hits() -> Result<()> {
+    let bytes = archive(false)?;
+    for kind in ["QtUserInterfaceSources", "AutoPacketsSources"] {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        fs::write(root.join("project.json"), r#"{"project_name":"Inputs"}"#)?;
+        fs::write(root.join("fixture.tar.gz"), &bytes)?;
+        fs::write(
+            root.join("O3B"),
+            r#"
+library = new Library {
+    name = "Fixture"
+
+    source {
+        new Archive {
+            url = "https://example.invalid/fixture.tar.gz"
+            sha256 = "CHECKSUM"
+        }
+    }
+
+    sources {
+        new SOURCE_KIND {
+            files {
+                "missing.input"
+            }
+        }
+    }
+}
+"#
+            .replace("CHECKSUM", &checksum(&bytes))
+            .replace("SOURCE_KIND", kind),
+        )?;
+        for state in ["cold", "warm"] {
+            let output = command(root, root, &["fetch", "--target", "Fixture"])?;
+            let error = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                !output.status.success() && error.contains("missing.input"),
+                "{kind} {state}: {error}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires host Python 3"]
 fn acquired_python_helpers_invalidate_a_target_with_no_other_file_selectors() -> Result<()> {
     let temp = tempfile::tempdir()?;

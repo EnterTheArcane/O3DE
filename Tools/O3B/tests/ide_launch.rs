@@ -382,7 +382,7 @@ app = new Application {
 }
 
 #[test]
-fn qt_project_lists_authored_files_and_generated_companions() -> Result<()> {
+fn project_lists_authored_generator_inputs_and_generated_companions() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let workspace = fixture.path();
     fs::write(
@@ -419,6 +419,18 @@ widgets = new Library {
         new QtResourceSources {
             files { "icons.qrc" }
         }
+
+        new PythonScript {
+            script = "theme.py"
+
+            files {
+                "assets/palette.json"
+            }
+
+            arguments {
+                output_file("palette.inc")
+            }
+        }
     }
     dependencies { private { "QtCore" } }
 }
@@ -431,6 +443,8 @@ widgets = new Library {
         "widget.hpp",
         "window.ui",
         "assets/theme.qss",
+        "theme.py",
+        "assets/palette.json",
         "example.cpp",
     ] {
         fs::write(workspace.join(file), "")?;
@@ -465,6 +479,8 @@ widgets = new Library {
         ("window.ui", "None", ""),
         ("icons.qrc", "None", ""),
         ("theme.qss", "None", "assets"),
+        ("theme.py", "None", ""),
+        ("palette.json", "None", "assets"),
         ("example.cpp", "None", ""),
         ("moc_widget.cpp", "ClCompile", r"Generated\Qt"),
         ("ui_window.h", "ClInclude", r"Generated\Qt"),

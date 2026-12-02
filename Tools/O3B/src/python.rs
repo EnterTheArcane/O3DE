@@ -42,6 +42,10 @@ enum Argument {
 }
 
 impl PythonScript {
+    pub(crate) fn files(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.script).chain(&self.input_files)
+    }
+
     pub(crate) fn resolve_paths(
         &mut self,
         resolve: impl Fn(&Path) -> Result<PathBuf>,
@@ -80,8 +84,7 @@ impl PythonScript {
             args.extend(["--env".into(), format!("{key}={value}")]);
         }
         let mut script_args = vec!["--".into(), path_text(&self.script)?.into()];
-        let mut inputs = vec![self.script.clone()];
-        inputs.extend(self.input_files.iter().cloned());
+        let mut inputs: Vec<_> = self.files().cloned().collect();
         let mut outputs = Vec::new();
         for argument in &self.arguments {
             let value = match argument {

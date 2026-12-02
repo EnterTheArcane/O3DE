@@ -26,6 +26,30 @@ pub struct ResolvedSources {
 }
 
 impl ResolvedSources {
+    pub(crate) fn code_files(&self) -> impl Iterator<Item = &PathBuf> {
+        self.cxx
+            .iter()
+            .chain(self.windows_resources.keys())
+            .chain(self.ispc.keys())
+            .chain(&self.staged)
+            .chain(self.qt.iter().flat_map(|qt| &qt.meta_objects))
+    }
+
+    /// Inputs owned by the package. Wayland protocol names resolve against the host SDK.
+    pub(crate) fn supporting_files(&self) -> impl Iterator<Item = &PathBuf> {
+        self.qt
+            .iter()
+            .flat_map(|qt| {
+                qt.user_interfaces
+                    .iter()
+                    .chain(&qt.resources)
+                    .chain(qt.resource_inputs.values().flatten())
+            })
+            .chain(self.windows_resources.values().flatten())
+            .chain(self.autogen.iter().flat_map(|(_, group)| &group.inputs))
+            .chain(self.python.iter().flat_map(|script| script.files()))
+    }
+
     pub(crate) fn add(
         &mut self,
         kind: SourceKind,
