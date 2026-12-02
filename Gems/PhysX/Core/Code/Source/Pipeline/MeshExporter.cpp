@@ -480,9 +480,6 @@ namespace PhysX
                 }
             }
 
-            physx::PxCooking* pxCooking = PxCreateCooking(PX_PHYSICS_VERSION, PxGetFoundation(), pxCookingParams);
-            AZ_Assert(pxCooking, "Failed to create PxCooking");
-
             physx::PxBoundedData strideData;
             strideData.count = static_cast<physx::PxU32>(vertices.size());
             strideData.stride = sizeof(AZ::Vector3);
@@ -506,7 +503,7 @@ namespace PhysX
                 physx::PxConvexMeshCookingResult::Enum convexCookingResultCode = physx::PxConvexMeshCookingResult::eSUCCESS;
 
                 cookingSuccessful =
-                    pxCooking->cookConvexMesh(convexDesc, cookedMeshData, &convexCookingResultCode)
+                    PxCookConvexMesh(pxCookingParams, convexDesc, cookedMeshData, &convexCookingResultCode)
                     && Utils::ValidateCookedConvexMesh(cookedMeshData.getData(), cookedMeshData.getSize());
 
                 cookingResultErrorCodeString = PhysX::Utils::ConvexCookingResultToString(convexCookingResultCode);
@@ -530,7 +527,7 @@ namespace PhysX
                 physx::PxTriangleMeshCookingResult::Enum trimeshCookingResultCode = physx::PxTriangleMeshCookingResult::eSUCCESS;
 
                 cookingSuccessful =
-                    pxCooking->cookTriangleMesh(meshDesc, cookedMeshData, &trimeshCookingResultCode)
+                    PxCookTriangleMesh(pxCookingParams, meshDesc, cookedMeshData, &trimeshCookingResultCode)
                     && Utils::ValidateCookedTriangleMesh(cookedMeshData.getData(), cookedMeshData.getSize());
 
                 cookingResultErrorCodeString = PhysX::Utils::TriMeshCookingResultToString(trimeshCookingResultCode);
@@ -545,7 +542,6 @@ namespace PhysX
                 AZ_TracePrintf(AZ::SceneAPI::Utilities::ErrorWindow, "Cooking Mesh failed: %s", cookingResultErrorCodeString.c_str());
             }
 
-            pxCooking->release();
             return cookingSuccessful;
         }
 

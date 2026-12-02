@@ -779,7 +779,7 @@ namespace PhysX
 
             physx::PxConvexMeshCookingResult::Enum resultCode = physx::PxConvexMeshCookingResult::eSUCCESS;
 
-            bool result = cooking->cookConvexMesh(convexDesc, stream, &resultCode);
+            bool result = PxCookConvexMesh(cooking->getParams(), convexDesc, stream, &resultCode);
 
             AZ_Error("PhysX", result,
                 "CookConvexToPxOutputStream: Failed to cook convex mesh. Please check the data is correct. Error: %s",
@@ -808,7 +808,7 @@ namespace PhysX
 
             physx::PxTriangleMeshCookingResult::Enum resultCode = physx::PxTriangleMeshCookingResult::eSUCCESS;
 
-            bool result = cooking->cookTriangleMesh(meshDesc, stream, &resultCode);
+            bool result = PxCookTriangleMesh(cooking->getParams(), meshDesc, stream, &resultCode);
 
             AZ_Error("PhysX", result,
                 "CookTriangleMeshToToPxOutputStream: Failed to cook triangle mesh. Please check the data is correct. Error: %s.",
