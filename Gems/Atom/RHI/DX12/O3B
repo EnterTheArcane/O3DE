@@ -238,7 +238,7 @@ builders = new Library {
         }
 
         architectures {
-            when (build.target.platform != Platform.MAC) {
+            when (build.target.platform == Platform.LINUX) {
                 Architecture.X64
             }
         }
@@ -299,10 +299,6 @@ builders_implementation = new Library {
     compatibility {
         platforms {
             Platform.WINDOWS
-        }
-
-        architectures {
-            Architecture.X64
         }
 
         monolithic = false

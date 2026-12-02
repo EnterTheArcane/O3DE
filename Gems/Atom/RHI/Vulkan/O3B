@@ -172,7 +172,7 @@ builders = new Library {
         }
 
         architectures {
-            when (!mac) {
+            when (build.target.platform == Platform.LINUX) {
                 Architecture.X64
             }
         }
