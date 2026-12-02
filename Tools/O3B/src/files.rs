@@ -5,6 +5,8 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
+#[cfg(target_os = "linux")]
+use std::sync::Mutex;
 
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
@@ -190,7 +192,25 @@ pub(crate) struct FileIndex {
     trees: BTreeMap<(PathBuf, bool, bool), Vec<PathBuf>>,
     matches: BTreeMap<(PathBuf, bool, Glob), Vec<PathBuf>>,
     excluded: BTreeSet<PathBuf>,
+    #[cfg(target_os = "linux")]
+    pub(crate) known_files: KnownFiles,
+    #[cfg(not(target_os = "linux"))]
     known_files: HashSet<OsString>,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Default)]
+pub(crate) struct KnownFiles(Arc<Mutex<HashSet<OsString>>>);
+
+#[cfg(target_os = "linux")]
+impl KnownFiles {
+    pub(crate) fn remember(&self, path: &Path) {
+        self.0.lock().unwrap().insert(path.as_os_str().to_owned());
+    }
+
+    fn contains(&self, name: &std::ffi::OsStr) -> bool {
+        self.0.lock().unwrap().contains(name)
+    }
 }
 
 impl FileIndex {
@@ -208,6 +228,9 @@ impl FileIndex {
         if !path.is_file() {
             return false;
         }
+        #[cfg(target_os = "linux")]
+        self.known_files.remember(path);
+        #[cfg(not(target_os = "linux"))]
         self.known_files.insert(path.as_os_str().to_owned());
         true
     }
@@ -228,7 +251,8 @@ impl FileIndex {
                     .into_iter()
                     .chain([crate::discovery::TEMPLATE_MARKER])
                     .any(|marker| {
-                        name.as_encoded_bytes().eq_ignore_ascii_case(marker.as_bytes())
+                        name.as_encoded_bytes()
+                            .eq_ignore_ascii_case(marker.as_bytes())
                             && directory.join(marker).is_file()
                     });
             }

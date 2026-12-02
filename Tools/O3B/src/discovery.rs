@@ -129,13 +129,18 @@ impl<'a> Session<'a> {
                 .into());
             }
         }
+        let paths = SourcePaths {
+            #[cfg(target_os = "linux")]
+            known_files: files.known_files.clone(),
+            ..SourcePaths::default()
+        };
         Ok(Self {
             root,
             resolution,
             packages: packages.into_iter().collect(),
             overlays,
             files,
-            paths: SourcePaths::default(),
+            paths,
             frontends: vec![frontend],
         })
     }
@@ -1318,7 +1323,11 @@ pub fn validate_installed(workspace: &Workspace, targets: &[&str]) -> Result<()>
 }
 
 #[derive(Default)]
-struct SourcePaths(RefCell<HashMap<OsString, PathBuf>>);
+struct SourcePaths {
+    canonical: RefCell<HashMap<OsString, PathBuf>>,
+    #[cfg(target_os = "linux")]
+    known_files: crate::files::KnownFiles,
+}
 
 impl SourcePaths {
     fn canonicalize(&self, input: PathBuf) -> Result<PathBuf> {
@@ -1332,11 +1341,11 @@ impl SourcePaths {
         canonicalize: impl FnOnce(&Path) -> std::io::Result<PathBuf>,
     ) -> std::io::Result<PathBuf> {
         // Keep the spelling intact because path separators can affect filesystem resolution.
-        if let Some(canonical) = self.0.borrow().get(path.as_os_str()) {
+        if let Some(canonical) = self.canonical.borrow().get(path.as_os_str()) {
             return Ok(canonical.clone());
         }
         let canonical = canonicalize(path)?;
-        self.0
+        self.canonical
             .borrow_mut()
             .insert(path.as_os_str().to_owned(), canonical.clone());
         Ok(canonical)
@@ -1356,7 +1365,13 @@ impl SourcePaths {
             && let Ok(parent) = self.cached(parent, |parent| fs::canonicalize(parent))
         {
             let candidate = parent.join(name);
-            if fs::symlink_metadata(&candidate).is_ok_and(|metadata| !metadata.is_symlink()) {
+            if let Ok(metadata) = fs::symlink_metadata(&candidate)
+                && !metadata.is_symlink()
+            {
+                // File selection can reuse the type established during canonicalization.
+                if metadata.is_file() {
+                    self.known_files.remember(&candidate);
+                }
                 return Ok(candidate);
             }
         }
@@ -1476,7 +1491,11 @@ mod tests {
         fs::write(root.join("physical/file"), "")?;
         std::os::unix::fs::symlink("physical/subdirectory", root.join("linked_directory"))?;
         std::os::unix::fs::symlink("physical/file", root.join("linked_file"))?;
-        let paths = SourcePaths::default();
+        let mut files = FileIndex::default();
+        let paths = SourcePaths {
+            known_files: files.known_files.clone(),
+            ..SourcePaths::default()
+        };
         for relative in [
             "physical/file",
             "physical/./file",
@@ -1494,6 +1513,13 @@ mod tests {
                 "{relative}"
             );
         }
+        let file = fs::canonicalize(root.join("physical/file"))?;
+        fs::remove_file(&file)?;
+        assert!(
+            files.is_file(&file),
+            "resolution must populate the file cache"
+        );
+        assert!(!files.is_file(&root.join("physical")));
         Ok(())
     }
 
