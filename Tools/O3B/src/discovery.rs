@@ -1322,18 +1322,45 @@ struct SourcePaths(RefCell<HashMap<OsString, PathBuf>>);
 
 impl SourcePaths {
     fn canonicalize(&self, input: PathBuf) -> Result<PathBuf> {
+        self.cached(&input, |path| self.canonicalize_uncached(path))
+            .map_err(|error| format!("{}: {error}", input.display()).into())
+    }
+
+    fn cached(
+        &self,
+        path: &Path,
+        canonicalize: impl FnOnce(&Path) -> std::io::Result<PathBuf>,
+    ) -> std::io::Result<PathBuf> {
         // Keep the spelling intact because path separators can affect filesystem resolution.
-        let mut paths = self.0.borrow_mut();
-        let canonical = match paths.entry(input.into_os_string()) {
-            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                let path = Path::new(entry.key());
-                let canonical = fs::canonicalize(path)
-                    .map_err(|error| format!("{}: {error}", path.display()))?;
-                entry.insert(canonical)
+        if let Some(canonical) = self.0.borrow().get(path.as_os_str()) {
+            return Ok(canonical.clone());
+        }
+        let canonical = canonicalize(path)?;
+        self.0
+            .borrow_mut()
+            .insert(path.as_os_str().to_owned(), canonical.clone());
+        Ok(canonical)
+    }
+
+    fn canonicalize_uncached(&self, path: &Path) -> std::io::Result<PathBuf> {
+        // On Linux canonicalizing each sibling repeats the filesystem lookups for all ancestors.
+        #[cfg(target_os = "linux")]
+        if path.is_absolute()
+            && let (Some(parent), Some(name)) = (path.parent(), path.file_name())
+            && path
+                .as_os_str()
+                .as_encoded_bytes()
+                .rsplit(|byte| *byte == b'/')
+                .next()
+                == Some(name.as_encoded_bytes())
+            && let Ok(parent) = self.cached(parent, |parent| fs::canonicalize(parent))
+        {
+            let candidate = parent.join(name);
+            if fs::symlink_metadata(&candidate).is_ok_and(|metadata| !metadata.is_symlink()) {
+                return Ok(candidate);
             }
-        };
-        Ok(canonical.clone())
+        }
+        fs::canonicalize(path)
     }
 
     fn resolve(&self, path: &Path, base: &Path, allowed: &BTreeSet<PathBuf>) -> Result<PathBuf> {
@@ -1439,6 +1466,36 @@ mod tests {
     use super::*;
     use crate::model::TestInvocation;
     use crate::toolchain::Architecture;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cached_parent_paths_preserve_linux_canonicalization() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        fs::create_dir_all(root.join("physical/subdirectory"))?;
+        fs::write(root.join("physical/file"), "")?;
+        std::os::unix::fs::symlink("physical/subdirectory", root.join("linked_directory"))?;
+        std::os::unix::fs::symlink("physical/file", root.join("linked_file"))?;
+        let paths = SourcePaths::default();
+        for relative in [
+            "physical/file",
+            "physical/./file",
+            "physical//file",
+            "linked_directory/../file",
+            "linked_file",
+            "linked_directory/.",
+        ] {
+            let path = root.join(relative);
+            assert_eq!(paths.canonicalize(path.clone())?, fs::canonicalize(path)?);
+        }
+        for relative in ["physical/missing", "physical/file/.", "linked_file/"] {
+            assert!(
+                paths.canonicalize(root.join(relative)).is_err(),
+                "{relative}"
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn nested_workspace_markers_stop_discovery_without_hiding_registered_roots() -> Result<()> {
