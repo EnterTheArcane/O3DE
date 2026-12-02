@@ -23,7 +23,7 @@ local host_tools: Compatibility = (desktop) {
 
 local editor_compatibility: Compatibility = (host_tools) {
     architectures {
-        when (build.target.platform != Platform.MAC) {
+        when (build.target.platform == Platform.LINUX) {
             Architecture.X64
         }
     }

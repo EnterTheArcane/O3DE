@@ -11,10 +11,6 @@ editor = new Library {
             Platform.WINDOWS
         }
 
-        architectures {
-            Architecture.X64
-        }
-
         monolithic = false
 
         requires {
@@ -49,10 +45,6 @@ editor_implementation = new Library {
     compatibility {
         platforms {
             Platform.WINDOWS
-        }
-
-        architectures {
-            Architecture.X64
         }
 
         monolithic = false

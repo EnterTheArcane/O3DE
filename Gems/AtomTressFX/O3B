@@ -15,7 +15,7 @@ local runtime_platforms: Compatibility = new {
 
 local host_tools_compatibility: Compatibility = (desktop_compatibility) {
     architectures {
-        when (build.target.platform != Platform.MAC) {
+        when (build.target.platform == Platform.LINUX) {
             Architecture.X64
         }
     }
@@ -28,7 +28,7 @@ local host_tools_compatibility: Compatibility = (desktop_compatibility) {
 }
 
 local host_tools = build.target.traits.desktop &&
-    (build.target.platform == Platform.MAC || build.target.architecture == Architecture.X64) &&
+    (build.target.platform != Platform.LINUX || build.target.architecture == Architecture.X64) &&
     build.target.platform == build.host.platform && !build.monolithic
 local hair_includes = new Listing {
     "Code"
