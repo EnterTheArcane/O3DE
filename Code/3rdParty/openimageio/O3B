@@ -18,12 +18,6 @@ local desktop: Compatibility = new {
         }
     }
 }
-local legacy_python = (desktop) {
-    requires {
-        // The CDN bindings target CPython 3.10. The Mac runtime uses CPython 3.15.
-        !mac
-    }
-}
 local native_desktop = (desktop) {
     architectures {
         when (windows) {
@@ -256,18 +250,54 @@ color_python = new ImportedLibrary {
         name = "OpenColorIO Python bindings"
     }
 
-    compatibility = legacy_python
+    compatibility = (native_desktop) {
+        requires {
+            // The CDN bindings target CPython 3.10. The Mac runtime uses CPython 3.15.
+            !mac
+            // The OCI extension imports release CPython.
+            !windows_arm64 || !debug
+        }
+    }
 
-    source = archive
+    source = color_archive
+
+    local python_package = "python/Lib/site-packages/PyOpenColorIO"
 
     dependencies {
         interface {
-            "3rdParty/OpenColorIO/Runtime"
+            when (!windows_arm64) {
+                "3rdParty/OpenColorIO/Runtime"
+            }
+        }
+    }
+
+    runtime_dependencies {
+        when (windows_arm64) {
+            "3rdParty/Python.Runtime"
         }
     }
 
     runtime_files {
-        color_plugin
+        when (!windows_arm64) {
+            color_plugin
+        }
+    }
+
+    runtime_data {
+        when (windows_arm64) {
+            for (file in List("__init__.py", "PyOpenColorIO.pyd")) {
+                new {
+                    input = "lib/site-packages/PyOpenColorIO/\(file)"
+                    destination = "\(python_package)/\(file)"
+                }
+            }
+
+            // CPython searches the extension directory for its dependent DLLs.
+            new {
+                input = "bin/OpenColorIO_2_6.dll"
+                destination = "\(python_package)/OpenColorIO_2_6.dll"
+            }
+        }
     }
 }
 
