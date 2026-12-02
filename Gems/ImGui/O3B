@@ -199,7 +199,7 @@ editor = new Library {
         }
 
         architectures {
-            when (build.target.platform != Platform.MAC) {
+            when (build.target.platform == Platform.LINUX) {
                 Architecture.X64
             }
         }

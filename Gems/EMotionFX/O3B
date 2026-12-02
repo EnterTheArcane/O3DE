@@ -21,7 +21,7 @@ local test_build = (runtime_platforms) {
 
 local host_tools = (test_build) {
     architectures {
-        when (build.target.platform != Platform.MAC) {
+        when (build.target.platform != Platform.WINDOWS && build.target.platform != Platform.MAC) {
             Architecture.X64
         }
     }
