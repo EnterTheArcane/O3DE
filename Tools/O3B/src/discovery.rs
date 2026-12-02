@@ -1365,6 +1365,9 @@ impl SourcePaths {
             && let Ok(parent) = self.cached(parent, |parent| fs::canonicalize(parent))
         {
             let candidate = parent.join(name);
+            if self.known_files.contains(candidate.as_os_str()) {
+                return Ok(candidate);
+            }
             if let Ok(metadata) = fs::symlink_metadata(&candidate)
                 && !metadata.is_symlink()
             {
@@ -1492,6 +1495,14 @@ mod tests {
         std::os::unix::fs::symlink("physical/subdirectory", root.join("linked_directory"))?;
         std::os::unix::fs::symlink("physical/file", root.join("linked_file"))?;
         let mut files = FileIndex::default();
+        let root = fs::canonicalize(root)?;
+        let regular = root.join("physical/file");
+        let linked = root.join("linked_file");
+        files.entries(&root)?;
+        files.entries(&root.join("physical"))?;
+        assert!(files.known_files.contains(regular.as_os_str()));
+        assert!(files.is_file(&linked));
+        assert!(!files.known_files.contains(linked.as_os_str()));
         let paths = SourcePaths {
             known_files: files.known_files.clone(),
             ..SourcePaths::default()

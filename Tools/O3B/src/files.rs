@@ -200,6 +200,7 @@ pub(crate) struct FileIndex {
 
 #[cfg(target_os = "linux")]
 #[derive(Clone, Default)]
+// Canonicalization reuses these entries, so symlinks must stay out of the index.
 pub(crate) struct KnownFiles(Arc<Mutex<HashSet<OsString>>>);
 
 #[cfg(target_os = "linux")]
@@ -208,7 +209,7 @@ impl KnownFiles {
         self.0.lock().unwrap().insert(path.as_os_str().to_owned());
     }
 
-    fn contains(&self, name: &std::ffi::OsStr) -> bool {
+    pub(crate) fn contains(&self, name: &std::ffi::OsStr) -> bool {
         self.0.lock().unwrap().contains(name)
     }
 }
@@ -225,14 +226,25 @@ impl FileIndex {
         if self.known_files.contains(path.as_os_str()) {
             return true;
         }
-        if !path.is_file() {
-            return false;
-        }
         #[cfg(target_os = "linux")]
-        self.known_files.remember(path);
+        {
+            fs::symlink_metadata(path).is_ok_and(|metadata| {
+                if metadata.is_file() {
+                    self.known_files.remember(path);
+                    true
+                } else {
+                    metadata.is_symlink() && path.is_file()
+                }
+            })
+        }
         #[cfg(not(target_os = "linux"))]
-        self.known_files.insert(path.as_os_str().to_owned());
-        true
+        {
+            if !path.is_file() {
+                return false;
+            }
+            self.known_files.insert(path.as_os_str().to_owned());
+            true
+        }
     }
 
     pub(crate) fn entries(&mut self, directory: &Path) -> Result<Arc<DirectoryEntries>> {
@@ -266,6 +278,10 @@ impl FileIndex {
             };
             #[cfg(not(windows))]
             let kind = entry.file_type()?;
+            #[cfg(target_os = "linux")]
+            if kind.is_file() {
+                self.known_files.remember(&directory.join(&name));
+            }
             if kind.is_file() || kind.is_dir() {
                 entries.children.push(Entry {
                     name,
