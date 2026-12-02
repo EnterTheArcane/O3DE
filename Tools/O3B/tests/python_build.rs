@@ -23,9 +23,9 @@ from helper import offset
 assert sys.argv[1] == 'one $ "argument"'
 assert os.environ['PROBE'] == 'a=b c'
 value = int(Path(sys.argv[2]).read_text()) + offset
-if value != 42:
+if value not in (42, 44):
     sys.exit(7)
-Path(sys.argv[3]).write_text('int main() { return 0; }\n')
+Path(sys.argv[3]).write_text('int main() { return 0; } // value: %d\n' % value)
 "#,
     )?;
     fs::write(
@@ -99,8 +99,13 @@ app = new Application {
         .contains("exited with"),
         "{failed:?}"
     );
-    fs::write(root.join("value.txt"), "38")?;
+    fs::write(root.join("value.txt"), "40")?;
     let recovered = run()?;
     assert!(recovered.status.success(), "{recovered:?}");
+    let log = String::from_utf8(recovered.stdout)?;
+    assert!(
+        log.contains("PYTHON") && log.contains("CXX") && log.contains("LINK"),
+        "{log}"
+    );
     Ok(())
 }

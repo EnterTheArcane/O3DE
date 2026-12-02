@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::collections::BTreeMap;
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -200,26 +202,30 @@ pub fn run(
         let (key, value) = entry.split_once('=').ok_or("expected --env NAME=VALUE")?;
         command.env(key, value);
     }
-    let mut previous = BTreeMap::new();
+    let stage = tempfile::Builder::new()
+        .prefix(".Python_")
+        .tempdir_in(".")?;
+    let mut staged = BTreeMap::new();
     for path in outputs {
         validate_owned(path)?;
-        if path.try_exists()? {
-            let metadata = std::fs::metadata(path)?;
-            previous.insert(
-                path,
-                (
-                    metadata.modified()?,
-                    metadata.len(),
-                    crate::packages::file_hash(path)?,
-                ),
-            );
+        let temporary = stage.path().join(path);
+        fs::create_dir_all(temporary.parent().unwrap())?;
+        if path.is_file() {
+            fs::copy(path, &temporary)?;
         }
+        staged.insert(path.as_path(), temporary);
     }
+    let arguments = args.iter().map(|arg| {
+        staged.get(Path::new(arg)).map_or_else(
+            || std::ffi::OsStr::new(arg),
+            |temporary| temporary.as_os_str(),
+        )
+    });
     // Keep upstream scripts from writing __pycache__ into the shared source cache.
     let status = command
         .arg("-B")
         .arg(script)
-        .args(args)
+        .args(arguments)
         .status()
         .map_err(|err| {
             format!(
@@ -231,8 +237,9 @@ pub fn run(
     if !status.success() {
         return Err(format!("Python script {} exited with {status}", script.display()).into());
     }
-    for path in outputs {
-        let metadata = std::fs::metadata(path).map_err(|error| {
+    let mut changed = Vec::new();
+    for (path, temporary) in staged {
+        let metadata = fs::symlink_metadata(&temporary).map_err(|error| {
             format!(
                 "{} did not produce {}: {error}",
                 script.display(),
@@ -247,22 +254,29 @@ pub fn run(
             )
             .into());
         }
-        // Preserve Ninja restat when upstream rewrites an identical generated source.
-        if let Some((time, size, hash)) = previous.get(path) {
-            let unchanged = *size == metadata.len() && crate::packages::file_hash(path)? == *hash;
-            let modified = metadata.modified()?;
-            if unchanged && modified != *time {
-                std::fs::File::options()
-                    .write(true)
-                    .open(path)?
-                    .set_modified(*time)?;
-            } else if !unchanged && modified == *time {
-                std::fs::File::options()
-                    .write(true)
-                    .open(path)?
-                    .set_modified(std::time::SystemTime::now())?;
+        // Preserve the original timestamp for Ninja restat, even on filesystems that round it when set.
+        match fs::metadata(path) {
+            Ok(previous) => {
+                if previous.len() == metadata.len()
+                    && crate::packages::file_hash(path)? == crate::packages::file_hash(&temporary)?
+                {
+                    continue;
+                }
+                if previous.modified()? == metadata.modified()? {
+                    fs::File::options()
+                        .write(true)
+                        .open(&temporary)?
+                        .set_modified(std::time::SystemTime::now())?;
+                }
             }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
         }
+        changed.push((temporary, path));
+    }
+    for (temporary, path) in changed {
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::rename(temporary, path)?;
     }
     Ok(())
 }
