@@ -638,7 +638,7 @@ namespace PhysX::Pipeline
                 actualVertices.end(),
                 [&expectedVertex](const AZ::Vector3& actualVertex)
                 {
-                    return actualVertex.IsClose(expectedVertex, FitterTolerance);
+                return actualVertex.IsClose(expectedVertex, static_cast<float>(FitterTolerance));
                 });
             ASSERT_NE(match, actualVertices.end()) << "Missing fitted corner " << ::testing::PrintToString(expectedVertex);
             actualVertices.erase(match);
