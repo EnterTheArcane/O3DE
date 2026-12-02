@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == Platform.WINDOWS
+local windows_arm64 = windows && build.target.architecture == Architecture.A64
 local mac = build.target.platform == Platform.MAC
 local apple_silicon = mac && build.target.architecture == Architecture.A64
 local desktop: Compatibility = new {
@@ -21,6 +22,13 @@ local legacy_python = (desktop) {
     requires {
         // The CDN bindings target CPython 3.10. The Mac runtime uses CPython 3.15.
         !mac
+    }
+}
+local native_desktop = (desktop) {
+    architectures {
+        when (windows) {
+            Architecture.A64
+        }
     }
 }
 local debug = windows && build.configuration == Configuration.DEBUG
@@ -56,20 +64,44 @@ local archive: SourcePipeline = new {
         patch("fmt-apple-clang.patch")
     }
 }
+local image_archive: SourcePipeline = if (windows_arm64) new {
+    new Oci {
+        reference = "ghcr.io/enterthearcane/3rdparty/openimageio@sha256:ab0a1fbbfce0af7975569fcfce3f91eb7c643cd0e8def229aebfcb2b5ae28396"
+    }
+} else archive
+local color_archive: SourcePipeline = if (windows_arm64) new {
+    new Oci {
+        reference = "ghcr.io/enterthearcane/3rdparty/opencolorio@sha256:d880e479e2b7649a0f0ed45b933c9d35419be7caac83a91b828e511df7e35aef"
+    }
+} else archive
 local image_license = new Attribution {
     name = "OpenImageIO"
-    version = "2.3.17.0"
-    license = "BSD-3-Clause"
+    version = if (windows_arm64) "3.2.2.0" else "2.3.17.0"
+    license = if (windows_arm64) "Apache-2.0" else "BSD-3-Clause"
     license_files {
-        "OpenImageIO.LICENSE.txt"
+        when (!windows_arm64) {
+            "OpenImageIO.LICENSE.txt"
+        }
+    }
+    source_license_files {
+        when (windows_arm64) {
+            "licenses/LICENSE.md"
+        }
     }
 }
 local color_license = new Attribution {
     name = "OpenColorIO"
-    version = "2.1.1"
+    version = if (windows_arm64) "2.6.0" else "2.1.1"
     license = "BSD-3-Clause"
     license_files {
-        "OpenColorIO.LICENSE.txt"
+        when (!windows_arm64) {
+            "OpenColorIO.LICENSE.txt"
+        }
+    }
+    source_license_files {
+        when (windows_arm64) {
+            "licenses/LICENSE"
+        }
     }
 }
 
@@ -115,24 +147,34 @@ color = new ImportedLibrary {
 
     attribution = color_license
 
-    compatibility = desktop
+    compatibility = native_desktop
 
-    source = archive
-    library_file = if (windows) "OpenColorIO/lib/OpenColorIO\(color_suffix).lib" else shared_path("OpenColorIO", "OpenColorIO", "2.1.1")
+    source = color_archive
+    library_file = if (windows_arm64) "lib/OpenColorIO\(image_suffix).lib"
+        else if (windows) "OpenColorIO/lib/OpenColorIO\(color_suffix).lib"
+        else shared_path("OpenColorIO", "OpenColorIO", "2.1.1")
 
     system_include_directories {
         interface {
-            "OpenColorIO/include"
+            if (windows_arm64) "include" else "OpenColorIO/include"
         }
     }
 
     dependencies {
         interface {
-            "3rdParty/Imath"
+            when (!windows_arm64) {
+                "3rdParty/Imath"
+            }
         }
     }
 
-    runtime_data = shared_files("OpenColorIO", "OpenColorIO", "OpenColorIO\(color_suffix)_2_1", "2.1", "2.1.1")
+    runtime_files {
+        when (windows_arm64) {
+            "bin/OpenColorIO\(image_suffix)_2_6.dll"
+        }
+    }
+    runtime_data = if (windows_arm64) new {} else
+        shared_files("OpenColorIO", "OpenColorIO", "OpenColorIO\(color_suffix)_2_1", "2.1", "2.1.1")
 }
 
 color_runtime = new ImportedLibrary {
@@ -218,20 +260,85 @@ color_python = new ImportedLibrary {
     }
 }
 
+format_headers = new ImportedLibrary {
+    name = "fmt"
+    namespace = "3rdParty/OpenImageIO"
+
+    attribution {
+        name = "fmt"
+        version = "12.2.1"
+        license = "MIT"
+        source_license_files {
+            "licenses/LICENSE"
+        }
+    }
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.A64
+        }
+    }
+
+    source {
+        new Oci {
+            reference = "ghcr.io/enterthearcane/3rdparty/fmt@sha256:aae3b1cfc2812edfea897f3e4855194ab866dc313935252b37a794d783c7af5d"
+        }
+    }
+
+    system_include_directories {
+        interface {
+            "include"
+        }
+    }
+
+    compile_definitions {
+        interface {
+            "FMT_HEADER_ONLY"
+        }
+    }
+}
+
 utilities = new ImportedLibrary {
     name = "OpenImageIO_Util"
     namespace = "3rdParty"
 
     attribution = (image_license) {
         name = "OpenImageIO utilities"
+
+        source_license_files {
+            when (windows_arm64) {
+                "licenses/dependencies/onetbb/LICENSE.txt"
+            }
+        }
     }
 
-    compatibility = desktop
+    compatibility = native_desktop
 
-    source = archive
+    source = image_archive
+    library_file = if (windows_arm64) "lib/OpenImageIO_Util\(image_suffix).lib"
+        else if (windows) "OpenImageIO/lib/OpenImageIO_Util\(image_suffix).lib"
+        else shared_path("OpenImageIO", "OpenImageIO_Util", "2.3.17")
 
-    library_file = if (windows) "OpenImageIO/lib/OpenImageIO_Util\(image_suffix).lib" else shared_path("OpenImageIO", "OpenImageIO_Util", "2.3.17")
-    runtime_data = shared_files("OpenImageIO", "OpenImageIO_Util", "OpenImageIO_Util\(image_suffix)", "2.3", "2.3.17")
+    dependencies {
+        interface {
+            when (windows_arm64) {
+                "3rdParty/OpenImageIO/fmt"
+            }
+        }
+    }
+
+    runtime_files {
+        when (windows_arm64) {
+            "bin/OpenImageIO_Util\(image_suffix).dll"
+            if (debug) "bin/tbb12_debug.dll" else "bin/tbb12.dll"
+        }
+    }
+    runtime_data = if (windows_arm64) new {} else
+        shared_files("OpenImageIO", "OpenImageIO_Util", "OpenImageIO_Util\(image_suffix)", "2.3", "2.3.17")
 }
 
 library = new ImportedLibrary {
@@ -240,14 +347,16 @@ library = new ImportedLibrary {
 
     attribution = image_license
 
-    compatibility = desktop
+    compatibility = native_desktop
 
-    source = archive
-    library_file = if (windows) "OpenImageIO/lib/OpenImageIO\(image_suffix).lib" else shared_path("OpenImageIO", "OpenImageIO", "2.3.17")
+    source = image_archive
+    library_file = if (windows_arm64) "lib/OpenImageIO\(image_suffix).lib"
+        else if (windows) "OpenImageIO/lib/OpenImageIO\(image_suffix).lib"
+        else shared_path("OpenImageIO", "OpenImageIO", "2.3.17")
 
     system_include_directories {
         interface {
-            "OpenImageIO/include"
+            if (windows_arm64) "include" else "OpenImageIO/include"
         }
     }
 
@@ -261,7 +370,13 @@ library = new ImportedLibrary {
         }
     }
 
-    runtime_data = shared_files("OpenImageIO", "OpenImageIO", "OpenImageIO\(image_suffix)", "2.3", "2.3.17")
+    runtime_files {
+        when (windows_arm64) {
+            "bin/OpenImageIO\(image_suffix).dll"
+        }
+    }
+    runtime_data = if (windows_arm64) new {} else
+        shared_files("OpenImageIO", "OpenImageIO", "OpenImageIO\(image_suffix)", "2.3", "2.3.17")
 }
 
 image_binaries = new ImportedLibrary {
