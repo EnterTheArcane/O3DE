@@ -173,6 +173,8 @@ fn tar_install(stage: &Path, output: &mut fs::File) -> Result<()> {
     let mut archive = tar::Builder::new(encoder);
     archive.mode(tar::HeaderMode::Deterministic);
     archive.follow_symlinks(false);
+    // WSL-mounted files can report zero allocated blocks despite containing data.
+    archive.sparse(false);
     visit_archive(stage, Path::new(""), &mut |source, name, _| {
         archive.append_path_with_name(source, name)?;
         Ok(())
@@ -460,6 +462,32 @@ pub(crate) fn copy_into(source: &Path, stage: &Path, relative: &Path) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+
+    #[test]
+    fn tar_install_writes_file_contents_as_regular_entries() -> Result<()> {
+        let stage = tempfile::tempdir()?;
+        let mut payload = fs::File::create(stage.path().join("payload"))?;
+        payload.write_all(b"marker")?;
+        payload.set_len(64 * 1024)?;
+        payload.sync_all()?;
+
+        let mut output = tempfile::tempfile()?;
+        tar_install(stage.path(), &mut output)?;
+        io::Seek::rewind(&mut output)?;
+
+        let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(output));
+        let mut entries = archive.entries()?;
+        let mut entry = entries.next().ok_or("missing payload")??;
+        assert_eq!(entry.path()?.as_ref(), Path::new("payload"));
+        assert!(entry.header().entry_type().is_file());
+        let mut contents = Vec::new();
+        entry.read_to_end(&mut contents)?;
+        assert_eq!(contents.len(), 64 * 1024);
+        assert_eq!(&contents[..6], b"marker");
+        assert!(contents[6..].iter().all(|byte| *byte == 0));
+        Ok(())
+    }
 
     #[test]
     fn staging_does_not_recursively_copy_its_own_directory() -> Result<()> {
