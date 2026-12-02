@@ -413,6 +413,30 @@ pub struct BuildDirectory {
 }
 
 #[test]
+fn checking_sibling_outputs_remembers_missing_parents_until_publication() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let build = BuildDirectory::open(root.path())?;
+    let mut directories = HashSet::new();
+    let mut missing = HashSet::new();
+    for file in ["bin/Profile/tool", "bin/Profile/other"] {
+        let relative = Path::new(file);
+        assert_eq!(
+            build.checked_with_directories(relative, Some(&mut directories), Some(&mut missing))?,
+            build.path.join(relative)
+        );
+    }
+    assert_eq!(missing, HashSet::from([build.path.join("bin")]));
+    let relative = PathBuf::from("bin/Profile/tool");
+    build.write_files(
+        Path::new(""),
+        &BTreeMap::from([(relative.clone(), b"tool")]),
+        &mut directories,
+    )?;
+    assert_eq!(fs::read(build.checked(&relative)?)?, b"tool");
+    Ok(())
+}
+
+#[test]
 fn compilation_database_preserves_each_argument_when_command_lengths_change() -> Result<()> {
     let temporary = tempfile::tempdir()?;
     let directory = BuildDirectory::open(temporary.path())?;
@@ -502,7 +526,8 @@ impl BuildDirectory {
     ) -> Result<()> {
         let mut writes = Vec::with_capacity(files.len());
         for (relative, contents) in files {
-            let path = self.checked_with_directories(&prefix.join(relative), Some(directories))?;
+            let path =
+                self.checked_with_directories(&prefix.join(relative), Some(directories), None)?;
             let parent = path.parent().unwrap();
             if !directories.contains(parent) {
                 fs::create_dir_all(parent)?;
@@ -562,13 +587,14 @@ impl BuildDirectory {
     }
 
     pub(crate) fn checked(&self, relative: &Path) -> Result<PathBuf> {
-        self.checked_with_directories(relative, None)
+        self.checked_with_directories(relative, None, None)
     }
 
     fn checked_with_directories(
         &self,
         relative: &Path,
         mut directories: Option<&mut HashSet<PathBuf>>,
+        mut missing: Option<&mut HashSet<PathBuf>>,
     ) -> Result<PathBuf> {
         validate_owned(relative)?;
         let mut path = self.path.clone();
@@ -578,6 +604,10 @@ impl BuildDirectory {
             let ancestor = components.peek().is_some();
             if ancestor && directories.as_ref().is_some_and(|set| set.contains(&path)) {
                 continue;
+            }
+            if ancestor && missing.as_ref().is_some_and(|set| set.contains(&path)) {
+                path.extend(components);
+                break;
             }
             match fs::symlink_metadata(&path) {
                 Ok(metadata)
@@ -600,6 +630,9 @@ impl BuildDirectory {
                     }
                 }
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    if ancestor && let Some(set) = missing.as_mut() {
+                        set.insert(path.clone());
+                    }
                     path.extend(components);
                     break;
                 }
@@ -623,7 +656,7 @@ impl BuildDirectory {
                 for artifact in ownership.values().flatten() {
                     validate_artifact(artifact)?;
                     if !verified.contains(artifact.as_path()) {
-                        self.checked_with_directories(artifact, directories.as_deref_mut())?;
+                        self.checked_with_directories(artifact, directories.as_deref_mut(), None)?;
                     }
                 }
                 Ok(ownership)
@@ -697,10 +730,18 @@ impl BuildDirectory {
         let outputs = tracing::info_span!("ninja.validate_outputs").entered();
         let mut checked_directories = HashSet::new();
         let mut checked_outputs = HashSet::new();
-        for output in plan.actions.iter().flat_map(|edge| &edge.outputs) {
-            validate_artifact(output)?;
-            self.checked_with_directories(output, Some(&mut checked_directories))?;
-            checked_outputs.insert(output.as_path());
+        {
+            // Output directories can appear as soon as publication starts writing files.
+            let mut missing = HashSet::new();
+            for output in plan.actions.iter().flat_map(|edge| &edge.outputs) {
+                validate_artifact(output)?;
+                self.checked_with_directories(
+                    output,
+                    Some(&mut checked_directories),
+                    Some(&mut missing),
+                )?;
+                checked_outputs.insert(output.as_path());
+            }
         }
         drop(outputs);
         let files = tracing::info_span!("ninja.write_generated_files").entered();
