@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::path::Path;
 use std::process::Command;
@@ -297,6 +298,7 @@ library = new Library {{
 
     let stdout = String::from_utf8(output.stdout)?;
     let variants = Path::new(stdout.trim()).ancestors().nth(3).unwrap();
+    let mut compilers = BTreeSet::new();
     for configuration in ["Debug", "Profile", "Release"] {
         let marker = format!("_{configuration}_");
         let mut found = false;
@@ -307,6 +309,7 @@ library = new Library {{
             }
             let commands: Vec<Value> =
                 serde_json::from_reader(File::open(entry.path().join("compile_commands.json"))?)?;
+            compilers.insert(commands[0]["arguments"][0].as_str().unwrap().to_owned());
             let expected = format!("CONFIGURATION_NAME=\"{configuration}\"");
             assert!(
                 commands[0]["arguments"]
@@ -319,6 +322,10 @@ library = new Library {{
         }
         assert!(found, "missing {configuration} compile commands");
     }
+    assert_eq!(
+        span_count(&events, "toolchain.compiler_version"),
+        compilers.len()
+    );
     fs::write(
         root.join("O3B"),
         r#"

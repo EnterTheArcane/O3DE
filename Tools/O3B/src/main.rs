@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -745,6 +746,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         let executable = std::env::current_exe()?;
         let primary = (context.target.architecture, configuration);
         let architectures = tools.supported_architectures();
+        // All variants use the same target platform and compiler invocation environment.
+        let mut compiler_metadata = HashMap::from([(tools.cpp.clone(), context.toolchain.clone())]);
         let mut primary_input = Some((workspace, tools, tuple.clone(), Some(output)));
         let secondary = architectures
             .iter()
@@ -793,7 +796,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                                 architecture,
                                 ..context.target.clone()
                             },
-                            toolchain: tools.metadata(),
+                            toolchain: compiler_metadata
+                                .entry(tools.cpp.clone())
+                                .or_insert_with(|| tools.metadata())
+                                .clone(),
                             configuration: config.name(),
                             ..context.clone()
                         };
