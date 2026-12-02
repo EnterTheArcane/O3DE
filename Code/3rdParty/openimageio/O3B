@@ -64,16 +64,29 @@ local archive: SourcePipeline = new {
         patch("fmt-apple-clang.patch")
     }
 }
+local image_oci = new Oci {
+    reference = "ghcr.io/enterthearcane/3rdparty/openimageio@sha256:ab0a1fbbfce0af7975569fcfce3f91eb7c643cd0e8def229aebfcb2b5ae28396"
+}
+local color_oci = new Oci {
+    reference = "ghcr.io/enterthearcane/3rdparty/opencolorio@sha256:d880e479e2b7649a0f0ed45b933c9d35419be7caac83a91b828e511df7e35aef"
+}
 local image_archive: SourcePipeline = if (windows_arm64) new {
-    new Oci {
-        reference = "ghcr.io/enterthearcane/3rdparty/openimageio@sha256:ab0a1fbbfce0af7975569fcfce3f91eb7c643cd0e8def229aebfcb2b5ae28396"
-    }
+    image_oci
 } else archive
 local color_archive: SourcePipeline = if (windows_arm64) new {
-    new Oci {
-        reference = "ghcr.io/enterthearcane/3rdparty/opencolorio@sha256:d880e479e2b7649a0f0ed45b933c9d35419be7caac83a91b828e511df7e35aef"
-    }
+    color_oci
 } else archive
+// The Windows ARM64 Debug packages supply SDK libraries but no command-line tools.
+local image_tool_archive: SourcePipeline = if (windows_arm64 && debug) new {
+    (image_oci) {
+        configuration = Configuration.RELEASE
+    }
+} else image_archive
+local color_tool_archive: SourcePipeline = if (windows_arm64 && debug) new {
+    (color_oci) {
+        configuration = Configuration.RELEASE
+    }
+} else color_archive
 local image_license = new Attribution {
     name = "OpenImageIO"
     version = if (windows_arm64) "3.2.2.0" else "2.3.17.0"
@@ -185,19 +198,19 @@ color_runtime = new ImportedLibrary {
         name = "OpenColorIO runtime"
     }
 
-    compatibility = desktop
+    compatibility = native_desktop
 
-    source = archive
+    source = color_tool_archive
 
-    dependencies {
-        interface {
+    runtime_dependencies {
+        when (!(windows_arm64 && debug)) {
             "3rdParty/OpenColorIO"
         }
     }
 
     runtime_files {
         when (debug) {
-            "OpenColorIO/bin/OpenColorIO_2_1.dll"
+            if (windows_arm64) "bin/OpenColorIO_2_6.dll" else "OpenColorIO/bin/OpenColorIO_2_1.dll"
         }
     }
 }
@@ -210,20 +223,18 @@ color_binaries = new ImportedLibrary {
         name = "OpenColorIO tools"
     }
 
-    compatibility = desktop
+    compatibility = native_desktop
 
-    source = archive
+    source = color_tool_archive
 
-    dependencies {
-        interface {
-            "3rdParty/OpenColorIO/Runtime"
-        }
+    runtime_dependencies {
+        "3rdParty/OpenColorIO/Runtime"
     }
 
     runtime_files {
         when (!mac) {
             for (tool in color_tools) {
-                "OpenColorIO/bin/\(tool)\(executable_suffix)"
+                if (windows_arm64) "bin/\(tool).exe" else "OpenColorIO/bin/\(tool)\(executable_suffix)"
             }
         }
     }
@@ -387,25 +398,28 @@ image_binaries = new ImportedLibrary {
         name = "OpenImageIO tools"
     }
 
-    compatibility = desktop
+    compatibility = native_desktop
 
-    source = archive
+    source = image_tool_archive
 
-    dependencies {
-        interface {
-            "3rdParty/OpenColorIO/Runtime"
-        }
+    runtime_dependencies {
+        if (windows_arm64 && !debug) "3rdParty/OpenImageIO" else "3rdParty/OpenColorIO/Runtime"
     }
 
     runtime_files {
         when (!mac) {
             for (tool in image_tools) {
-                "OpenImageIO/bin/\(tool)\(executable_suffix)"
+                if (windows_arm64) "bin/\(tool).exe" else "OpenImageIO/bin/\(tool)\(executable_suffix)"
             }
+        }
+        when (windows_arm64 && debug) {
+            "bin/OpenImageIO.dll"
+            "bin/OpenImageIO_Util.dll"
+            "bin/tbb12.dll"
         }
     }
 
-    runtime_data = (release_images) {
+    runtime_data = if (windows_arm64) new {} else (release_images) {
         when (mac) {
             for (tool in image_tools) {
                 mac_tool("OpenImageIO", tool)
@@ -430,7 +444,12 @@ image_python = new ImportedLibrary {
         name = "OpenImageIO Python bindings"
     }
 
-    compatibility = desktop
+    compatibility = (native_desktop) {
+        requires {
+            // The published ARM64 Python extension imports the release CPython DLL.
+            !windows_arm64 || !debug
+        }
+    }
 
     local wheel_version = "3.2.2.0"
     local wheel_metadata = "openimageio-\(wheel_version).dist-info"
@@ -446,24 +465,19 @@ image_python = new ImportedLibrary {
             strip_top_directory = false
         }
     }
-    source = if (mac) python_wheel else archive
-
-    dependencies {
-        interface {
-            when (!mac) {
-                "3rdParty/OpenColorIO/Runtime"
-            }
-        }
-    }
+    source = if (mac) python_wheel else image_archive
 
     runtime_dependencies {
-        when (mac) {
+        when (!mac) {
+            if (windows_arm64) "3rdParty/OpenImageIO" else "3rdParty/OpenColorIO/Runtime"
+        }
+        when (mac || windows_arm64) {
             "3rdParty/Python.numpy"
         }
     }
 
     runtime_files {
-        when (!mac) {
+        when (!mac && !windows_arm64) {
             "OpenImageIO/lib/python3.10/site-packages/\(image_plugin)"
         }
     }
@@ -477,8 +491,15 @@ image_python = new ImportedLibrary {
                 }
             }
         } else {
-            for (file in release_images) {
-                file
+            when (windows_arm64) {
+                new {
+                    input = "lib/python3.15/site-packages/OpenImageIO"
+                    destination = "python/Lib/site-packages/OpenImageIO"
+                }
+            } else {
+                for (file in release_images) {
+                    file
+                }
             }
         }
     }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == Platform.WINDOWS
+local windows_arm64 = windows && build.target.architecture == Architecture.A64
 local mac = build.target.platform == Platform.MAC
 local apple_silicon = mac && build.target.architecture == Architecture.A64
 local supported: Compatibility = new {
@@ -185,16 +186,39 @@ numpy = new ImportedLibrary {
         "2.5.4",
         "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
         "licenses/**/*{LICENSE*,COPYING*}",
-        if (apple_silicon)
+        if (windows_arm64)
+            "https://files.pythonhosted.org/packages/dc/d2/45e404f8abb26fb9eda12b94012936873e827b1be76f2ee7890be128312e/numpy-2.5.4-cp315-cp315-win_arm64.whl"
+        else if (apple_silicon)
             "https://files.pythonhosted.org/packages/be/75/fee0b8c6d94b44b2fdfae74f6a4ad5a138739589a8aebaec28ce4e713ed5/numpy-2.5.4-cp315-cp315-macosx_11_0_arm64.whl"
         else
             "https://files.pythonhosted.org/packages/08/f4/3224deff3af2bef6bc0b175369698d8cb348f3d91d9bb0286cd5c9eae9e0/numpy-2.5.4-cp315-cp315-macosx_10_15_x86_64.whl",
-        if (apple_silicon) "81e3420b27048b65eb14c3acf0c174a8cb0e023277716110347d2dcb26026dad"
+        if (windows_arm64) "d4cccbbc78717966f764cd3af4fb70276fa01fc7a2688af11c78901fa5c04f05"
+        else if (apple_silicon) "81e3420b27048b65eb14c3acf0c174a8cb0e023277716110347d2dcb26026dad"
         else "8dddfbee2e68d26d0d7d7d9cb247b1fd4409241cce32d815a11d97ec2cfde179"
     )) {
         compatibility {
             platforms = new {
                 Platform.MAC
+                Platform.WINDOWS
+            }
+
+            architectures {
+                when (windows) {
+                    Architecture.A64
+                }
+            }
+
+            requires {
+                !windows || build.configuration != Configuration.DEBUG
+            }
+        }
+
+        runtime_data {
+            when (windows_arm64) {
+                new {
+                    input = "numpy.libs"
+                    destination = "\(site_packages)/numpy.libs"
+                }
             }
         }
     }

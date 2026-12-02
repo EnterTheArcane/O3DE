@@ -1,6 +1,9 @@
 // Copyright (c) Contributors to the Open 3D Engine Project.
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+local windows_arm64_debug = build.target.platform == Platform.WINDOWS &&
+    build.target.architecture == Architecture.A64 && build.configuration == Configuration.DEBUG
+
 local desktop: Compatibility = new {
     platforms {
         Platform.WINDOWS
@@ -17,7 +20,7 @@ local runtime_platforms = (desktop) {
 
 local host_tools = (desktop) {
     architectures {
-        when (build.target.platform != Platform.MAC) {
+        when (build.target.platform == Platform.LINUX) {
             Architecture.X64
         }
     }
@@ -229,7 +232,9 @@ editor_library = new Library {
 
     runtime_dependencies {
         "3rdParty/OpenImageIO/Tools/Binaries"
-        "3rdParty/OpenImageIO/Tools/PythonPlugins"
+        when (!windows_arm64_debug) {
+            "3rdParty/OpenImageIO/Tools/PythonPlugins"
+        }
     }
 }
 
