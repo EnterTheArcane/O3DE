@@ -6,12 +6,20 @@
  *
  */
 
+#include <AzCore/IO/ByteContainerStream.h>
+#include <AzCore/IO/GenericStreams.h>
 #include <AzCore/Memory/OSAllocator.h>
+#include <AzCore/RTTI/BehaviorContext.h>
+#include <AzCore/Script/ScriptContext.h>
+#include <AzCore/Serialization/ObjectStream.h>
+#include <AzCore/Serialization/Utils.h>
 #include <AzCore/Symbol/Internal/SymbolTable.h>
 #include <AzCore/Symbol/Internal/SymbolGroup.h>
 #include <AzCore/Symbol/Internal/SymbolStorage.h>
+#include <AzCore/Symbol/Internal/SymbolSerializerBuffer.h>
 #include <AzCore/Symbol/Internal/SymbolValidation.h>
 #include <AzCore/Symbol/Symbol.h>
+#include <AzCore/Symbol/SymbolSerializer.h>
 #include <AzCore/UnitTest/TestTypes.h>
 #include <AzCore/std/algorithm.h>
 #include <AzCore/std/containers/array.h>
@@ -23,6 +31,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/typetraits/is_convertible.h>
 #include <AzCore/std/typetraits/is_destructible.h>
+#include <AzCore/std/typetraits/is_same.h>
 #include <AzCore/std/typetraits/is_trivially_copyable.h>
 
 #include <Tests/Symbol/SymbolTestSupport.h>
@@ -208,6 +217,70 @@ namespace UnitTest
         EXPECT_EQ(symbols, expected);
     }
 
+    TEST_F(SymbolTests, BehaviorContextExposesDefaultAndStringViewConstructors)
+    {
+        AZ::BehaviorContext behaviorContext;
+        AZ::Symbol::Reflect(&behaviorContext);
+        const auto classIterator = behaviorContext.m_typeToClassMap.find(azrtti_typeid<AZ::Symbol>());
+        ASSERT_NE(classIterator, behaviorContext.m_typeToClassMap.end());
+        const AZ::BehaviorClass* behaviorClass = classIterator->second;
+        ASSERT_NE(behaviorClass, nullptr);
+        ASSERT_EQ(behaviorClass->m_constructors.size(), 2);
+
+        bool foundDefaultConstructor = false;
+        const AZ::BehaviorMethod* stringViewConstructor = nullptr;
+        for (const AZ::BehaviorMethod* constructor : behaviorClass->m_constructors)
+        {
+            if (constructor->GetNumArguments() == 1)
+            {
+                foundDefaultConstructor = true;
+            }
+            if (constructor->GetNumArguments() == 2 &&
+                constructor->GetArgument(1)->m_typeId == azrtti_typeid<AZStd::string_view>())
+            {
+                stringViewConstructor = constructor;
+            }
+        }
+
+        EXPECT_TRUE(foundDefaultConstructor);
+        ASSERT_NE(stringViewConstructor, nullptr);
+
+        AZ::Symbol symbol;
+        const AZStd::string_view validValue{"ReflectedSymbol"};
+        ASSERT_TRUE(stringViewConstructor->Invoke(&symbol, validValue));
+        EXPECT_EQ(symbol.GetStringView(), validValue);
+
+        constexpr AZStd::string_view embeddedNull{"a\0b", 3};
+        AZ_TEST_START_TRACE_SUPPRESSION;
+        EXPECT_TRUE(stringViewConstructor->Invoke(&symbol, embeddedNull));
+        AZ_TEST_STOP_TRACE_SUPPRESSION(1);
+        EXPECT_TRUE(symbol.IsEmpty());
+
+        if constexpr (AZ::Internal::SymbolValueSizeLimit != 0)
+        {
+            const AZStd::string overLimit(AZ::Internal::SymbolValueSizeLimit + 1, 'a');
+            AZ_TEST_START_TRACE_SUPPRESSION;
+            EXPECT_TRUE(stringViewConstructor->Invoke(&symbol, AZStd::string_view{overLimit}));
+            AZ_TEST_STOP_TRACE_SUPPRESSION(1);
+            EXPECT_TRUE(symbol.IsEmpty());
+        }
+    }
+
+    TEST_F(SymbolTests, LuaConstructsAndComparesSymbolsByValue)
+    {
+        AZ::BehaviorContext behavior;
+        AZ::Symbol::Reflect(&behavior);
+        AZ::ScriptContext script;
+        script.BindTo(&behavior);
+
+        EXPECT_TRUE(script.Execute(R"(
+            local name = Symbol("material.roughness")
+            assert(name == Symbol("material." .. "roughness"))
+            assert(name:ToString() == "material.roughness")
+            assert(Symbol():IsEmpty())
+        )"));
+    }
+
     TEST_F(SymbolTests, EmptySymbolHasStableNullState)
     {
         const AZ::Symbol symbol;
@@ -381,6 +454,40 @@ namespace UnitTest
         EXPECT_EQ(symbol->GetStringView(), valueView);
     }
 
+    TEST_F(SymbolTests, XmlAndJsonObjectStreamsRoundTripXmlForbiddenCharacters)
+    {
+        constexpr char value[] = {'a', '\x01', 'b'};
+        AZ::SerializeContext serializeContext;
+        AZ::Symbol::Reflect(&serializeContext);
+        const AZ::Symbol input{AZStd::string_view{value, sizeof(value)}};
+
+        AZStd::vector<char> xmlBuffer;
+        AZ::IO::ByteContainerStream<AZStd::vector<char>> xmlStream(&xmlBuffer);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(
+            xmlStream,
+            AZ::ObjectStream::ST_XML,
+            &input,
+            &serializeContext));
+
+        AZ::Symbol xmlOutput;
+        AZ::IO::MemoryStream xmlInputStream(xmlBuffer.data(), xmlBuffer.size());
+        EXPECT_TRUE(AZ::Utils::LoadObjectFromStreamInPlace(xmlInputStream, xmlOutput, &serializeContext));
+        EXPECT_EQ(xmlOutput, input);
+
+        AZStd::vector<char> jsonBuffer;
+        AZ::IO::ByteContainerStream<AZStd::vector<char>> jsonOutputStream(&jsonBuffer);
+        ASSERT_TRUE(AZ::Utils::SaveObjectToStream(
+            jsonOutputStream,
+            AZ::ObjectStream::ST_JSON,
+            &input,
+            &serializeContext));
+
+        AZ::Symbol output;
+        AZ::IO::MemoryStream jsonInputStream(jsonBuffer.data(), jsonBuffer.size());
+        EXPECT_TRUE(AZ::Utils::LoadObjectFromStreamInPlace(jsonInputStream, output, &serializeContext));
+        EXPECT_EQ(output, input);
+    }
+
     TEST_F(SymbolTests, EqualValuesHaveCanonicalIdentity)
     {
         const AZ::Symbol first{AZStd::string_view{"CanonicalSymbol"}};
@@ -526,6 +633,72 @@ namespace UnitTest
             ASSERT_TRUE(symbol);
             EXPECT_EQ(symbol->GetStringView(), value);
         }
+    }
+
+    TEST_F(SymbolTests, SerializerBufferIndexingSupportsMutableAndConstAccessAcrossGrowth)
+    {
+        FailingSymbolAllocator allocator{1};
+        AZ::Internal::SymbolSerializerBuffer buffer{allocator};
+        const AZ::Internal::SymbolSerializerBuffer& constBuffer = buffer;
+        static_assert(AZStd::is_same_v<decltype(buffer[0]), char&>);
+        static_assert(AZStd::is_same_v<decltype(constBuffer[0]), const char&>);
+
+        buffer[0] = 'a';
+        buffer[buffer.GetCapacity() - 1] = 'z';
+        EXPECT_EQ(constBuffer[0], 'a');
+        EXPECT_EQ(constBuffer[buffer.GetCapacity() - 1], 'z');
+        EXPECT_EQ(&buffer[0], buffer.GetData());
+        EXPECT_TRUE(allocator.GetAllocations().empty());
+
+        ASSERT_TRUE(buffer.Reserve(2048, 1));
+        EXPECT_EQ(constBuffer[0], 'a');
+        buffer[0] = 'b';
+        buffer[buffer.GetCapacity() - 1] = '\0';
+        EXPECT_EQ(constBuffer[0], 'b');
+        EXPECT_EQ(constBuffer[buffer.GetCapacity() - 1], '\0');
+        EXPECT_EQ(&constBuffer[0], buffer.GetData());
+        EXPECT_EQ(allocator.GetAllocations().size(), 1);
+    }
+
+    TEST_F(SymbolTests, SerializerBufferKeepsShortValuesInlineAndPreservesStateOnAllocationFailure)
+    {
+        FailingSymbolAllocator allocator{1};
+        {
+            AZ::Internal::SymbolSerializerBuffer buffer{allocator};
+            const size_t inlineCapacity = buffer.GetCapacity();
+            ASSERT_EQ(inlineCapacity, 1024);
+            ASSERT_TRUE(buffer.Reserve(inlineCapacity));
+            EXPECT_TRUE(allocator.GetAllocations().empty());
+            std::memset(buffer.GetData(), 'b', inlineCapacity);
+
+            ASSERT_TRUE(buffer.Reserve(65537, inlineCapacity));
+            ASSERT_EQ(allocator.GetAllocations().size(), 1);
+            const char* allocatedData = buffer.GetData();
+            EXPECT_EQ(buffer.GetCapacity(), 65537);
+            EXPECT_EQ(AZStd::string_view(buffer.GetData(), inlineCapacity), AZStd::string(inlineCapacity, 'b'));
+            EXPECT_TRUE(buffer.Reserve(32768));
+            EXPECT_EQ(allocator.GetAllocations().size(), 1);
+
+            EXPECT_FALSE(buffer.Reserve(131072, inlineCapacity));
+            EXPECT_EQ(buffer.GetData(), allocatedData);
+            EXPECT_EQ(buffer.GetCapacity(), 65537);
+            EXPECT_EQ(AZStd::string_view(buffer.GetData(), inlineCapacity), AZStd::string(inlineCapacity, 'b'));
+            EXPECT_FALSE(buffer.Reserve(AZ::Internal::SymbolStorageBudgetBytes + 1));
+            EXPECT_FALSE(buffer.Reserve(131072, 65538));
+            EXPECT_TRUE(allocator.GetDeallocations().empty());
+        }
+        ASSERT_EQ(allocator.GetDeallocations().size(), 1);
+        EXPECT_EQ(allocator.GetDeallocations()[0].m_address, allocator.GetAllocations()[0].m_address);
+        EXPECT_EQ(allocator.GetDeallocations()[0].m_byteSize, allocator.GetAllocations()[0].m_byteSize);
+        EXPECT_EQ(allocator.GetDeallocations()[0].m_alignment, allocator.GetAllocations()[0].m_alignment);
+
+        FailingSymbolAllocator alwaysFail{0};
+        AZ::Internal::SymbolSerializerBuffer buffer{alwaysFail};
+        char* inlineData = buffer.GetData();
+        EXPECT_FALSE(buffer.Reserve(1025));
+        EXPECT_EQ(buffer.GetData(), inlineData);
+        EXPECT_EQ(buffer.GetCapacity(), 1024);
+        EXPECT_TRUE(buffer.Reserve(1024));
     }
 
     TEST_F(SymbolTests, LongCollidingValuesRemainDistinctAndFindDoesNotAllocate)
@@ -1136,6 +1309,83 @@ namespace UnitTest
         for (const AZ::Symbol symbol : results)
         {
             EXPECT_EQ(symbol, results.front());
+        }
+    }
+
+    TEST_F(SymbolTests, BinaryEncodingAlwaysIncludesOneMarker)
+    {
+        AZ::SymbolSerializer serializer;
+        const AZ::Symbol empty;
+        const AZ::Symbol value{AZStd::string_view{"PersistentSymbol"}};
+        AZStd::vector<AZ::u8> buffer;
+        AZ::IO::ByteContainerStream<AZStd::vector<AZ::u8>> stream(&buffer);
+
+        EXPECT_EQ(serializer.Save(&empty, stream, false), 1);
+        ASSERT_EQ(buffer.size(), 1);
+        EXPECT_EQ(buffer[0], 0);
+
+        buffer.clear();
+        stream.Seek(0, AZ::IO::GenericStream::ST_SEEK_BEGIN);
+        EXPECT_EQ(serializer.Save(&value, stream, false), value.GetStringView().size() + 1);
+        ASSERT_EQ(buffer.size(), value.GetStringView().size() + 1);
+        EXPECT_EQ(buffer.back(), 0);
+    }
+
+    TEST_F(SymbolTests, BinaryLoadIsTransactionalAndRequiresExactMarker)
+    {
+        AZ::SymbolSerializer serializer;
+        const AZ::Symbol existing{AZStd::string_view{"ExistingSymbol"}};
+        AZ::Symbol output = existing;
+
+        const AZStd::vector<AZStd::vector<AZ::u8>> invalidValues{
+            {},
+            {'n', 'o', 'm', 'a', 'r', 'k', 'e', 'r'},
+            {'a', 0, 'b', 0},
+            {static_cast<AZ::u8>(0xC0), static_cast<AZ::u8>(0xAF), 0},
+        };
+
+        for (const AZStd::vector<AZ::u8>& bytes : invalidValues)
+        {
+            AZ::IO::MemoryStream stream(bytes.data(), bytes.size());
+            EXPECT_FALSE(serializer.Load(&output, stream, 0, false));
+            EXPECT_EQ(output, existing);
+        }
+    }
+
+    TEST_F(SymbolTests, OneKiBBinaryEncodingRemainsCompatible)
+    {
+        AZ::SymbolSerializer serializer;
+        const AZStd::string value(1023, 'p');
+        const AZ::Symbol input{value};
+        AZStd::vector<AZ::u8> buffer;
+        AZ::IO::ByteContainerStream<AZStd::vector<AZ::u8>> outputStream(&buffer);
+
+        EXPECT_EQ(serializer.Save(&input, outputStream, false), 1024);
+        ASSERT_EQ(buffer.size(), 1024);
+
+        AZ::Symbol output;
+        AZ::IO::MemoryStream inputStream(buffer.data(), buffer.size());
+        EXPECT_TRUE(serializer.Load(&output, inputStream, 0, false));
+        EXPECT_EQ(output, input);
+    }
+
+    TEST_F(SymbolTests, ObjectStreamRoundTripsEveryFormat)
+    {
+        AZ::SerializeContext serializeContext;
+        AZ::Symbol::Reflect(&serializeContext);
+        const AZ::Symbol input{AZStd::string_view{"ObjectStreamSymbol"}};
+
+        for (const AZ::ObjectStream::StreamType streamType :
+            {AZ::ObjectStream::ST_BINARY, AZ::ObjectStream::ST_XML, AZ::ObjectStream::ST_JSON})
+        {
+            AZStd::vector<char> buffer;
+            AZ::IO::ByteContainerStream<AZStd::vector<char>> outputStream(&buffer);
+            ASSERT_TRUE(AZ::Utils::SaveObjectToStream(outputStream, streamType, &input, &serializeContext));
+
+            AZ::Symbol output;
+            AZ::IO::MemoryStream inputStream(buffer.data(), buffer.size());
+            EXPECT_TRUE(AZ::Utils::LoadObjectFromStreamInPlace(inputStream, output, &serializeContext));
+            EXPECT_EQ(output, input);
         }
     }
 

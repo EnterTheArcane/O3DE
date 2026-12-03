@@ -20,6 +20,8 @@
 
 namespace AZ
 {
+    class ReflectContext;
+    class ScriptDataContext;
     class Symbol;
 
     namespace Internal
@@ -56,6 +58,8 @@ namespace AZ
         Symbol& operator=(Symbol&&) = default;
 
         ~Symbol() = default;
+
+        static void Reflect(ReflectContext* context);
 
         //! Returns true for well-formed UTF-8 with no embedded NUL, regardless of storage limits.
         [[nodiscard]]
@@ -103,6 +107,8 @@ namespace AZ
             : m_entry{entry}
         {
         }
+
+        static void ScriptConstructor(Symbol* thisPtr, ScriptDataContext& dataContext);
 
         const Internal::SymbolEntry* m_entry = nullptr;
 

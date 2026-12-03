@@ -8,13 +8,20 @@
 
 #include <AzCore/Symbol/Symbol.h>
 
-#include <AzCore/Debug/Trace.h>
+#include <AzCore/RTTI/BehaviorContext.h>
+#include <AzCore/Script/ScriptContext.h>
+#include <AzCore/Script/lua/lua.h>
+#include <AzCore/Serialization/Json/RegistrationContext.h>
+#include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Symbol/Internal/SymbolEntry.h>
 #include <AzCore/Symbol/Internal/SymbolPlatform.h>
 #include <AzCore/Symbol/Internal/SymbolStorage.h>
 #include <AzCore/Symbol/Internal/SymbolStorageBudget.h>
 #include <AzCore/Symbol/Internal/SymbolTable.h>
 #include <AzCore/Symbol/Internal/SymbolValidation.h>
+#include <AzCore/Symbol/SymbolJsonSerializer.h>
+#include <AzCore/Symbol/SymbolSerializer.h>
+#include <AzCore/std/createdestroy.h>
 #include <AzCore/std/parallel/atomic.h>
 #include <AzCore/std/typetraits/is_destructible.h>
 #include <AzCore/std/typetraits/is_trivially_copyable.h>
@@ -36,6 +43,15 @@ namespace AZ
     {
         static_assert(AZStd::atomic_uint::is_always_lock_free);
         constinit AZStd::atomic_uint s_activeModuleLoads{0};
+
+        void ConstructReflectedSymbol(Symbol* instance, AZStd::string_view value)
+        {
+            AZStd::construct_at(instance);
+            if (!Internal::TryCreateSymbol(*instance, value))
+            {
+                AZ_Error("Symbol", false, "Symbol constructor rejected a value of %zu bytes", value.size());
+            }
+        }
 
         [[noreturn]] void FailSymbolCreation(const AZStd::string_view value)
         {
@@ -105,6 +121,48 @@ namespace AZ
         return symbol;
     }
 
+    void Symbol::Reflect(ReflectContext* context)
+    {
+        if (auto* serializeContext = azrtti_cast<SerializeContext*>(context))
+        {
+            serializeContext->Class<Symbol>()
+                ->Serializer<SymbolSerializer>();
+        }
+
+        if (auto* behaviorContext = azrtti_cast<BehaviorContext*>(context))
+        {
+            auto symbolClass = behaviorContext->Class<Symbol>("Symbol");
+            symbolClass->Attribute(Script::Attributes::Scope, Script::Attributes::ScopeFlags::Common)
+                ->Attribute(Script::Attributes::Module, "symbol")
+                ->Attribute(Script::Attributes::Storage, Script::Attributes::StorageType::Value)
+                ->Attribute(Script::Attributes::ConstructorOverride, &Symbol::ScriptConstructor)
+                ->Constructor()
+                ->Method("ToString", &Symbol::GetCStr)
+                ->Method("__repr__", &Symbol::GetCStr)
+                ->Method("IsEmpty", &Symbol::IsEmpty)
+                ->Method(
+                    "Equal",
+                    [](const Symbol lhs, const Symbol rhs)
+                    {
+                        return lhs == rhs;
+                    })
+                ->Attribute(Script::Attributes::Operator, Script::Attributes::OperatorType::Equal);
+
+            // Editor Python invokes the reflected constructor directly, bypassing the Lua override.
+            if (symbolClass.m_class)
+            {
+                symbolClass.m_class->m_constructors.push_back(
+                    aznew Internal::BehaviorMethodImpl(&ConstructReflectedSymbol, behaviorContext, "Symbol::Constructor"));
+            }
+        }
+
+        if (auto* jsonContext = azrtti_cast<JsonRegistrationContext*>(context))
+        {
+            jsonContext->Serializer<SymbolJsonSerializer>()
+                ->HandlesType<Symbol>();
+        }
+    }
+
     AZStd::string_view Symbol::GetStringView() const
     {
         if (!m_entry)
@@ -130,6 +188,78 @@ namespace AZ
             return std::strong_ordering::equal;
         }
         return std::strcmp(lhs.GetCStr(), rhs.GetCStr()) <=> 0;
+    }
+
+    void Symbol::ScriptConstructor(
+        Symbol* thisPtr,
+        ScriptDataContext& dataContext)
+    {
+        if (dataContext.GetNumArguments() == 0)
+        {
+            AZStd::construct_at(thisPtr);
+            return;
+        }
+
+        if (dataContext.GetNumArguments() == 1 && dataContext.IsString(0, false))
+        {
+            size_t valueLength = 0;
+            const char* value = lua_tolstring(
+                dataContext.GetNativeContext(),
+                dataContext.GetStartIndex(),
+                &valueLength);
+            if (value)
+            {
+                const AZStd::string_view valueView{value, valueLength};
+                if (!Internal::IsSymbolValueSizeAllowed(valueLength))
+                {
+                    dataContext.GetScriptContext()->Error(
+                        ScriptContext::ErrorType::Error,
+                        true,
+                        "Symbol constructor rejected the value: valueBytes=%zu configuredLimitBytes=%zu",
+                        valueLength,
+                        Internal::SymbolValueSizeLimit);
+                    AZStd::construct_at(thisPtr);
+                    return;
+                }
+                const Internal::SymbolValidationError validationError =
+                    Internal::ValidateSymbolValue(valueView);
+                if (validationError == Internal::SymbolValidationError::None)
+                {
+                    const AZStd::optional<Symbol> symbol = TryCreate(valueView);
+                    if (symbol)
+                    {
+                        AZStd::construct_at(thisPtr, *symbol);
+                        return;
+                    }
+
+                    const Internal::SymbolStorageStats stats = Internal::GetSymbolStorageStats();
+                    dataContext.GetScriptContext()->Error(
+                        ScriptContext::ErrorType::Error,
+                        true,
+                        "Symbol constructor could not allocate permanent storage: requestedValueBytes=%zu "
+                        "usedBytes=%zu limitBytes=%zu",
+                        valueLength,
+                        stats.m_usedByteCount,
+                        stats.m_limitByteCount);
+                    AZStd::construct_at(thisPtr);
+                    return;
+                }
+
+                dataContext.GetScriptContext()->Error(
+                    ScriptContext::ErrorType::Error,
+                    true,
+                    "Symbol constructor rejected the value: %s",
+                    Internal::GetSymbolValidationErrorMessage(validationError));
+                AZStd::construct_at(thisPtr);
+                return;
+            }
+        }
+
+        dataContext.GetScriptContext()->Error(
+            ScriptContext::ErrorType::Error,
+            true,
+            "Symbol constructor expects valid UTF-8 text without U+0000");
+        AZStd::construct_at(thisPtr);
     }
 
     namespace Internal

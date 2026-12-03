@@ -269,6 +269,8 @@ set(FILES
     StringFunc.cpp
     Symbol/SymbolBenchmarks.cpp
     Symbol/SymbolGroupTests.cpp
+    Symbol/SymbolJsonSerializerTests.cpp
+    Symbol/SymbolSerializerTests.cpp
     Symbol/SymbolTableAccess.h
     Symbol/SymbolTestSupport.cpp
     Symbol/SymbolTestSupport.h

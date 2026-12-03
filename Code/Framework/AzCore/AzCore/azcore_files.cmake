@@ -726,6 +726,7 @@ set(FILES
     Symbol/Internal/SymbolGroup.cpp
     Symbol/Internal/SymbolGroup.h
     Symbol/Internal/SymbolPlatform.h
+    Symbol/Internal/SymbolSerializerBuffer.h
     Symbol/Internal/SymbolStorage.h
     Symbol/Internal/SymbolStorageBudget.h
     Symbol/Internal/SymbolTable.cpp
@@ -733,6 +734,10 @@ set(FILES
     Symbol/Internal/SymbolValidation.h
     Symbol/Symbol.cpp
     Symbol/Symbol.h
+    Symbol/SymbolJsonSerializer.cpp
+    Symbol/SymbolJsonSerializer.h
+    Symbol/SymbolSerializer.cpp
+    Symbol/SymbolSerializer.h
     Task/Internal/Task.cpp
     Task/Internal/Task.inl
     Task/Internal/Task.h
