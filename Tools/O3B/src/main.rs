@@ -585,7 +585,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         &root,
         &Path::new(BUILD_ROOT).join("Definitions"),
     )?;
-    let mut discovery_session = matches!(command, Commands::Generate)
+    let generating = matches!(command, Commands::Generate);
+    let mut discovery_session = generating
         .then(|| discovery::Session::for_variants(&root, project.as_deref()))
         .transpose()?;
     let mut workspace = if let Some(session) = &mut discovery_session {
@@ -661,17 +662,19 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     } else {
         workspace.order_for(cli.target.as_deref())?
     };
-    discovery::validate_installed(&workspace, &targets)?;
-    if let Commands::Licenses { output } = command {
-        o3b::packages::prepare_licenses(&root, &workspace, &targets, cli.offline)?;
+    if !generating {
+        discovery::validate_installed(&workspace, &targets)?;
+        if let Commands::Licenses { output } = command {
+            o3b::packages::prepare_licenses(&root, &workspace, &targets, cli.offline)?;
+            discovery::resolve_acquired_files(&mut workspace, &root)?;
+            o3b::spdx::write(&workspace, cli.target.as_deref(), output)?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        o3b::packages::prepare(&root, &workspace, &targets, cli.offline)?;
         discovery::resolve_acquired_files(&mut workspace, &root)?;
-        o3b::spdx::write(&workspace, cli.target.as_deref(), output)?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    o3b::packages::prepare(&root, &workspace, &targets, cli.offline)?;
-    discovery::resolve_acquired_files(&mut workspace, &root)?;
-    if matches!(command, Commands::Fetch) {
-        return Ok(ExitCode::SUCCESS);
+        if matches!(command, Commands::Fetch) {
+            return Ok(ExitCode::SUCCESS);
+        }
     }
     let tools = tools?;
     let cache = cli
@@ -686,7 +689,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         compile: cli.compile_jobs,
         link: cli.link_jobs,
     };
-    if matches!(command, Commands::Generate) {
+    if generating {
         let _generation = tracing::info_span!("cli.generate").entered();
         let mut discovery_session = discovery_session.unwrap();
         let mut arguments = vec![
@@ -862,18 +865,16 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 let publication = &publication;
                 let task = scope.spawn(move || {
                     variant.in_scope(|| {
-                        if output.is_none() {
-                            let target = cli.target.as_deref().filter(|name| {
-                                workspace
-                                    .targets
-                                    .get(*name)
-                                    .is_some_and(|target| target.incompatibility.is_none())
-                            });
-                            let targets = workspace.order_for(target)?;
-                            discovery::validate_installed(&workspace, &targets)?;
-                            o3b::packages::prepare(root, &workspace, &targets, cli.offline)?;
-                            discovery::resolve_acquired_files(&mut workspace, root)?;
-                        }
+                        let target = cli.target.as_deref().filter(|name| {
+                            workspace
+                                .targets
+                                .get(*name)
+                                .is_some_and(|target| target.incompatibility.is_none())
+                        });
+                        let targets = workspace.order_for(target)?;
+                        discovery::validate_installed(&workspace, &targets)?;
+                        o3b::packages::prepare(root, &workspace, &targets, cli.offline)?;
+                        discovery::resolve_acquired_files(&mut workspace, root)?;
                         let output = match output {
                             Some(output) => output,
                             None => {

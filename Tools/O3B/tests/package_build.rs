@@ -804,6 +804,13 @@ library = new Library {{
     successful(&offline);
     assert!(String::from_utf8_lossy(&offline.stderr).contains("IDE metadata for Debug"));
 
+    let primary = command(root, root, &["generate", "--config", "Debug"])?;
+    let diagnostic = String::from_utf8_lossy(&primary.stderr);
+    assert!(
+        !primary.status.success() && diagnostic.contains("no verified archive cached"),
+        "{diagnostic}"
+    );
+
     let server = std::thread::spawn(move || {
         oci_response(&listener, "/debug.tar.gz", None, "200 OK", "", &bytes)
     });
