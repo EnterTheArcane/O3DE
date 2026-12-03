@@ -193,12 +193,31 @@ pub fn load_with_session(
         let resolve = |path: &Path| paths.resolve(path, base, roots);
         let Declarations {
             mut targets,
+            pytests,
             gem,
             gem_loading: bindings,
         } = match prepared.next() {
             Some(result) => result?,
             None => frontend.load(definition, build, cache)?,
         };
+        for (name, declaration) in pytests {
+            let mut test = declaration.test;
+            test.incompatibility = incompatibility(&declaration.compatibility, build);
+            if test.incompatibility.is_none() {
+                test.path = resolve(&test.path)
+                    .map_err(|error| format!("{}: {name}: {error}", definition.display()))?;
+                if !test.path.exists() {
+                    return Err(format!(
+                        "{name}: test path {} does not exist",
+                        test.path.display()
+                    )
+                    .into());
+                }
+            }
+            if workspace.pytests.insert(name.clone(), test).is_some() {
+                return Err(format!("{}: duplicate Pytest {name}", definition.display()).into());
+            }
+        }
         let gem_root = base.ancestors().find(|parent| {
             roots.iter().any(|root| parent.starts_with(root)) && files.has_gem_descriptor(parent)
         });
@@ -258,10 +277,11 @@ pub fn load_with_session(
         let extensions = if let Some(overlay) = &overlay {
             let Declarations {
                 targets: extensions,
+                pytests,
                 gem,
                 gem_loading,
             } = frontend.load(overlay, build, cache)?;
-            if gem.is_some() || !gem_loading.is_empty() {
+            if gem.is_some() || !gem_loading.is_empty() || !pytests.is_empty() {
                 return Err(format!(
                     "{}: a platform contribution must use TargetExtension",
                     overlay.display()
@@ -463,6 +483,16 @@ pub fn load_with_session(
     crate::testing::apply_platform_defaults(&mut workspace, build.target.platform);
     resolve_prepared_files(&mut workspace, root, files)?;
     workspace.order()?;
+    for (name, test) in &workspace.pytests {
+        if workspace.targets.contains_key(name) {
+            return Err(format!("{name}: Pytest uses the same name as a build target").into());
+        }
+        if test.incompatibility.is_none() {
+            workspace
+                .order_from(test.dependencies.iter().map(String::as_str))
+                .map_err(|error| format!("{name}: {error}"))?;
+        }
+    }
     workspace.origins = origins;
     Ok(workspace)
 }

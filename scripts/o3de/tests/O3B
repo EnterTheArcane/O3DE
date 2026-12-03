@@ -1,0 +1,129 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+register = new Pytest {
+    name = "o3de_register"
+    suite = "smoke"
+    path = "test_register.py"
+
+    compatibility = supported
+}
+
+cmake = new Pytest {
+    name = "o3de_cmake"
+    suite = "smoke"
+    path = "test_cmake.py"
+
+    compatibility = supported
+}
+
+disable_gem = new Pytest {
+    name = "o3de_disable_gem"
+    suite = "smoke"
+    path = "test_disable_gem.py"
+
+    compatibility = supported
+}
+
+download = new Pytest {
+    name = "o3de_download"
+    suite = "smoke"
+    path = "test_download.py"
+
+    compatibility = supported
+}
+
+enable_gem = new Pytest {
+    name = "o3de_enable_gem"
+    suite = "smoke"
+    path = "test_enable_gem.py"
+
+    compatibility = supported
+}
+
+global_project = new Pytest {
+    name = "o3de_global_project"
+    suite = "smoke"
+    path = "test_global_project.py"
+
+    compatibility = supported
+}
+
+manifest = new Pytest {
+    name = "o3de_manifest"
+    suite = "smoke"
+    path = "test_manifest.py"
+
+    compatibility = supported
+}
+
+engine_properties = new Pytest {
+    name = "o3de_engine_properties"
+    suite = "smoke"
+    path = "test_engine_properties.py"
+
+    compatibility = supported
+}
+
+project_properties = new Pytest {
+    name = "o3de_project_properties"
+    suite = "smoke"
+    path = "test_project_properties.py"
+
+    compatibility = supported
+}
+
+repo = new Pytest {
+    name = "o3de_repo"
+    suite = "smoke"
+    path = "test_repo.py"
+
+    compatibility = supported
+}
+
+gem_properties = new Pytest {
+    name = "o3de_gem_properties"
+    suite = "smoke"
+    path = "test_gem_properties.py"
+
+    compatibility = supported
+}
+
+template = new Pytest {
+    name = "o3de_template"
+    suite = "smoke"
+    path = "test_engine_template.py"
+
+    compatibility = supported
+}
+
+register_show = new Pytest {
+    name = "o3de_register_show"
+    suite = "smoke"
+    path = "test_print_registration.py"
+
+    compatibility = supported
+}
+
+export_project = new Pytest {
+    name = "o3de_export_project"
+    suite = "smoke"
+    path = "test_export_project.py"
+
+    compatibility = supported
+}
+
+utils = new Pytest {
+    name = "o3de_utils"
+    suite = "smoke"
+    path = "test_utils.py"
+
+    compatibility = supported
+}

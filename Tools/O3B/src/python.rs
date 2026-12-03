@@ -159,7 +159,7 @@ fn dependency_input(
     crate::packages::relative_path(file, &source.source_path(&workspace.source_workspace))
 }
 
-fn host_interpreter() -> Option<&'static Path> {
+pub(crate) fn host_interpreter() -> Option<&'static Path> {
     static PYTHON: OnceLock<Option<PathBuf>> = OnceLock::new();
     PYTHON.get_or_init(discover_interpreter).as_deref()
 }

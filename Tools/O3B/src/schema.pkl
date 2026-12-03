@@ -364,6 +364,17 @@ class TestInvocation {
     timeout_seconds: Int = 1500
 }
 
+class Pytest {
+    name: String
+    namespace: String? = null
+    compatibility: Compatibility = new {}
+    suite: String = "main"
+    path: String
+    arguments: Listing<String> = new {}
+    dependencies: Listing<String> = new {}
+    timeout_seconds: Int = 1500
+}
+
 local function google_test_arguments(target_name: String, suite: String): Listing<String> = new {
     if (suite == "main")
         "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"

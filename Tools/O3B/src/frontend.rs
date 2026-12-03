@@ -148,8 +148,16 @@ impl BuildContext<'_> {
 #[derive(Deserialize, Serialize)]
 pub struct Declarations {
     pub targets: BTreeMap<String, Declaration>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) pytests: BTreeMap<String, PytestDeclaration>,
     pub(crate) gem: Option<GemProducts>,
     pub(crate) gem_loading: BTreeMap<String, GemLoading>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct PytestDeclaration {
+    pub(crate) test: crate::testing::Pytest,
+    pub(crate) compatibility: Compatibility,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -798,6 +806,7 @@ fn evaluate_with(
     })?;
     let mut targets = BTreeMap::new();
     let mut libraries = BTreeSet::new();
+    let mut pytests = BTreeMap::new();
     let mut gem = None;
     let mut bindings = BTreeMap::new();
     for (name, constructor) in &recipe.constructors {
@@ -822,6 +831,35 @@ fn evaluate_with(
                 return Err(
                     format!("{}: duplicate GemLoading for {application}", path.display()).into(),
                 );
+            }
+            continue;
+        }
+        if constructor == "Pytest" {
+            let declaration = || -> Result<_> {
+                let fields = value.as_object_mut().ok_or("expected Pytest settings")?;
+                let canonical = target_identity(fields)?;
+                let compatibility = serde_json::from_value(
+                    fields
+                        .remove("compatibility")
+                        .ok_or("missing compatibility settings")?,
+                )?;
+                let test: crate::testing::Pytest = serde_json::from_value(value)?;
+                crate::ninja::validate_leaf(&test.suite)?;
+                if test.timeout_seconds == 0 {
+                    return Err("test suite must have a positive timeout".into());
+                }
+                Ok((
+                    canonical,
+                    PytestDeclaration {
+                        test,
+                        compatibility,
+                    },
+                ))
+            };
+            let (canonical, test) =
+                declaration().map_err(|error| format!("{}: {name}: {error}", path.display()))?;
+            if pytests.insert(canonical.clone(), test).is_some() {
+                return Err(format!("{}: duplicate Pytest {canonical}", path.display()).into());
             }
             continue;
         }
@@ -952,6 +990,7 @@ fn evaluate_with(
     }
     Ok(Declarations {
         targets,
+        pytests,
         gem,
         gem_loading: bindings,
     })
@@ -1291,6 +1330,7 @@ fn constructors(path: &Path, tokens: &[Token]) -> Result<BTreeMap<String, String
                                 | "Gem"
                                 | "GemLoading"
                                 | "ImportedLibrary"
+                                | "Pytest"
                         )
                     {
                         targets.insert(name.clone(), constructor.clone());

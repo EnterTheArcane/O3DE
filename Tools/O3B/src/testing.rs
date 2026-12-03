@@ -4,9 +4,41 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
+
 use crate::Result;
 use crate::model::{TestInvocation, Workspace};
 use crate::ninja::{BuildPlan, native_path};
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pytest {
+    pub(crate) suite: String,
+    pub(crate) path: PathBuf,
+    arguments: Vec<String>,
+    pub(crate) dependencies: Vec<String>,
+    pub(crate) timeout_seconds: u64,
+    #[serde(skip)]
+    pub incompatibility: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+pub enum Test<'a> {
+    Native(&'a TestInvocation),
+    Pytest(&'a Pytest),
+}
+
+impl<'a> Test<'a> {
+    pub fn build_targets(self, name: &'a str) -> impl Iterator<Item = &'a str> {
+        let (target, dependencies) = match self {
+            Self::Native(_) => (Some(name), [].as_slice()),
+            Self::Pytest(test) => (None, test.dependencies.as_slice()),
+        };
+        target
+            .into_iter()
+            .chain(dependencies.iter().map(String::as_str))
+    }
+}
 
 pub(crate) fn apply_platform_defaults(workspace: &mut Workspace, platform: &str) {
     if platform != "Linux" {
@@ -33,20 +65,27 @@ pub(crate) fn apply_platform_defaults(workspace: &mut Workspace, platform: &str)
     }
 }
 
-pub fn registrations(workspace: &Workspace) -> impl Iterator<Item = (&str, &str, &TestInvocation)> {
-    workspace.compatible_targets().flat_map(|(name, target)| {
+pub fn registrations(workspace: &Workspace) -> impl Iterator<Item = (&str, &str, Test<'_>)> {
+    let native = workspace.compatible_targets().flat_map(|(name, target)| {
         target
             .tests
             .iter()
-            .map(move |(suite, test)| (name.as_str(), suite.as_str(), test))
-    })
+            .map(move |(suite, test)| (name.as_str(), suite.as_str(), Test::Native(test)))
+    });
+    native.chain(workspace.pytests.iter().filter_map(|(name, test)| {
+        test.incompatibility.is_none().then_some((
+            name.as_str(),
+            test.suite.as_str(),
+            Test::Pytest(test),
+        ))
+    }))
 }
 
 pub fn select<'a>(
     workspace: &'a Workspace,
     target: Option<&str>,
     suite: &str,
-) -> Result<Vec<(&'a str, &'a TestInvocation)>> {
+) -> Result<Vec<(&'a str, Test<'a>)>> {
     let tests: Vec<_> = registrations(workspace)
         .filter(|(name, registered_suite, _)| {
             *registered_suite == suite && target.is_none_or(|target| *name == target)
@@ -88,20 +127,80 @@ pub(crate) fn launch_command<'a>(
     Ok(command)
 }
 
+impl Pytest {
+    fn command(
+        &self,
+        name: &str,
+        workspace: &Workspace,
+        build: &Path,
+        config: &str,
+    ) -> Result<Command> {
+        let python = crate::python::host_interpreter().ok_or(
+            "could not find host Python 3. Set O3B_PYTHON to an interpreter with pytest installed",
+        )?;
+        let reports = build.join("Testing/Pytest").join(name);
+        std::fs::create_dir_all(&reports)?;
+        let report = native_path(reports.join(format!("{}.xml", self.suite)));
+        let mut command = Command::new(python);
+        command.current_dir(native_path(build.into()));
+        command.args([
+            "-s",
+            "-B",
+            "-m",
+            "pytest",
+            "-v",
+            "--tb=short",
+            "--show-capture=stdout",
+        ]);
+        if let Some(engine) = &workspace.engine_root {
+            command
+                .arg("-c")
+                .arg(native_path(engine.join("pytest.ini")));
+            command
+                .arg("--build-directory")
+                .arg(native_path(build.join("bin").join(config)));
+            command.arg("--output-path").arg(native_path(
+                build.join("Testing/Artifacts").join(name).join(&self.suite),
+            ));
+        }
+        command
+            .arg(native_path(self.path.clone()))
+            .args(&self.arguments);
+        command.arg("--junitxml").arg(report);
+        Ok(command)
+    }
+}
+
 #[tracing::instrument(name = "tests.run", skip_all)]
 pub fn run(
-    plan: &BuildPlan,
+    workspace: &Workspace,
+    plan: Option<&BuildPlan>,
     build: &Path,
-    tests: &[(&str, &TestInvocation)],
+    configuration: &str,
+    tests: &[(&str, Test<'_>)],
     suite: &str,
     arguments: &[String],
 ) -> Result<bool> {
     let mut all_passed = true;
     for (name, test) in tests {
-        let mut command = launch_command(|name| plan.linked_output(name), build, name, Some(test))?;
+        let (mut command, timeout) = match test {
+            Test::Native(test) => (
+                launch_command(
+                    |name| plan.and_then(|plan| plan.linked_output(name)),
+                    build,
+                    name,
+                    Some(test),
+                )?,
+                test.timeout_seconds,
+            ),
+            Test::Pytest(test) => (
+                test.command(name, workspace, build, configuration)?,
+                test.timeout_seconds,
+            ),
+        };
         command.args(arguments);
         println!("[TEST] {name} ({suite})");
-        match run_with_timeout(&mut command, test.timeout_seconds) {
+        match run_with_timeout(&mut command, timeout) {
             Ok(status) if status.success() => {}
             Ok(status) => {
                 eprintln!("[FAIL] {name} ({suite}) exited with {status}");

@@ -1,0 +1,33 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+export_source_built_project = new Pytest {
+    name = "o3de_export_source_built_project"
+    suite = "smoke"
+    path = "test_export_source_built_project.py"
+
+    compatibility = supported
+}
+
+export_source_ios_xcode = new Pytest {
+    name = "o3de_export_source_ios_xcode"
+    suite = "smoke"
+    path = "test_export_source_ios_xcode.py"
+
+    compatibility = supported
+}
+
+export_source_android = new Pytest {
+    name = "o3de_export_source_android"
+    suite = "smoke"
+    path = "test_export_source_android.py"
+
+    compatibility = supported
+}

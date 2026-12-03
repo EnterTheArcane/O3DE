@@ -452,6 +452,93 @@ other = new Application {
 }
 
 #[test]
+fn pytest_uses_the_same_selection_with_or_without_build_dependencies() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"PytestProbe"}"#,
+    )?;
+    fs::write(root.join("main.cpp"), "int main() { return 0; }\n")?;
+    fs::write(root.join("test input.py"), "# Test input\n")?;
+    fs::write(
+        root.join("pytest.py"),
+        r#"
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+assert any(Path(arg).name == "test input.py" and Path(arg).is_file() for arg in args)
+assert "--extra=with spaces" in args
+report = Path(args[args.index("--junitxml") + 1])
+assert report.name == "smoke.xml"
+assert Path("build.ninja").is_file() == (report.parent.name == "WithDependency")
+if report.parent.name == "WithDependency":
+    assert list(Path("bin/Profile").glob("Tool*"))
+report.write_text("<testsuite/>")
+"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+tool = new Application {
+    name = "Tool"
+
+    sources {
+        new {
+            files {
+                "main.cpp"
+            }
+        }
+    }
+}
+
+pure = new Pytest {
+    name = "Pure"
+    namespace = "Tests"
+    suite = "smoke"
+    path = "test input.py"
+}
+
+dependent = new Pytest {
+    name = "WithDependency"
+    namespace = "Tests"
+    suite = "smoke"
+    path = "test input.py"
+
+    dependencies {
+        "Tool"
+    }
+}
+"#,
+    )?;
+
+    let rules = run(root, &["test", "--list", "--suite", "smoke"]);
+    assert_eq!(
+        rules.stdout,
+        b"Tests/Pure\tsmoke\nTests/WithDependency\tsmoke\n"
+    );
+    for name in ["Tests/Pure", "Tests/WithDependency"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
+            .current_dir(root)
+            .env("PYTHONPATH", root)
+            .args([
+                "test",
+                "--offline",
+                "--target",
+                name,
+                "--suite",
+                "smoke",
+                "--",
+                "--extra=with spaces",
+            ])
+            .output()?;
+        assert!(output.status.success(), "{output:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn local_function_does_not_hide_the_next_target() -> Result<()> {
     let root = tempfile::tempdir()?;
     fs::write(

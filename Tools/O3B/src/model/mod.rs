@@ -336,6 +336,7 @@ pub struct GeneratedHeader {
 #[derive(Default)]
 pub struct Workspace {
     pub targets: BTreeMap<String, Target>,
+    pub pytests: BTreeMap<String, crate::testing::Pytest>,
     // None until the first pass over source-backed file lists.
     pub(crate) pending_package_files: Option<BTreeSet<String>>,
     pub(crate) source_workspace: PathBuf,

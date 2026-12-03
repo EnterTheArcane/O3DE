@@ -601,18 +601,30 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     } else {
         discovery::load(&root, project.as_deref(), &context, Some(&cache_path))?
     };
-    if workspace.targets.is_empty() {
+    let testing = matches!(command, Commands::Test { .. });
+    if workspace.targets.is_empty() && (!testing || workspace.pytests.is_empty()) {
         return Err(format!("no O3B targets found in {}", root.display()).into());
     }
-    if cli.target.is_some() || matches!(command, Commands::Build | Commands::Rebuild) {
+    let pytest = cli
+        .target
+        .as_ref()
+        .and_then(|name| testing.then(|| workspace.pytests.get(name)).flatten());
+    if (cli.target.is_some() && pytest.is_none())
+        || matches!(command, Commands::Build | Commands::Rebuild)
+    {
         workspace.validate_launcher_selection(cli.target.as_deref())?;
     }
     if let Some(target) = &cli.target {
-        let declaration = workspace
-            .targets
-            .get(target)
-            .ok_or_else(|| format!("unknown target {target}"))?;
-        if let Some(reason) = &declaration.incompatibility {
+        let reason = if let Some(test) = pytest {
+            &test.incompatibility
+        } else {
+            &workspace
+                .targets
+                .get(target)
+                .ok_or_else(|| format!("unknown target {target}"))?
+                .incompatibility
+        };
+        if let Some(reason) = reason {
             return Err(format!("target {target} is incompatible: {reason}").into());
         }
     }
@@ -676,13 +688,35 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let output = output.unwrap();
-    let targets = if let Commands::Test { suite, .. } = command {
-        let tests = o3b::testing::select(
-            &workspace,
-            cli.target.as_deref(),
-            suite.as_deref().unwrap_or("main"),
+    let targets = if let Commands::Test {
+        suite, arguments, ..
+    } = command
+    {
+        let suite = suite.as_deref().unwrap_or("main");
+        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        let targets = workspace.order_from(
+            tests
+                .iter()
+                .flat_map(|(name, test)| test.build_targets(name)),
         )?;
-        workspace.order_from(tests.into_iter().map(|(name, _)| name))?
+        if targets.is_empty() {
+            return Ok(
+                if o3b::testing::run(
+                    &workspace,
+                    None,
+                    output.path(),
+                    configuration.name(),
+                    &tests,
+                    suite,
+                    arguments,
+                )? {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                },
+            );
+        }
+        targets
     } else {
         workspace.order_for(cli.target.as_deref())?
     };
@@ -968,11 +1002,23 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         let status = output.build(
             &ninja,
             &tools,
-            tests.iter().map(|(name, _)| *name),
+            tests
+                .iter()
+                .flat_map(|(name, test)| test.build_targets(name)),
             cli.jobs.map(|jobs| jobs as usize),
             cli.verbose,
         )?;
-        if status.success() && o3b::testing::run(&plan, output.path(), &tests, suite, arguments)? {
+        if status.success()
+            && o3b::testing::run(
+                &workspace,
+                Some(&plan),
+                output.path(),
+                configuration.name(),
+                &tests,
+                suite,
+                arguments,
+            )?
+        {
             return Ok(ExitCode::SUCCESS);
         }
         return Ok(ExitCode::FAILURE);

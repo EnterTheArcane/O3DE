@@ -306,7 +306,7 @@ fn text_paths(paths: &[PathBuf]) -> Result<Vec<String>> {
         .collect()
 }
 
-fn validate_leaf(value: &str) -> Result<()> {
+pub(crate) fn validate_leaf(value: &str) -> Result<()> {
     if value.contains(['/', '\\', ':'])
         || !matches!(
             Path::new(value).components().collect::<Vec<_>>().as_slice(),
