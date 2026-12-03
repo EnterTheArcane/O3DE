@@ -396,6 +396,62 @@ fn run(workspace: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn lists_registered_tests_for_the_configured_target_without_building() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let root = root.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"TestList"}"#)?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+runner = new Application {
+    name = "Runner"
+
+    tests {
+        ["main"] {}
+        ["periodic"] {}
+    }
+}
+
+other = new Application {
+    name = "Other"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+    }
+
+    tests {
+        ["periodic"] {}
+    }
+}
+"#,
+    )?;
+
+    let list = |args: &[&str]| {
+        let mut command = vec!["test", "--list", "--offline"];
+        command.extend(args);
+        run(root, &command).stdout
+    };
+    assert_eq!(
+        list(&["--platform", "Windows"]),
+        b"Other\tperiodic\nRunner\tmain\nRunner\tperiodic\n"
+    );
+    assert_eq!(
+        list(&["--platform", "Linux"]),
+        b"Runner\tmain\nRunner\tperiodic\n"
+    );
+    assert_eq!(
+        list(&["--platform=Windows", "--target=Runner", "--suite=periodic"]),
+        b"Runner\tperiodic\n"
+    );
+    assert!(list(&["--suite", "missing"]).is_empty());
+    assert_eq!(fs::read_dir(root.join("Build/Native"))?.count(), 1);
+    assert!(root.join("Build/Native/Definitions").is_dir());
+    Ok(())
+}
+
+#[test]
 fn local_function_does_not_hide_the_next_target() -> Result<()> {
     let root = tempfile::tempdir()?;
     fs::write(

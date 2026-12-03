@@ -33,15 +33,25 @@ pub(crate) fn apply_platform_defaults(workspace: &mut Workspace, platform: &str)
     }
 }
 
+pub fn registrations(workspace: &Workspace) -> impl Iterator<Item = (&str, &str, &TestInvocation)> {
+    workspace.compatible_targets().flat_map(|(name, target)| {
+        target
+            .tests
+            .iter()
+            .map(move |(suite, test)| (name.as_str(), suite.as_str(), test))
+    })
+}
+
 pub fn select<'a>(
     workspace: &'a Workspace,
     target: Option<&str>,
     suite: &str,
 ) -> Result<Vec<(&'a str, &'a TestInvocation)>> {
-    let tests: Vec<_> = workspace
-        .compatible_targets()
-        .filter(|(name, _)| target.is_none_or(|target| *name == target))
-        .filter_map(|(name, target)| target.tests.get(suite).map(|test| (name.as_str(), test)))
+    let tests: Vec<_> = registrations(workspace)
+        .filter(|(name, registered_suite, _)| {
+            *registered_suite == suite && target.is_none_or(|target| *name == target)
+        })
+        .map(|(name, _, test)| (name, test))
         .collect();
     if tests.is_empty() {
         return Err(match target {

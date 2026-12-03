@@ -151,11 +151,15 @@ enum Commands {
         #[arg(long)]
         archive: bool,
     },
-    /// Build and run the selected test suite.
+    /// List registered tests or build and run a test suite.
     Test {
-        #[arg(long, default_value = "main")]
-        suite: String,
-        #[arg(last = true)]
+        /// Select a suite. Runs main by default and lists all suites by default.
+        #[arg(long)]
+        suite: Option<String>,
+        /// Print each compatible target and suite separated by a tab.
+        #[arg(long)]
+        list: bool,
+        #[arg(last = true, conflicts_with = "list")]
         arguments: Vec<String>,
     },
     /// Remove previously recorded build outputs.
@@ -552,7 +556,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let project = o3b::project::path(&root, cli.project.as_deref())?;
-    let checking = matches!(command, Commands::Check | Commands::Targets);
+    let checking = matches!(
+        command,
+        Commands::Check | Commands::Targets | Commands::Test { list: true, .. }
+    );
     if !checking
         && !android
         && !matches!(command, Commands::Fetch | Commands::Licenses { .. })
@@ -566,7 +573,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     {
         return Err("native builds require the host platform and architecture".into());
     }
-    if matches!(command, Commands::Test { .. }) && context.cross_compiling() {
+    if matches!(command, Commands::Test { list: false, .. }) && context.cross_compiling() {
         return Err("running tests requires a build for the host".into());
     }
     let project_key = project.as_ref().map(std::fs::canonicalize).transpose()?;
@@ -646,6 +653,19 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             println!("{target}");
         }
     }
+    if let Commands::Test {
+        list: true, suite, ..
+    } = command
+    {
+        let requested_suite = suite.as_deref();
+        for (name, registered_suite, _) in o3b::testing::registrations(&workspace) {
+            if cli.target.as_deref().is_none_or(|target| target == name)
+                && requested_suite.is_none_or(|suite| suite == registered_suite)
+            {
+                println!("{name}\t{registered_suite}");
+            }
+        }
+    }
     if checking {
         if matches!(command, Commands::Check) {
             let _validation = tracing::info_span!("graph.validate").entered();
@@ -657,7 +677,11 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
     let output = output.unwrap();
     let targets = if let Commands::Test { suite, .. } = command {
-        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        let tests = o3b::testing::select(
+            &workspace,
+            cli.target.as_deref(),
+            suite.as_deref().unwrap_or("main"),
+        )?;
         workspace.order_from(tests.into_iter().map(|(name, _)| name))?
     } else {
         workspace.order_for(cli.target.as_deref())?
@@ -934,7 +958,11 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         output.clean(cli.target.as_deref())?;
     }
     output.publish(&plan, tools.family, pools)?;
-    if let Commands::Test { suite, arguments } = command {
+    if let Commands::Test {
+        suite, arguments, ..
+    } = command
+    {
+        let suite = suite.as_deref().unwrap_or("main");
         let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
         let ninja = find_program("ninja")?;
         let status = output.build(
