@@ -141,6 +141,18 @@ namespace UnitTest
         JsonDeserializerSettings m_deserializationSettings; 
     };
 
+    TEST_F(JsonSerializationUtilsTests, ScalarObjectRoundTripsThroughStream)
+    {
+        const int input = 42;
+        char buffer[256]{};
+        IO::MemoryStream stream(buffer, sizeof(buffer), 0);
+        ASSERT_TRUE(JsonSerializationUtils::SaveObjectToStream<int>(&input, stream, nullptr, &m_serializationSettings).IsSuccess());
+        stream.Seek(0, IO::GenericStream::ST_SEEK_BEGIN);
+        int output = 0;
+        ASSERT_TRUE(JsonSerializationUtils::LoadObjectFromStream(output, stream, &m_deserializationSettings).IsSuccess());
+        EXPECT_EQ(output, input);
+    }
+
     TEST_F(JsonSerializationUtilsTests, SaveLoadObjectToStream_Success)
     {
         char buffer[1024];

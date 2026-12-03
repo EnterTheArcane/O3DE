@@ -291,11 +291,9 @@ namespace AZ::JsonSerializationUtils
             return AZ::Failure(AZStd::string::format("File should contain ClassName"));
         }
 
-        auto dataItr = jsonDocument.FindMember(ClassDataTag);
-        // data can be empty but it should be an object or array
-        if (dataItr != jsonDocument.MemberEnd() && (!dataItr->value.IsObject() && !dataItr->value.IsArray()))
+        if (!jsonDocument.HasMember(ClassDataTag))
         {
-            return AZ::Failure(AZStd::string::format("ClassData should be an object or array"));
+            return AZ::Failure(AZStd::string("File should contain ClassData"));
         }
 
         return AZ::Success();
