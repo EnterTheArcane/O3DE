@@ -1052,7 +1052,7 @@ def preprocess_seed_path_list(project_path: pathlib.Path,
                 absolute_input_path = project_path / input_path
                 glob_results = glob.glob(str(absolute_input_path))
 
-            for glob_result in glob_results:
+            for glob_result in sorted(glob_results):
                 glob_path_result = pathlib.Path(glob_result)
                 if glob_path_result not in preprocessed_path_list:
                     preprocessed_path_list.append(glob_path_result)
