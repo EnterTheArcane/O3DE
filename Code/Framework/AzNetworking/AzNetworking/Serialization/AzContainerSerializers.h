@@ -31,6 +31,11 @@
 #include <AzCore/Name/NameDictionary.h>
 #include <limits>
 
+namespace AZ
+{
+    class Symbol;
+}
+
 namespace AzNetworking
 {
     // Generic AZ Containers
@@ -525,5 +530,16 @@ namespace AzNetworking
             }
             return result;
         }
+    };
+
+    template <>
+    struct SerializeObjectHelper<AZ::Symbol>
+    {
+        //! Maximum value bytes for raw encoding with a u16 length and no terminator.
+        //! Oversized values or existing decode destinations fail without truncation or assignment.
+        //! Delta's 1,024-byte payload holds at most 1,022 value bytes after the length field.
+        static constexpr AZ::u32 MaxStringSize = 1023;
+
+        static bool SerializeObject(ISerializer& serializer, AZ::Symbol& value);
     };
 }
