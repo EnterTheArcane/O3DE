@@ -134,6 +134,32 @@ impl Glob {
             exclude: pattern_set(&self.exclude)?,
         })
     }
+
+    fn literal_directories(&self) -> Vec<PathBuf> {
+        // Windows globs match case-insensitively, while directory spellings are read as-is.
+        if cfg!(windows) {
+            return vec![PathBuf::new()];
+        }
+        let directories = self.include.iter().map(|pattern| {
+            pattern
+                .trim_start_matches("./")
+                .rsplit_once('/')
+                .map_or("", |(directories, _)| directories)
+                .split('/')
+                .take_while(|part| {
+                    !matches!(*part, "" | "." | "..")
+                        && !part.contains(['*', '?', '[', ']', '{', '}', '\\'])
+                })
+                .collect::<PathBuf>()
+        });
+        let mut roots = Vec::new();
+        for directory in directories.collect::<BTreeSet<_>>() {
+            if !roots.iter().any(|root| directory.starts_with(root)) {
+                roots.push(directory);
+            }
+        }
+        roots
+    }
 }
 
 pub(crate) struct FileMatcher {
@@ -189,7 +215,7 @@ pub(crate) struct DirectoryEntries {
 #[derive(Default)]
 pub(crate) struct FileIndex {
     directories: BTreeMap<PathBuf, Arc<DirectoryEntries>>,
-    trees: BTreeMap<(PathBuf, bool, bool), Vec<PathBuf>>,
+    trees: BTreeMap<(PathBuf, PathBuf, bool, bool), Vec<PathBuf>>,
     matches: BTreeMap<(PathBuf, bool, Glob), Vec<PathBuf>>,
     excluded: BTreeSet<PathBuf>,
     #[cfg(target_os = "linux")]
@@ -319,12 +345,19 @@ impl FileIndex {
                     .take_while(|part| !part.contains(['*', '?', '[', '{']))
                     .any(|directory| directory.eq_ignore_ascii_case("assets"))
             });
-        let matches: Vec<_> = self
-            .files(root, project, include_assets)?
-            .iter()
-            .filter(|path| matcher.matches(path))
-            .cloned()
-            .collect();
+        let directories = glob.literal_directories();
+        let mut matches = Vec::new();
+        for directory in &directories {
+            matches.extend(
+                self.files_under(root, directory, project, include_assets)?
+                    .iter()
+                    .filter(|path| matcher.matches(path))
+                    .cloned(),
+            );
+        }
+        if directories.len() > 1 {
+            matches.sort_unstable();
+        }
         if matches.is_empty() {
             return Err(format!(
                 "glob matched no files in {}: include {:?}, exclude {:?}",
@@ -344,11 +377,33 @@ impl FileIndex {
         project: bool,
         include_assets: bool,
     ) -> Result<&[PathBuf]> {
-        let key = (root.to_owned(), project, include_assets);
+        self.files_under(root, Path::new(""), project, include_assets)
+    }
+
+    fn files_under(
+        &mut self,
+        root: &Path,
+        prefix: &Path,
+        project: bool,
+        include_assets: bool,
+    ) -> Result<&[PathBuf]> {
+        let key = (root.to_owned(), prefix.to_owned(), project, include_assets);
         if !self.trees.contains_key(&key) {
-            let _scan = tracing::debug_span!("files.scan_tree", root = %root.display()).entered();
+            let _scan = tracing::debug_span!(
+                "files.scan_tree",
+                root = %root.display(),
+                prefix = %prefix.display(),
+            )
+            .entered();
             let mut files = Vec::new();
-            self.collect(root, Path::new(""), project, include_assets, &mut files)?;
+            self.collect(
+                root,
+                Path::new(""),
+                prefix,
+                project,
+                include_assets,
+                &mut files,
+            )?;
             files.sort();
             self.trees.insert(key.clone(), files);
         }
@@ -359,6 +414,7 @@ impl FileIndex {
         &mut self,
         root: &Path,
         relative: &Path,
+        prefix: &Path,
         project: bool,
         include_assets: bool,
         files: &mut Vec<PathBuf>,
@@ -380,7 +436,16 @@ impl FileIndex {
         {
             return Ok(());
         }
+        let required_directory = prefix
+            .strip_prefix(relative)
+            .ok()
+            .and_then(|remaining| remaining.components().next());
         for entry in &entries.children {
+            if required_directory
+                .is_some_and(|required| !entry.directory || required.as_os_str() != entry.name)
+            {
+                continue;
+            }
             let path = relative.join(&entry.name);
             if entry.directory {
                 if !project
@@ -389,7 +454,7 @@ impl FileIndex {
                         include_assets,
                     )
                 {
-                    self.collect(root, &path, project, include_assets, files)?;
+                    self.collect(root, &path, prefix, project, include_assets, files)?;
                 }
             } else {
                 files.push(path);
@@ -402,6 +467,55 @@ impl FileIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(windows))]
+    #[test]
+    fn glob_walks_only_literal_directories_and_still_checks_package_boundaries() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        for file in [
+            "src/a/first.cpp",
+            "src/unused/never.cpp",
+            "vendor/b/second.cpp",
+            "vendor/b/ignored.cpp",
+            "vendor/nested/O3B",
+            "vendor/nested/hidden.cpp",
+            "unrelated/never.cpp",
+        ] {
+            let path = root.join(file);
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(path, "")?;
+        }
+        let mut index = FileIndex::default();
+        let glob = Glob {
+            include: vec![
+                "./src/a/**/*.cpp".into(),
+                "vendor/{b,nested}/*.cpp".into(),
+                "src/a/first.cpp".into(),
+            ],
+            exclude: vec!["**/ignored.cpp".into()],
+        };
+        assert_eq!(
+            index.expand_glob(root, true, &glob)?,
+            [
+                PathBuf::from("src/a/first.cpp"),
+                PathBuf::from("vendor/b/second.cpp")
+            ]
+        );
+        assert!(!index.directories.contains_key(&root.join("src/unused")));
+        assert!(!index.directories.contains_key(&root.join("unrelated")));
+
+        let nested = Glob {
+            include: vec!["vendor/nested/*.cpp".into()],
+            exclude: Vec::new(),
+        };
+        assert!(index.expand_glob(root, true, &nested).is_err());
+        assert_eq!(
+            index.expand_glob(root, false, &nested)?,
+            [PathBuf::from("vendor/nested/hidden.cpp")]
+        );
+        Ok(())
+    }
 
     #[test]
     fn glob_results_are_specific_to_the_root_and_search_mode() -> Result<()> {
