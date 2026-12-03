@@ -13,6 +13,8 @@ use sha2::{Digest, Sha256};
 use xz2::read::XzDecoder;
 
 use crate::Result;
+#[cfg(target_os = "linux")]
+use crate::files::KnownFiles;
 use crate::files::{FileIndex, FileSelection, publish_directory};
 use crate::frontend::BuildContext;
 use crate::model::{Target, Workspace};
@@ -540,34 +542,54 @@ pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
     Ok(resolved)
 }
 
-#[tracing::instrument(name = "packages.prepare", skip_all, fields(targets = targets.len(), offline = offline))]
-pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: bool) -> Result<()> {
-    let mut prepared = BTreeSet::new();
-    let mut packaged_targets = Vec::new();
-    let acquisition = targets.iter().try_for_each(|&name| {
-        let target = &graph.targets[name];
-        let Some(source) = &target.source else {
-            return Ok(());
-        };
-        if prepared.insert(&source.cache_key) {
-            acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
-        }
-        packaged_targets.push((name, target));
-        Ok(())
-    });
-    // Earlier targets can have invalid inputs even if a later acquisition fails.
-    let _validation =
-        tracing::info_span!("packages.validate_inputs", targets = packaged_targets.len()).entered();
-    crate::parallel_batches(&packaged_targets, 16, |batch| {
-        for &(name, target) in batch {
-            validate_inputs(name, target)?;
-        }
-        Ok(())
-    })?;
-    acquisition
+/// Reuse checks of acquired inputs across the variants of a single invocation.
+#[derive(Default)]
+pub struct Preparation {
+    #[cfg(target_os = "linux")]
+    files: KnownFiles,
 }
 
-fn validate_inputs(name: &str, target: &Target) -> Result<()> {
+pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: bool) -> Result<()> {
+    Preparation::default().prepare(workspace, graph, targets, offline)
+}
+
+impl Preparation {
+    #[tracing::instrument(name = "packages.prepare", skip_all, fields(targets = targets.len(), offline = offline))]
+    pub fn prepare(
+        &self,
+        workspace: &Path,
+        graph: &Workspace,
+        targets: &[&str],
+        offline: bool,
+    ) -> Result<()> {
+        let mut prepared = BTreeSet::new();
+        let mut packaged_targets = Vec::new();
+        let acquisition = targets.iter().try_for_each(|&name| {
+            let target = &graph.targets[name];
+            let Some(source) = &target.source else {
+                return Ok(());
+            };
+            if prepared.insert(&source.cache_key) {
+                acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
+            }
+            packaged_targets.push((name, target));
+            Ok(())
+        });
+        // Earlier targets can have invalid inputs even if a later acquisition fails.
+        let _validation =
+            tracing::info_span!("packages.validate_inputs", targets = packaged_targets.len())
+                .entered();
+        crate::parallel_batches(&packaged_targets, 16, |batch| {
+            for &(name, target) in batch {
+                validate_inputs(name, target, self)?;
+            }
+            Ok(())
+        })?;
+        acquisition
+    }
+}
+
+fn validate_inputs(name: &str, target: &Target, preparation: &Preparation) -> Result<()> {
     let options = target.sources.options.values().chain(
         target
             .source_groups
@@ -596,7 +618,7 @@ fn validate_inputs(name: &str, target: &Target) -> Result<()> {
                 .clone()
                 .filter_map(|options| options.precompiled_header.file.as_ref()),
         );
-    validate_source_files(name, source_files)?;
+    validate_source_files(name, source_files, preparation)?;
     for entry in &target.runtime_data {
         if !entry
             .input
@@ -632,18 +654,36 @@ fn validate_inputs(name: &str, target: &Target) -> Result<()> {
     Ok(())
 }
 
-fn validate_source_files<'a>(name: &str, files: impl Iterator<Item = &'a PathBuf>) -> Result<()> {
+fn validate_source_files<'a>(
+    name: &str,
+    files: impl Iterator<Item = &'a PathBuf>,
+    _preparation: &Preparation,
+) -> Result<()> {
     #[cfg(target_os = "linux")]
     let (files, mut index) = {
         let files: Vec<_> = files.collect();
-        let mut parents = std::collections::BTreeMap::<_, usize>::new();
-        for parent in files.iter().filter_map(|file| file.parent()) {
-            *parents.entry(parent).or_default() += 1;
+        let mut parents = std::collections::BTreeMap::<_, BTreeSet<_>>::new();
+        for file in &files {
+            if !_preparation.files.contains(file.as_os_str())
+                && let Some((parent, name)) = file.parent().zip(file.file_name())
+            {
+                parents.entry(parent).or_default().insert(name);
+            }
         }
         let mut index = FileIndex::default();
-        for (directory, count) in parents {
-            if count >= 4 {
-                let _ = index.entries(directory);
+        index.known_files = _preparation.files.clone();
+        for (directory, names) in parents {
+            if names.len() < 4 {
+                continue;
+            }
+            if let Ok(entries) = fs::read_dir(directory) {
+                for entry in entries.filter_map(io::Result::ok) {
+                    if names.contains(entry.file_name().as_os_str())
+                        && entry.file_type().is_ok_and(|kind| kind.is_file())
+                    {
+                        index.known_files.remember(&entry.path());
+                    }
+                }
             }
         }
         (files, index)
@@ -1181,6 +1221,41 @@ mod tests {
     use std::io::Write;
     use std::net::TcpListener;
     use std::time::Duration;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn package_validation_reuses_regular_files_only_within_preparation() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let files = ["source.cpp", "other.cpp", "header.h", "options.ini"]
+            .map(|name| fixture.path().join(name));
+        let link = fixture.path().join("linked.cpp");
+        let unrelated = fixture.path().join("unrelated.cpp");
+        for file in files.iter().chain([&unrelated]) {
+            fs::write(file, "")?;
+        }
+        std::os::unix::fs::symlink(&files[0], &link)?;
+
+        let preparation = Preparation::default();
+        validate_source_files("Profile", files.iter().chain([&link]), &preparation)?;
+        assert!(
+            files
+                .iter()
+                .all(|file| preparation.files.contains(file.as_os_str()))
+        );
+        assert!(!preparation.files.contains(link.as_os_str()));
+        assert!(!preparation.files.contains(unrelated.as_os_str()));
+
+        fs::remove_file(&files[0])?;
+        let error = validate_source_files("Debug", [&link].into_iter(), &preparation)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("Debug: archive sources are missing"));
+        assert!(
+            validate_source_files("Release", [&files[0]].into_iter(), &Preparation::default())
+                .is_err()
+        );
+        Ok(())
+    }
 
     #[test]
     fn package_file_resolution_retains_only_unacquired_targets() -> Result<()> {

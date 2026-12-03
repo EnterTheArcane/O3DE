@@ -854,6 +854,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         // Preparation can overlap publication without keeping two full plans live.
         let publication = (architectures.len() == 1).then(|| std::sync::Mutex::new(()));
         let mut variants = Vec::new();
+        let package_preparation = o3b::packages::Preparation::default();
         std::thread::scope(|scope| -> Result<()> {
             let mut pending = std::collections::VecDeque::<(
                 Architecture,
@@ -936,6 +937,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 let root = &root;
                 let executable = &executable;
                 let compiler_cache = &compiler_cache;
+                let package_preparation = &package_preparation;
                 let publication = &publication;
                 let task = scope.spawn(move || {
                     variant.in_scope(|| {
@@ -947,7 +949,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                         });
                         let targets = workspace.order_for(target)?;
                         discovery::validate_installed(&workspace, &targets)?;
-                        o3b::packages::prepare(root, &workspace, &targets, cli.offline)?;
+                        package_preparation.prepare(root, &workspace, &targets, cli.offline)?;
                         discovery::resolve_acquired_files(&mut workspace, root)?;
                         let output = match output {
                             Some(output) => output,
