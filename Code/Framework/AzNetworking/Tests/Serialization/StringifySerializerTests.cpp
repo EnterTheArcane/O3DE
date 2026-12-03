@@ -8,6 +8,7 @@
 
 #include <AzNetworking/Serialization/StringifySerializer.h>
 #include <AzCore/UnitTest/TestTypes.h>
+#include <AzCore/std/string/string.h>
 
 namespace UnitTest
 {
@@ -98,5 +99,21 @@ namespace UnitTest
         AZ_TEST_START_TRACE_SUPPRESSION;
         stringifySerializer.Serialize(boolValue, "Bool");
         AZ_TEST_STOP_TRACE_SUPPRESSION(1);
+    }
+
+    TEST_F(StringifySerializerTests, StringBytesPreserveExplicitLengthAndEmbeddedNulls)
+    {
+        AzNetworking::StringifySerializer stringifySerializer;
+        char buffer[] = "prefix\0suffix and unused capacity";
+        const AZStd::string expected{"prefix\0suffix", 13};
+        uint32_t valueSize = aznumeric_cast<uint32_t>(expected.size());
+
+        ASSERT_TRUE(stringifySerializer.SerializeBytes(
+            reinterpret_cast<uint8_t*>(buffer), sizeof(buffer), true, valueSize, "Value"));
+
+        const AzNetworking::StringifySerializer::ValueMap& valueMap = stringifySerializer.GetValueMap();
+        const auto valueIterator = valueMap.find("Value");
+        ASSERT_NE(valueIterator, valueMap.end());
+        EXPECT_EQ(valueIterator->second, expected);
     }
 } // namespace UnitTest
