@@ -676,21 +676,44 @@ struct SourceScan {
 
 impl SourceScan {
     fn collect(roots: &BTreeSet<PathBuf>, excluded: &BTreeSet<PathBuf>) -> Result<Self> {
-        let ordered_roots: Vec<_> = roots.iter().collect();
-        let batches = crate::parallel_batches(&ordered_roots, 8, |batch| {
-            let mut scan = Self::default();
-            for &directory in batch {
-                let _scan =
-                    tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
-                        .entered();
-                scan.walk(directory, directory, roots, excluded)?;
-            }
-            Ok(scan)
-        })?;
         let mut scan = Self {
             files: FileIndex::excluding(excluded.clone()),
             ..Self::default()
         };
+        let mut subtrees = Vec::new();
+        for root in roots {
+            let nested_roots = roots
+                .range(root.clone()..)
+                .nth(1)
+                .is_some_and(|next| next.starts_with(root));
+            if nested_roots {
+                // Split container roots such as the engine so they do not occupy one worker.
+                scan.visit(root, root, roots, excluded, |scan, child| {
+                    scan.visit(root, &child, roots, excluded, |_, descendant| {
+                        subtrees.push((root, descendant));
+                        Ok(())
+                    })
+                })?;
+            } else {
+                subtrees.push((root, root.clone()));
+            }
+        }
+        subtrees.sort_unstable();
+        let group_count = subtrees.len().div_ceil(8).clamp(1, 4);
+        let mut groups = [const { Vec::new() }; 4];
+        for (index, subtree) in subtrees.into_iter().enumerate() {
+            groups[index % group_count].push(subtree);
+        }
+        let batches = crate::parallel_batches(&groups[..group_count], 1, |batch| {
+            let mut scan = Self::default();
+            for (root, directory) in batch.iter().flatten() {
+                let _scan =
+                    tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
+                        .entered();
+                scan.walk(root, directory, roots, excluded)?;
+            }
+            Ok(scan)
+        })?;
         for mut batch in batches {
             scan.packages.append(&mut batch.packages);
             scan.overlays.append(&mut batch.overlays);
@@ -707,6 +730,19 @@ impl SourceScan {
         directory: &Path,
         roots: &BTreeSet<PathBuf>,
         excluded: &BTreeSet<PathBuf>,
+    ) -> Result<()> {
+        self.visit(root, directory, roots, excluded, |scan, path| {
+            scan.walk(root, &path, roots, excluded)
+        })
+    }
+
+    fn visit(
+        &mut self,
+        root: &Path,
+        directory: &Path,
+        roots: &BTreeSet<PathBuf>,
+        excluded: &BTreeSet<PathBuf>,
+        mut descend: impl FnMut(&mut Self, PathBuf) -> Result<()>,
     ) -> Result<()> {
         if excluded.contains(directory) || (root != directory && roots.contains(directory)) {
             return Ok(());
@@ -728,8 +764,8 @@ impl SourceScan {
         #[cfg(target_os = "linux")]
         self.directories.insert(directory.into());
         for entry in &entries.children {
-            let path = directory.join(&entry.name);
             if entry.name == "O3B" && !entry.directory {
+                let path = directory.join(&entry.name);
                 if directory
                     .parent()
                     .and_then(Path::file_name)
@@ -740,9 +776,9 @@ impl SourceScan {
                     self.packages.insert(path);
                 }
             } else if entry.name == crate::sdk::TARGETS_FILE && !entry.directory {
-                self.packages.insert(path);
+                self.packages.insert(directory.join(&entry.name));
             } else if entry.directory && !ignored_directory_name(Path::new(&entry.name), false) {
-                self.walk(root, &path, roots, excluded)?;
+                descend(self, directory.join(&entry.name))?;
             }
         }
         Ok(())
@@ -1597,7 +1633,9 @@ mod tests {
             fs::write(root.join(directory).join("O3B"), "")?;
         }
         fs::create_dir_all(root.join("ordinary/project.json"))?;
+        fs::create_dir_all(root.join("ordinary/deep/package"))?;
         fs::write(root.join("ordinary/O3B"), "")?;
+        fs::write(root.join("ordinary/deep/package/O3B"), "")?;
         fs::create_dir(root.join("different_case"))?;
         fs::write(root.join("different_case/PROJECT.JSON"), "")?;
         fs::write(root.join("different_case/O3B"), "")?;
@@ -1611,7 +1649,10 @@ mod tests {
             )?;
         }
         let scan = SourceScan::collect(&BTreeSet::from([root.to_owned()]), &BTreeSet::new())?;
-        let mut expected = BTreeSet::from([root.join("ordinary/O3B")]);
+        let mut expected = BTreeSet::from([
+            root.join("ordinary/O3B"),
+            root.join("ordinary/deep/package/O3B"),
+        ]);
         if !root.join("different_case/project.json").is_file() {
             expected.insert(root.join("different_case/O3B"));
         }
