@@ -6,12 +6,12 @@
 #
 
 o3de_fetch_content(cli11
-    VERSION "2.6.2"
+    VERSION "2.7.2"
     LICENSE "BSD-3-Clause"
-    URL "https://github.com/CLIUtils/CLI11/archive/refs/tags/v2.6.2.tar.gz"
-    URL_HASH "c6ea6b2e5608b3ea8617999bd5f47420c71b2ebdb8dc4767c1034d1da5785711"
+    URL "https://github.com/CLIUtils/CLI11/archive/refs/tags/v2.7.2.tar.gz"
+    URL_HASH "46eef3101da70852ec7af026e09d485ccee81813331c8c6052d39344443b83da"
     GIT "https://github.com/CLIUtils/CLI11.git"
-    GIT_HASH "37bb6edc5317e99af72ef48405e65d9ca5218861"
+    GIT_HASH "cbd58a3696887b34c70949aef21a71735a0c2ad5"
     NO_ADD_SUBDIR
 )
 FetchContent_MakeAvailable(cli11)
