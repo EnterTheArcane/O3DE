@@ -17,10 +17,20 @@ impl BuildPlan {
     pub fn emit(&self, family: Family, pools: JobPools) -> Result<String> {
         let ninja = Ninja::new();
         let rules = Rules::declare(&ninja, family, pools, self.archive_helper.as_deref())?;
-        let compiler_cache = self
-            .compiler_cache
+        let compiler_launcher = self
+            .compiler_launcher
             .as_deref()
-            .map(|path| path_text(path).map(command_argument))
+            .map(|path| -> Result<_> {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                Ok(CompilerLauncher {
+                    input: token(path)?,
+                    command: command_argument(path_text(path)?),
+                    cache: matches!(
+                        name.to_ascii_lowercase().as_str(),
+                        "ccache" | "ccache.exe" | "sccache" | "sccache.exe"
+                    ),
+                })
+            })
             .transpose()?;
         for (order, headers) in &self.header_orders {
             ninja
@@ -38,7 +48,7 @@ impl BuildPlan {
                 &ninja,
                 action,
                 self.dyndeps.get(output),
-                compiler_cache.as_deref(),
+                compiler_launcher.as_ref(),
             )?;
         }
         let mut defaults = Vec::with_capacity(self.targets.len());
@@ -54,6 +64,12 @@ impl BuildPlan {
         }
         Ok(ninja.to_string())
     }
+}
+
+struct CompilerLauncher {
+    input: String,
+    command: String,
+    cache: bool,
 }
 
 struct Rules {
@@ -199,7 +215,7 @@ impl Rules {
         ninja: &Ninja,
         action: &Action,
         dyndep: Option<&PathBuf>,
-        compiler_cache: Option<&str>,
+        compiler_launcher: Option<&CompilerLauncher>,
     ) -> Result<()> {
         if action.operation == Operation::Archive
             && self.family == Family::Unix
@@ -210,20 +226,27 @@ impl Rules {
         let unicode = unicode_response(action, self.family)?;
         let rule = self.rule(action, unicode.is_some());
         let program = command_argument(path_text(&action.program)?);
-        let program = if matches!(
-            action.operation,
-            Operation::C | Operation::Cxx | Operation::ObjectiveC | Operation::ObjectiveCxx
-        ) && let Some(cache) = compiler_cache
-            // A cache can replay stale objects when the contents of a referenced PCH change.
-            && !action.outputs.iter().chain(&action.implicit).any(|path| {
-                matches!(path.extension().and_then(std::ffi::OsStr::to_str), Some("pch" | "gch"))
-            }) {
-            format!("{cache} {program}")
-        } else {
-            program
+        let launcher = compiler_launcher.filter(|launcher| {
+            matches!(
+                action.operation,
+                Operation::C | Operation::Cxx | Operation::ObjectiveC | Operation::ObjectiveCxx
+            ) && (!launcher.cache
+                // A cache can replay stale objects when the contents of a referenced PCH change.
+                || !action.outputs.iter().chain(&action.implicit).any(|path| {
+                    matches!(path.extension().and_then(std::ffi::OsStr::to_str), Some("pch" | "gch"))
+                }))
+        });
+        let program = match launcher {
+            Some(launcher) => format!("{} {program}", launcher.command),
+            None => program,
         };
         let edge = self
-            .build_edge(rule, action, dyndep)?
+            .build_edge(
+                rule,
+                action,
+                dyndep,
+                launcher.map(|launcher| launcher.input.as_str()),
+            )?
             .variable("description", description(action)?)
             .variable("program", escape_dollars(program));
         self.bind_arguments(edge, action, unicode.as_deref())
@@ -234,12 +257,17 @@ impl Rules {
         rule: &RuleRef,
         action: &Action,
         dyndep: Option<&PathBuf>,
+        launcher: Option<&str>,
     ) -> Result<BuildRef> {
         let mut order = tokens(&action.order_only)?;
+        let mut implicit = tokens(&action.implicit)?;
+        if let Some(launcher) = launcher {
+            implicit.push(launcher.to_owned());
+        }
         let mut edge = self
             .pool(rule.build(tokens(&action.outputs)?), action.operation)
             .with(tokens(&action.inputs)?)
-            .with_implicit(tokens(&action.implicit)?);
+            .with_implicit(implicit);
         if let Some(file) = dyndep {
             edge = edge.variable("dyndep", escape_dollars(path_text(file)?.to_owned()));
             if !action.order_only.contains(file) {
@@ -318,7 +346,7 @@ impl Rules {
             command.push(' ');
             write_unix_argument(&mut command, argument);
         }
-        self.build_edge(&rule, action, dyndep)?
+        self.build_edge(&rule, action, dyndep, None)?
             .variable("command", escape(&command).into_owned())
             .variable("description", description(action)?);
         Ok(())
@@ -458,21 +486,20 @@ fn ninja_paths_and_windows_arguments_preserve_special_characters() -> Result<()>
 }
 
 pub(super) fn tokens(paths: &[PathBuf]) -> Result<Vec<String>> {
-    paths
-        .iter()
-        .map(|path| {
-            let text = path_text(path)?;
-            if text.contains('|') {
-                return Err(format!("Ninja path contains a pipe: {text}").into());
-            }
-            // Most build paths only need a Windows drive colon escaped.
-            if text.contains('$') || text.contains(' ') {
-                Ok(escape_build(text).into_owned())
-            } else {
-                Ok(text.replace(':', "$:"))
-            }
-        })
-        .collect()
+    paths.iter().map(|path| token(path)).collect()
+}
+
+fn token(path: &Path) -> Result<String> {
+    let text = path_text(path)?;
+    if text.contains('|') {
+        return Err(format!("Ninja path contains a pipe: {text}").into());
+    }
+    // Most build paths only need a Windows drive colon escaped.
+    if text.contains('$') || text.contains(' ') {
+        Ok(escape_build(text).into_owned())
+    } else {
+        Ok(text.replace(':', "$:"))
+    }
 }
 
 #[test]

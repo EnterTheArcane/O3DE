@@ -67,9 +67,9 @@ struct Cli {
     /// Maximum simultaneous compiler jobs within Ninja's overall job limit.
     #[arg(long, global = true)]
     compile_jobs: Option<NonZeroUsize>,
-    /// Cache C-family compilations using the selected tool on PATH.
-    #[arg(long, global = true, value_enum)]
-    compiler_cache: Option<CompilerCache>,
+    /// Run C-family compilers through this executable or program on PATH.
+    #[arg(long, global = true, value_name = "PROGRAM")]
+    compiler_launcher: Option<PathBuf>,
     /// Maximum simultaneous linker and archiver jobs within Ninja's overall job limit.
     #[arg(long, global = true)]
     link_jobs: Option<NonZeroUsize>,
@@ -91,12 +91,6 @@ enum Mode {
     Debug,
     Profile,
     Release,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum CompilerCache {
-    Ccache,
-    Sccache,
 }
 
 impl From<Mode> for Configuration {
@@ -751,13 +745,24 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
     }
     let tools = tools?;
-    let cache = cli
-        .compiler_cache
-        .as_ref()
-        .and_then(ValueEnum::to_possible_value);
-    let compiler_cache = cache
-        .as_ref()
-        .map(|cache| -> Result<_> { Ok(std::path::absolute(find_program(cache.get_name())?)?) })
+    let launcher = cli.compiler_launcher.as_deref();
+    let launcher_is_path = launcher.is_some_and(|path| path.file_name() != Some(path.as_os_str()));
+    let compiler_launcher = launcher
+        .map(|program| -> Result<_> {
+            if launcher_is_path {
+                if !program.is_file() {
+                    return Err(
+                        format!("compiler launcher {} is not a file", program.display()).into(),
+                    );
+                }
+                Ok(std::path::absolute(program)?)
+            } else {
+                let name = program
+                    .to_str()
+                    .ok_or("compiler launcher name must be UTF-8")?;
+                Ok(std::path::absolute(find_program(name)?)?)
+            }
+        })
         .transpose()?;
     let pools = JobPools {
         compile: cli.compile_jobs,
@@ -794,8 +799,15 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         if let Some(jobs) = cli.jobs {
             arguments.push(format!("--jobs={jobs}"));
         }
-        if let Some(cache) = &cache {
-            arguments.push(format!("--compiler-cache={}", cache.get_name()));
+        if let Some(program) = if launcher_is_path {
+            compiler_launcher.as_deref()
+        } else {
+            launcher
+        } {
+            let program = program
+                .to_str()
+                .ok_or("IDE requires a UTF-8 compiler launcher")?;
+            arguments.push(format!("--compiler-launcher={program}"));
         }
         for (flag, limit) in [
             ("--compile-jobs", pools.compile),
@@ -936,7 +948,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 }
                 let root = &root;
                 let executable = &executable;
-                let compiler_cache = &compiler_cache;
+                let compiler_launcher = &compiler_launcher;
                 let package_preparation = &package_preparation;
                 let publication = &publication;
                 let task = scope.spawn(move || {
@@ -968,7 +980,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             executable,
                             cli.mac_sign_identity.as_deref(),
                         )?
-                        .with_compiler_cache(compiler_cache.clone());
+                        .with_compiler_launcher(compiler_launcher.clone());
                         let variant = o3b::ide::Variant::new(
                             architecture,
                             config,
@@ -1005,7 +1017,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         &std::env::current_exe()?,
         cli.mac_sign_identity.as_deref(),
     )?
-    .with_compiler_cache(compiler_cache);
+    .with_compiler_launcher(compiler_launcher);
     if matches!(command, Commands::Rebuild) {
         output.clean(cli.target.as_deref())?;
     }

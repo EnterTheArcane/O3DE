@@ -164,12 +164,12 @@ pub struct BuildPlan {
     pub dyndeps: BTreeMap<PathBuf, PathBuf>,
     header_orders: BTreeMap<PathBuf, Vec<PathBuf>>,
     archive_helper: Option<PathBuf>,
-    compiler_cache: Option<PathBuf>,
+    compiler_launcher: Option<PathBuf>,
 }
 
 impl BuildPlan {
-    pub fn with_compiler_cache(mut self, executable: Option<PathBuf>) -> Self {
-        self.compiler_cache = executable;
+    pub fn with_compiler_launcher(mut self, executable: Option<PathBuf>) -> Self {
+        self.compiler_launcher = executable;
         self
     }
 

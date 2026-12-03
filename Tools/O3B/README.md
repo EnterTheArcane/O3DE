@@ -68,7 +68,9 @@ O3B uses `Debug`, `Profile`, and `Release` in build definitions and output paths
 
 `--jobs` limits Ninja's total concurrency. Use `--compile-jobs` and `--link-jobs` to cap compilers and linkers separately. Static archives share the link pool. For example, `O3B build --jobs 16 --link-jobs 2` allows up to two link or archive operations among the 16 active jobs. Pass the pool limits to `generate` to keep them in the IDE's build commands.
 
-Use `O3B build --compiler-cache sccache` or `O3B build --compiler-cache ccache` to cache C-family compilations. Put the selected cache executable on PATH. Pass the same option to `generate` to keep it in the IDE build commands. O3B invokes the compiler directly for actions that create or consume precompiled headers. Use `sccache --show-stats` or `ccache --show-stats` to see cache hits.
+Use `O3B build --compiler-launcher sccache` to run C-family compile actions through a launcher. Specify a program on PATH or a path to an executable. The launcher receives the compiler executable followed by its arguments, which may be in a response file. Pass the same option to `generate` to keep it in the IDE build commands.
+
+Both `ccache` and `sccache` can be used as launchers. For those two tools, O3B invokes the compiler directly on actions that create or consume precompiled headers. Use `sccache --show-stats` or `ccache --show-stats` to see cache hits.
 
 Use sccache 0.17 or later with GCC and Clang for caching with quoted response files. [sccache 0.17 release notes](https://github.com/mozilla/sccache/releases/tag/v0.17.0)
 

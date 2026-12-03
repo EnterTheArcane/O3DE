@@ -88,6 +88,11 @@ application = new Application {
         cache_directory.join(format!("sccache{}", std::env::consts::EXE_SUFFIX)),
         b"",
     )?;
+    let custom_launcher = format!("./compiler cache/custom{}", std::env::consts::EXE_SUFFIX);
+    fs::write(
+        root.join(&custom_launcher),
+        "#!/bin/sh\nprintf '%s\\n' \"$1\" >> compiler-launches.log\nexec \"$@\"\n",
+    )?;
     let path = std::env::var_os("PATH").unwrap_or_default();
     let path =
         std::env::join_paths(std::iter::once(cache_directory).chain(std::env::split_paths(&path)))?;
@@ -104,7 +109,7 @@ application = new Application {
         "--jobs=5",
         "--compile-jobs=3",
         "--link-jobs=1",
-        "--compiler-cache=sccache",
+        "--compiler-launcher=sccache",
     ])?;
     assert!(generated.status.success(), "{generated:?}");
     let stdout = String::from_utf8(generated.stdout)?;
@@ -123,7 +128,7 @@ application = new Application {
             "--jobs=5",
             "--compile-jobs=3",
             "--link-jobs=1",
-            "--compiler-cache=sccache",
+            "--compiler-launcher=sccache",
         ] {
             assert!(line.contains(flag), "{line}");
         }
@@ -185,6 +190,62 @@ application = new Application {
             "{edge}"
         );
     }
+    let generated = run(&["generate", "--compiler-launcher", &custom_launcher])?;
+    assert!(generated.status.success(), "{generated:?}");
+    let project = fs::read_to_string(
+        ide.join(o3b::ninja::alias("Runner"))
+            .with_extension("vcxproj"),
+    )?;
+    assert!(project.lines().any(|line| {
+        line.contains("--compiler-launcher=")
+            && line.contains("compiler cache")
+            && line.contains("custom")
+            && !line.contains(&custom_launcher)
+    }));
+    let graph = fs::read_to_string(&manifest)?;
+    for description in ["precompile ", "uses_pch.cpp"] {
+        let edge = graph
+            .split("\nbuild ")
+            .find(|edge| {
+                edge.lines().any(|line| {
+                    line.trim().starts_with("description = CXX ") && line.contains(description)
+                })
+            })
+            .unwrap();
+        assert!(
+            edge.lines()
+                .any(|line| line.starts_with("  program = ") && line.contains("custom")),
+            "{edge}"
+        );
+        assert!(edge.lines().next().unwrap().contains("custom"), "{edge}");
+    }
+    assert_eq!(fs::read(&database)?, compiler_commands);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        let launcher = root.join(&custom_launcher);
+        fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755))?;
+        let args = ["build", "--compiler-launcher", &custom_launcher];
+        let built = run(&args)?;
+        assert!(built.status.success(), "{built:?}");
+        let executions = manifest.with_file_name("compiler-launches.log");
+        let initial = fs::read_to_string(&executions)?.lines().count();
+        assert!(initial >= 4);
+        let unchanged = run(&args)?;
+        assert!(unchanged.status.success(), "{unchanged:?}");
+        assert!(String::from_utf8(unchanged.stdout)?.contains("no work to do"));
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(launcher)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, b"# changed\n"))?;
+        let rebuilt = run(&args)?;
+        assert!(rebuilt.status.success(), "{rebuilt:?}");
+        assert_eq!(
+            fs::read_to_string(&executions)?.lines().count(),
+            2 * initial
+        );
+    }
     let initial = run(&["build", "--compile-jobs=3", "--link-jobs=1"])?;
     assert!(initial.status.success(), "{initial:?}");
     assert_eq!(fs::read(&database)?, compiler_commands);
@@ -195,11 +256,9 @@ application = new Application {
     assert!(!graph.contains("pool Compile"));
     assert!(graph.contains("pool Link\n  depth = 2\n"));
     assert!(!run(&["build", "--link-jobs=0"])?.status.success());
-    assert!(
-        !run(&["configure", "--compiler-cache=arbitrary-program"])?
-            .status
-            .success()
-    );
+    let missing = run(&["configure", "--compiler-launcher=./missing-launcher"])?;
+    assert!(!missing.status.success());
+    assert!(String::from_utf8(missing.stderr)?.contains("compiler launcher ./missing-launcher"));
     let oversized = run(&["generate", "--compile-jobs=2147483648"])?;
     assert!(!oversized.status.success());
     assert!(String::from_utf8(oversized.stderr)?.contains("exceeds 2147483647"));
