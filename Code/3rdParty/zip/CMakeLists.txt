@@ -6,12 +6,12 @@
 #
 
 o3de_fetch_content(zip
-    VERSION "0.3.15"
+    VERSION "0.3.16"
     LICENSE "Unlicense AND MIT"
-    URL "https://github.com/kuba--/zip/archive/f57d98fbaa774c73de650fde16a9b5f8a92743ea.tar.gz"
-    URL_HASH "196c62409ab47fdf42d398dea389f1df03a43e38fb63052131c790ac29b4affe"
+    URL "https://github.com/kuba--/zip/archive/refs/tags/v0.3.16.tar.gz"
+    URL_HASH "447257615c8b67f20c8d3ea921e8b5159c8b6aadb3702e136a689383dd3db3eb"
     GIT "https://github.com/kuba--/zip.git"
-    GIT_HASH "f57d98fbaa774c73de650fde16a9b5f8a92743ea"
+    GIT_HASH "fce1107d8437f7a565d3a44aa040276591b0f731"
     NO_ADD_SUBDIR
 )
 FetchContent_MakeAvailable(zip)
