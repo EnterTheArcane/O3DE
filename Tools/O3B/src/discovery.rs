@@ -132,6 +132,8 @@ impl<'a> Session<'a> {
         let paths = SourcePaths {
             #[cfg(target_os = "linux")]
             known_files: files.known_files.clone(),
+            #[cfg(target_os = "linux")]
+            known_directories: visited,
             ..SourcePaths::default()
         };
         Ok(Self {
@@ -1327,6 +1329,8 @@ struct SourcePaths {
     canonical: RefCell<HashMap<OsString, PathBuf>>,
     #[cfg(target_os = "linux")]
     known_files: crate::files::KnownFiles,
+    #[cfg(target_os = "linux")]
+    known_directories: BTreeSet<PathBuf>,
 }
 
 impl SourcePaths {
@@ -1343,6 +1347,11 @@ impl SourcePaths {
         // Keep the spelling intact because path separators can affect filesystem resolution.
         if let Some(canonical) = self.canonical.borrow().get(path.as_os_str()) {
             return Ok(canonical.clone());
+        }
+        // Discovery starts from canonical roots and does not descend through symlinks.
+        #[cfg(target_os = "linux")]
+        if let Some(directory) = self.known_directories.get(path) {
+            return Ok(directory.clone());
         }
         let canonical = canonicalize(path)?;
         self.canonical
@@ -1498,19 +1507,30 @@ mod tests {
         let root = fs::canonicalize(root)?;
         let regular = root.join("physical/file");
         let linked = root.join("linked_file");
-        files.entries(&root)?;
-        files.entries(&root.join("physical"))?;
+        let mut known_directories = BTreeSet::new();
+        walk(
+            &root,
+            &root,
+            &mut known_directories,
+            &mut BTreeSet::new(),
+            &mut BTreeSet::new(),
+            &mut files,
+        )?;
+        assert!(known_directories.contains(&root.join("physical/subdirectory")));
+        assert!(!known_directories.contains(&root.join("linked_directory")));
         assert!(files.known_files.contains(regular.as_os_str()));
         assert!(files.is_file(&linked));
         assert!(!files.known_files.contains(linked.as_os_str()));
         let paths = SourcePaths {
             known_files: files.known_files.clone(),
+            known_directories,
             ..SourcePaths::default()
         };
         for relative in [
             "physical/file",
             "physical/./file",
             "physical//file",
+            "physical//subdirectory/.",
             "linked_directory/../file",
             "linked_file",
             "linked_directory/.",
