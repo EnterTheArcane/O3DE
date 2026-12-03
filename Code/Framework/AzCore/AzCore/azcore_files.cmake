@@ -747,6 +747,7 @@ set(FILES
     UserSettings/UserSettingsProvider.cpp
     UserSettings/UserSettingsProvider.h
     Utils/ScopedValue.h
+    Utils/NoDestructor.h
     Utils/TypeHash.cpp
     Utils/TypeHash.h
     Utils/Utils.cpp

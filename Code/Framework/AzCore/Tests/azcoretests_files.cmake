@@ -273,6 +273,7 @@ set(FILES
     TickBusTest.cpp
     Time/TimeTests.cpp
     Utils/ScopedValueTests.cpp
+    Utils/NoDestructorTests.cpp
     UUIDTests.cpp
     XML.cpp
 )
