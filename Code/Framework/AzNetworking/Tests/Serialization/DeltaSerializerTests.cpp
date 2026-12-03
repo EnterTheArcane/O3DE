@@ -135,6 +135,7 @@ namespace UnitTest
     {
         DeltaDataContainer testContainer;
         AZStd::vector<int> growVector, shrinkVector;
+        growVector.resize(testContainer.m_container.size());
         shrinkVector.resize(testContainer.m_container.size());
 
         testContainer.m_containerName = "TestContainer";
@@ -151,9 +152,9 @@ namespace UnitTest
             testContainer.m_container[i].m_frequency = i;
             testContainer.m_container[i].m_timeMs = AZ::TimeMs(i * TIME_SCALE);
             testContainer.m_container[i].m_blendFactor = BLEND_FACTOR_SCALE * i;
-            growVector.push_back(i);
+            growVector[i] = i;
             testContainer.m_container[i].m_growVector = growVector;
-            shrinkVector.resize(testContainer.m_container.size() - i);
+            shrinkVector[testContainer.m_container.size() - i - 1] = i;
             testContainer.m_container[i].m_shrinkVector = shrinkVector;
         }
 
@@ -174,7 +175,7 @@ namespace UnitTest
 
         EXPECT_TRUE(outContainer.Serialize(outSerializer));
 
-        for (uint32_t i = 0; i > outContainer.m_container.size(); ++i)
+        for (uint32_t i = 0; i < outContainer.m_container.size(); ++i)
         {
             EXPECT_EQ(inContainer.m_container[i].m_isValid, outContainer.m_container[i].m_isValid);
             EXPECT_EQ(inContainer.m_container[i].m_blendFactor, outContainer.m_container[i].m_blendFactor);
@@ -188,9 +189,8 @@ namespace UnitTest
             EXPECT_EQ(inContainer.m_container[i].m_frequency, outContainer.m_container[i].m_frequency);
             EXPECT_EQ(inContainer.m_container[i].m_packetId, outContainer.m_container[i].m_packetId);
             EXPECT_EQ(inContainer.m_container[i].m_timeMs, outContainer.m_container[i].m_timeMs);
-            EXPECT_EQ(inContainer.m_container[i].m_growVector[i], outContainer.m_container[i].m_growVector[i]);
-            EXPECT_EQ(inContainer.m_container[i].m_growVector.size(), outContainer.m_container[i].m_growVector.size());
-            EXPECT_EQ(inContainer.m_container[i].m_shrinkVector.size(), outContainer.m_container[i].m_shrinkVector.size());
+            EXPECT_EQ(inContainer.m_container[i].m_growVector, outContainer.m_container[i].m_growVector);
+            EXPECT_EQ(inContainer.m_container[i].m_shrinkVector, outContainer.m_container[i].m_shrinkVector);
             EXPECT_EQ(inContainer.m_container[i].m_name, outContainer.m_container[i].m_name);
         }
     }

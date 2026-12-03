@@ -15,6 +15,7 @@
 #include <AzCore/std/containers/fixed_unordered_map.h>
 #include <AzCore/std/containers/map.h>
 #include <AzCore/std/string/string.h>
+#include <AzCore/std/utility/move.h>
 #include <AzCore/Math/Vector2.h>
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/Vector4.h>
@@ -66,6 +67,59 @@ namespace AzNetworking
                 }
             }
             return success;
+        }
+    };
+
+    // Sequences retain existing elements because delta decoding skips unchanged fields.
+    template <typename Sequence>
+        requires requires(Sequence& sequence, typename Sequence::value_type value)
+    {
+        sequence.max_size();
+        sequence.pop_back();
+        sequence.push_back(AZStd::move_if_noexcept(value));
+    }
+    struct SerializeAzContainer<Sequence>
+    {
+        static bool Serialize(ISerializer& serializer, Sequence& container)
+        {
+            constexpr uint32_t MaxElements = std::numeric_limits<uint32_t>::max();
+            const bool write = serializer.GetSerializerMode() == SerializerMode::WriteToObject;
+
+            uint32_t size = aznumeric_cast<uint32_t>(container.size());
+            if (!serializer.Serialize(size, "Size"))
+            {
+                return false;
+            }
+            if (write && size > container.max_size())
+            {
+                serializer.Invalidate();
+                return false;
+            }
+            while (write && container.size() > size)
+            {
+                container.pop_back();
+            }
+
+            uint32_t index = 0;
+            for (auto& element : container)
+            {
+                if (!serializer.Serialize(element, GenerateIndexLabel<MaxElements>(index).c_str()))
+                {
+                    return false;
+                }
+                ++index;
+            }
+
+            for (; write && index < size; ++index)
+            {
+                typename Sequence::value_type element{};
+                if (!serializer.Serialize(element, GenerateIndexLabel<MaxElements>(index).c_str()))
+                {
+                    return false;
+                }
+                container.push_back(AZStd::move_if_noexcept(element));
+            }
+            return true;
         }
     };
 
