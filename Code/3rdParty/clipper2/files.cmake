@@ -9,5 +9,4 @@ set(FILES
     "${clipper2_SOURCE_DIR}/CPP/Clipper2Lib/src/clipper.engine.cpp"
     "${clipper2_SOURCE_DIR}/CPP/Clipper2Lib/src/clipper.offset.cpp"
     "${clipper2_SOURCE_DIR}/CPP/Clipper2Lib/src/clipper.rectclip.cpp"
-    "${clipper2_SOURCE_DIR}/CPP/Clipper2Lib/src/clipper.triangulation.cpp"
 )

@@ -6,12 +6,12 @@
 #
 
 o3de_fetch_content(clipper2
-    VERSION "2.0.1"
+    VERSION "3.0.0"
     LICENSE "BSL-1.0"
-    URL "https://github.com/PolyClipping/Clipper2/archive/refs/tags/Clipper2_2.0.1.tar.gz"
-    URL_HASH "2a3693aceab4aed3e39b743e038d87701acc53cf05ed7b2013aab3e0aec5287e"
+    URL "https://github.com/PolyClipping/Clipper2/archive/refs/tags/Clipper2_3.0.0.tar.gz"
+    URL_HASH "034896ab4df4d89d925ef7c2a0acf17647f31987b7d3924df9d2dfe5f0a834ad"
     GIT "https://github.com/PolyClipping/Clipper2.git"
-    GIT_HASH "21ebba05db8894f0c7217ad35ea518080f324946"
+    GIT_HASH "1cc6b0b8de7dde29e1a2562b10591cbc3af6c9b0"
     NO_ADD_SUBDIR
 )
 FetchContent_MakeAvailable(clipper2)
