@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use notify::event::ModifyKind;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::Result;
@@ -18,36 +19,35 @@ pub fn run(
     mut refresh: impl FnMut() -> Result<()>,
 ) -> Result<()> {
     let (signal, events) = mpsc::sync_channel(1);
-    let degraded = Arc::new(AtomicBool::new(false));
-    let skipped = degraded.clone();
+    let rearm = Arc::new(AtomicBool::new(false));
+    let rearm_requested = rearm.clone();
     let restricted = crate::discovery::restricted_platform(platform)?;
     let event_platform = restricted.map(str::to_owned);
     let manifest = crate::project::manifest_path()
         .map(|path| (watch_path(&path), RecursiveMode::NonRecursive));
     let inputs = Arc::new(Mutex::new(BTreeMap::from_iter(manifest.clone())));
     let event_inputs = inputs.clone();
-    let mut watcher =
-        notify::recommended_watcher(move |event: notify::Result<Event>| match event {
-            Ok(event)
-                if event.need_rescan()
-                    || relevant(
-                        &event,
-                        &event_inputs.lock().unwrap(),
-                        event_platform.as_deref(),
-                    ) =>
-            {
-                let _ = signal.try_send(());
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
+        match event {
+            Ok(event) => {
+                let inputs = event_inputs.lock().unwrap();
+                if !event.need_rescan() && !relevant(&event, &inputs, event_platform.as_deref()) {
+                    return;
+                }
+                if event.need_rescan() || replaces_root(&event, &inputs) {
+                    rearm_requested.store(true, Ordering::Release);
+                }
             }
             Err(error) => {
                 eprintln!("o3b: watcher reconciliation needed: {error}");
-                skipped.store(true, Ordering::Release);
-                let _ = signal.try_send(());
+                rearm_requested.store(true, Ordering::Release);
             }
-            _ => {}
-        })?;
+        }
+        let _ = signal.try_send(());
+    })?;
     let mut subscribed = BTreeMap::<PathBuf, RecursiveMode>::new();
     loop {
-        if degraded.swap(false, Ordering::AcqRel) {
+        if rearm.swap(false, Ordering::AcqRel) {
             for (root, _) in std::mem::take(&mut subscribed) {
                 let _ = watcher.unwatch(&root);
             }
@@ -126,6 +126,14 @@ fn subscriptions(inputs: &BTreeMap<PathBuf, RecursiveMode>) -> BTreeMap<PathBuf,
             .ancestors()
             .any(|p| result.get(p) == Some(&RecursiveMode::Recursive))
         {
+            // A recursive watch can stay attached to a directory that has been moved away.
+            if mode == RecursiveMode::Recursive
+                && let Some(parent) = directory.parent()
+            {
+                result
+                    .entry(parent.to_owned())
+                    .or_insert(RecursiveMode::NonRecursive);
+            }
             result.insert(directory.to_owned(), mode);
         }
     }
@@ -158,6 +166,21 @@ fn update(
             ),
         }
     }
+}
+
+fn replaces_root(event: &Event, inputs: &BTreeMap<PathBuf, RecursiveMode>) -> bool {
+    matches!(
+        event.kind,
+        EventKind::Any
+            | EventKind::Create(_)
+            | EventKind::Remove(_)
+            | EventKind::Modify(ModifyKind::Name(_))
+    ) && event.paths.iter().any(|path| {
+        let path = crate::ninja::native_path(path.clone());
+        inputs
+            .iter()
+            .any(|(root, mode)| *mode == RecursiveMode::Recursive && root.starts_with(&path))
+    })
 }
 
 fn relevant(

@@ -106,6 +106,18 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         evaluated("SecondProbe")?;
         define(&second, "MovedProjectEdit")?;
         evaluated("MovedProjectEdit")?;
+        let replacement = fixture.path().join("replacement");
+        fs::create_dir_all(replacement.join("user"))?;
+        fs::copy(
+            second.join("project.json"),
+            replacement.join("project.json"),
+        )?;
+        define(&replacement, "ReplacedProject")?;
+        fs::rename(&second, fixture.path().join("previous"))?;
+        fs::rename(&replacement, &second)?;
+        evaluated("ReplacedProject")?;
+        define(&second, "ReplacedProjectEdit")?;
+        evaluated("ReplacedProjectEdit")?;
         let settings = second.join("user/project.json");
         fs::write(&settings, r#"{"engine_path":"."}"#)?;
         diagnostic("no engine.json at")?;
