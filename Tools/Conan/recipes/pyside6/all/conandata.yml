@@ -1,9 +1,9 @@
 sources:
-  "6.12.0":
-    url: "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.0-src/pyside-setup-everywhere-src-6.12.0.tar.xz"
-    sha256: "099c1a597cf33c1b000e11cf68a0b82d216fb802bf81726efc720394f10c7751"
+  "6.12.1":
+    url: "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/pyside-setup-everywhere-src-6.12.1.tar.xz"
+    sha256: "0aa1cc6fccad1a3d326c01a793597d2c7cc9c81a9da2c2dd37e5d0bab04f2300"
 libclang:
-  "6.12.0":
+  "6.12.1":
     Windows:
       x86_64:
         url: "https://download.qt.io/development_releases/prebuilt/libclang/libclang-release_23.1.1-based-windows-vs2022_64.7z"
@@ -25,7 +25,7 @@ libclang:
       x86_64: *macos_libclang
 
 patches:
-  "6.12.0":
+  "6.12.1":
     - patch_file: "patches/pyside6.patch"
     - patch_file: "patches/shiboken-array-size-type.patch"
       patch_description: Match the std::array size parameter type on Windows

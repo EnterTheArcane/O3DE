@@ -1,6 +1,6 @@
 --- a/build_scripts/build_info_collector.py
 +++ b/build_scripts/build_info_collector.py
-@@ -65,6 +65,15 @@
+@@ -67,6 +67,15 @@
  def _get_py_library_unix(build_type, py_version, py_prefix, py_libdir,
                           py_include_dir):
      """Helper for finding the Python library on UNIX"""
@@ -18,7 +18,7 @@
      if py_include_dir is None or not Path(py_include_dir).exists():
 --- a/build_scripts/main.py
 +++ b/build_scripts/main.py
-@@ -653,6 +653,10 @@
+@@ -644,6 +644,10 @@
              cmake_cmd.append(f"-DPython_EXECUTABLE={self.py_executable}")
              cmake_cmd.append(f"-DPython_INCLUDE_DIR={self.py_include_dir}")
              cmake_cmd.append(f"-DPython_LIBRARY={self.py_library}")
@@ -26,6 +26,6 @@
 +            cmake_cmd.append(
 +                f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={python_sdk_cmake}"
 +            )
- 
+
          # If a custom shiboken cmake config directory path was provided, pass it to CMake.
          if OPTION["SHIBOKEN_CONFIG_DIR"] and config.is_internal_pyside_build():

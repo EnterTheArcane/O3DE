@@ -172,7 +172,7 @@ class PackagingTests(unittest.TestCase):
             artifact.touch()
             dependency = Mock(languages=None, package_type="static-library")
             dependency.ref.name = "qt"
-            dependency.ref.version = "6.12.0"
+            dependency.ref.version = "6.12.1"
             dependency.cpp_info = CppInfo()
             dependency.dependencies.host = {}
             dependency.dependencies.direct_host = {}
@@ -194,7 +194,7 @@ class PackagingTests(unittest.TestCase):
                 path.touch()
             dependency = Mock(languages=None, package_type="shared-library")
             dependency.ref.name = "pyside6"
-            dependency.ref.version = "6.12.0"
+            dependency.ref.version = "6.12.1"
             dependency.cpp_info = CppInfo()
             dependency.dependencies.host = {}
             dependency.dependencies.direct_host = {}

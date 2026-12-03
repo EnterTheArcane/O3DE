@@ -43,7 +43,7 @@ class Packages(ConanFile):
 
         if desktop:
             self.requires("directxshadercompiler/1.9.2609")
-            self.requires("pyside6/6.12.0")
+            self.requires("pyside6/6.12.1")
 
         if not web:
             self.requires("crashpad/2026.10.01")
