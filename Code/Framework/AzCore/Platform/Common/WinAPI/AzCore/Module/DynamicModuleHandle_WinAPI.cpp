@@ -12,6 +12,8 @@
 #include <AzCore/Memory/OSAllocator.h>
 #include <AzCore/PlatformIncl.h>
 #include <AzCore/Settings/SettingsRegistryMergeUtils.h>
+#include <AzCore/Symbol/Internal/SymbolStorage.h>
+#include <AzCore/Symbol/Internal/SymbolTable.h>
 #include <AzCore/Utils/Utils.h>
 
 namespace AZ
@@ -107,6 +109,11 @@ namespace AZ
                 alreadyLoaded = GetModuleHandleExW(0, fileNameW, &m_handle);
                 if (m_handle == nullptr && !CheckBitsAny(flags, LoadFlags::NoLoad))
                 {
+                    if (!Internal::SymbolTable::TryPrepareForModuleLoad())
+                    {
+                        return LoadStatus::LoadFailure;
+                    }
+                    Internal::SymbolModuleLoadScope symbolLoadScope;
                     // Note: Windows LoadLibrary has no concept of specifying that the module symbols are global or local
                     m_handle = LoadLibraryExW(fileNameW, nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
                     if (!m_handle)

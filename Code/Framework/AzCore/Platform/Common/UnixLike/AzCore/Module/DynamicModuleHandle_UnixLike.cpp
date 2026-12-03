@@ -11,6 +11,8 @@
 #include <AzCore/IO/SystemFile.h>
 #include <AzCore/Memory/OSAllocator.h>
 #include <AzCore/Settings/SettingsRegistryMergeUtils.h>
+#include <AzCore/Symbol/Internal/SymbolStorage.h>
+#include <AzCore/Symbol/Internal/SymbolTable.h>
 #include <AzCore/Utils/Utils.h>
 
 #include <dlfcn.h>
@@ -138,7 +140,12 @@ namespace AZ
             m_handle = dlopen(m_fileName.c_str(), openFlags | RTLD_NOLOAD);
             bool alreadyOpen = (m_handle != nullptr);
             if (m_handle == nullptr && !CheckBitsAny(flags, LoadFlags::NoLoad))
-            {                
+            {
+                if (!Internal::SymbolTable::TryPrepareForModuleLoad())
+                {
+                    return LoadStatus::LoadFailure;
+                }
+                Internal::SymbolModuleLoadScope symbolLoadScope;
                 m_handle = dlopen(m_fileName.c_str(), openFlags);
             }
 

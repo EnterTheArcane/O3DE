@@ -41,6 +41,9 @@ namespace AZ
     //! Symbols can be interned and looked up concurrently.
     //! The handle and its hash are process-local.
     //! Persist or transmit the UTF-8 spelling.
+    //!
+    //! Gems loaded through a handle returned by AZ::DynamicModuleHandle::Create can initialize Symbols at namespace scope.
+    //! With other native loaders, defer interning until after module initialization.
     class AZCORE_API Symbol final
     {
     public:
