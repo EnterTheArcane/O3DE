@@ -9,6 +9,7 @@
 #pragma once
 
 #include <AzCore/base.h>
+#include <AzCore/std/string/string_view.h>
 
 namespace AZ::Internal
 {
@@ -17,4 +18,5 @@ namespace AZ::Internal
 
     AZCORE_API void FreeSymbolStorage(void* address);
 
+    [[noreturn]] void TerminateSymbolModuleLoad(AZStd::string_view value);
 } // namespace AZ::Internal

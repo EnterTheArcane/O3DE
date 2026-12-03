@@ -81,6 +81,7 @@ ly_add_target(
         PRIVATE
             ${AZ_CORE_PIX_BUILD_DEPENDENCIES}
             3rdParty::mimalloc
+            3rdParty::xxhash
         PUBLIC
             3rdParty::Lua
             3rdParty::RapidJSON

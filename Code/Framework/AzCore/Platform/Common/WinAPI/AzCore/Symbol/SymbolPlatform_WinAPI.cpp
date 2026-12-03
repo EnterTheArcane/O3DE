@@ -7,7 +7,11 @@
  */
 
 #include <AzCore/Symbol/Internal/SymbolPlatform.h>
+#include <AzCore/Symbol/Internal/SymbolStorageBudget.h>
+#include <AzCore/Symbol/Internal/SymbolValidation.h>
 #include <AzCore/PlatformIncl.h>
+
+#include <intrin.h>
 
 namespace AZ::Internal
 {
@@ -28,4 +32,21 @@ namespace AZ::Internal
         }
     }
 
+    [[noreturn]] void TerminateSymbolModuleLoad(AZStd::string_view value)
+    {
+        const char* reason = "AZ::Symbol could not allocate storage";
+        if (!IsSymbolValueSizeAllowed(value.size()))
+        {
+            reason = "AZ::Symbol value exceeds the configured limit";
+        }
+        else if (const auto error = ValidateSymbolValue(value);
+            error != SymbolValidationError::None)
+        {
+            reason = GetSymbolValidationErrorMessage(error);
+        }
+        // Keep the diagnosis in the crashing thread's dump without taking any logging or CRT locks.
+        [[maybe_unused]] const char* volatile failureReason = reason;
+        [[maybe_unused]] volatile size_t valueBytes = value.size();
+        __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+    }
 } // namespace AZ::Internal

@@ -9,6 +9,7 @@
 #include <AzCore/Symbol/Internal/SymbolPlatform.h>
 
 #include <cstdlib>
+#include <unistd.h>
 
 namespace AZ::Internal
 {
@@ -31,4 +32,9 @@ namespace AZ::Internal
         std::free(address);
     }
 
+    [[noreturn]] void TerminateSymbolModuleLoad([[maybe_unused]] AZStd::string_view value)
+    {
+        // The engine's signal handlers log and symbolize stack frames.
+        _exit(EXIT_FAILURE);
+    }
 } // namespace AZ::Internal

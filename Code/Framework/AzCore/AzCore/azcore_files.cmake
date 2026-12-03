@@ -726,7 +726,13 @@ set(FILES
     Symbol/Internal/SymbolGroup.cpp
     Symbol/Internal/SymbolGroup.h
     Symbol/Internal/SymbolPlatform.h
+    Symbol/Internal/SymbolStorage.h
     Symbol/Internal/SymbolStorageBudget.h
+    Symbol/Internal/SymbolTable.cpp
+    Symbol/Internal/SymbolTable.h
+    Symbol/Internal/SymbolValidation.h
+    Symbol/Symbol.cpp
+    Symbol/Symbol.h
     Task/Internal/Task.cpp
     Task/Internal/Task.inl
     Task/Internal/Task.h
