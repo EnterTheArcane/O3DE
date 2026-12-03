@@ -148,6 +148,10 @@ standalone = new Application {
         &result.targets["Standalone.Tests"].target.tests["main"].arguments[3..],
         ["--platform", "minimal"]
     );
+    assert_eq!(
+        &result.targets["Gem/Example.Tests"].target.tests["benchmark"].arguments[3..],
+        ["--platform", "minimal"]
+    );
     Ok(())
 }
 

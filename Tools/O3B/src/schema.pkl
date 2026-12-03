@@ -378,17 +378,20 @@ class Pytest {
     timeout_seconds: Int = 1500
 }
 
+local test_platform_arguments: Listing<String> = new {
+    when (build.target.platform == Platform.LINUX) {
+        "--platform"
+        "minimal"
+    }
+}
+
 local function google_test_arguments(target_name: String, suite: String): Listing<String> = new {
     if (suite == "main")
         "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
     else
         "--gtest_filter=*SUITE_\(suite)*"
     "--gtest_output=xml:\(target_name).\(suite).xml"
-
-    when (build.target.platform == Platform.LINUX) {
-        "--platform"
-        "minimal"
-    }
+    ...test_platform_arguments
 }
 
 local function google_benchmark(report: String): TestInvocation = new {
@@ -397,6 +400,7 @@ local function google_benchmark(report: String): TestInvocation = new {
         "AzRunBenchmarks"
         "--benchmark_out_format=json"
         "--benchmark_out=\(report)"
+        ...test_platform_arguments
     }
 }
 
