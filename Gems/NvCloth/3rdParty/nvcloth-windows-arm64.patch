@@ -1,0 +1,156 @@
+diff --git a/NvCloth/include/NvCloth/ps/windows/PsWindowsIntrinsics.h b/NvCloth/include/NvCloth/ps/windows/PsWindowsIntrinsics.h
+--- a/NvCloth/include/NvCloth/ps/windows/PsWindowsIntrinsics.h
++++ b/NvCloth/include/NvCloth/ps/windows/PsWindowsIntrinsics.h
+@@ -55,5 +55,7 @@
+ 
+ #include <float.h>
++#if PX_INTEL_FAMILY
+ #include <mmintrin.h>
++#endif
+ 
+ #pragma intrinsic(_BitScanForward)
+@@ -74,5 +76,9 @@
+ PX_FORCE_INLINE void memoryBarrier()
+ {
++#if PX_A64
++	__dmb(_ARM64_BARRIER_ISH);
++#else
+ 	_ReadWriteBarrier();
++#endif
+ 	/* long Barrier;
+ 	__asm {
+@@ -119,5 +125,5 @@
+ Prefetch aligned cache size around \c ptr+offset.
+ */
+-#if !PX_ARM
++#if PX_INTEL_FAMILY
+ PX_FORCE_INLINE void prefetchLine(const void* ptr, uint32_t offset = 0)
+ {
+@@ -131,5 +137,4 @@
+ PX_FORCE_INLINE void prefetchLine(const void* ptr, uint32_t offset = 0)
+ {
+-	// arm does have 32b cache line size
+ 	__prefetch(((const char*)ptr + offset));
+ }
+diff --git a/NvCloth/src/NvSimd/NvSimdTypes.h b/NvCloth/src/NvSimd/NvSimdTypes.h
+--- a/NvCloth/src/NvSimd/NvSimdTypes.h
++++ b/NvCloth/src/NvSimd/NvSimdTypes.h
+@@ -78,5 +78,5 @@
+ #define NV_SIMD_SSE2 0
+ #endif
+-#if defined (_M_ARM) || defined (__ARM_NEON__) || defined (__ARM_NEON)
++#if defined (_M_ARM) || defined (_M_ARM64) || defined (__ARM_NEON__) || defined (__ARM_NEON)
+ #define NV_SIMD_NEON 1
+ #else
+@@ -99,5 +99,5 @@
+ #define NV_SIMD_SHIFT_BY_VECTOR (NV_SIMD_NEON)
+ // support inline assembler
+-#if defined _M_ARM || defined SN_TARGET_PSP2 || defined __arm64__ || defined __aarch64__
++#if defined _M_ARM || defined _M_ARM64 || defined SN_TARGET_PSP2 || defined __arm64__ || defined __aarch64__
+ #define NV_SIMD_INLINE_ASSEMBLER 0
+ #else
+diff --git a/NvCloth/src/NvSimd/neon/NvNeonSimdTypes.h b/NvCloth/src/NvSimd/neon/NvNeonSimdTypes.h
+--- a/NvCloth/src/NvSimd/neon/NvNeonSimdTypes.h
++++ b/NvCloth/src/NvSimd/neon/NvNeonSimdTypes.h
+@@ -30,5 +30,9 @@
+ #pragma once
+ 
++#if defined(_M_ARM64) && !defined(__clang__)
++#include <arm64_neon.h>
++#else
+ #include <arm_neon.h>
++#endif
+ 
+ NV_SIMD_NAMESPACE_BEGIN
+@@ -42,5 +46,5 @@
+ 	{
+ 	}
+-#ifndef _M_ARM // all *32x4_t map to the same type
++#if !defined(_M_ARM) && (!defined(_M_ARM64) || defined(__clang__))
+ 	Simd4f(const uint32x4_t& v) : u4(v)
+ 	{
+@@ -60,5 +64,5 @@
+ 	{
+ 	}
+-#ifndef _M_ARM // all *32x4_t map to the same type
++#if !defined(_M_ARM) && (!defined(_M_ARM64) || defined(__clang__))
+ 	Simd4i(const int32x4_t& v) : i4(v)
+ 	{
+diff --git a/NvCloth/src/SwSolver.cpp b/NvCloth/src/SwSolver.cpp
+--- a/NvCloth/src/SwSolver.cpp
++++ b/NvCloth/src/SwSolver.cpp
+@@ -302,5 +302,5 @@
+ 
+ 	// construct kernel functor and execute
+-#ifdef __ARM_NEON__
++#if NV_SIMD_NEON
+ 	if (!neonSolverKernel(*mCloth, data, allocator, factory))
+ 	{
+diff --git a/NvCloth/src/SwSolverKernel.cpp b/NvCloth/src/SwSolverKernel.cpp
+--- a/NvCloth/src/SwSolverKernel.cpp
++++ b/NvCloth/src/SwSolverKernel.cpp
+@@ -39,5 +39,5 @@
+ using namespace physx;
+ 
+-#define NV_AVX (NV_SIMD_SIMD&&(PX_WIN32 || PX_WIN64) && PX_VC >= 10)
++#define NV_AVX (NV_SIMD_SSE2 && (PX_WIN32 || PX_WIN64) && PX_VC >= 10)
+ #ifdef _MSC_VER 
+ #pragma warning(disable : 4127) // conditional expression is constant
+diff --git a/NvCloth/src/neon/NeonSolverKernel.cpp b/NvCloth/src/neon/NeonSolverKernel.cpp
+--- a/NvCloth/src/neon/NeonSolverKernel.cpp
++++ b/NvCloth/src/neon/NeonSolverKernel.cpp
+@@ -28,10 +28,9 @@
+ // Copyright (c) 2001-2004 NovodeX AG. All rights reserved.
+ 
+-#ifndef __ARM_NEON__
++#include "SwSolverKernel.h"
++
++#if !NV_SIMD_NEON
+ #error This file needs to be compiled with NEON support!
+ #endif
+-
+-// SwSolverKernel.cpp is compiled already using Neon implementation when Neon macros are found
+-#include "SwSolverKernel.h"
+ 
+ // On Android armeabi-v7a (32-bits) NEON support is not guaranteed, so there must be an additional runtime check.
+diff --git a/NvCloth/src/neon/SwCollisionHelpers.h b/NvCloth/src/neon/SwCollisionHelpers.h
+--- a/NvCloth/src/neon/SwCollisionHelpers.h
++++ b/NvCloth/src/neon/SwCollisionHelpers.h
+@@ -32,4 +32,6 @@
+ #ifdef _M_ARM
+ #include <arm_neon.h>
++#elif defined(_M_ARM64)
++#include "NvCloth/ps/PsIntrinsics.h"
+ #endif
+ 
+@@ -44,4 +46,6 @@
+ 	__n64 t = { mask };
+ 	return 31 - (vclz_u32(t)).n64_u32[0];
++#elif defined(_M_ARM64)
++	return ps::highestSetBitUnsafe(mask);
+ #else
+ 	return 31 - __builtin_clz(mask);
+diff --git a/NvCloth/src/ps/windows/PsWindowsFPU.h b/NvCloth/src/ps/windows/PsWindowsFPU.h
+--- a/NvCloth/src/ps/windows/PsWindowsFPU.h
++++ b/NvCloth/src/ps/windows/PsWindowsFPU.h
+@@ -33,5 +33,9 @@
+ PX_INLINE nv::cloth::ps::SIMDGuard::SIMDGuard()
+ {
+-#if !PX_ARM
++#if PX_A64
++	_controlfp_s(&mControlWord, 0, 0);
++	_clearfp();
++	_controlfp_s(nullptr, _MCW_EM | _DN_FLUSH | _RC_NEAR, _MCW_EM | _MCW_DN | _MCW_RC);
++#elif PX_INTEL_FAMILY
+ 	mControlWord = _mm_getcsr();
+ 	// set default (disable exceptions: _MM_MASK_MASK) and FTZ (_MM_FLUSH_ZERO_ON), DAZ (_MM_DENORMALS_ZERO_ON: (1<<6))
+@@ -42,5 +46,8 @@
+ PX_INLINE nv::cloth::ps::SIMDGuard::~SIMDGuard()
+ {
+-#if !PX_ARM
++#if PX_A64
++	_clearfp();
++	_controlfp_s(nullptr, mControlWord, _MCW_EM | _MCW_DN | _MCW_RC);
++#elif PX_INTEL_FAMILY
+ 	// restore control word and clear any exception flags
+ 	// (setting exception state flags cause exceptions on the first following fp operation)

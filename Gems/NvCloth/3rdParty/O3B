@@ -4,26 +4,32 @@
 local windows = build.target.platform == Platform.WINDOWS
 local mac = build.target.platform == Platform.MAC
 local android = build.target.platform == Platform.ANDROID
+local windows_arm64 = windows && build.target.architecture == Architecture.A64
+local linux_arm64 = build.target.platform == Platform.LINUX && build.target.architecture == Architecture.A64
 local mac_arm64 = mac && build.target.architecture == Architecture.A64
 local package_version = if (mac_arm64) "1.1.6" else "1.1.6-4-gd243404-pr58"
 local platform = if (windows) "windows"
     else if (mac_arm64) "mac-arm64"
     else if (mac) "mac"
     else if (android) "android"
+    else if (linux_arm64) "linux-aarch64"
     else "linux"
 local suffix = if (build.configuration == Configuration.RELEASE) "" else build.configuration.toUpperCase()
 local library_directory = "NvCloth/NvCloth/lib"
+local source_prefix = if (windows_arm64) "" else "NvCloth/"
 
-sdk = new ImportedLibrary {
+sdk = new Library {
     name = "NvCloth"
     namespace = "3rdParty"
+    linkage = Linkage.STATIC
 
     attribution {
         name = "NVIDIA NvCloth and PxShared"
         version = package_version
         license = "LicenseRef-NVIDIA-Source-Code-License-1-Way-Commercial"
+
         source_license_files {
-            "NvCloth/NvCloth/license.txt"
+            "\(source_prefix)NvCloth/license.txt"
         }
     }
 
@@ -37,52 +43,105 @@ sdk = new ImportedLibrary {
 
         architectures {
             if (android) Architecture.A64 else Architecture.X64
-            when (mac) {
+            when (build.target.traits.desktop) {
                 Architecture.A64
             }
         }
     }
 
     source {
-        new Archive {
-            url = "https://prod.packages.o3debinaries.org/NvCloth-v\(package_version)-rev1-\(platform).tar.xz"
-            sha256 = if (windows)
-                "8f7b3d151db93fcd511afcbcb3a34884eec47fb511c90c8f2c770ac602150010"
-            else if (mac_arm64)
-                "8e896bfc6a8bc1531aa595b5bcdb7e0ddb0c485730ba7c15943998d0727c8448"
-            else if (mac)
-                "9156548da6fc35f89b592306cc512257042159e3c9c2ce5f483d8d0701b63716"
-            else if (android)
-                "01eb0bc7fae91bb088a7d4c0f9555743a2c442f7b823a89072eacad361a20b42"
-            else
-                "c2e469c909fb358105ffe854476e87d9c69626aa16bd0ca0bcd941522adadc6d"
-            strip_top_directory = false
+        when (windows_arm64) {
+            new GitHub {
+                repository = "moraaar/NvCloth"
+                revision = "67e94d4f8c9cb4f64c22cbe91f8dcb7b19ffe577"
+            }
+
+            new Patch {
+                file = "nvcloth-windows-arm64.patch"
+            }
+        } else {
+            new Archive {
+                url = "https://prod.packages.o3debinaries.org/NvCloth-v\(package_version)-rev1-\(platform).tar.xz"
+                sha256 = if (windows)
+                    "8f7b3d151db93fcd511afcbcb3a34884eec47fb511c90c8f2c770ac602150010"
+                else if (mac_arm64)
+                    "8e896bfc6a8bc1531aa595b5bcdb7e0ddb0c485730ba7c15943998d0727c8448"
+                else if (mac)
+                    "9156548da6fc35f89b592306cc512257042159e3c9c2ce5f483d8d0701b63716"
+                else if (android)
+                    "01eb0bc7fae91bb088a7d4c0f9555743a2c442f7b823a89072eacad361a20b42"
+                else if (linux_arm64)
+                    "5cf6afce8a65f9584b25b99fc04843cd9e5e4720d2a1736321c7768d57409161"
+                else
+                    "c2e469c909fb358105ffe854476e87d9c69626aa16bd0ca0bcd941522adadc6d"
+                strip_top_directory = false
+            }
         }
     }
 
-    library_file = if (windows)
-        "\(library_directory)/vc141win64-cmake/NvCloth\(suffix)_x64.lib"
-    else if (mac_arm64)
-        "\(library_directory)/libNvCloth\(suffix).a"
-    else if (mac)
-        "\(library_directory)/osx64-cmake/libNvCloth\(suffix).a"
-    else if (android)
-        "\(library_directory)/android-arm64-v8a-cmake/libNvCloth\(suffix).a"
-    else
-        "\(library_directory)/linux64-cmake/libNvCloth\(suffix).a"
+    prebuilt_file = if (windows_arm64) null
+        else if (windows) "\(library_directory)/vc141win64-cmake/NvCloth\(suffix)_x64.lib"
+        else if (mac_arm64) "\(library_directory)/libNvCloth\(suffix).a"
+        else if (mac) "\(library_directory)/osx64-cmake/libNvCloth\(suffix).a"
+        else if (android) "\(library_directory)/android-arm64-v8a-cmake/libNvCloth\(suffix).a"
+        else "\(library_directory)/linux64-cmake/libNvCloth\(suffix).a"
+
+    sources {
+        when (windows_arm64) {
+            new {
+                files {
+                    glob("NvCloth/src/*.cpp")
+                    "NvCloth/src/neon/NeonSolverKernel.cpp"
+                    "NvCloth/src/ps/windows/PsWindowsAtomic.cpp"
+                    "NvCloth/include/NvCloth/ps/PsAllocator.cpp"
+                    glob("NvCloth/extensions/src/*.cpp")
+                }
+
+                unity = false
+            }
+        }
+    }
+
+    includes {
+        private {
+            when (windows_arm64) {
+                "NvCloth/src"
+                "NvCloth/extensions/src"
+            }
+        }
+    }
 
     system_include_directories {
-        interface {
-            "NvCloth/NvCloth/include"
-            "NvCloth/NvCloth/extensions/include"
-            "NvCloth/PxShared/include"
+        public {
+            "\(source_prefix)NvCloth/include"
+            "\(source_prefix)NvCloth/extensions/include"
+            "\(source_prefix)PxShared/include"
         }
     }
 
     compile_definitions {
-        interface {
+        public {
             NV_CLOTH_IMPORT = raw_tokens("")
             PX_CALL_CONV = raw_tokens("")
         }
+
+        private {
+            when (windows_arm64) {
+                NV_CLOTH_ENABLE_DX11 = 0
+                NV_CLOTH_ENABLE_CUDA = 0
+                PX_NVTX = 0
+
+                when (build.configuration == Configuration.DEBUG) {
+                    PX_DEBUG = 1
+                    PX_CHECKED = 1
+                }
+
+                when (build.configuration == Configuration.PROFILE) {
+                    PX_PROFILE = 1
+                }
+            }
+        }
     }
+
+    warnings_disabled = windows_arm64
 }
