@@ -6,12 +6,12 @@
 #
 
 o3de_fetch_content(expat
-    VERSION "2.10.0"
+    VERSION "2.11.0"
     LICENSE "MIT"
-    URL "https://github.com/libexpat/libexpat/archive/refs/tags/R_2_10_0.tar.gz"
-    URL_HASH "b3644a12f62d7762b62c444f69d169ba0234f13138d0240244bca64cbe35286f"
+    URL "https://github.com/libexpat/libexpat/archive/refs/tags/R_2_11_0.tar.gz"
+    URL_HASH "4b85df712560046e50a272887c0d558ad0c58528dd49fd40cae3630993d4e813"
     GIT "https://github.com/libexpat/libexpat.git"
-    GIT_HASH "a70841d9ffa64ddde29ab824ed6305035ebe4c47"
+    GIT_HASH "bbdb35e85b68284cb20ad8876c56e9b80175babb"
     NO_ADD_SUBDIR
 )
 FetchContent_MakeAvailable(expat)
@@ -19,7 +19,7 @@ FetchContent_MakeAvailable(expat)
 include("${expat_SOURCE_DIR}/expat/ConfigureChecks.cmake")
 
 set(PACKAGE_NAME expat)
-set(PACKAGE_VERSION 2.10.0)
+set(PACKAGE_VERSION 2.11.0)
 set(PACKAGE_STRING "${PACKAGE_NAME} ${PACKAGE_VERSION}")
 set(PACKAGE_TARNAME "${PACKAGE_NAME}")
 set(PACKAGE_BUGREPORT "https://github.com/libexpat/libexpat/issues")
