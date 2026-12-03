@@ -67,6 +67,9 @@ struct Cli {
     /// Maximum simultaneous compiler jobs within Ninja's overall job limit.
     #[arg(long, global = true)]
     compile_jobs: Option<NonZeroUsize>,
+    /// Cache C-family compilations using the selected tool on PATH.
+    #[arg(long, global = true, value_enum)]
+    compiler_cache: Option<CompilerCache>,
     /// Maximum simultaneous linker and archiver jobs within Ninja's overall job limit.
     #[arg(long, global = true)]
     link_jobs: Option<NonZeroUsize>,
@@ -88,6 +91,12 @@ enum Mode {
     Debug,
     Profile,
     Release,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum CompilerCache {
+    Ccache,
+    Sccache,
 }
 
 impl From<Mode> for Configuration {
@@ -665,6 +674,14 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let tools = tools?;
+    let cache = cli
+        .compiler_cache
+        .as_ref()
+        .and_then(ValueEnum::to_possible_value);
+    let compiler_cache = cache
+        .as_ref()
+        .map(|cache| -> Result<_> { Ok(std::path::absolute(find_program(cache.get_name())?)?) })
+        .transpose()?;
     let pools = JobPools {
         compile: cli.compile_jobs,
         link: cli.link_jobs,
@@ -699,6 +716,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         if let Some(jobs) = cli.jobs {
             arguments.push(format!("--jobs={jobs}"));
+        }
+        if let Some(cache) = &cache {
+            arguments.push(format!("--compiler-cache={}", cache.get_name()));
         }
         for (flag, limit) in [
             ("--compile-jobs", pools.compile),
@@ -836,6 +856,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 }
                 let root = &root;
                 let executable = &executable;
+                let compiler_cache = &compiler_cache;
                 let task = scope.spawn(move || {
                     variant.in_scope(|| {
                         if output.is_none() {
@@ -857,7 +878,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             !cli.no_unity,
                             executable,
                             cli.mac_sign_identity.as_deref(),
-                        )?;
+                        )?
+                        .with_compiler_cache(compiler_cache.clone());
                         let output = match output {
                             Some(output) => output,
                             None => {
@@ -898,7 +920,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         !cli.no_unity,
         &std::env::current_exe()?,
         cli.mac_sign_identity.as_deref(),
-    )?;
+    )?
+    .with_compiler_cache(compiler_cache);
     if matches!(command, Commands::Rebuild) {
         output.clean(cli.target.as_deref())?;
     }

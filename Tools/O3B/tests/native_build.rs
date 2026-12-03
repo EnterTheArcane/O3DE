@@ -13,7 +13,7 @@ use o3b::ninja::{BuildDirectory, BuildPlan, Configuration, Operation};
 use o3b::toolchain::{Toolchain, find_program};
 
 #[test]
-fn job_limits_follow_compile_and_link_edges_without_invalidating_products() -> Result<()> {
+fn execution_options_follow_ninja_and_ide_commands() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
     fs::write(root.join("project.json"), r#"{"project_name":"Pools"}"#)?;
@@ -23,6 +23,11 @@ fn job_limits_follow_compile_and_link_edges_without_invalidating_products() -> R
         "extern \"C\" int value();\nint main() { return value(); }\n",
     )?;
     fs::write(root.join("data.txt"), "fixture")?;
+    fs::write(root.join("pch.h"), "#define PCH_VALUE 1\n")?;
+    fs::write(
+        root.join("uses_pch.cpp"),
+        "int pch_value() { return PCH_VALUE; }\n",
+    )?;
     fs::write(
         root.join("O3B"),
         r#"
@@ -48,6 +53,18 @@ application = new Application {
                 "main.cpp"
             }
         }
+
+        new {
+            files {
+                "uses_pch.cpp"
+            }
+
+            unity = false
+
+            precompiled_header {
+                file = "pch.h"
+            }
+        }
     }
 
     dependencies {
@@ -65,14 +82,30 @@ application = new Application {
 }
 "#,
     )?;
+    let cache_directory = root.join("compiler cache");
+    fs::create_dir(&cache_directory)?;
+    fs::write(
+        cache_directory.join(format!("sccache{}", std::env::consts::EXE_SUFFIX)),
+        b"",
+    )?;
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path =
+        std::env::join_paths(std::iter::once(cache_directory).chain(std::env::split_paths(&path)))?;
     let run = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_O3B"))
             .current_dir(root)
+            .env("PATH", &path)
             .args(["--offline", "--target", "Runner"])
             .args(args)
             .output()
     };
-    let generated = run(&["generate", "--jobs=5", "--compile-jobs=3", "--link-jobs=1"])?;
+    let generated = run(&[
+        "generate",
+        "--jobs=5",
+        "--compile-jobs=3",
+        "--link-jobs=1",
+        "--compiler-cache=sccache",
+    ])?;
     assert!(generated.status.success(), "{generated:?}");
     let stdout = String::from_utf8(generated.stdout)?;
     let ide = Path::new(stdout.lines().last().unwrap()).parent().unwrap();
@@ -86,12 +119,31 @@ application = new Application {
         .collect();
     assert!(commands.len() >= 3);
     for line in commands {
-        for flag in ["--jobs=5", "--compile-jobs=3", "--link-jobs=1"] {
+        for flag in [
+            "--jobs=5",
+            "--compile-jobs=3",
+            "--link-jobs=1",
+            "--compiler-cache=sccache",
+        ] {
             assert!(line.contains(flag), "{line}");
         }
     }
     let manifest = ide.parent().unwrap().join("build.ninja");
+    let database = manifest.with_file_name("compile_commands.json");
+    let compiler_commands = fs::read(&database)?;
     let graph = fs::read_to_string(&manifest)?;
+    let edges: Vec<_> = graph.split("\nbuild ").collect();
+    for description in ["precompile ", "uses_pch.cpp"] {
+        let edge = edges
+            .iter()
+            .find(|edge| {
+                edge.lines().any(|line| {
+                    line.trim().starts_with("description = CXX ") && line.contains(description)
+                })
+            })
+            .unwrap();
+        assert!(!edge.contains("compiler cache"), "{edge}");
+    }
     for (pool, depth) in [("Compile", 3), ("Link", 1)] {
         assert!(
             graph.contains(&format!("pool {pool}\n  depth = {depth}\n")),
@@ -105,9 +157,13 @@ application = new Application {
         ("LINK", Some("Link")),
         ("COPY", None),
     ] {
-        let edge = graph
-            .split("\nbuild ")
-            .find(|edge| edge.contains(&format!("description = {operation} ")))
+        let edge = edges
+            .iter()
+            .find(|edge| {
+                edge.contains(&format!("description = {operation} "))
+                    && !edge.contains("precompile ")
+                    && !edge.contains("uses_pch.cpp")
+            })
             .unwrap();
         assert_eq!(
             edge.lines()
@@ -115,9 +171,19 @@ application = new Application {
             pool,
             "{edge}"
         );
+        let program = edge
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("program = "))
+            .unwrap();
+        assert_eq!(
+            program.contains("compiler cache"),
+            matches!(operation, "C" | "CXX"),
+            "{edge}"
+        );
     }
     let initial = run(&["build", "--compile-jobs=3", "--link-jobs=1"])?;
     assert!(initial.status.success(), "{initial:?}");
+    assert_eq!(fs::read(&database)?, compiler_commands);
     let repeated = run(&["build", "--link-jobs=2"])?;
     assert!(repeated.status.success(), "{repeated:?}");
     assert!(String::from_utf8(repeated.stdout)?.contains("no work to do"));
@@ -125,6 +191,11 @@ application = new Application {
     assert!(!graph.contains("pool Compile"));
     assert!(graph.contains("pool Link\n  depth = 2\n"));
     assert!(!run(&["build", "--link-jobs=0"])?.status.success());
+    assert!(
+        !run(&["configure", "--compiler-cache=arbitrary-program"])?
+            .status
+            .success()
+    );
     let oversized = run(&["generate", "--compile-jobs=2147483648"])?;
     assert!(!oversized.status.success());
     assert!(String::from_utf8(oversized.stderr)?.contains("exceeds 2147483647"));

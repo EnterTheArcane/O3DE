@@ -68,6 +68,10 @@ O3B uses `Debug`, `Profile`, and `Release` in build definitions and output paths
 
 `--jobs` limits Ninja's total concurrency. Use `--compile-jobs` and `--link-jobs` to cap compilers and linkers separately. Static archives share the link pool. For example, `O3B build --jobs 16 --link-jobs 2` allows up to two link or archive operations among the 16 active jobs. Pass the pool limits to `generate` to keep them in the IDE's build commands.
 
+Use `O3B build --compiler-cache sccache` or `O3B build --compiler-cache ccache` to cache C-family compilations. Put the selected cache executable on PATH. Pass the same option to `generate` to keep it in the IDE build commands. O3B invokes the compiler directly for actions that create or consume precompiled headers. Use `sccache --show-stats` or `ccache --show-stats` to see cache hits.
+
+Use sccache 0.17 or later with GCC and Clang for caching with quoted response files. [sccache 0.17 release notes](https://github.com/mozilla/sccache/releases/tag/v0.17.0)
+
 Pass `--feature NAME` to enable an optional workspace feature. Definitions can check `build.features.contains("name")`. O3B keeps feature combinations in separate output directories and preserves the flags in generated IDE build commands. For example, `O3B build --feature script_canvas_standalone --target Gem/ScriptCanvasApplication` builds the standalone tool. The same feature selects standalone ScriptCanvas when building the Editor.
 
 Atom RHI supports `--feature pix` on Windows and `--feature renderdoc` on modular Windows and Linux builds and on Android. O3B acquires the PIX event runtime or RenderDoc API header when needed. For GPU captures, install the corresponding capture tool and pass `--rhi-gpu-profiler=PIX` or `--rhi-gpu-profiler=RenderDoc` to the built application.

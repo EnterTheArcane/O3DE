@@ -17,6 +17,11 @@ impl BuildPlan {
     pub fn emit(&self, family: Family, pools: JobPools) -> Result<String> {
         let ninja = Ninja::new();
         let rules = Rules::declare(&ninja, family, pools, self.archive_helper.as_deref())?;
+        let compiler_cache = self
+            .compiler_cache
+            .as_deref()
+            .map(|path| path_text(path).map(command_argument))
+            .transpose()?;
         for (order, headers) in &self.header_orders {
             ninja
                 .phony(tokens(std::slice::from_ref(order))?)
@@ -29,7 +34,12 @@ impl BuildPlan {
                     action.owner, action.description
                 )
             })?;
-            rules.emit_action(&ninja, action, self.dyndeps.get(output))?;
+            rules.emit_action(
+                &ninja,
+                action,
+                self.dyndeps.get(output),
+                compiler_cache.as_deref(),
+            )?;
         }
         let mut defaults = Vec::with_capacity(self.targets.len());
         for (name, paths) in &self.targets {
@@ -184,7 +194,13 @@ impl Rules {
         }
     }
 
-    fn emit_action(&self, ninja: &Ninja, action: &Action, dyndep: Option<&PathBuf>) -> Result<()> {
+    fn emit_action(
+        &self,
+        ninja: &Ninja,
+        action: &Action,
+        dyndep: Option<&PathBuf>,
+        compiler_cache: Option<&str>,
+    ) -> Result<()> {
         if action.operation == Operation::Archive
             && self.family == Family::Unix
             && self.fresh_archive.is_none()
@@ -193,13 +209,23 @@ impl Rules {
         }
         let unicode = unicode_response(action, self.family)?;
         let rule = self.rule(action, unicode.is_some());
+        let program = command_argument(path_text(&action.program)?);
+        let program = if matches!(
+            action.operation,
+            Operation::C | Operation::Cxx | Operation::ObjectiveC | Operation::ObjectiveCxx
+        ) && let Some(cache) = compiler_cache
+            // A cache can replay stale objects when the contents of a referenced PCH change.
+            && !action.outputs.iter().chain(&action.implicit).any(|path| {
+                matches!(path.extension().and_then(std::ffi::OsStr::to_str), Some("pch" | "gch"))
+            }) {
+            format!("{cache} {program}")
+        } else {
+            program
+        };
         let edge = self
             .build_edge(rule, action, dyndep)?
             .variable("description", description(action)?)
-            .variable(
-                "program",
-                escape_dollars(command_argument(path_text(&action.program)?)),
-            );
+            .variable("program", escape_dollars(program));
         self.bind_arguments(edge, action, unicode.as_deref())
     }
 
