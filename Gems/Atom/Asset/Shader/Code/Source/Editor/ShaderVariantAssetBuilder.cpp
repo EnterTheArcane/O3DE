@@ -1025,6 +1025,10 @@ namespace AZ
                 creationContext.m_shaderVariantAssetId, optionGroup.GetShaderVariantId(), shaderVariantStableId,
                 shaderOptions.IsFullySpecified());
 
+            const bool analyzeRegisters =
+                shaderVariantInfo.m_enableRegisterAnalysis &&
+                creationContext.m_shaderPlatformInterface.GetAPIName().GetStringView() == "vulkan";
+            bool registerAnalysisSucceeded = false;
             const AZStd::unordered_map<AZStd::string, RPI::ShaderStageType>& shaderEntryPoints = creationContext.m_shaderEntryPoints;
             for (const auto& shaderEntryPoint : shaderEntryPoints)
             {
@@ -1066,64 +1070,66 @@ namespace AZ
                     AZ_TracePrintf(
                         ShaderVariantAssetBuilderName, "Finished compiling shader function. Number of dynamic branches: unknown");
                 }
-            }
 
-            if (shaderVariantInfo.m_enableRegisterAnalysis)
-            {
-                if (creationContext.m_shaderPlatformInterface.GetAPIName().GetStringView() == "vulkan")
+                // Analyze the fragment before another entry point overwrites the SPIR-V file.
+                if (analyzeRegisters && shaderStageType == RPI::ShaderStageType::Fragment)
                 {
                     AZ::IO::FixedMaxPath projectBuildPath = AZ::Utils::GetExecutableDirectory();
                     projectBuildPath = projectBuildPath.RemoveFilename(); // profile
                     projectBuildPath = projectBuildPath.RemoveFilename(); // bin
 
-                    AZ::IO::FixedMaxPath spirvPath(AZStd::string_view(creationContext.m_tempDirPath));
-                    spirvPath /= AZ::IO::FixedMaxPathString::format(
-                        "%s_vulkan_%u.spirv.bin", creationContext.m_shaderStemNamePrefix.c_str(), shaderVariantInfo.m_stableId);
+                    AZStd::string spirvPath;
+                    AZ::StringFunc::Path::GetFileName(variantShaderSourcePath.c_str(), spirvPath);
+                    AZ::StringFunc::Path::Join(creationContext.m_tempDirPath.c_str(), spirvPath.c_str(), spirvPath);
+                    AZ::StringFunc::Path::ReplaceExtension(spirvPath, "spv");
 
                     AZStd::string rgaCommand = AZStd::string::format(
-                        "-s vk-spv-offline --isa ./disassem_%u.txt --livereg ./livereg_%u.txt --asic %s",
+                        "-s vk-spv-offline --isa ./disassem_%u.txt --livereg ./livereg_%u.txt --asic %s --frag \"%s\"",
                         shaderVariantInfo.m_stableId,
                         shaderVariantInfo.m_stableId,
-                        shaderVariantInfo.m_asic.c_str());
+                        shaderVariantInfo.m_asic.c_str(),
+                        spirvPath.c_str());
 
-                    AZStd::string RgaPath;
+                    AZStd::string rgaPath;
                     if (creationContext.m_platformInfo.m_identifier == "pc")
                     {
-                        RgaPath = "\\_deps\\rga-src\\rga.exe";
+                        rgaPath = "\\_deps\\rga-src\\rga.exe";
                     }
                     else
                     {
-                        RgaPath = "/_deps/rga-src/rga";
+                        rgaPath = "/_deps/rga-src/rga";
                     }
 
                     AZStd::string command = AZStd::string::format(
-                        "%s%s %s %s", projectBuildPath.c_str(), RgaPath.c_str(), rgaCommand.c_str(), spirvPath.c_str());
+                        "%s%s %s", projectBuildPath.c_str(), rgaPath.c_str(), rgaCommand.c_str());
                     AZ_TracePrintf(ShaderVariantAssetBuilderName, "Rga command %s\n", command.c_str());
 
                     AZStd::vector<AZStd::string> fullCommand;
                     fullCommand.push_back(command);
                     AZStd::string failMessage;
-                    if (LaunchRadeonGPUAnalyzer(fullCommand, creationContext.m_tempDirPath, failMessage))
-                    {
-                        // add rga output to the by product list
-                        outputByproducts->m_intermediatePaths.insert(AZStd::string::format(
-                            "./%s_disassem_%u_frag.txt", shaderVariantInfo.m_asic.c_str(), shaderVariantInfo.m_stableId));
-                        outputByproducts->m_intermediatePaths.insert(AZStd::string::format(
-                            "./%s_livereg_%u_frag.txt", shaderVariantInfo.m_asic.c_str(), shaderVariantInfo.m_stableId));
-                    }
-                    else
+                    registerAnalysisSucceeded = LaunchRadeonGPUAnalyzer(fullCommand, creationContext.m_tempDirPath, failMessage);
+                    if (!registerAnalysisSucceeded)
                     {
                         AZ_Warning(ShaderVariantAssetBuilderName, false, "%s", failMessage.c_str());
                     }
                 }
-                else
-                {
-                    AZ_Warning(
-                        ShaderVariantAssetBuilderName,
-                        false,
-                        "Current platform is %s, register analysis is only available on Vulkan for now.",
-                        creationContext.m_shaderPlatformInterface.GetAPIName().GetCStr());
-                }
+            }
+
+            if (registerAnalysisSucceeded)
+            {
+                outputByproducts->m_intermediatePaths.insert(AZStd::string::format(
+                    "./%s_disassem_%u_frag.txt", shaderVariantInfo.m_asic.c_str(), shaderVariantInfo.m_stableId));
+                outputByproducts->m_intermediatePaths.insert(AZStd::string::format(
+                    "./%s_livereg_%u_frag.txt", shaderVariantInfo.m_asic.c_str(), shaderVariantInfo.m_stableId));
+            }
+
+            if (shaderVariantInfo.m_enableRegisterAnalysis && !analyzeRegisters)
+            {
+                AZ_Warning(
+                    ShaderVariantAssetBuilderName,
+                    false,
+                    "Current platform is %s, register analysis is only available on Vulkan for now.",
+                    creationContext.m_shaderPlatformInterface.GetAPIName().GetCStr());
             }
 
             Data::Asset<RPI::ShaderVariantAsset> shaderVariantAsset;

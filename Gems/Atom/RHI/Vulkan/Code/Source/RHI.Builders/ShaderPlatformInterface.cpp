@@ -167,7 +167,7 @@ namespace AZ
             AZStd::string shaderOutputFile;
             AzFramework::StringFunc::Path::GetFileName(shaderSourceFile.c_str(), shaderOutputFile);
             AzFramework::StringFunc::Path::Join(tempFolder.c_str(), shaderOutputFile.c_str(), shaderOutputFile);
-            AzFramework::StringFunc::Path::ReplaceExtension(shaderOutputFile, "spirv.bin");
+            AzFramework::StringFunc::Path::ReplaceExtension(shaderOutputFile, "spv");
 
             // -Fh "Output header file containing object code", used for counting dynamic branches
             AZStd::string objectCodeOutputFile;
