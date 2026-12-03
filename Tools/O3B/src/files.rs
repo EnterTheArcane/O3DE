@@ -210,6 +210,7 @@ pub(crate) struct Entry {
 pub(crate) struct DirectoryEntries {
     pub(crate) children: Vec<Entry>,
     pub(crate) workspace_boundary: bool,
+    gem_descriptor: bool,
 }
 
 #[derive(Default)]
@@ -283,6 +284,13 @@ impl FileIndex {
         }
     }
 
+    pub(crate) fn has_gem_descriptor(&self, directory: &Path) -> bool {
+        self.directories.get(directory).map_or_else(
+            || directory.join("gem.json").is_file(),
+            |entries| entries.gem_descriptor,
+        )
+    }
+
     pub(crate) fn entries(&mut self, directory: &Path) -> Result<Arc<DirectoryEntries>> {
         if let Some(entries) = self.directories.get(directory) {
             return Ok(entries.clone());
@@ -293,6 +301,10 @@ impl FileIndex {
         {
             let entry = entry?;
             let name = entry.file_name();
+            if !entries.gem_descriptor && name.as_encoded_bytes().eq_ignore_ascii_case(b"gem.json")
+            {
+                entries.gem_descriptor = directory.join("gem.json").is_file();
+            }
             // A linked descriptor can mark a nested workspace even though links are never traversed.
             if !entries.workspace_boundary {
                 entries.workspace_boundary = crate::discovery::WORKSPACE_MARKERS
@@ -467,6 +479,30 @@ impl FileIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scanned_gem_descriptors_follow_filesystem_lookup_rules() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        for file in ["exact/gem.json", "uppercase/GEM.JSON"] {
+            let path = root.join(file);
+            fs::create_dir(path.parent().unwrap())?;
+            fs::write(path, "{}")?;
+        }
+        #[cfg(unix)]
+        {
+            fs::create_dir(root.join("linked"))?;
+            std::os::unix::fs::symlink("../exact/gem.json", root.join("linked/gem.json"))?;
+        }
+        let mut index = FileIndex::default();
+        for directory in fs::read_dir(root)? {
+            let directory = directory?.path();
+            let expected = directory.join("gem.json").is_file();
+            index.entries(&directory)?;
+            assert_eq!(index.has_gem_descriptor(&directory), expected);
+        }
+        Ok(())
+    }
 
     #[cfg(not(windows))]
     #[test]

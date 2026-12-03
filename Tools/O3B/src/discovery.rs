@@ -200,7 +200,7 @@ pub fn load_with_session(
             None => frontend.load(definition, build, cache)?,
         };
         let gem_root = base.ancestors().find(|parent| {
-            roots.iter().any(|root| parent.starts_with(root)) && parent.join("gem.json").is_file()
+            roots.iter().any(|root| parent.starts_with(root)) && files.has_gem_descriptor(parent)
         });
         // A Gem-root definition can explicitly declare no targets for this platform.
         if let Some(gem_root) = gem_root
