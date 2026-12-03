@@ -8,6 +8,22 @@ local supported = new Compatibility {
     }
 }
 
+sanity = new Pytest {
+    name = "LyTestTools_Integ_Sanity"
+    suite = "smoke"
+    path = "../../../Tools/LyTestTools/tests/integ/sanity_tests.py"
+
+    compatibility = supported
+
+    dependencies {
+        "Legacy/Editor"
+        "AZ/AssetProcessor"
+        "AZ/AutomatedTesting.GameLauncher"
+        "AZ/AutomatedTesting.ServerLauncher"
+        new ProjectAssets {}
+    }
+}
+
 codeowners = new Pytest {
     name = "LyTestTools_Integ_Codeowners"
     suite = "smoke"
@@ -30,4 +46,19 @@ process_utils_linux = new Pytest {
     path = "../../../Tools/LyTestTools/tests/integ/test_process_utils_linux.py"
 
     compatibility = supported
+}
+
+regression = new Pytest {
+    name = "LyTestTools_Integ_RegressionTests"
+    suite = "periodic"
+    path = "../../../Tools/LyTestTools/tests/integ/test_regression.py"
+
+    compatibility = supported
+
+    dependencies {
+        "Legacy/Editor"
+        "AZ/AssetProcessor"
+        "AZ/AutomatedTesting.GameLauncher"
+        new ProjectAssets {}
+    }
 }
