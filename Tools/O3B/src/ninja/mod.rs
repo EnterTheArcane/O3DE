@@ -506,6 +506,48 @@ fn ide_publication_keeps_the_previous_solution_if_a_project_write_fails() -> Res
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn output_validation_rejects_links_before_publishing() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let directory = BuildDirectory::open(root.path())?;
+    let mut plan = BuildPlan::default();
+    directory.publish(&plan, Family::Unix, JobPools::default())?;
+    let manifest = directory.path().join("build.ninja");
+    let previous = fs::read(&manifest)?;
+
+    let output = directory.path().join("Intermediate");
+    fs::create_dir(&output)?;
+    let outside = tempfile::tempdir()?;
+    std::os::unix::fs::symlink(outside.path(), output.join("Linked"))?;
+    let mut outputs: Vec<_> = (0..1024)
+        .map(|index| PathBuf::from(format!("Intermediate/Object{index}")))
+        .collect();
+    outputs.push(PathBuf::from("Intermediate/Linked/Product"));
+    let generated = PathBuf::from("Intermediate/Generated.cpp");
+    plan.files
+        .insert(generated.clone(), b"generated\n".to_vec());
+    plan.actions.push(Action {
+        owner: "Probe".into(),
+        operation: Operation::Copy,
+        description: "outputs".into(),
+        program: PathBuf::from("unused"),
+        arguments: vec![],
+        outputs,
+        inputs: vec![],
+        implicit: vec![],
+        order_only: vec![],
+    });
+    let error = directory
+        .publish(&plan, Family::Unix, JobPools::default())
+        .unwrap_err();
+    assert!(error.to_string().contains("build output crosses a link"));
+    assert_eq!(fs::read(manifest)?, previous);
+    assert!(!directory.path().join(generated).exists());
+    assert!(fs::read_dir(outside.path())?.next().is_none());
+    Ok(())
+}
+
 impl BuildDirectory {
     pub fn path(&self) -> &Path {
         &self.path
@@ -734,28 +776,31 @@ impl BuildDirectory {
     pub fn publish(&self, plan: &BuildPlan, family: Family, pools: JobPools) -> Result<()> {
         let manifest = plan.emit(family, pools)?;
         let outputs = tracing::info_span!("ninja.validate_outputs").entered();
-        let mut checked_directories = HashSet::new();
-        let mut checked_outputs = HashSet::new();
-        {
+        let action_outputs: Vec<_> = plan.actions.iter().flat_map(|edge| &edge.outputs).collect();
+        let checked_directories = crate::parallel_batches(&action_outputs, 256, |batch| {
+            let mut directories = HashSet::new();
             // Output directories can appear as soon as publication starts writing files.
             let mut missing = HashSet::new();
-            for output in plan.actions.iter().flat_map(|edge| &edge.outputs) {
+            for output in batch {
                 validate_artifact(output)?;
-                self.checked_with_directories(
-                    output,
-                    Some(&mut checked_directories),
-                    Some(&mut missing),
-                )?;
-                checked_outputs.insert(output.as_path());
+                self.checked_with_directories(output, Some(&mut directories), Some(&mut missing))?;
             }
-        }
+            Ok(directories)
+        })?;
+        let mut checked_directories: HashSet<_> =
+            checked_directories.into_iter().flatten().collect();
         drop(outputs);
         let files = tracing::info_span!("ninja.write_generated_files").entered();
         self.write_files(Path::new(""), &plan.files, &mut checked_directories)?;
         drop(files);
+        let verified: HashSet<_> = action_outputs
+            .into_iter()
+            .chain(plan.files.keys())
+            .map(PathBuf::as_path)
+            .collect();
         let current: BTreeSet<_> = plan.artifacts.values().flatten().collect();
         for output in self
-            .ownership(Some(&mut checked_directories), &checked_outputs)?
+            .ownership(Some(&mut checked_directories), &verified)?
             .values()
             .flatten()
         {
