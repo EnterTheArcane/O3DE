@@ -20,6 +20,11 @@ namespace AZ
             size_t                                      alignment,
             [[maybe_unused]] VkSystemAllocationScope    allocationScope)
         {
+            // Lavapipe treats a null result for a zero-byte request as an allocation failure.
+            if (size == 0)
+            {
+                size = 1;
+            }
             return AZ::AllocatorInstance<AZ::SystemAllocator>::Get().Allocate(size, alignment, 0, "RHI::Vulkan", __FILE__, __LINE__);
         }
 
