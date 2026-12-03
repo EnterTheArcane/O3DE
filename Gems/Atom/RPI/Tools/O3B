@@ -1,0 +1,16 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+tools_tests = new Pytest {
+    name = "atom_rpi_tools_tests"
+    namespace = "RPI"
+    path = "atom_rpi_tools/tests"
+    timeout_seconds = 30
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+}

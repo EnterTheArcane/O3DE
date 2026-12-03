@@ -1,0 +1,33 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+codeowners = new Pytest {
+    name = "LyTestTools_Integ_Codeowners"
+    suite = "smoke"
+    path = "../../../Tools/LyTestTools/tests/integ/test_o3de_codeowners.py"
+
+    compatibility = supported
+}
+
+process_utils = new Pytest {
+    name = "LyTestTools_Integ_ProcessUtils"
+    suite = "smoke"
+    path = "../../../Tools/LyTestTools/tests/integ/test_process_utils.py"
+
+    compatibility = supported
+}
+
+process_utils_linux = new Pytest {
+    name = "LyTestTools_Integ_ProcessUtilsLinux"
+    suite = "smoke"
+    path = "../../../Tools/LyTestTools/tests/integ/test_process_utils_linux.py"
+
+    compatibility = supported
+}

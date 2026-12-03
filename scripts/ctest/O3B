@@ -1,0 +1,129 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+smoke_no_gpu = new Pytest {
+    name = "pytest_sanity_smoke_no_gpu"
+    suite = "smoke"
+    path = "sanity_test.py"
+
+    compatibility = supported
+}
+
+smoke_requires_gpu = new Pytest {
+    name = "pytest_sanity_smoke_requires_gpu"
+    suite = "smoke"
+    path = "sanity_test.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+}
+
+main_no_gpu = new Pytest {
+    name = "pytest_sanity_main_no_gpu"
+    suite = "main"
+    path = "sanity_test.py"
+
+    compatibility = supported
+}
+
+main_requires_gpu = new Pytest {
+    name = "pytest_sanity_main_requires_gpu"
+    suite = "main"
+    path = "sanity_test.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+}
+
+periodic_no_gpu = new Pytest {
+    name = "pytest_sanity_periodic_no_gpu"
+    suite = "periodic"
+    path = "sanity_test.py"
+
+    compatibility = supported
+}
+
+periodic_requires_gpu = new Pytest {
+    name = "pytest_sanity_periodic_requires_gpu"
+    suite = "periodic"
+    path = "sanity_test.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+}
+
+benchmark_no_gpu = new Pytest {
+    name = "pytest_sanity_benchmark_no_gpu"
+    suite = "benchmark"
+    path = "sanity_test.py"
+
+    compatibility = supported
+}
+
+benchmark_requires_gpu = new Pytest {
+    name = "pytest_sanity_benchmark_requires_gpu"
+    suite = "benchmark"
+    path = "sanity_test.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+}
+
+sandbox_no_gpu = new Pytest {
+    name = "pytest_sanity_sandbox_no_gpu"
+    suite = "sandbox"
+    path = "sanity_test.py"
+
+    compatibility = supported
+}
+
+sandbox_requires_gpu = new Pytest {
+    name = "pytest_sanity_sandbox_requires_gpu"
+    suite = "sandbox"
+    path = "sanity_test.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+}
+
+awsi_no_gpu = new Pytest {
+    name = "pytest_sanity_awsi_no_gpu"
+    suite = "awsi"
+    path = "sanity_test.py"
+
+    compatibility = supported
+}
+
+awsi_requires_gpu = new Pytest {
+    name = "pytest_sanity_awsi_requires_gpu"
+    suite = "awsi"
+    path = "sanity_test.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+}

@@ -1,0 +1,15 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+detect_file_changes = new Pytest {
+    name = "test_detect_file_changes"
+    suite = "main"
+    path = "."
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+}

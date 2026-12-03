@@ -509,6 +509,10 @@ dependent = new Pytest {
     dependencies {
         "Tool"
     }
+
+    requirements {
+        "gpu"
+    }
 }
 "#,
     )?;
@@ -518,20 +522,28 @@ dependent = new Pytest {
         rules.stdout,
         b"Tests/Pure\tsmoke\nTests/WithDependency\tsmoke\n"
     );
-    for name in ["Tests/Pure", "Tests/WithDependency"] {
+    let filtered = run(
+        root,
+        &[
+            "test",
+            "--list",
+            "--suite",
+            "smoke",
+            "--exclude-requirement",
+            "gpu",
+        ],
+    );
+    assert_eq!(filtered.stdout, b"Tests/Pure\tsmoke\n");
+    for selection in [
+        ["--exclude-requirement", "gpu"],
+        ["--target", "Tests/WithDependency"],
+    ] {
         let output = Command::new(env!("CARGO_BIN_EXE_O3B"))
             .current_dir(root)
             .env("PYTHONPATH", root)
-            .args([
-                "test",
-                "--offline",
-                "--target",
-                name,
-                "--suite",
-                "smoke",
-                "--",
-                "--extra=with spaces",
-            ])
+            .args(["test", "--offline", "--suite", "smoke"])
+            .args(selection)
+            .args(["--", "--extra=with spaces"])
             .output()?;
         assert!(output.status.success(), "{output:?}");
     }

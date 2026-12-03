@@ -372,6 +372,7 @@ class Pytest {
     path: String
     arguments: Listing<String> = new {}
     dependencies: Listing<String> = new {}
+    requirements: Listing<String> = new {}
     timeout_seconds: Int = 1500
 }
 

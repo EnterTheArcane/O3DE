@@ -17,6 +17,8 @@ pub struct Pytest {
     pub(crate) path: PathBuf,
     arguments: Vec<String>,
     pub(crate) dependencies: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    requirements: Vec<String>,
     pub(crate) timeout_seconds: u64,
     #[serde(skip)]
     pub incompatibility: Option<String>,
@@ -65,34 +67,47 @@ pub(crate) fn apply_platform_defaults(workspace: &mut Workspace, platform: &str)
     }
 }
 
-pub fn registrations(workspace: &Workspace) -> impl Iterator<Item = (&str, &str, Test<'_>)> {
+pub fn registrations<'a>(
+    workspace: &'a Workspace,
+    excluded_requirements: &[String],
+) -> impl Iterator<Item = (&'a str, &'a str, Test<'a>)> {
     let native = workspace.compatible_targets().flat_map(|(name, target)| {
         target
             .tests
             .iter()
             .map(move |(suite, test)| (name.as_str(), suite.as_str(), Test::Native(test)))
     });
-    native.chain(workspace.pytests.iter().filter_map(|(name, test)| {
-        test.incompatibility.is_none().then_some((
-            name.as_str(),
-            test.suite.as_str(),
-            Test::Pytest(test),
-        ))
-    }))
+    native.chain(
+        workspace
+            .pytests
+            .iter()
+            .filter(move |(_, test)| {
+                test.incompatibility.is_none()
+                    && !test
+                        .requirements
+                        .iter()
+                        .any(|requirement| excluded_requirements.contains(requirement))
+            })
+            .map(|(name, test)| (name.as_str(), test.suite.as_str(), Test::Pytest(test))),
+    )
 }
 
 pub fn select<'a>(
     workspace: &'a Workspace,
     target: Option<&str>,
     suite: &str,
+    excluded_requirements: &[String],
 ) -> Result<Vec<(&'a str, Test<'a>)>> {
-    let tests: Vec<_> = registrations(workspace)
+    let tests: Vec<_> = registrations(workspace, excluded_requirements)
         .filter(|(name, registered_suite, _)| {
             *registered_suite == suite && target.is_none_or(|target| *name == target)
         })
         .map(|(name, _, test)| (name, test))
         .collect();
     if tests.is_empty() {
+        if !excluded_requirements.is_empty() {
+            return Err(format!("no {suite} tests match the requested selection").into());
+        }
         return Err(match target {
             Some(target) => format!("{target} has no {suite} test suite"),
             None => format!("no targets register the {suite} test suite"),

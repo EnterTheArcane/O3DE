@@ -1,0 +1,15 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+unit = new Pytest {
+    name = "RemoteConsole_UnitTests_main_no_gpu"
+    suite = "main"
+    path = "unit"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+}

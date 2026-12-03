@@ -156,6 +156,9 @@ enum Commands {
         /// Select a suite. Runs main by default and lists all suites by default.
         #[arg(long)]
         suite: Option<String>,
+        /// Skip tests tagged with this runtime requirement. May be repeated.
+        #[arg(long, value_name = "NAME")]
+        exclude_requirement: Vec<String>,
         /// Print each compatible target and suite separated by a tab.
         #[arg(long)]
         list: bool,
@@ -666,11 +669,16 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
     }
     if let Commands::Test {
-        list: true, suite, ..
+        list: true,
+        suite,
+        exclude_requirement,
+        ..
     } = command
     {
         let requested_suite = suite.as_deref();
-        for (name, registered_suite, _) in o3b::testing::registrations(&workspace) {
+        for (name, registered_suite, _) in
+            o3b::testing::registrations(&workspace, exclude_requirement)
+        {
             if cli.target.as_deref().is_none_or(|target| target == name)
                 && requested_suite.is_none_or(|suite| suite == registered_suite)
             {
@@ -689,11 +697,19 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
     let output = output.unwrap();
     let targets = if let Commands::Test {
-        suite, arguments, ..
+        suite,
+        arguments,
+        exclude_requirement,
+        ..
     } = command
     {
         let suite = suite.as_deref().unwrap_or("main");
-        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        let tests = o3b::testing::select(
+            &workspace,
+            cli.target.as_deref(),
+            suite,
+            exclude_requirement,
+        )?;
         let targets = workspace.order_from(
             tests
                 .iter()
@@ -993,11 +1009,19 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
     output.publish(&plan, tools.family, pools)?;
     if let Commands::Test {
-        suite, arguments, ..
+        suite,
+        arguments,
+        exclude_requirement,
+        ..
     } = command
     {
         let suite = suite.as_deref().unwrap_or("main");
-        let tests = o3b::testing::select(&workspace, cli.target.as_deref(), suite)?;
+        let tests = o3b::testing::select(
+            &workspace,
+            cli.target.as_deref(),
+            suite,
+            exclude_requirement,
+        )?;
         let ninja = find_program("ninja")?;
         let status = output.build(
             &ninja,
