@@ -9,7 +9,7 @@ use std::process::Command;
 use quick_xml::escape::escape;
 
 use crate::Result;
-use crate::model::{Kind, Workspace};
+use crate::model::{Kind, TestInvocation, Workspace};
 use crate::ninja::{BuildPlan, Configuration, alias, command_argument, digest, native_path};
 use crate::toolchain::Architecture;
 
@@ -23,7 +23,7 @@ const OPERATIONS: [(&str, &str); 3] = [
 pub struct Variant {
     architecture: Architecture,
     configuration: Configuration,
-    workspace: Workspace,
+    targets: BTreeMap<String, ProjectTarget>,
     directory: PathBuf,
     generated: BTreeMap<String, Vec<PathBuf>>,
     includes: BTreeMap<String, Vec<PathBuf>>,
@@ -31,43 +31,95 @@ pub struct Variant {
     linked_outputs: BTreeMap<String, PathBuf>,
 }
 
+struct ProjectTarget {
+    kind: Kind,
+    test: Option<TestInvocation>,
+    launcher_project: Option<PathBuf>,
+    origin: Option<PathBuf>,
+    sources: Vec<PathBuf>,
+    resources: Vec<PathBuf>,
+}
+
 impl Variant {
     pub fn new(
         architecture: Architecture,
         configuration: Configuration,
         workspace: Workspace,
-        mut plan: BuildPlan,
+        plan: &mut BuildPlan,
         directory: PathBuf,
     ) -> Self {
-        let mut generated = plan.targets;
-        for (name, paths) in &mut generated {
-            paths.retain(|path| path.starts_with(crate::ninja::GENERATED_DIRECTORY));
-            if let Some(artifacts) = plan.artifacts.remove(name) {
-                paths.extend(artifacts.into_iter().filter(|path| {
-                    path.starts_with(crate::ninja::GENERATED_DIRECTORY)
-                        && matches!(
-                            path.extension().and_then(|extension| extension.to_str()),
-                            Some("c" | "cc" | "cpp" | "cxx" | "inl")
-                        )
-                }));
-            }
-            paths.shrink_to_fit();
-        }
+        let Workspace {
+            targets,
+            mut origins,
+            mut module_loads,
+            ..
+        } = workspace;
+        let targets = targets
+            .into_iter()
+            .filter(|(_, target)| target.incompatibility.is_none())
+            .map(|(name, mut target)| {
+                let project = ProjectTarget {
+                    kind: target.kind,
+                    test: target.tests.remove("main"),
+                    launcher_project: module_loads
+                        .remove(&name)
+                        .and_then(|modules| modules.project),
+                    origin: origins.remove(&name),
+                    sources: target
+                        .sources
+                        .code_files()
+                        .cloned()
+                        .chain(target.system_headers)
+                        .collect(),
+                    resources: target.sources.supporting_files().cloned().collect(),
+                };
+                (name, project)
+            })
+            .collect();
+        let generated = plan
+            .targets
+            .iter()
+            .map(|(name, paths)| {
+                let generated =
+                    |path: &&PathBuf| path.starts_with(crate::ninja::GENERATED_DIRECTORY);
+                let paths = paths
+                    .iter()
+                    .filter(generated)
+                    .chain(
+                        plan.artifacts
+                            .get(name)
+                            .into_iter()
+                            .flatten()
+                            .filter(generated)
+                            .filter(|path| {
+                                matches!(
+                                    path.extension().and_then(|extension| extension.to_str()),
+                                    Some("c" | "cc" | "cpp" | "cxx" | "inl")
+                                )
+                            }),
+                    )
+                    .cloned()
+                    .collect();
+                (name.clone(), paths)
+            })
+            .collect();
         // Later bundle actions can replace the executable as the launch product.
         let mut linked_outputs = BTreeMap::new();
-        for mut action in plan.actions {
-            if action.operation.has_linked_output() {
-                linked_outputs.insert(action.owner, action.outputs.swap_remove(0));
+        for action in &plan.actions {
+            if action.operation.has_linked_output()
+                && let Some(output) = action.outputs.first()
+            {
+                linked_outputs.insert(action.owner.clone(), output.clone());
             }
         }
         Self {
             architecture,
             configuration,
-            workspace,
+            targets,
             directory,
             generated,
-            includes: plan.includes,
-            compile_definitions: plan.compile_definitions,
+            includes: std::mem::take(&mut plan.includes),
+            compile_definitions: std::mem::take(&mut plan.compile_definitions),
             linked_outputs,
         }
     }
@@ -113,12 +165,7 @@ pub fn generate(
     let mut folders = BTreeMap::<&str, String>::new();
     let targets: BTreeSet<_> = variants
         .iter()
-        .flat_map(|variant| {
-            variant
-                .workspace
-                .compatible_targets()
-                .map(|(name, _)| name.as_str())
-        })
+        .flat_map(|variant| variant.targets.keys().map(String::as_str))
         .collect();
     let selections: Vec<_> = std::iter::once(None)
         .chain(targets.into_iter().map(Some))
@@ -283,10 +330,8 @@ fn render_projects<'a>(
                 }
                 if let Some(target) = selection
                     && let Some(variant) = variants_by_combination(configuration, architecture)
-                    && let Some(declaration) = variant.workspace.targets.get(target)
-                    && declaration.incompatibility.is_none()
+                    && let Some(declaration) = variant.targets.get(target)
                 {
-                    let workspace = &variant.workspace;
                     let directory = &variant.directory;
                     let include_dirs = variant.includes[target]
                         .iter()
@@ -320,7 +365,7 @@ fn render_projects<'a>(
                             "    <NMakeOutput>{}</NMakeOutput>",
                             escape(msbuild_literal(display_path(&path)?))
                         )?;
-                        let test = declaration.tests.get("main");
+                        let test = declaration.test.as_ref();
                         if declaration.kind == Kind::Executable || test.is_some() {
                             let mut launch = crate::testing::launch_command(
                                 linked_output,
@@ -328,30 +373,23 @@ fn render_projects<'a>(
                                 target,
                                 test,
                             )?;
-                            if let Some(path) = workspace
-                                .module_loads
-                                .get(target)
-                                .and_then(|launcher| launcher.project.as_deref())
-                            {
+                            if let Some(path) = declaration.launcher_project.as_deref() {
                                 launch.arg(format!("--project-path={}", display_path(path)?));
                             }
                             write_debugger(&mut project, &launch)?;
                         }
                     }
-                    let sources = declaration
+                    for (path, is_source) in declaration
                         .sources
-                        .code_files()
-                        .chain(&declaration.system_headers);
-                    let resources = declaration.sources.supporting_files();
-                    for (path, is_source) in sources
+                        .iter()
                         .map(|p| (p, true))
-                        .chain(resources.map(|p| (p, false)))
+                        .chain(declaration.resources.iter().map(|p| (p, false)))
                     {
                         let item =
                             items
                                 .entry(Cow::Borrowed(path.as_path()))
                                 .or_insert_with(|| ProjectItem {
-                                    link: authored_link(workspace, target, path),
+                                    link: authored_link(declaration.origin.as_deref(), path),
                                     ..ProjectItem::default()
                                 });
                         item.source |= is_source;
@@ -461,9 +499,9 @@ fn render_projects<'a>(
     Ok(output)
 }
 
-fn authored_link(workspace: &Workspace, name: &str, source: &Path) -> PathBuf {
+fn authored_link(origin: Option<&Path>, source: &Path) -> PathBuf {
     let source = native_path(source.into());
-    if let Some(origin) = workspace.origins.get(name).and_then(|path| path.parent())
+    if let Some(origin) = origin.and_then(Path::parent)
         && let Ok(relative) = source.strip_prefix(native_path(origin.into()))
     {
         return relative.to_owned();

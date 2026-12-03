@@ -871,7 +871,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             o3b::packages::prepare(root, &workspace, &targets, cli.offline)?;
                             discovery::resolve_acquired_files(&mut workspace, root)?;
                         }
-                        let plan = BuildPlan::lower(
+                        let mut plan = BuildPlan::lower(
                             &workspace,
                             &tools,
                             config,
@@ -886,14 +886,15 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                                 BuildDirectory::open_workspace(root, directory.strip_prefix(root)?)?
                             }
                         };
-                        output.publish(&plan, tools.family, pools)?;
-                        Ok(o3b::ide::Variant::new(
+                        let variant = o3b::ide::Variant::new(
                             architecture,
                             config,
                             workspace,
-                            plan,
+                            &mut plan,
                             output.path().to_owned(),
-                        ))
+                        );
+                        output.publish(&plan, tools.family, pools)?;
+                        Ok(variant)
                     })
                 });
                 pending.push_back((architecture, config, task));
