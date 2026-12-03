@@ -91,6 +91,17 @@ ly_add_target(
             3rdParty::cityhash
 )
 
+set(azcore_natvis_directory Platform/Common/VisualStudio/AzCore/Natvis)
+target_sources(AzCore PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/${azcore_natvis_directory}/azcore.natvis>")
+ly_install_files(
+    FILES "${azcore_natvis_directory}/azcore.natvis"
+    DESTINATION "Code/Framework/AzCore/${azcore_natvis_directory}"
+)
+set_property(DIRECTORY APPEND_STRING PROPERTY O3DE_SUBDIRECTORY_INSTALL_CODE [[
+cmake_language(DEFER CALL target_sources AzCore INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Common/VisualStudio/AzCore/Natvis/azcore.natvis")
+]])
+
 ly_add_source_properties(
     SOURCES
         AzCore/Script/ScriptSystemComponent.cpp
