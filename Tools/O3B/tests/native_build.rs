@@ -171,12 +171,16 @@ application = new Application {
             pool,
             "{edge}"
         );
-        let program = edge
+        let invocation = edge
             .lines()
-            .find_map(|line| line.trim().strip_prefix("program = "))
-            .unwrap();
+            .find_map(|line| {
+                let line = line.trim();
+                line.strip_prefix("program = ")
+                    .or_else(|| line.strip_prefix("command = "))
+            })
+            .unwrap_or_else(|| panic!("missing command for {operation}: {edge}"));
         assert_eq!(
-            program.contains("compiler cache"),
+            invocation.contains("compiler cache"),
             matches!(operation, "C" | "CXX"),
             "{edge}"
         );
