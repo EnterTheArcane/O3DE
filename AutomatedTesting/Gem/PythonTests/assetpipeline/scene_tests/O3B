@@ -1,0 +1,21 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+scene_processing = new Pytest {
+    name = "SceneTests"
+    namespace = "AutomatedTesting"
+    suite = "sandbox"
+    path = "scene_tests.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+        "AZ/AssetProcessor"
+    }
+}

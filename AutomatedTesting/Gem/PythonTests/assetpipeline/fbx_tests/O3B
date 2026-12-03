@@ -1,0 +1,46 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+python_asset_builder = new Pytest {
+    name = "SceneProcessingTests.PythonAssetBuilderTests"
+    path = "pythonassetbuildertests.py"
+
+    compatibility = supported
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+        "AZ/AssetProcessor"
+    }
+}
+
+scene_scripting = new Pytest {
+    name = "SceneProcessingTests.ScriptingTests"
+    suite = "sandbox"
+    path = "scene_scripting_tests.py"
+
+    compatibility = supported
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+    }
+}
+
+fbx = new Pytest {
+    name = "AssetPipelineTests.Fbx_Tests"
+    suite = "sandbox"
+    path = "fbx_tests.py"
+
+    compatibility = supported
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+        "AZ/AssetProcessor"
+    }
+}

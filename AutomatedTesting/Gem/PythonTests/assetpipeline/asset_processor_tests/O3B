@@ -1,0 +1,215 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local asset_processors: Listing<String> = new {
+    "AZ/AssetProcessorBatch"
+    "AZ/AssetProcessor"
+}
+
+local exclude_sandbox: Listing<String> = new {
+    "-m"
+    "not SUITE_sandbox"
+}
+
+local only_sandbox: Listing<String> = new {
+    "-m"
+    "SUITE_sandbox"
+}
+
+batch_2_main = new Pytest {
+    name = "APTests.Batch_2_Main"
+    path = "asset_processor_batch_tests_2.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies = asset_processors
+}
+
+builder_main = new Pytest {
+    name = "APTests.ap_builder_test"
+    path = "ap_builder_test.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies = asset_processors
+}
+
+script_canvas_main = new Pytest {
+    name = "APTests.ScriptCanvas_Main"
+    path = "ScriptCanvasAssetProcessorTests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies = asset_processors
+}
+
+asset_builder_periodic = new Pytest {
+    name = "APTests.AssetBuilder_Periodic"
+    suite = "periodic"
+    path = "asset_builder_tests.py"
+
+    compatibility = supported
+
+    dependencies {
+        "AZ/AssetProcessor"
+    }
+}
+
+batch_periodic = new Pytest {
+    name = "APTests.Batch_Periodic"
+    suite = "periodic"
+    path = "asset_processor_batch_tests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies = asset_processors
+}
+
+batch_periodic_serial = new Pytest {
+    name = "APTests.Batch_Periodic_Serial"
+    suite = "periodic"
+    path = "asset_processor_batch_periodic_serial_tests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+    }
+}
+
+batch_dependency_periodic = new Pytest {
+    name = "APTests.BatchDependency_Periodic"
+    suite = "periodic"
+    path = "asset_processor_batch_dependency_tests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies = asset_processors
+}
+
+batch_dependency_2_periodic = new Pytest {
+    name = "APTests.BatchDependency_2_Periodic"
+    suite = "periodic"
+    path = "asset_processor_batch_dependency_tests2.py"
+
+    compatibility = supported
+
+    dependencies = asset_processors
+}
+
+gui_periodic = new Pytest {
+    name = "APTests.Gui_Periodic"
+    suite = "periodic"
+    path = "asset_processor_gui_tests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies = asset_processors
+}
+
+gui_2_periodic = new Pytest {
+    name = "APTests.Gui_2_Periodic"
+    suite = "periodic"
+    path = "asset_processor_gui_tests_2.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies {
+        "AZ/AutomatedTesting.GameLauncher"
+        ...asset_processors
+    }
+}
+
+asset_relocator_periodic = new Pytest {
+    name = "APTests.AssetRelocator_Periodic"
+    suite = "periodic"
+    path = "asset_relocator_tests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+    }
+}
+
+cache_server_periodic = new Pytest {
+    name = "AssetProcessorCacheServerTests.Periodic"
+    suite = "periodic"
+    path = "asset_processor_cache_server_tests.py"
+
+    compatibility = supported
+
+    arguments = exclude_sandbox
+
+    dependencies {
+        "AZ/AssetProcessor"
+    }
+}
+
+batch_2_sandbox = new Pytest {
+    name = "APTests.Batch_2_Sandbox"
+    suite = "sandbox"
+    path = "asset_processor_batch_tests_2.py"
+
+    compatibility = supported
+
+    arguments = only_sandbox
+
+    dependencies = asset_processors
+}
+
+gui_2_sandbox = new Pytest {
+    name = "APTests.gui_2_Sandbox"
+    suite = "sandbox"
+    path = "asset_processor_gui_tests_2.py"
+
+    compatibility = supported
+
+    arguments = only_sandbox
+
+    dependencies {
+        "AZ/AutomatedTesting.GameLauncher"
+        ...asset_processors
+    }
+}
+
+missing_dependency = new Pytest {
+    name = "APTests.MissingDependency"
+    suite = "periodic"
+    path = "missing_dependency_tests.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+    }
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+    }
+}

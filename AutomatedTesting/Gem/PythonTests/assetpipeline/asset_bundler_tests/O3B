@@ -1,0 +1,40 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+asset_bundler = new Pytest {
+    name = "APTests.AssetBundler"
+    suite = "periodic"
+    path = "asset_bundler_batch_tests.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    dependencies {
+        "AZ/AssetProcessor"
+        "AZ/AssetBundlerBatch"
+        new ProjectAssets {}
+    }
+}
+
+bundle_mode = new Pytest {
+    name = "APTests.BundleMode"
+    suite = "periodic"
+    path = "bundle_mode_tests.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+    }
+
+    dependencies {
+        "AZ/AssetProcessor"
+        "AZ/AssetBundlerBatch"
+        "Legacy/Editor"
+        new ProjectAssets {}
+    }
+}

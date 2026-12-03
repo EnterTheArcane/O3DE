@@ -1,0 +1,45 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+editor_asset_pipeline = new Pytest {
+    name = "AssetPipelineTests.Periodic"
+    suite = "periodic"
+    path = "TestSuite_Periodic.py"
+
+    compatibility = supported
+
+    arguments {
+        "-m"
+        "SUITE_periodic"
+    }
+
+    dependencies {
+        "AZ/AssetProcessor"
+        new ProjectAssets {}
+        "Legacy/Editor"
+    }
+}
+
+bank_info_parser = new Pytest {
+    name = "AssetPipelineTests.BankInfoParser"
+    suite = "periodic"
+    path = "wwise_bank_dependency_tests/bank_info_parser_tests.py"
+
+    compatibility = supported
+
+    arguments {
+        "-m"
+        "SUITE_periodic"
+    }
+
+    dependencies {
+        "AZ/AssetProcessorBatch"
+    }
+}

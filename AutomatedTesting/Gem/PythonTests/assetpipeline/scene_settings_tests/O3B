@@ -1,0 +1,28 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+scene_settings = new Pytest {
+    name = "SceneSettingsTests"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "scene_settings_tests.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    arguments {
+        "-m"
+        "not REQUIRES_gpu"
+    }
+
+    dependencies {
+        "Legacy/Editor"
+        "AZ/AssetProcessor"
+        new ProjectAssets {}
+        "Gem/EditorPythonBindings.Editor"
+    }
+}

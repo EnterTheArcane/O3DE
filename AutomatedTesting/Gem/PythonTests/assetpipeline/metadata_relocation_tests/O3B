@@ -1,0 +1,27 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+metadata_relocation = new Pytest {
+    name = "MetadataRelocation.Periodic"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "TestSuite.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    arguments {
+        "-m"
+        "SUITE_periodic"
+    }
+
+    dependencies {
+        "Legacy/Editor"
+        "AZ/AssetProcessor"
+        new ProjectAssets {}
+    }
+}
