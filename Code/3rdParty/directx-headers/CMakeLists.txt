@@ -6,12 +6,12 @@
 #
 
 o3de_fetch_content(directx-headers
-    VERSION "1.620.2"
+    VERSION "1.621.0"
     LICENSE "MIT"
-    URL "https://github.com/microsoft/DirectX-Headers/archive/refs/tags/v1.620.2.tar.gz"
-    URL_HASH "2b916ef1be5db35313f56d60499274fed39db37b54a1f0befa8aa49041c14855"
+    URL "https://github.com/microsoft/DirectX-Headers/archive/refs/tags/v1.621.0.tar.gz"
+    URL_HASH "fbf062d3ab260a94661bbeb1309701061bb1c0e6017f7708f91a1b9a0812980b"
     GIT "https://github.com/microsoft/DirectX-Headers.git"
-    GIT_HASH "61c7718954ec73dbdd43c723240fe1a0452a3724"
+    GIT_HASH "4f308ef5a88aa602c512e5a1bf47801db851d79c"
     NO_ADD_SUBDIR
 )
 FetchContent_MakeAvailable(directx-headers)
