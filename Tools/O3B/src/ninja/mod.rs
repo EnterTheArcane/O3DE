@@ -433,8 +433,7 @@ fn checking_sibling_outputs_remembers_missing_parents_until_publication() -> Res
     }
     assert_eq!(missing, HashSet::from([build.path.join("bin")]));
     let relative = PathBuf::from("bin/Profile/tool");
-    build.write_files(
-        Path::new(""),
+    build.write_checked_files(
         &BTreeMap::from([(relative.clone(), b"tool")]),
         &mut directories,
     )?;
@@ -548,6 +547,31 @@ fn output_validation_rejects_links_before_publishing() -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn publication_checks_symlinks_listed_with_generated_files() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let directory = BuildDirectory::open(root.path())?;
+    let generated = root.path().join("Generated");
+    fs::create_dir(&generated)?;
+    let destination = root.path().join("elsewhere.cpp");
+    fs::write(&destination, b"original")?;
+    std::os::unix::fs::symlink(&destination, generated.join("Linked.cpp"))?;
+
+    let mut plan = BuildPlan::default();
+    for name in ["A.cpp", "B.cpp", "C.cpp", "Linked.cpp"] {
+        plan.files
+            .insert(Path::new("Generated").join(name), b"generated".to_vec());
+    }
+    let error = directory
+        .publish(&plan, Family::Unix, JobPools::default())
+        .unwrap_err();
+    assert!(error.to_string().contains("build output crosses a link"));
+    assert_eq!(fs::read(destination)?, b"original");
+    assert!(!generated.join("A.cpp").exists());
+    Ok(())
+}
+
 impl BuildDirectory {
     pub fn path(&self) -> &Path {
         &self.path
@@ -558,7 +582,13 @@ impl BuildDirectory {
         let directory = self.checked(Path::new("IDE"))?;
         fs::create_dir_all(&directory)?;
         let solution = files.remove(Path::new("Workspace.slnx"));
-        self.write_files(Path::new("IDE"), &files, &mut HashSet::new())?;
+        let files = files
+            .into_iter()
+            .map(|(path, contents)| (Path::new("IDE").join(path), contents))
+            .collect::<BTreeMap<_, _>>();
+        let paths: Vec<_> = files.keys().map(PathBuf::as_path).collect();
+        let mut directories = self.check_paths(&paths)?;
+        self.write_checked_files(&files, &mut directories)?;
         let path = self.checked(Path::new("IDE/Workspace.slnx"))?;
         if let Some(contents) = solution {
             write_changed(&path, contents.as_bytes())?;
@@ -566,16 +596,14 @@ impl BuildDirectory {
         Ok(path)
     }
 
-    fn write_files(
+    fn write_checked_files(
         &self,
-        prefix: &Path,
         files: &BTreeMap<PathBuf, impl AsRef<[u8]>>,
         directories: &mut HashSet<PathBuf>,
     ) -> Result<()> {
         let mut writes = Vec::with_capacity(files.len());
         for (relative, contents) in files {
-            let path =
-                self.checked_with_directories(&prefix.join(relative), Some(directories), None)?;
+            let path = self.path.join(relative);
             let parent = path.parent().unwrap();
             if !directories.contains(parent) {
                 fs::create_dir_all(parent)?;
@@ -632,6 +660,62 @@ impl BuildDirectory {
             }
         }
         Ok(path)
+    }
+
+    fn check_paths(&self, paths: &[&Path]) -> Result<HashSet<PathBuf>> {
+        let mut by_parent = BTreeMap::<&Path, Vec<&Path>>::new();
+        for &path in paths {
+            validate_owned(path)?;
+            by_parent
+                .entry(path.parent().unwrap())
+                .or_default()
+                .push(path);
+        }
+        let groups: Vec<_> = by_parent.into_iter().collect();
+        let batches = crate::parallel_batches(&groups, 8, |batch| {
+            let mut directories = HashSet::from([self.path.clone()]);
+            let mut missing = HashSet::new();
+            for (parent, paths) in batch {
+                let [first, rest @ ..] = paths.as_slice() else {
+                    continue;
+                };
+                self.checked_with_directories(first, Some(&mut directories), Some(&mut missing))?;
+                let directory = self.path.join(parent);
+                if cfg!(target_os = "linux") && rest.len() >= 3 && directories.contains(&directory)
+                {
+                    let mut names: BTreeSet<_> =
+                        rest.iter().map(|path| path.file_name().unwrap()).collect();
+                    if let Ok(entries) = fs::read_dir(directory) {
+                        for entry in entries.filter_map(io::Result::ok) {
+                            let name = entry.file_name();
+                            if names.contains(name.as_os_str())
+                                && entry.file_type().is_ok_and(|kind| !kind.is_symlink())
+                            {
+                                names.remove(name.as_os_str());
+                            }
+                        }
+                    }
+                    // A name absent from the listing can still resolve on a case-insensitive mount.
+                    for name in names {
+                        self.checked_with_directories(
+                            &parent.join(name),
+                            Some(&mut directories),
+                            Some(&mut missing),
+                        )?;
+                    }
+                } else {
+                    for path in rest {
+                        self.checked_with_directories(
+                            path,
+                            Some(&mut directories),
+                            Some(&mut missing),
+                        )?;
+                    }
+                }
+            }
+            Ok(directories)
+        })?;
+        Ok(batches.into_iter().flatten().collect())
     }
 
     pub(crate) fn checked(&self, relative: &Path) -> Result<PathBuf> {
@@ -777,21 +861,19 @@ impl BuildDirectory {
         let manifest = plan.emit(family, pools)?;
         let outputs = tracing::info_span!("ninja.validate_outputs").entered();
         let action_outputs: Vec<_> = plan.actions.iter().flat_map(|edge| &edge.outputs).collect();
-        let checked_directories = crate::parallel_batches(&action_outputs, 256, |batch| {
-            let mut directories = HashSet::new();
-            // Output directories can appear as soon as publication starts writing files.
-            let mut missing = HashSet::new();
-            for output in batch {
-                validate_artifact(output)?;
-                self.checked_with_directories(output, Some(&mut directories), Some(&mut missing))?;
-            }
-            Ok(directories)
-        })?;
-        let mut checked_directories: HashSet<_> =
-            checked_directories.into_iter().flatten().collect();
+        for output in &action_outputs {
+            validate_artifact(output)?;
+        }
+        let paths: Vec<_> = action_outputs
+            .iter()
+            .copied()
+            .chain(plan.files.keys())
+            .map(PathBuf::as_path)
+            .collect();
+        let mut checked_directories = self.check_paths(&paths)?;
         drop(outputs);
         let files = tracing::info_span!("ninja.write_generated_files").entered();
-        self.write_files(Path::new(""), &plan.files, &mut checked_directories)?;
+        self.write_checked_files(&plan.files, &mut checked_directories)?;
         drop(files);
         let verified: HashSet<_> = action_outputs
             .into_iter()
