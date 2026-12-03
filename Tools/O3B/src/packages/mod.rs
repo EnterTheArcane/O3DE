@@ -574,7 +574,7 @@ fn validate_inputs(name: &str, target: &Target) -> Result<()> {
             .iter()
             .filter_map(crate::model::Sources::cxx_options),
     );
-    for file in target
+    let source_files = target
         .sources
         .code_files()
         .chain(target.sources.supporting_files())
@@ -595,12 +595,8 @@ fn validate_inputs(name: &str, target: &Target) -> Result<()> {
             options
                 .clone()
                 .filter_map(|options| options.precompiled_header.file.as_ref()),
-        )
-    {
-        if !file.is_file() {
-            return Err(format!("{name}: archive sources are missing {}", file.display()).into());
-        }
-    }
+        );
+    validate_source_files(name, source_files)?;
     for entry in &target.runtime_data {
         if !entry
             .input
@@ -631,6 +627,34 @@ fn validate_inputs(name: &str, target: &Target) -> Result<()> {
                 directory.display()
             )
             .into());
+        }
+    }
+    Ok(())
+}
+
+fn validate_source_files<'a>(name: &str, files: impl Iterator<Item = &'a PathBuf>) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    let (files, mut index) = {
+        let files: Vec<_> = files.collect();
+        let mut parents = std::collections::BTreeMap::<_, usize>::new();
+        for parent in files.iter().filter_map(|file| file.parent()) {
+            *parents.entry(parent).or_default() += 1;
+        }
+        let mut index = FileIndex::default();
+        for (directory, count) in parents {
+            if count >= 4 {
+                let _ = index.entries(directory);
+            }
+        }
+        (files, index)
+    };
+    for file in files {
+        #[cfg(target_os = "linux")]
+        let exists = index.is_file(file);
+        #[cfg(not(target_os = "linux"))]
+        let exists = file.is_file();
+        if !exists {
+            return Err(format!("{name}: archive sources are missing {}", file.display()).into());
         }
     }
     Ok(())
@@ -1169,8 +1193,12 @@ mod tests {
         });
         let directory = source.source_path(root);
         fs::create_dir_all(&directory)?;
-        let archive = directory.join("installed.a");
-        fs::write(&archive, [])?;
+        let archives: Vec<_> = (0..4)
+            .map(|index| directory.join(format!("installed{index}.a")))
+            .collect();
+        for archive in &archives {
+            fs::write(archive, [])?;
+        }
 
         let mut graph = Workspace::default();
         let names: Vec<_> = (0..32).map(|index| format!("Library{index:02}")).collect();
@@ -1179,7 +1207,7 @@ mod tests {
                 name.clone(),
                 Target {
                     source: Some(source.clone()),
-                    static_archives: vec![archive.clone()],
+                    static_archives: archives.clone(),
                     ..Target::default()
                 },
             );
@@ -1190,7 +1218,7 @@ mod tests {
         let last = *targets.last().unwrap();
         let first = targets[0];
         let missing = directory.join("missing.a");
-        graph.targets.get_mut(last).unwrap().static_archives = vec![missing.clone()];
+        graph.targets.get_mut(last).unwrap().static_archives[3] = missing.clone();
         let error = prepare(root, &graph, &targets, true)
             .unwrap_err()
             .to_string();
@@ -1198,7 +1226,7 @@ mod tests {
             error.starts_with(last) && error.contains("missing.a"),
             "{error}"
         );
-        graph.targets.get_mut(first).unwrap().static_archives = vec![missing];
+        graph.targets.get_mut(first).unwrap().static_archives[3] = missing;
         let error = prepare(root, &graph, &targets, true)
             .unwrap_err()
             .to_string();
