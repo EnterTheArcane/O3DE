@@ -1142,8 +1142,14 @@ fn resolve_prepared_files(
     root: &Path,
     files: &mut FileIndex,
 ) -> Result<()> {
+    let mut pending = BTreeSet::new();
     for (name, target) in &mut workspace.targets {
-        if target.incompatibility.is_some() {
+        if target.incompatibility.is_some()
+            || workspace
+                .pending_package_files
+                .as_ref()
+                .is_some_and(|files| !files.contains(name))
+        {
             continue;
         }
         let has_source_licenses = target
@@ -1171,34 +1177,37 @@ fn resolve_prepared_files(
         }
         if let Some(source) = &target.source {
             let directory = source.source_path(root);
-            if directory.is_dir() {
-                resolve_file_lists(target, files, &directory, false, |path| {
-                    crate::packages::relative_path(path, &directory)
-                })
-                .map_err(|error| format!("{name}: {error}"))?;
-                if !target.sources.qt.is_empty() {
-                    resolve_qt_resources(
-                        target,
-                        &[fs::canonicalize(&directory)?].into(),
-                        &SourcePaths::default(),
-                    )?;
-                }
-                if let Some(attribution) = &mut target.attribution {
-                    let selected = select_files(
-                        &attribution.source_license_files,
-                        files,
-                        &directory,
-                        false,
-                        true,
-                        |path| crate::packages::relative_path(path, &directory),
-                    )
-                    .map_err(|error| format!("{name}: source_license_files: {error}"))?;
-                    attribution.license_files.extend(selected);
-                    attribution.source_license_files.clear();
-                }
+            if !directory.is_dir() {
+                pending.insert(name.clone());
+                continue;
+            }
+            resolve_file_lists(target, files, &directory, false, |path| {
+                crate::packages::relative_path(path, &directory)
+            })
+            .map_err(|error| format!("{name}: {error}"))?;
+            if !target.sources.qt.is_empty() {
+                resolve_qt_resources(
+                    target,
+                    &[fs::canonicalize(&directory)?].into(),
+                    &SourcePaths::default(),
+                )?;
+            }
+            if let Some(attribution) = &mut target.attribution {
+                let selected = select_files(
+                    &attribution.source_license_files,
+                    files,
+                    &directory,
+                    false,
+                    true,
+                    |path| crate::packages::relative_path(path, &directory),
+                )
+                .map_err(|error| format!("{name}: source_license_files: {error}"))?;
+                attribution.license_files.extend(selected);
+                attribution.source_license_files.clear();
             }
         }
     }
+    workspace.pending_package_files = Some(pending);
     Ok(())
 }
 

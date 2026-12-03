@@ -1183,6 +1183,56 @@ mod tests {
     use std::time::Duration;
 
     #[test]
+    fn package_file_resolution_retains_only_unacquired_targets() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        let mut workspace = Workspace::default();
+        for name in ["Warm", "Pending"] {
+            let source = std::sync::Arc::new(PreparedSource {
+                steps: Vec::new(),
+                cache_key: Path::new(BUILD_ROOT).join("Packages").join(name),
+                package: None,
+            });
+            workspace.targets.insert(
+                name.into(),
+                Target {
+                    runtime_data: vec![crate::model::RuntimeFile {
+                        input: source.source_path(root).join("data"),
+                        destination: "Assets".into(),
+                        elf_runpath: None,
+                        relocate_apple_rpath: None,
+                    }],
+                    source: Some(source),
+                    ..Target::default()
+                },
+            );
+        }
+        let warm = &workspace.targets["Warm"].runtime_data[0].input;
+        fs::create_dir_all(warm)?;
+        fs::write(warm.join("asset.bin"), "warm asset")?;
+        crate::discovery::resolve_acquired_files(&mut workspace, root)?;
+        assert_eq!(
+            workspace.pending_package_files,
+            Some(BTreeSet::from(["Pending".into()]))
+        );
+        assert_eq!(
+            workspace.targets["Warm"].runtime_data[0].destination,
+            Path::new("Assets/asset.bin")
+        );
+
+        let pending = &workspace.targets["Pending"].runtime_data[0].input;
+        fs::create_dir_all(pending)?;
+        fs::write(pending.join("asset.bin"), "acquired asset")?;
+        crate::discovery::resolve_acquired_files(&mut workspace, root)?;
+        assert_eq!(workspace.pending_package_files, Some(BTreeSet::new()));
+        assert_eq!(
+            workspace.targets["Pending"].runtime_data[0].destination,
+            Path::new("Assets/asset.bin")
+        );
+        Ok(())
+    }
+
+    #[test]
     fn cached_packages_report_the_earliest_invalid_target() -> Result<()> {
         let fixture = tempfile::tempdir()?;
         let root = fixture.path();

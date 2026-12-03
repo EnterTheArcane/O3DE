@@ -336,6 +336,8 @@ pub struct GeneratedHeader {
 #[derive(Default)]
 pub struct Workspace {
     pub targets: BTreeMap<String, Target>,
+    // None until the first pass over source-backed file lists.
+    pub(crate) pending_package_files: Option<BTreeSet<String>>,
     pub(crate) source_workspace: PathBuf,
     pub(crate) engine_root: Option<PathBuf>,
     pub(crate) origins: BTreeMap<String, PathBuf>,
