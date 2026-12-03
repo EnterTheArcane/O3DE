@@ -12,13 +12,20 @@ local supported: Compatibility = new {
     }
 
     architectures {
-        when (build.target.platform != Platform.MAC) {
-            if (android) Architecture.A64 else Architecture.X64
+        Architecture.A64
+        when (!android) {
+            Architecture.X64
         }
     }
 }
 
 local host_tools: Compatibility = (supported) {
+    architectures = new {
+        when (build.target.platform == Platform.LINUX) {
+            Architecture.X64
+        }
+    }
+
     monolithic = false
 
     requires {

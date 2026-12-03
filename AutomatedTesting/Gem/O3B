@@ -19,7 +19,10 @@ runtime = new Library {
         }
 
         architectures {
-            if (build.target.platform == Platform.ANDROID) Architecture.A64 else Architecture.X64
+            Architecture.A64
+            when (build.target.platform != Platform.ANDROID) {
+                Architecture.X64
+            }
         }
     }
 

@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 local windows = build.target.platform == Platform.WINDOWS
+local linux = build.target.platform == Platform.LINUX
 local mac = build.target.platform == Platform.MAC
 local android = build.target.platform == Platform.ANDROID
-local mac_arm64 = mac && build.target.architecture == Architecture.A64
+local arm64 = build.target.architecture == Architecture.A64
+local windows_arm64 = windows && arm64
+local mac_arm64 = mac && arm64
+local linux_arm64 = linux && arm64
 local platform = if (windows) "windows"
     else if (mac_arm64) "mac-arm64"
     else if (mac) "mac"
     else if (android) "android"
+    else if (linux_arm64) "linux-aarch64"
     else "linux"
 local package = "PhysX-5.1.1-rev4-\(platform)"
 local sdk = "PhysX/physx"
@@ -22,9 +27,46 @@ local function archive_path(config: String, name: String): String =
     if (windows) "\(sdk)/bin/static/\(config)/\(name)_static_64.lib"
     else "\(sdk)/bin/static/\(config)/lib\(name)_static_64.a"
 
-library = new ImportedLibrary {
+local supported: Compatibility = new {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+        Platform.MAC
+        Platform.ANDROID
+    }
+
+    architectures {
+        Architecture.A64
+        when (!android) {
+            Architecture.X64
+        }
+    }
+}
+
+library = new Library {
     name = "PhysX5"
     namespace = "3rdParty"
+    linkage = Linkage.INTERFACE
+
+    compatibility = supported
+
+    dependencies {
+        interface {
+            if (windows_arm64) "3rdParty/PhysX5/WindowsArm64" else "3rdParty/PhysX5/Prebuilt"
+        }
+    }
+
+    compile_definitions {
+        interface {
+            "PX_PHYSX_STATIC_LIB"
+            if (build.configuration == Configuration.DEBUG) "_DEBUG" else "NDEBUG"
+        }
+    }
+}
+
+prebuilt_sdk = new ImportedLibrary {
+    name = "Prebuilt"
+    namespace = "3rdParty/PhysX5"
 
     attribution {
         name = "NVIDIA PhysX"
@@ -35,19 +77,9 @@ library = new ImportedLibrary {
         }
     }
 
-    compatibility {
-        platforms {
-            Platform.WINDOWS
-            Platform.LINUX
-            Platform.MAC
-            Platform.ANDROID
-        }
-
-        architectures {
-            if (android) Architecture.A64 else Architecture.X64
-            when (mac) {
-                Architecture.A64
-            }
+    compatibility = (supported) {
+        requires {
+            !windows_arm64
         }
     }
 
@@ -58,19 +90,15 @@ library = new ImportedLibrary {
                 else if (mac_arm64) "ac9cb2916df87a9d3f4d4ad85795bba0e03b3dadc70b8a817076356084594fa7"
                 else if (mac) "f37c82c38fd309b2441cf0ac895ddd8fe883fcb43a894c7666982f2630066b3b"
                 else if (android) "db5f2840381ffb249adb8ec5527fda3504a36957eee3cf4e1f974c1954c03318"
+                else if (linux_arm64) "0bf5dd4073f4d782117784b3fb2601601d5d34096d21fa46400746f0e9e50cbd"
                 else "be2dee89394450f3227034c263c10599100decb9d1c24f5d1e5fab1945b2bfce"
             strip_top_directory = false
         }
     }
 
     static_archives {
-        for (component in components) {
+        for (component in (if (windows) components + windows_components else components)) {
             archive_path(mode, component)
-        }
-        when (windows) {
-            for (component in windows_components) {
-                archive_path(mode, component)
-            }
         }
     }
 
@@ -82,22 +110,172 @@ library = new ImportedLibrary {
         }
     }
 
-    compile_definitions {
-        interface {
-            "PX_PHYSX_STATIC_LIB"
-            when (build.configuration == Configuration.DEBUG) {
-                "_DEBUG"
-            } else {
-                "NDEBUG"
-            }
-        }
-    }
-
     runtime_files {
         when (!mac && !android) {
             for (file in runtime) {
                 "\(sdk)/bin/static/\(mode)/\(file)"
             }
+        }
+    }
+}
+
+windows_arm64_sdk = new Library {
+    name = "WindowsArm64"
+    namespace = "3rdParty/PhysX5"
+    linkage = Linkage.STATIC
+    output_name = "PhysX5"
+
+    attribution {
+        name = "NVIDIA PhysX"
+        version = "5.1.1"
+        license = "BSD-3-Clause"
+        source_license_files {
+            "LICENSE.md"
+        }
+    }
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+        }
+
+        architectures {
+            Architecture.A64
+        }
+    }
+
+    source {
+        new GitHub {
+            repository = "NVIDIA-Omniverse/PhysX"
+            revision = "0bbcff3d0c541325f4d14c36ee18f24e22e35e6e"
+        }
+
+        new Patch {
+            file = "windows-arm64.patch"
+        }
+    }
+
+    sources {
+        new {
+            files {
+                new Glob {
+                    include {
+                        for (component in List(
+                            "common", "fastxml", "foundation", "geomutils", "immediatemode", "lowlevel",
+                            "lowlevelaabb", "lowleveldynamics", "physx", "physxcharacterkinematic", "physxcooking",
+                            "physxextensions", "physxmetadata", "physxvehicle", "pvd", "scenequery",
+                            "simulationcontroller", "task"
+                        )) {
+                            "physx/source/\(component)/**/*.cpp"
+                        }
+                    }
+
+                    exclude {
+                        "physx/source/foundation/unix/**"
+                        "physx/source/physx/src/device/linux/**"
+                    }
+                }
+            }
+
+            unity = false
+        }
+
+        new {
+            files {
+                glob("physx/source/physxcooking/**/*.cpp")
+            }
+
+            compile_definitions {
+                "PX_COOKING"
+            }
+        }
+
+        new {
+            files {
+                "physx/source/task/src/TaskManager.cpp"
+            }
+
+            compile_definitions {
+                "_LIB"
+            }
+        }
+    }
+
+    system_include_directories {
+        public {
+            "physx/include"
+            "physx/include/foundation"
+            "physx/include/geometry"
+        }
+    }
+
+    includes {
+        private {
+            "physx/pvdruntime/include"
+            for (component in List(
+                "common", "fastxml", "filebuf", "geomutils", "lowlevelaabb",
+                "lowleveldynamics", "physxgpu", "pvd", "scenequery", "simulationcontroller"
+            )) {
+                "physx/source/\(component)/include"
+            }
+            for (component in List(
+                "common", "geomutils", "lowlevelaabb", "lowleveldynamics", "physx", "physxextensions",
+                "physxvehicle", "simulationcontroller"
+            )) {
+                "physx/source/\(component)/src"
+            }
+            for (subdirectory in List(
+                "ccd", "common", "contact", "convex", "distance", "gjk", "hf", "intersection", "mesh", "pcm", "sweep"
+            )) {
+                "physx/source/geomutils/src/\(subdirectory)"
+            }
+            "physx/source/common/src/windows"
+            "physx/source/lowlevel/api/include"
+            "physx/source/lowlevel/common/include"
+            "physx/source/lowlevel/common/include/collision"
+            "physx/source/lowlevel/common/include/pipeline"
+            "physx/source/lowlevel/common/include/utils"
+            "physx/source/lowlevel/software/include"
+            "physx/source/physx/src/device"
+            "physx/source/physxextensions/src/serialization/Binary"
+            "physx/source/physxextensions/src/serialization/File"
+            "physx/source/physxextensions/src/serialization/Xml"
+            "physx/source/physxmetadata/core/include"
+            "physx/source/physxmetadata/extensions/include"
+            "physx/source/physxvehicle/src/physxmetadata/include"
+        }
+    }
+
+    compile_definitions {
+        private {
+            "WIN32"
+            "WIN64"
+            "PX_PHYSX_STATIC_LIB"
+            "PX_SIMD_DISABLED"
+            "_CRT_SECURE_NO_DEPRECATE"
+            "_CRT_NONSTDC_NO_DEPRECATE"
+            "_WINSOCK_DEPRECATED_NO_WARNINGS"
+            PX_PUBLIC_RELEASE = 1
+
+            when (build.configuration == Configuration.DEBUG) {
+                PX_DEBUG = 1
+                PX_CHECKED = 1
+            }
+
+            when (build.configuration == Configuration.PROFILE) {
+                PX_PROFILE = 1
+            }
+
+            PX_SUPPORT_PVD = build.configuration != Configuration.RELEASE
+            PX_SUPPORT_OMNI_PVD = build.configuration != Configuration.RELEASE
+        }
+    }
+
+    compile_options {
+        private {
+            "/GR-"
+            "/fp:fast"
+            "/wd4324"
         }
     }
 }
