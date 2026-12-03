@@ -222,6 +222,16 @@ impl FileIndex {
         }
     }
 
+    pub(crate) fn append_entries(&mut self, mut scanned: Self) {
+        self.directories.append(&mut scanned.directories);
+        #[cfg(target_os = "linux")]
+        self.known_files
+            .0
+            .lock()
+            .unwrap()
+            .extend(scanned.known_files.0.lock().unwrap().drain());
+    }
+
     pub(crate) fn is_file(&mut self, path: &Path) -> bool {
         if self.known_files.contains(path.as_os_str()) {
             return true;

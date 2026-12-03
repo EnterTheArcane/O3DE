@@ -99,23 +99,13 @@ impl<'a> Session<'a> {
     #[tracing::instrument(name = "workspace.discover", skip_all)]
     fn scan(root: &'a Path, project: Option<&Path>, frontend: frontend::Session) -> Result<Self> {
         let resolution = crate::project::resolve(root, project)?;
-        let mut packages = BTreeSet::new();
-        let mut overlays = BTreeSet::new();
-        let mut visited = resolution.excluded.clone();
-        let mut files = FileIndex::excluding(resolution.excluded.clone());
-        for directory in &resolution.roots {
-            let _scan =
-                tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
-                    .entered();
-            walk(
-                directory,
-                directory,
-                &mut visited,
-                &mut packages,
-                &mut overlays,
-                &mut files,
-            )?;
-        }
+        let SourceScan {
+            packages,
+            overlays,
+            files,
+            #[cfg(target_os = "linux")]
+            directories,
+        } = SourceScan::collect(&resolution.roots, &resolution.excluded)?;
         for overlay in &overlays {
             if !overlay
                 .ancestors()
@@ -133,7 +123,7 @@ impl<'a> Session<'a> {
             #[cfg(target_os = "linux")]
             known_files: files.known_files.clone(),
             #[cfg(target_os = "linux")]
-            known_directories: visited,
+            known_directories: directories,
             ..SourcePaths::default()
         };
         Ok(Self {
@@ -675,53 +665,88 @@ fn descriptor(path: &Path) -> Option<PathBuf> {
     })
 }
 
-fn walk(
-    root: &Path,
-    directory: &Path,
-    visited: &mut BTreeSet<PathBuf>,
-    packages: &mut BTreeSet<PathBuf>,
-    overlays: &mut BTreeSet<PathBuf>,
-    files: &mut FileIndex,
-) -> Result<()> {
-    if visited.contains(directory) {
-        return Ok(());
+#[derive(Default)]
+struct SourceScan {
+    packages: BTreeSet<PathBuf>,
+    overlays: BTreeSet<PathBuf>,
+    files: FileIndex,
+    #[cfg(target_os = "linux")]
+    directories: BTreeSet<PathBuf>,
+}
+
+impl SourceScan {
+    fn collect(roots: &BTreeSet<PathBuf>, excluded: &BTreeSet<PathBuf>) -> Result<Self> {
+        let ordered_roots: Vec<_> = roots.iter().collect();
+        let batches = crate::parallel_batches(&ordered_roots, 8, |batch| {
+            let mut scan = Self::default();
+            for &directory in batch {
+                let _scan =
+                    tracing::debug_span!("workspace.scan_definitions", root = %directory.display())
+                        .entered();
+                scan.walk(directory, directory, roots, excluded)?;
+            }
+            Ok(scan)
+        })?;
+        let mut scan = Self {
+            files: FileIndex::excluding(excluded.clone()),
+            ..Self::default()
+        };
+        for mut batch in batches {
+            scan.packages.append(&mut batch.packages);
+            scan.overlays.append(&mut batch.overlays);
+            scan.files.append_entries(batch.files);
+            #[cfg(target_os = "linux")]
+            scan.directories.append(&mut batch.directories);
+        }
+        Ok(scan)
     }
-    let entries = match files.entries(directory) {
-        Ok(entries) => entries,
-        Err(_)
-            if root != directory
-                && (marker(directory).is_some() || directory.join(TEMPLATE_MARKER).is_file()) =>
-        {
+
+    fn walk(
+        &mut self,
+        root: &Path,
+        directory: &Path,
+        roots: &BTreeSet<PathBuf>,
+        excluded: &BTreeSet<PathBuf>,
+    ) -> Result<()> {
+        if excluded.contains(directory) || (root != directory && roots.contains(directory)) {
             return Ok(());
         }
-        Err(error) => return Err(error),
-    };
-    if root != directory && entries.workspace_boundary {
-        return Ok(());
-    }
-    visited.insert(directory.into());
-    for entry in &entries.children {
-        let path = directory.join(&entry.name);
-        if entry.name == "O3B" && !entry.directory {
-            if directory
-                .parent()
-                .and_then(Path::file_name)
-                .is_some_and(|name| name == "Platform")
+        let entries = match self.files.entries(directory) {
+            Ok(entries) => entries,
+            Err(_)
+                if root != directory
+                    && (marker(directory).is_some()
+                        || directory.join(TEMPLATE_MARKER).is_file()) =>
             {
-                overlays.insert(path);
-            } else {
-                packages.insert(path);
+                return Ok(());
             }
-        } else if entry.name == crate::sdk::TARGETS_FILE && !entry.directory {
-            packages.insert(path);
-        } else if entry.directory {
-            if ignored_directory_name(Path::new(&entry.name), false) {
-                continue;
-            }
-            walk(root, &path, visited, packages, overlays, files)?;
+            Err(error) => return Err(error),
+        };
+        if root != directory && entries.workspace_boundary {
+            return Ok(());
         }
+        #[cfg(target_os = "linux")]
+        self.directories.insert(directory.into());
+        for entry in &entries.children {
+            let path = directory.join(&entry.name);
+            if entry.name == "O3B" && !entry.directory {
+                if directory
+                    .parent()
+                    .and_then(Path::file_name)
+                    .is_some_and(|name| name == "Platform")
+                {
+                    self.overlays.insert(path);
+                } else {
+                    self.packages.insert(path);
+                }
+            } else if entry.name == crate::sdk::TARGETS_FILE && !entry.directory {
+                self.packages.insert(path);
+            } else if entry.directory && !ignored_directory_name(Path::new(&entry.name), false) {
+                self.walk(root, &path, roots, excluded)?;
+            }
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 pub(crate) fn ignored_directory_name(path: &Path, include_assets: bool) -> bool {
@@ -1503,19 +1528,14 @@ mod tests {
         fs::write(root.join("physical/file"), "")?;
         std::os::unix::fs::symlink("physical/subdirectory", root.join("linked_directory"))?;
         std::os::unix::fs::symlink("physical/file", root.join("linked_file"))?;
-        let mut files = FileIndex::default();
         let root = fs::canonicalize(root)?;
         let regular = root.join("physical/file");
         let linked = root.join("linked_file");
-        let mut known_directories = BTreeSet::new();
-        walk(
-            &root,
-            &root,
-            &mut known_directories,
-            &mut BTreeSet::new(),
-            &mut BTreeSet::new(),
-            &mut files,
-        )?;
+        let SourceScan {
+            mut files,
+            directories: known_directories,
+            ..
+        } = SourceScan::collect(&BTreeSet::from([root.clone()]), &BTreeSet::new())?;
         assert!(known_directories.contains(&root.join("physical/subdirectory")));
         assert!(!known_directories.contains(&root.join("linked_directory")));
         assert!(files.known_files.contains(regular.as_os_str()));
@@ -1581,33 +1601,33 @@ mod tests {
                 root.join("linked/project.json"),
             )?;
         }
-        let mut visited = BTreeSet::new();
-        let mut packages = BTreeSet::new();
-        let mut overlays = BTreeSet::new();
-        let mut files = FileIndex::default();
-        walk(
-            root,
-            root,
-            &mut visited,
-            &mut packages,
-            &mut overlays,
-            &mut files,
-        )?;
+        let scan = SourceScan::collect(&BTreeSet::from([root.to_owned()]), &BTreeSet::new())?;
         let mut expected = BTreeSet::from([root.join("ordinary/O3B")]);
         if !root.join("different_case/project.json").is_file() {
             expected.insert(root.join("different_case/O3B"));
         }
-        assert_eq!(packages, expected);
-        let registered = root.join("project");
-        walk(
-            &registered,
-            &registered,
-            &mut visited,
-            &mut packages,
-            &mut overlays,
-            &mut files,
-        )?;
-        assert!(packages.contains(&registered.join("O3B")));
+        assert_eq!(scan.packages, expected);
+
+        let project = root.join("project");
+        let excluded = project.join("Excluded");
+        fs::create_dir(&excluded)?;
+        fs::write(excluded.join("O3B"), "")?;
+        let mut roots = BTreeSet::from([root.to_owned(), project.clone()]);
+        let mut overlays = BTreeSet::new();
+        expected.insert(project.join("O3B"));
+        for index in 0..16 {
+            let registered = project.join(format!("Gem{index:02}"));
+            let platform = registered.join("Platform/Linux");
+            fs::create_dir_all(&platform)?;
+            fs::write(registered.join("O3B"), "")?;
+            fs::write(platform.join("O3B"), "")?;
+            expected.insert(registered.join("O3B"));
+            overlays.insert(platform.join("O3B"));
+            roots.insert(registered);
+        }
+        let scan = SourceScan::collect(&roots, &BTreeSet::from([excluded]))?;
+        assert_eq!(scan.packages, expected);
+        assert_eq!(scan.overlays, overlays);
         Ok(())
     }
 
