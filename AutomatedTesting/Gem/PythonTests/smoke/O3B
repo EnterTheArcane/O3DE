@@ -1,0 +1,31 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+smoke = new Pytest {
+    name = "SmokeTest"
+    namespace = "AutomatedTesting"
+    suite = "smoke"
+    path = "."
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    arguments {
+        "-m"
+        "SUITE_smoke"
+    }
+
+    dependencies {
+        "AZ/AssetProcessor"
+        "AZ/PythonBindingsExample"
+        "Legacy/Editor"
+        "AZ/AutomatedTesting.GameLauncher"
+        new ProjectAssets {}
+        "AZ/AzTestRunner"
+        "AZ/AssetBundlerBatch"
+    }
+}

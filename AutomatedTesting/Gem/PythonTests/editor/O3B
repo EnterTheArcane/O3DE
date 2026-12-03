@@ -1,0 +1,63 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+    }
+}
+
+local suite_dependencies: Listing<String | ProjectAssets> = new {
+    "Legacy/Editor"
+    "AZ/AssetProcessor"
+    new ProjectAssets {}
+}
+
+main = new Pytest {
+    name = "EditorTests_Main"
+    namespace = "AutomatedTesting"
+    path = "TestSuite_Main.py"
+
+    compatibility = supported
+
+    arguments {
+        "-m"
+        "not REQUIRES_gpu"
+    }
+
+    dependencies = suite_dependencies
+}
+
+document_property_editor = new Pytest {
+    name = "EditorTests_DPE_Main"
+    namespace = "AutomatedTesting"
+    path = "TestSuite_DPE.py"
+
+    compatibility = supported
+
+    arguments {
+        "-m"
+        "not REQUIRES_gpu"
+    }
+
+    dependencies = suite_dependencies
+}
+
+gpu = new Pytest {
+    name = "EditorTests_Main_GPU_Optimized"
+    namespace = "AutomatedTesting"
+    path = "TestSuite_Main.py"
+
+    compatibility = supported
+
+    arguments {
+        "-m"
+        "REQUIRES_gpu"
+    }
+
+    requirements {
+        "gpu"
+    }
+
+    dependencies = suite_dependencies
+}

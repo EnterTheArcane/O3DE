@@ -1,0 +1,25 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+main = new Pytest {
+    name = "NvClothTests_Main"
+    namespace = "AutomatedTesting"
+    path = "TestSuite_Main.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    requirements {
+        "gpu"
+    }
+
+    dependencies {
+        "Legacy/Editor"
+        "AZ/AssetProcessor"
+        new ProjectAssets {}
+    }
+}

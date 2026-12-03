@@ -1,0 +1,37 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+        Platform.LINUX
+    }
+}
+
+local suite_dependencies: Listing<String | ProjectAssets> = new {
+    "Legacy/Editor"
+    "AZ/AssetProcessor"
+    new ProjectAssets {}
+}
+
+periodic = new Pytest {
+    name = "ScriptCanvasTests_Perodic"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "TestSuite_Periodic.py"
+
+    compatibility = supported
+
+    dependencies = suite_dependencies
+}
+
+sandbox = new Pytest {
+    name = "ScriptCanvasTests_Sandbox"
+    namespace = "AutomatedTesting"
+    suite = "sandbox"
+    path = "TestSuite_Sandbox.py"
+
+    compatibility = supported
+
+    dependencies = suite_dependencies
+}

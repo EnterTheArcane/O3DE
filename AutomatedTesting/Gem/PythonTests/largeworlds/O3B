@@ -1,0 +1,77 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+    }
+}
+
+local suite_dependencies: Listing<String | ProjectAssets> = new {
+    "AZ/AssetProcessor"
+    "Legacy/Editor"
+    new ProjectAssets {}
+}
+
+vegetation_main = new Pytest {
+    name = "DynamicVegetationTests_Main_Optimized"
+    namespace = "AutomatedTesting"
+    path = "dyn_veg/TestSuite_Main.py"
+
+    compatibility = supported
+
+    dependencies {
+        "AZ/AssetProcessor"
+        "Legacy/Editor"
+        new ProjectAssets {}
+        "AZ/AutomatedTesting.GameLauncher"
+    }
+}
+
+vegetation_periodic = new Pytest {
+    name = "DynamicVegetationTests_Periodic_Optimized"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "dyn_veg/TestSuite_Periodic.py"
+
+    compatibility = supported
+
+    dependencies {
+        "AZ/AssetProcessor"
+        "Legacy/Editor"
+        new ProjectAssets {}
+        "AZ/AutomatedTesting.GameLauncher"
+    }
+}
+
+landscape_canvas_main = new Pytest {
+    name = "LandscapeCanvasTests_Main_Optimized"
+    namespace = "AutomatedTesting"
+    path = "landscape_canvas/TestSuite_Main.py"
+
+    compatibility = supported
+
+    dependencies = suite_dependencies
+}
+
+landscape_canvas_sandbox = new Pytest {
+    name = "LandscapeCanvasTests_Sandbox_Optimized"
+    namespace = "AutomatedTesting"
+    suite = "sandbox"
+    path = "landscape_canvas/TestSuite_Sandbox.py"
+
+    compatibility = supported
+
+    dependencies = suite_dependencies
+}
+
+gradient_signal = new Pytest {
+    name = "GradientSignalTests_Periodic_Optimized"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "gradient_signal/TestSuite_Periodic.py"
+
+    compatibility = supported
+
+    dependencies = suite_dependencies
+}

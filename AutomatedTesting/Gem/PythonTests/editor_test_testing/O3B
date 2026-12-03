@@ -1,0 +1,21 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+editor_test_framework = new Pytest {
+    name = "EditorTestTesting"
+    namespace = "AutomatedTesting"
+    path = "TestSuite_Main.py"
+
+    compatibility {
+        platforms {
+            Platform.WINDOWS
+            Platform.LINUX
+        }
+    }
+
+    dependencies {
+        "Legacy/Editor"
+        "AZ/AssetProcessor"
+        new ProjectAssets {}
+    }
+}

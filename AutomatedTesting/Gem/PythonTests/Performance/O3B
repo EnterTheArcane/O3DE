@@ -1,0 +1,44 @@
+// Copyright (c) Contributors to the Open 3D Engine Project.
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+local supported = new Compatibility {
+    platforms {
+        Platform.WINDOWS
+    }
+}
+
+local suite_dependencies: Listing<String | ProjectAssets> = new {
+    "Legacy/Editor"
+    "AZ/AssetProcessor"
+    new ProjectAssets {}
+}
+
+editor_level_loading_dx12 = new Pytest {
+    name = "EditorLevelLoadingPerfTests_DX12"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "TestSuite_Periodic_DX12.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+
+    dependencies = suite_dependencies
+}
+
+editor_level_loading_vulkan = new Pytest {
+    name = "EditorLevelLoadingPerfTests_Vulkan"
+    namespace = "AutomatedTesting"
+    suite = "periodic"
+    path = "TestSuite_Periodic_Vulkan.py"
+
+    compatibility = supported
+
+    requirements {
+        "gpu"
+    }
+
+    dependencies = suite_dependencies
+}
