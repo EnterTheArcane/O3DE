@@ -17,6 +17,7 @@
 #include <AzCore/Asset/AssetManager.h>
 #include <AzCore/Debug/Profiler.h>
 #include <AzCore/Slice/SliceAsset.h>
+#include <AzCore/std/limits.h>
 #include <AzCore/std/functional.h>
 #include <AzCore/std/bind/bind.h>
 #include <AzCore/std/containers/list.h>
@@ -52,6 +53,8 @@
 #include <AzCore/IO/ByteContainerStream.h>
 #include <AzCore/std/containers/array.h>
 #include <AzCore/std/string/osstring.h>
+
+#include <cstring>
 
 namespace AZ
 {
@@ -138,6 +141,10 @@ namespace AZ
             bool ReadElement(SerializeContext& sc, const SerializeContext::ClassData*& cd, SerializeContext::DataElement& element, const SerializeContext::ClassData* parent, bool nextLevel, bool isTopElement);
             // used during load to skip the rest of the element including any subelements
             void SkipElement();
+            bool ReadTextStream(
+                u8 streamTag,
+                AZStd::vector<char>& memoryBuffer,
+                const char* streamType);
 
             bool WriteClass(const void* classPtr, const Uuid& classId, const SerializeContext::ClassData* classData) override;
             bool WriteElement(const void* elemPtr, const SerializeContext::ClassData* classData, const SerializeContext::ClassElement* classElement);
@@ -205,6 +212,8 @@ namespace AZ
             unsigned int                        m_version;
             SerializeContext::ErrorHandler      m_errorLogger;
             AZStd::atomic_int                   m_pending;
+
+            bool                                m_textReadError = false;
 
             // used for xml streams
             rapidxml::xml_document<char>*       m_xmlDoc;
@@ -1034,6 +1043,11 @@ namespace AZ
         bool
         ObjectStreamImpl::ReadElement(SerializeContext& sc, const SerializeContext::ClassData*& cd, SerializeContext::DataElement& element, const SerializeContext::ClassData* parent, bool nextLevel, bool isTopElement)
         {
+            if (m_textReadError)
+            {
+                return false;
+            }
+
             AZ_Assert(element.m_stream != nullptr, "You must provide a stream to store the values!");
             element.m_version = 0;
             element.m_name = nullptr;
@@ -1095,6 +1109,12 @@ namespace AZ
                     }
                     else if (strcmp(attr->name(), "value") == 0)
                     {
+                        if (std::memchr(attr->value(), '\0', attr->value_size()) != nullptr)
+                        {
+                            m_textReadError = true;
+                            AZ_Error("Serialization", false, "ObjectStream XML values cannot contain embedded NUL characters. Loading aborted.");
+                            return false;
+                        }
                         values = attr->value();
                     }
                     else if (strcmp(attr->name(), "version") == 0)
@@ -1245,7 +1265,19 @@ namespace AZ
                 valueIt = currentElement->FindMember("value");
                 if (valueIt != currentElement->MemberEnd())
                 {
+                    if (!valueIt->value.IsString())
+                    {
+                        m_textReadError = true;
+                        AZ_Error("Serialization", false, "ObjectStream JSON values must be strings. Loading aborted.");
+                        return false;
+                    }
                     values = valueIt->value.GetString();
+                    if (std::memchr(values, '\0', valueIt->value.GetStringLength()) != nullptr)
+                    {
+                        m_textReadError = true;
+                        AZ_Error("Serialization", false, "ObjectStream JSON values cannot contain embedded NUL characters. Loading aborted.");
+                        return false;
+                    }
                 }
 
                 // find the registered class data
@@ -1421,6 +1453,42 @@ namespace AZ
                     element.m_dataSize = 0;
                 }
             }
+            return true;
+        }
+
+        //=========================================================================
+        // ReadTextStream
+        //=========================================================================
+        bool ObjectStreamImpl::ReadTextStream(
+            const u8 streamTag,
+            AZStd::vector<char>& memoryBuffer,
+            const char* streamType)
+        {
+            using BufferSizeType = AZStd::vector<char>::size_type;
+            const BufferSizeType maxBufferSize = (AZStd::numeric_limits<BufferSizeType>::max)();
+            const IO::SizeType streamLength = m_stream->GetLength();
+            const IO::SizeType bodyStart = m_stream->GetCurPos();
+            if (bodyStart > streamLength || streamLength - bodyStart > maxBufferSize - sizeof(streamTag) - 1)
+            {
+                const AZStd::string error = AZStd::string::format(
+                    "Invalid %s ObjectStream length. File %s", streamType, GetStreamFilename());
+                m_errorLogger.ReportError(error.c_str());
+                return false;
+            }
+
+            const IO::SizeType remainingByteCount = streamLength - bodyStart;
+            memoryBuffer.resize_no_construct(sizeof(streamTag) + static_cast<BufferSizeType>(remainingByteCount) + 1);
+            *reinterpret_cast<u8*>(memoryBuffer.data()) = streamTag;
+
+            if (m_stream->Read(remainingByteCount, memoryBuffer.data() + sizeof(streamTag)) != remainingByteCount)
+            {
+                const AZStd::string error = AZStd::string::format(
+                    "Failed trying to read %s ObjectStream body. File %s", streamType, GetStreamFilename());
+                m_errorLogger.ReportError(error.c_str());
+                return false;
+            }
+
+            memoryBuffer.back() = 0;
             return true;
         }
 
@@ -1751,10 +1819,14 @@ namespace AZ
                     m_outStream.Seek(0, IO::GenericStream::ST_SEEK_BEGIN);
                     classData->m_serializer->DataToText(memStream, m_outStream, false);
 
-                    char* rawText = static_cast<char*>(m_outStream.GetData()->data());
-                    char* xmlString = m_xmlDoc->allocate_string(nullptr, static_cast<size_t>(m_outStream.GetCurPos() + 1));
-                    AZStd::copy(rawText, rawText + m_outStream.GetCurPos(), xmlString);
-                    xmlString[m_outStream.GetCurPos()] = 0;
+                    const size_t textSize = static_cast<size_t>(m_outStream.GetCurPos());
+                    char* xmlString = m_xmlDoc->allocate_string(nullptr, textSize + 1);
+                    if (textSize > 0)
+                    {
+                        const char* rawText = static_cast<const char*>(m_outStream.GetData()->data());
+                        AZStd::copy(rawText, rawText + textSize, xmlString);
+                    }
+                    xmlString[textSize] = 0;
 
                     attr = m_xmlDoc->allocate_attribute(m_xmlDoc->allocate_string("value"), xmlString);
                     m_xmlNode->insert_attribute(m_xmlNode->last_attribute(), attr);
@@ -2000,8 +2072,6 @@ namespace AZ
             {   // Loading
                 SerializeContext::DataElementNode convertedClassElement;
 
-                IO::SizeType len = m_stream->GetLength();
-
                 u8 streamTag = 0;
                 if (m_stream->Read(sizeof(streamTag), &streamTag) == sizeof(streamTag))
                 {
@@ -2032,12 +2102,10 @@ namespace AZ
                     {
                         SetType(ST_XML);
                         AZStd::vector<char> memoryBuffer;
-                        memoryBuffer.resize_no_construct(static_cast<AZStd::vector<char>::size_type>(static_cast<AZStd::vector<char>::size_type>(len) + 1));
-
-                        // first byte wes already read to determine file type.
-                        *reinterpret_cast<u8*>(memoryBuffer.data()) = s_xmlStreamTag;
-                        m_stream->Read(len - sizeof(s_xmlStreamTag), memoryBuffer.data() + sizeof(s_xmlStreamTag));
-                        memoryBuffer.back() = 0;
+                        if (!ReadTextStream(s_xmlStreamTag, memoryBuffer, "XML"))
+                        {
+                            return false;
+                        }
 
                         rapidxml::xml_document<char> xmlDoc;
                         xmlDoc.parse<rapidxml::parse_no_data_nodes>(memoryBuffer.data());
@@ -2084,12 +2152,10 @@ namespace AZ
                     {
                         SetType(ST_JSON);
                         AZStd::vector<char> memoryBuffer;
-                        memoryBuffer.resize_no_construct(static_cast<AZStd::vector<char>::size_type>(static_cast<AZStd::vector<char>::size_type>(len) + 1));
-
-                        // first byte wes already read to determine file type.
-                        *reinterpret_cast<u8*>(memoryBuffer.data()) = s_jsonStreamTag;
-                        m_stream->Read(len - sizeof(s_jsonStreamTag), memoryBuffer.data() + sizeof(s_jsonStreamTag));
-                        memoryBuffer.back() = 0;
+                        if (!ReadTextStream(s_jsonStreamTag, memoryBuffer, "JSON"))
+                        {
+                            return false;
+                        }
 
                         rapidjson::Document jsonDocument;
                         jsonDocument.ParseInsitu(memoryBuffer.data());
@@ -2142,7 +2208,7 @@ namespace AZ
                 }
             }
 
-            return result;
+            return result && !m_textReadError;
         }
 
         bool ObjectStreamImpl::Finalize()
@@ -2266,4 +2332,3 @@ namespace AZ
     }
 
 } // namespace AZ
-
