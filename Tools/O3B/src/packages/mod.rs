@@ -15,7 +15,7 @@ use xz2::read::XzDecoder;
 use crate::Result;
 use crate::files::{FileIndex, FileSelection, publish_directory};
 use crate::frontend::BuildContext;
-use crate::model::Workspace;
+use crate::model::{Target, Workspace};
 use crate::ninja::{BUILD_ROOT, BuildDirectory, digest, native_path};
 use crate::toolchain::find_program;
 
@@ -543,76 +543,94 @@ pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
 #[tracing::instrument(name = "packages.prepare", skip_all, fields(targets = targets.len(), offline = offline))]
 pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: bool) -> Result<()> {
     let mut prepared = BTreeSet::new();
-    for &name in targets {
+    let mut packaged_targets = Vec::new();
+    let acquisition = targets.iter().try_for_each(|&name| {
         let target = &graph.targets[name];
         let Some(source) = &target.source else {
-            continue;
+            return Ok(());
         };
         if prepared.insert(&source.cache_key) {
             acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
         }
-        let options = target.sources.options.values().chain(
+        packaged_targets.push((name, target));
+        Ok(())
+    });
+    // Earlier targets can have invalid inputs even if a later acquisition fails.
+    let _validation =
+        tracing::info_span!("packages.validate_inputs", targets = packaged_targets.len()).entered();
+    crate::parallel_batches(&packaged_targets, 16, |batch| {
+        for &(name, target) in batch {
+            validate_inputs(name, target)?;
+        }
+        Ok(())
+    })?;
+    acquisition
+}
+
+fn validate_inputs(name: &str, target: &Target) -> Result<()> {
+    let options = target.sources.options.values().chain(
+        target
+            .source_groups
+            .iter()
+            .filter_map(crate::model::Sources::cxx_options),
+    );
+    for file in target
+        .sources
+        .code_files()
+        .chain(target.sources.supporting_files())
+        .chain(
             target
-                .source_groups
+                .python_scripts
                 .iter()
-                .filter_map(crate::model::Sources::cxx_options),
-        );
-        for file in target
-            .sources
-            .code_files()
-            .chain(target.sources.supporting_files())
-            .chain(
-                target
-                    .python_scripts
-                    .iter()
-                    .flat_map(|script| script.files()),
-            )
-            .chain(&target.library_file)
-            .chain(&target.static_archives)
-            .chain(&target.export_file)
-            .chain(&target.runtime_files)
-            .chain(&target.system_headers)
-            .chain(target.generated_headers.iter().map(|entry| &entry.input))
-            .chain(&target.precompiled_header.file)
-            .chain(
-                options
-                    .clone()
-                    .filter_map(|options| options.precompiled_header.file.as_ref()),
-            )
-        {
-            if !file.is_file() {
-                return Err(
-                    format!("{name}: archive sources are missing {}", file.display()).into(),
-                );
-            }
+                .flat_map(|script| script.files()),
+        )
+        .chain(&target.library_file)
+        .chain(&target.static_archives)
+        .chain(&target.export_file)
+        .chain(&target.runtime_files)
+        .chain(&target.system_headers)
+        .chain(target.generated_headers.iter().map(|entry| &entry.input))
+        .chain(&target.precompiled_header.file)
+        .chain(
+            options
+                .clone()
+                .filter_map(|options| options.precompiled_header.file.as_ref()),
+        )
+    {
+        if !file.is_file() {
+            return Err(format!("{name}: archive sources are missing {}", file.display()).into());
         }
-        for entry in &target.runtime_data {
-            if !(entry.input.is_file() || entry.input.is_dir()) {
-                return Err(format!(
-                    "{name}: archive runtime data is missing {}",
-                    entry.input.display()
-                )
-                .into());
-            }
-        }
-        for directory in target
-            .includes
-            .all()
-            .chain(target.system_include_directories.all())
-            .chain(options.flat_map(|options| {
-                options
-                    .includes
-                    .iter()
-                    .chain(&options.system_include_directories)
-            }))
+    }
+    for entry in &target.runtime_data {
+        if !entry
+            .input
+            .metadata()
+            .is_ok_and(|metadata| metadata.is_file() || metadata.is_dir())
         {
-            if !directory.is_dir() {
-                return Err(format!(
-                    "{name}: archive is missing include directory {}",
-                    directory.display()
-                )
-                .into());
-            }
+            return Err(format!(
+                "{name}: archive runtime data is missing {}",
+                entry.input.display()
+            )
+            .into());
+        }
+    }
+    for directory in target
+        .includes
+        .all()
+        .chain(target.system_include_directories.all())
+        .chain(options.flat_map(|options| {
+            options
+                .includes
+                .iter()
+                .chain(&options.system_include_directories)
+        }))
+    {
+        if !directory.is_dir() {
+            return Err(format!(
+                "{name}: archive is missing include directory {}",
+                directory.display()
+            )
+            .into());
         }
     }
     Ok(())
@@ -1139,6 +1157,72 @@ mod tests {
     use std::io::Write;
     use std::net::TcpListener;
     use std::time::Duration;
+
+    #[test]
+    fn cached_packages_report_the_earliest_invalid_target() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        let source = std::sync::Arc::new(PreparedSource {
+            steps: Vec::new(),
+            cache_key: Path::new(BUILD_ROOT).join("Packages/fixture"),
+            package: None,
+        });
+        let directory = source.source_path(root);
+        fs::create_dir_all(&directory)?;
+        let archive = directory.join("installed.a");
+        fs::write(&archive, [])?;
+
+        let mut graph = Workspace::default();
+        let names: Vec<_> = (0..32).map(|index| format!("Library{index:02}")).collect();
+        for name in &names {
+            graph.targets.insert(
+                name.clone(),
+                Target {
+                    source: Some(source.clone()),
+                    static_archives: vec![archive.clone()],
+                    ..Target::default()
+                },
+            );
+        }
+        let targets: Vec<_> = names.iter().map(String::as_str).collect();
+        prepare(root, &graph, &targets, true)?;
+
+        let last = *targets.last().unwrap();
+        let first = targets[0];
+        let missing = directory.join("missing.a");
+        graph.targets.get_mut(last).unwrap().static_archives = vec![missing.clone()];
+        let error = prepare(root, &graph, &targets, true)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.starts_with(last) && error.contains("missing.a"),
+            "{error}"
+        );
+        graph.targets.get_mut(first).unwrap().static_archives = vec![missing];
+        let error = prepare(root, &graph, &targets, true)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.starts_with(first) && error.contains("missing.a"),
+            "{error}"
+        );
+
+        let invalid_cache = source.cache_key.join("invalid");
+        fs::write(root.join(&invalid_cache), [])?;
+        graph.targets.get_mut(last).unwrap().source = Some(std::sync::Arc::new(PreparedSource {
+            steps: Vec::new(),
+            cache_key: invalid_cache,
+            package: None,
+        }));
+        let error = prepare(root, &graph, &targets, true)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.starts_with(first) && error.contains("missing.a"),
+            "{error}"
+        );
+        Ok(())
+    }
 
     #[test]
     fn zip_archives_extract_all_directories_and_reject_unsafe_members() -> Result<()> {
