@@ -774,6 +774,8 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             .copied()
             .flat_map(|architecture| Configuration::ALL.map(|config| (architecture, config)))
             .filter(|variant| *variant != primary);
+        // Preparation can overlap publication without keeping two full plans live.
+        let publication = (architectures.len() == 1).then(|| std::sync::Mutex::new(()));
         let mut variants = Vec::new();
         std::thread::scope(|scope| -> Result<()> {
             let mut pending = std::collections::VecDeque::<(
@@ -857,6 +859,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 let root = &root;
                 let executable = &executable;
                 let compiler_cache = &compiler_cache;
+                let publication = &publication;
                 let task = scope.spawn(move || {
                     variant.in_scope(|| {
                         if output.is_none() {
@@ -871,6 +874,15 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             o3b::packages::prepare(root, &workspace, &targets, cli.offline)?;
                             discovery::resolve_acquired_files(&mut workspace, root)?;
                         }
+                        let output = match output {
+                            Some(output) => output,
+                            None => {
+                                BuildDirectory::open_workspace(root, directory.strip_prefix(root)?)?
+                            }
+                        };
+                        let _publication = publication
+                            .as_ref()
+                            .map(|lock| lock.lock().expect("IDE publisher panicked"));
                         let mut plan = BuildPlan::lower(
                             &workspace,
                             &tools,
@@ -880,12 +892,6 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                             cli.mac_sign_identity.as_deref(),
                         )?
                         .with_compiler_cache(compiler_cache.clone());
-                        let output = match output {
-                            Some(output) => output,
-                            None => {
-                                BuildDirectory::open_workspace(root, directory.strip_prefix(root)?)?
-                            }
-                        };
                         let variant = o3b::ide::Variant::new(
                             architecture,
                             config,
