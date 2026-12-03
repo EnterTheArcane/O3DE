@@ -341,6 +341,7 @@ pub struct Workspace {
     pub(crate) pending_package_files: Option<BTreeSet<String>>,
     pub(crate) source_workspace: PathBuf,
     pub(crate) engine_root: Option<PathBuf>,
+    pub(crate) project_root: Option<PathBuf>,
     pub(crate) origins: BTreeMap<String, PathBuf>,
     pub(crate) sdk_attribution: crate::spdx::SdkAttribution,
     pub(crate) gem_products: BTreeMap<PathBuf, GemProducts>,

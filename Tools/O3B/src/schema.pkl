@@ -364,6 +364,8 @@ class TestInvocation {
     timeout_seconds: Int = 1500
 }
 
+class ProjectAssets {}
+
 class Pytest {
     name: String
     namespace: String? = null
@@ -371,7 +373,7 @@ class Pytest {
     suite: String = "main"
     path: String
     arguments: Listing<String> = new {}
-    dependencies: Listing<String> = new {}
+    dependencies: Listing<String | ProjectAssets> = new {}
     requirements: Listing<String> = new {}
     timeout_seconds: Int = 1500
 }

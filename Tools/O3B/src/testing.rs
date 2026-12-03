@@ -16,12 +16,40 @@ pub struct Pytest {
     pub(crate) suite: String,
     pub(crate) path: PathBuf,
     arguments: Vec<String>,
-    pub(crate) dependencies: Vec<String>,
+    dependencies: Vec<TestDependency>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     requirements: Vec<String>,
     pub(crate) timeout_seconds: u64,
     #[serde(skip)]
     pub incompatibility: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum TestDependency {
+    Target(String),
+    ProjectAssets {},
+}
+
+impl TestDependency {
+    fn target(&self) -> &str {
+        match self {
+            Self::Target(name) => name,
+            Self::ProjectAssets {} => crate::assets::PROCESSOR,
+        }
+    }
+}
+
+impl Pytest {
+    pub(crate) fn requires_assets(&self) -> bool {
+        self.dependencies
+            .iter()
+            .any(|dependency| matches!(dependency, TestDependency::ProjectAssets {}))
+    }
+
+    pub(crate) fn build_dependencies(&self) -> impl Iterator<Item = &str> {
+        self.dependencies.iter().map(TestDependency::target)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -38,7 +66,7 @@ impl<'a> Test<'a> {
         };
         target
             .into_iter()
-            .chain(dependencies.iter().map(String::as_str))
+            .chain(dependencies.iter().map(TestDependency::target))
     }
 }
 
@@ -197,6 +225,7 @@ pub fn run(
     arguments: &[String],
 ) -> Result<bool> {
     let mut all_passed = true;
+    let mut assets_prepared = false;
     for (name, test) in tests {
         let (mut command, timeout) = match test {
             Test::Native(test) => (
@@ -208,10 +237,19 @@ pub fn run(
                 )?,
                 test.timeout_seconds,
             ),
-            Test::Pytest(test) => (
-                test.command(name, workspace, build, configuration)?,
-                test.timeout_seconds,
-            ),
+            Test::Pytest(test) => {
+                if test.requires_assets() && !assets_prepared {
+                    let processor = plan
+                        .and_then(|plan| plan.linked_output(crate::assets::PROCESSOR))
+                        .ok_or("AssetProcessorBatch has no linked output")?;
+                    crate::assets::prepare(workspace, &build.join(processor))?;
+                    assets_prepared = true;
+                }
+                (
+                    test.command(name, workspace, build, configuration)?,
+                    test.timeout_seconds,
+                )
+            }
         };
         command.args(arguments);
         println!("[TEST] {name} ({suite})");

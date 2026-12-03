@@ -176,6 +176,7 @@ pub fn load_with_session(
     let mut workspace = Workspace {
         source_workspace: root.to_owned(),
         engine_root: resolution.engine.clone(),
+        project_root: resolution.project.clone(),
         ..Workspace::default()
     };
     let mut origins = BTreeMap::<String, PathBuf>::new();
@@ -203,6 +204,12 @@ pub fn load_with_session(
         for (name, declaration) in pytests {
             let mut test = declaration.test;
             test.incompatibility = incompatibility(&declaration.compatibility, build);
+            if test.incompatibility.is_none()
+                && test.requires_assets()
+                && workspace.project_root.is_none()
+            {
+                test.incompatibility = Some("requires a configured project".into());
+            }
             if test.incompatibility.is_none() {
                 test.path = resolve(&test.path)
                     .map_err(|error| format!("{}: {name}: {error}", definition.display()))?;
@@ -483,15 +490,24 @@ pub fn load_with_session(
     crate::testing::apply_platform_defaults(&mut workspace, build.target.platform);
     resolve_prepared_files(&mut workspace, root, files)?;
     workspace.order()?;
-    for (name, test) in &workspace.pytests {
+    for (name, test) in &mut workspace.pytests {
         if workspace.targets.contains_key(name) {
             return Err(format!("{name}: Pytest uses the same name as a build target").into());
         }
-        if test.incompatibility.is_none() {
-            workspace
-                .order_from(test.dependencies.iter().map(String::as_str))
-                .map_err(|error| format!("{name}: {error}"))?;
+        if test.incompatibility.is_some() {
+            continue;
         }
+        let mut unavailable = None;
+        for dependency in test.build_dependencies() {
+            let target = workspace
+                .targets
+                .get(dependency)
+                .ok_or_else(|| format!("{name}: unknown test dependency {dependency}"))?;
+            if let Some(reason) = &target.incompatibility {
+                unavailable.get_or_insert_with(|| format!("requires {dependency}: {reason}"));
+            }
+        }
+        test.incompatibility = unavailable;
     }
     workspace.origins = origins;
     Ok(workspace)

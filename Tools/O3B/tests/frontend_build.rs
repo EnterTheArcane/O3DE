@@ -484,6 +484,10 @@ report.write_text("<testsuite/>")
 tool = new Application {
     name = "Tool"
 
+    compatibility {
+        monolithic = false
+    }
+
     sources {
         new {
             files {
@@ -534,6 +538,11 @@ dependent = new Pytest {
         ],
     );
     assert_eq!(filtered.stdout, b"Tests/Pure\tsmoke\n");
+    let monolithic = run(
+        root,
+        &["test", "--list", "--suite", "smoke", "--monolithic"],
+    );
+    assert_eq!(monolithic.stdout, b"Tests/Pure\tsmoke\n");
     for selection in [
         ["--exclude-requirement", "gpu"],
         ["--target", "Tests/WithDependency"],
@@ -547,6 +556,115 @@ dependent = new Pytest {
             .output()?;
         assert!(output.status.success(), "{output:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn pytest_prepares_project_assets_once_before_consumer_tests() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path().join("Project with spaces");
+    fs::create_dir(&root)?;
+    fs::write(
+        root.join("project.json"),
+        r#"{"project_name":"AssetProbe"}"#,
+    )?;
+    fs::write(root.join("test input.py"), "# Test input\n")?;
+    fs::write(
+        root.join("batch.cpp"),
+        r#"
+#include <cstdlib>
+#include <fstream>
+
+int main(int argc, char** argv)
+{
+    if (std::getenv("O3B_FIXTURE_FAIL_COOK"))
+    {
+        return 23;
+    }
+    std::ofstream log("cook.log", std::ios::app);
+    for (int index = 1; index < argc; ++index)
+    {
+        log << argv[index] << '\n';
+    }
+    return 0;
+}
+"#,
+    )?;
+    fs::write(
+        root.join("pytest.py"),
+        r#"
+from pathlib import Path
+import os
+import sys
+
+project = Path(os.environ["O3B_FIXTURE_PROJECT"])
+arguments = Path("bin/Profile/cook.log").read_text().splitlines()
+platform = {"win32": "pc", "linux": "linux", "darwin": "mac"}[sys.platform]
+assert arguments[:2] == ["--zeroAnalysisMode", "--platforms=" + platform], arguments
+assert len(arguments) == 3, arguments
+option, _, directory = arguments[2].partition("=")
+assert option == "--project-path" and Path(directory).samefile(project), arguments
+assert (project / "user/AssetProcessorTemp/project_assets.lock").exists()
+report = Path(sys.argv[sys.argv.index("--junitxml") + 1])
+report.write_text("<testsuite/>")
+"#,
+    )?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+batch = new Application {
+    name = "AssetProcessorBatch"
+    namespace = "AZ"
+
+    sources {
+        new {
+            files {
+                "batch.cpp"
+            }
+        }
+    }
+}
+
+first = new Pytest {
+    name = "First"
+    path = "test input.py"
+
+    dependencies {
+        new ProjectAssets {}
+    }
+}
+
+second = new Pytest {
+    name = "Second"
+    path = "test input.py"
+
+    dependencies {
+        new ProjectAssets {}
+    }
+}
+"#,
+    )?;
+
+    let command = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_O3B"));
+        command
+            .current_dir(&root)
+            .env("PYTHONPATH", &root)
+            .env("O3B_FIXTURE_PROJECT", &root)
+            .args(["test", "--offline"]);
+        command
+    };
+    let output = command().output()?;
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout)?;
+    assert_eq!(stdout.matches("[ASSETS]").count(), 1);
+    assert_eq!(stdout.matches("[TEST]").count(), 2);
+    assert!(stdout.find("[ASSETS]") < stdout.find("[TEST]"));
+
+    let failed = command().env("O3B_FIXTURE_FAIL_COOK", "1").output()?;
+    assert!(!failed.status.success());
+    assert!(String::from_utf8(failed.stderr)?.contains("AssetProcessorBatch exited with"));
+    assert!(!String::from_utf8(failed.stdout)?.contains("[TEST]"));
     Ok(())
 }
 
