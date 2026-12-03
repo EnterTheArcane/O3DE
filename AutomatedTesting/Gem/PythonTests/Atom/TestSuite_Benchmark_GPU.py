@@ -28,6 +28,9 @@ def filebeat_service_running():
     Checks if the filebeat service is currently running on the OS.
     :return: True if filebeat service detected and running, False otherwise.
     """
+    if not WINDOWS:
+        return False
+
     result = False
     try:
         filebeat_service = psutil.win_service_get('filebeat')
