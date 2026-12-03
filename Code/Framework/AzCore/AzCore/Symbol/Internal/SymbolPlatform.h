@@ -1,0 +1,20 @@
+/*
+ * Copyright (c) Contributors to the Open 3D Engine Project.
+ * For complete copyright and license terms please see the LICENSE at the root of this distribution.
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ *
+ */
+
+#pragma once
+
+#include <AzCore/base.h>
+
+namespace AZ::Internal
+{
+    // These operations can run under the module loader lock and must avoid trace and allocator callbacks.
+    [[nodiscard]] AZCORE_API void* AllocateSymbolStorage(size_t byteSize, size_t alignment);
+
+    AZCORE_API void FreeSymbolStorage(void* address);
+
+} // namespace AZ::Internal

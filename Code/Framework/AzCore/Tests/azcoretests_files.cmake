@@ -267,6 +267,7 @@ set(FILES
     Streamer/StreamStackEntryTests.cpp
     StreamerTests.cpp
     StringFunc.cpp
+    Symbol/SymbolGroupTests.cpp
     SystemFileTest.cpp
     SystemFileStreamTest.cpp
     TaskTests.cpp

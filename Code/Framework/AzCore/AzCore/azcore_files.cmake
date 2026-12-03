@@ -719,6 +719,14 @@ set(FILES
     Statistics/StatisticsManager.h
     StringFunc/StringFunc.cpp
     StringFunc/StringFunc.h
+    Symbol/Internal/SymbolAllocator.h
+    Symbol/Internal/SymbolArena.cpp
+    Symbol/Internal/SymbolArena.h
+    Symbol/Internal/SymbolEntry.h
+    Symbol/Internal/SymbolGroup.cpp
+    Symbol/Internal/SymbolGroup.h
+    Symbol/Internal/SymbolPlatform.h
+    Symbol/Internal/SymbolStorageBudget.h
     Task/Internal/Task.cpp
     Task/Internal/Task.inl
     Task/Internal/Task.h
