@@ -362,6 +362,29 @@ pub(super) fn translation_unit(
 }
 
 #[test]
+fn unix_debug_information_defaults_to_development_configurations() -> Result<()> {
+    use crate::ninja::Configuration;
+
+    for (configuration, options, debug_information) in [
+        (Configuration::Debug, vec![], true),
+        (Configuration::Profile, vec![], true),
+        (Configuration::Release, vec![], false),
+        (Configuration::Release, vec!["-g".into()], true),
+    ] {
+        let flags = Clang::command(
+            configuration,
+            Operation::Cxx,
+            Path::new("probe.cpp"),
+            Path::new("probe.o"),
+            default_optimization(configuration, None),
+            options,
+        )?;
+        assert_eq!(flags.iter().any(|flag| flag == "-g"), debug_information);
+    }
+    Ok(())
+}
+
+#[test]
 fn msvc_runtime_and_linker_optimizations_match_the_configuration() -> Result<()> {
     use crate::ninja::Configuration;
     #[cfg(windows)]

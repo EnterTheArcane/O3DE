@@ -45,7 +45,7 @@ pub(super) trait CompilerDriver {
     }
 
     fn command(
-        _configuration: Configuration,
+        configuration: Configuration,
         operation: Operation,
         source: &Path,
         output: &Path,
@@ -77,8 +77,10 @@ pub(super) trait CompilerDriver {
             "-MF".into(),
             format!("{output}.d"),
             "-fPIC".into(),
-            "-g".into(),
         ]);
+        if configuration != Configuration::Release {
+            args.push("-g".into());
+        }
         if operation != Operation::Assembly {
             args.push("-fvisibility=hidden".into());
         }
