@@ -379,9 +379,6 @@ pub fn write_changed(path: &Path, contents: &[u8]) -> Result<()> {
 
 fn contents_match(path: &Path, contents: &[u8]) -> io::Result<bool> {
     let mut file = File::open(path)?;
-    if file.metadata()?.len() != contents.len() as u64 {
-        return Ok(false);
-    }
     let mut buffer = [0; 64 * 1024];
     for expected in contents.chunks(buffer.len()) {
         let chunk = &mut buffer[..expected.len()];
@@ -408,6 +405,11 @@ fn write_changed_compares_large_files_without_replacing_identical_contents() -> 
     assert_eq!(fs::metadata(&path)?.modified()?, modified);
 
     *contents.last_mut().unwrap() = b'b';
+    write_changed(&path, &contents)?;
+    assert_eq!(fs::read(&path)?, contents);
+
+    // A matching prefix still has to replace the longer file.
+    contents.pop();
     write_changed(&path, &contents)?;
     assert_eq!(fs::read(&path)?, contents);
     Ok(())
