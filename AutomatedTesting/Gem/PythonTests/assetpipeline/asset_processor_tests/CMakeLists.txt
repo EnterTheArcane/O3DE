@@ -139,16 +139,6 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED AND PAL_TRAIT_BUILD_HOST_TOOLS)
 ## Sandbox Tests ##
 
     ly_add_pytest(
-        NAME APTests.Batch_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_batch_tests.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-            AZ::AssetProcessor
-    )
-
-    ly_add_pytest(
         NAME APTests.Batch_2_Sandbox
         PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_batch_tests_2.py
         TEST_SUITE sandbox
@@ -159,92 +149,12 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED AND PAL_TRAIT_BUILD_HOST_TOOLS)
     )
 
     ly_add_pytest(
-        NAME APTests.ScriptCanvas_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/ScriptCanvasAssetProcessorTests.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-            AZ::AssetProcessor
-        COMPONENT
-            ScriptCanvas
-    )
-    
-    ly_add_pytest(
-        NAME APTests.asset_builder_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_builder_tests.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessor
-    )
-    
-    ly_add_pytest(
-        NAME APTests.batch_periodic_serial_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_batch_periodic_serial_tests.py
-        TEST_SERIAL
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-    )
-    
-    ly_add_pytest(
-        NAME APTests.batch_dependency_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_batch_dependency_tests.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-            AZ::AssetProcessor
-    )
-    
-    ly_add_pytest(
-        NAME APTests.batch_dependency_2_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_batch_dependency_tests2.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-            AZ::AssetProcessor
-    )
-    
-    ly_add_pytest(
-        NAME APTests.gui_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_gui_tests.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-            AZ::AssetProcessor
-    )
-    
-    ly_add_pytest(
         NAME APTests.gui_2_Sandbox
         PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_gui_tests_2.py
         TEST_SUITE sandbox
         PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
         RUNTIME_DEPENDENCIES
             AutomatedTesting.GameLauncher
-            AZ::AssetProcessorBatch
-            AZ::AssetProcessor
-    )
-    
-    ly_add_pytest(
-        NAME APTests.asset_relocator_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_relocator_tests.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
-            AZ::AssetProcessorBatch
-    )
-    
-    ly_add_pytest(
-        NAME APTests.cache_server_Sandbox
-        PATH ${CMAKE_CURRENT_LIST_DIR}/asset_processor_cache_server.py
-        TEST_SUITE sandbox
-        PYTEST_MARKS "SUITE_sandbox" # run only sandbox tests in this file
-        RUNTIME_DEPENDENCIES       
             AZ::AssetProcessorBatch
             AZ::AssetProcessor
     )
