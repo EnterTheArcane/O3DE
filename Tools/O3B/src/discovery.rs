@@ -89,6 +89,7 @@ impl<'a> Session<'a> {
         crate::packages::Preparation {
             #[cfg(target_os = "linux")]
             files: self.files.known_files.clone(),
+            ..Default::default()
         }
     }
 

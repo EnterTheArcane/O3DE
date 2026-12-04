@@ -542,11 +542,12 @@ pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
     Ok(resolved)
 }
 
-/// Reuse checks of acquired inputs across the variants of a single invocation.
+/// Reuse completed acquisitions and input checks across variants of one invocation.
 #[derive(Default)]
 pub struct Preparation {
     #[cfg(target_os = "linux")]
     pub(crate) files: KnownFiles,
+    pub(crate) acquired: std::sync::Mutex<BTreeSet<PathBuf>>,
 }
 
 pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: bool) -> Result<()> {
@@ -562,15 +563,17 @@ impl Preparation {
         targets: &[&str],
         offline: bool,
     ) -> Result<()> {
-        let mut prepared = BTreeSet::new();
         let mut packaged_targets = Vec::new();
         let acquisition = targets.iter().try_for_each(|&name| {
             let target = &graph.targets[name];
             let Some(source) = &target.source else {
                 return Ok(());
             };
-            if prepared.insert(&source.cache_key) {
+            let directory = workspace.join(&source.cache_key);
+            let acquired = self.acquired.lock().unwrap().contains(&directory);
+            if !acquired {
                 acquire(workspace, source, offline).map_err(|error| format!("{name}: {error}"))?;
+                self.acquired.lock().unwrap().insert(directory);
             }
             packaged_targets.push((name, target));
             Ok(())
@@ -1308,6 +1311,44 @@ mod tests {
             workspace.targets["Pending"].runtime_data[0].destination,
             Path::new("Assets/asset.bin")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn variants_reuse_acquisitions_and_validate_their_own_inputs() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        let source = std::sync::Arc::new(PreparedSource {
+            steps: Vec::new(),
+            cache_key: Path::new(BUILD_ROOT).join("Packages/fixture"),
+            package: None,
+        });
+        let directory = source.source_path(root);
+        fs::create_dir_all(&directory)?;
+        let mut graph = Workspace::default();
+        graph.targets.insert(
+            "Library".into(),
+            Target {
+                source: Some(source.clone()),
+                ..Target::default()
+            },
+        );
+        let preparation = Preparation::default();
+        preparation.prepare(root, &graph, &["Library"], true)?;
+
+        // A later acquisition would try to open the cache lock again.
+        let lock = root.join(&source.cache_key).join(".BuildLock");
+        fs::remove_file(&lock)?;
+        fs::create_dir(&lock)?;
+        preparation.prepare(root, &graph, &["Library"], true)?;
+        assert!(prepare(root, &graph, &["Library"], true).is_err());
+
+        graph.targets.get_mut("Library").unwrap().library_file = Some(directory.join("missing.a"));
+        let error = preparation
+            .prepare(root, &graph, &["Library"], true)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("archive sources are missing") && error.contains("missing.a"));
         Ok(())
     }
 
