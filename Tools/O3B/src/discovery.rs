@@ -69,7 +69,7 @@ pub fn load(
     build: &BuildContext<'_>,
     cache: Option<&Path>,
 ) -> Result<Workspace> {
-    let mut session = Session::scan(root, project, frontend::Session::default())?;
+    let mut session = Session::scan(root, project, frontend::Session::default)?;
     load_with_session(build, cache, &mut session)
 }
 
@@ -93,19 +93,15 @@ impl<'a> Session<'a> {
     }
 
     pub fn for_variants(root: &'a Path, project: Option<&Path>) -> Result<Self> {
-        let mut session = Self::scan(root, project, frontend::Session::for_variants())?;
-        let workers = std::thread::available_parallelism()
-            .map_or(1, |n| n.get().min(3))
-            .min(session.packages.len().div_ceil(32))
-            .max(1);
-        session
-            .frontends
-            .resize_with(workers, frontend::Session::for_variants);
-        Ok(session)
+        Self::scan(root, project, frontend::Session::for_variants)
     }
 
     #[tracing::instrument(name = "workspace.discover", skip_all)]
-    fn scan(root: &'a Path, project: Option<&Path>, frontend: frontend::Session) -> Result<Self> {
+    fn scan(
+        root: &'a Path,
+        project: Option<&Path>,
+        frontend: fn() -> frontend::Session,
+    ) -> Result<Self> {
         let resolution = crate::project::resolve(root, project)?;
         let SourceScan {
             packages,
@@ -134,6 +130,10 @@ impl<'a> Session<'a> {
             known_directories: directories,
             ..SourcePaths::default()
         };
+        let workers = std::thread::available_parallelism()
+            .map_or(1, |n| n.get().min(3))
+            .min(packages.len().div_ceil(32))
+            .max(1);
         Ok(Self {
             root,
             resolution,
@@ -141,7 +141,7 @@ impl<'a> Session<'a> {
             overlays,
             files,
             paths,
-            frontends: vec![frontend],
+            frontends: std::iter::repeat_with(frontend).take(workers).collect(),
         })
     }
 }

@@ -400,9 +400,6 @@ impl ContextAxes {
 
 #[tracing::instrument(name = "pkl.read_source", level = "trace", skip_all)]
 fn read_definition(path: &Path) -> Result<RecipeSource> {
-    if fs::metadata(path)?.len() > MAX_DEFINITION_BYTES {
-        return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
-    }
     let mut bytes = Vec::new();
     fs::File::open(path)?
         .take(MAX_DEFINITION_BYTES + 1)
