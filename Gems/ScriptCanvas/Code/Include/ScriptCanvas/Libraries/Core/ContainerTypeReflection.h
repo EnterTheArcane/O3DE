@@ -10,7 +10,7 @@
 
 #include <AzCore/Script/ScriptContextAttributes.h>
 #include <ScriptCanvas/Data/DataMacros.h>
-#include <ScriptCanvas/Data/DataTraitBase.h>
+#include <ScriptCanvas/Data/DataTrait.h>
 
 namespace ContainerTypeReflection
 {
