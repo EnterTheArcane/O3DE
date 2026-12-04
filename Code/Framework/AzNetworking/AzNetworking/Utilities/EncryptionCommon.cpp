@@ -284,6 +284,15 @@ namespace AzNetworking
         // Validate certificate before and after times
         if (net_SslValidateExpiry)
         {
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L
+            int error = X509_V_ERR_UNSPECIFIED;
+            if (err_cert == nullptr || X509_check_certificate_times(nullptr, err_cert, &error) != OpenSslResultSuccess)
+            {
+                AZLOG_WARN("OpenSSL certificate validity check failed with (%d: %s)", error, X509_verify_cert_error_string(error));
+                X509_STORE_CTX_set_error(context, error);
+                result = OpenSslResultFailure;
+            }
+#else
             const ASN1_TIME* notBeforeTime = X509_get_notBefore(err_cert);
             const int32_t beforeTimeResult = X509_cmp_current_time(notBeforeTime);
 
@@ -303,6 +312,7 @@ namespace AzNetworking
                 X509_STORE_CTX_set_error(context, X509_V_ERR_CERT_HAS_EXPIRED);
                 result = OpenSslResultFailure;
             }
+#endif
         }
 
         if (net_SslEnablePinning)
