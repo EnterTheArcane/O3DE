@@ -64,40 +64,58 @@ impl Planner<'_> {
                     .push(TranslationUnit::single(source, operation, source)?);
             }
         }
-        for (index, sources) in batches.into_iter().enumerate() {
-            let (language, operation) = languages[index];
-            for (batch, members) in sources.chunks(8).enumerate() {
-                let source = build.intermediate.join(format!("Unity_{batch}.{language}"));
-                let mut contents = String::new();
-                for member in members {
-                    let path = path_text(member)?.replace('\\', "/");
-                    if path.contains('"') {
-                        return Err(format!("unity source cannot contain a quote: {path}").into());
-                    }
-                    contents.push_str("#include \"");
-                    contents.push_str(&path);
-                    contents.push_str("\"\n");
+        for (sources, language) in batches.into_iter().zip(languages) {
+            self.add_unity_units(build, inputs, &sources, "Unity", language)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn add_unity_units(
+        &mut self,
+        build: &TargetBuild<'_>,
+        inputs: &mut CompileInputs<'_>,
+        sources: &[impl AsRef<Path>],
+        prefix: &str,
+        (extension, operation): (&str, Operation),
+    ) -> Result<()> {
+        if sources.is_empty() {
+            return Ok(());
+        }
+        let build_root = "../".repeat(build.intermediate.components().count());
+        for (batch, members) in sources.chunks(8).enumerate() {
+            let filename = format!("{prefix}_{batch}.{extension}");
+            let source = build.intermediate.join(&filename);
+            let mut contents = String::new();
+            for member in members {
+                let member = member.as_ref();
+                let path = path_text(member)?.replace('\\', "/");
+                if path.contains('"') {
+                    return Err(format!("unity source cannot contain a quote: {path}").into());
                 }
-                self.plan
-                    .files
-                    .insert(source.clone(), contents.into_bytes());
-                self.plan
-                    .artifacts
-                    .entry(build.name.into())
-                    .or_default()
-                    .insert(source.clone());
-                let description = format!(
-                    "{} ({} sources)",
-                    source.file_name().unwrap().to_string_lossy(),
-                    members.len()
-                );
-                inputs.units.push(TranslationUnit {
-                    source,
-                    operation,
-                    members: members.iter().map(|path| (*path).clone()).collect(),
-                    description,
-                });
+                contents.push_str("#include \"");
+                if member.is_relative() {
+                    contents.push_str(&build_root);
+                }
+                contents.push_str(&path);
+                contents.push_str("\"\n");
             }
+            self.plan
+                .files
+                .insert(source.clone(), contents.into_bytes());
+            self.plan
+                .artifacts
+                .entry(build.name.into())
+                .or_default()
+                .insert(source.clone());
+            inputs.units.push(TranslationUnit {
+                source,
+                operation,
+                members: members
+                    .iter()
+                    .map(|path| path.as_ref().to_owned())
+                    .collect(),
+                description: format!("{filename} ({} sources)", members.len()),
+            });
         }
         Ok(())
     }

@@ -2263,6 +2263,87 @@ application = new Application {
 }
 
 #[test]
+fn script_canvas_generated_sources_build_together_and_rebuild_after_an_input_edit() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(root.join("project.json"), r#"{"project_name":"Canvas"}"#)?;
+    fs::write(
+        root.join("O3B"),
+        r#"
+app = new Application {
+    name = "Canvas"
+    sources {
+        new {
+            files { "main.cpp" }
+        }
+        new ScriptCanvasSources {
+            files { "First.ScriptCanvasFunction.xml" }
+            template_directory = "Templates"
+        }
+        new ScriptCanvasSources {
+            files { "Second.ScriptCanvasFunction.xml" }
+            template_directory = "OtherTemplates"
+        }
+    }
+    tests { ["main"] {} }
+}
+"#,
+    )?;
+    fs::create_dir(root.join("Templates"))?;
+    fs::write(
+        root.join("Templates/ScriptCanvasFunction_Header.jinja"),
+        "#pragma once\nint {{ dataFiles[0].attrib['Name'] }}();\n",
+    )?;
+    fs::write(
+        root.join("Templates/ScriptCanvasFunction_Source.jinja"),
+        "int {{ dataFiles[0].attrib['Name'] }}() { return {{ dataFiles[0].attrib['Value'] }}; }\n",
+    )?;
+    fs::create_dir(root.join("OtherTemplates"))?;
+    for filename in [
+        "ScriptCanvasFunction_Header.jinja",
+        "ScriptCanvasFunction_Source.jinja",
+    ] {
+        fs::copy(
+            root.join("Templates").join(filename),
+            root.join("OtherTemplates").join(filename),
+        )?;
+    }
+    fs::write(
+        root.join("main.cpp"),
+        "#include <First.generated.h>\n#include <Second.generated.h>\n#include <cstdlib>\nint main(int argc, char** argv) { return argc != 2 || First() + Second() != std::atoi(argv[1]); }\n",
+    )?;
+    let first = root.join("First.ScriptCanvasFunction.xml");
+    fs::write(&first, r#"<ScriptCanvas Name="First" Value="1"/>"#)?;
+    fs::write(
+        root.join("Second.ScriptCanvasFunction.xml"),
+        r#"<ScriptCanvas Name="Second" Value="2"/>"#,
+    )?;
+
+    let check = |value| String::from_utf8(run(root, &["test", "--", value]).stdout);
+    let unity = "ScriptCanvasUnity_0.cpp (2 sources)";
+    assert!(check("3")?.contains(unity));
+    assert!(check("3")?.contains("no work to do"));
+
+    fs::write(&first, r#"<ScriptCanvas Name="First" Value="3"/>"#)?;
+    let changed = check("5")?;
+    assert_eq!(changed.matches("AUTOGEN").count(), 1, "{changed}");
+    assert!(changed.contains(unity), "{changed}");
+
+    let separate = String::from_utf8(run(root, &["--no-unity", "test", "--", "5"]).stdout)?;
+    assert!(
+        separate
+            .lines()
+            .any(|line| line.contains("CXX") && line.contains("First.generated.cpp"))
+    );
+    assert!(
+        separate
+            .lines()
+            .any(|line| line.contains("CXX") && line.contains("Second.generated.cpp"))
+    );
+    Ok(())
+}
+
+#[test]
 fn script_canvas_node_template_uses_its_api_dependency_templates() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fs::canonicalize(fixture.path())?;

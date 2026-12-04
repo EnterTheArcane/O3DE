@@ -7,6 +7,7 @@ use super::{
     compile::{native_operation, translation_unit},
 };
 use crate::Result;
+use crate::autogen::AutogenFamily;
 use crate::model::Target;
 use crate::ninja::{
     GENERATED_DIRECTORY, Operation, copy_action, digest, header_directory, staged_filename,
@@ -133,7 +134,11 @@ impl<'a> Planner<'a> {
         build: &TargetBuild<'a>,
         inputs: &mut CompileInputs<'a>,
     ) -> Result<()> {
+        let mut unity_sources = Vec::new();
         for (family, generation) in build.target.autogen() {
+            // CMake already builds the Script Canvas templates in unity batches.
+            let unity =
+                family == AutogenFamily::ScriptCanvas && self.unity && build.target.unity.enabled;
             for (action, manifest, bytes) in
                 generation.actions(family, build.name, &build.generated_dir, self.executable)?
             {
@@ -148,9 +153,13 @@ impl<'a> Planner<'a> {
                     .iter()
                     .filter(|path| path.extension().is_some_and(|ext| ext == "cpp"))
                 {
-                    inputs
-                        .units
-                        .push(TranslationUnit::single(source, Operation::Cxx, source)?);
+                    if unity {
+                        unity_sources.push(source.clone());
+                    } else {
+                        inputs
+                            .units
+                            .push(TranslationUnit::single(source, Operation::Cxx, source)?);
+                    }
                 }
                 self.generated_outputs
                     .entry(build.name)
@@ -159,7 +168,13 @@ impl<'a> Planner<'a> {
                 self.plan.actions.push(action);
             }
         }
-        Ok(())
+        self.add_unity_units(
+            build,
+            inputs,
+            &unity_sources,
+            "ScriptCanvasUnity",
+            ("cpp", Operation::Cxx),
+        )
     }
 
     fn wayland_sources(
