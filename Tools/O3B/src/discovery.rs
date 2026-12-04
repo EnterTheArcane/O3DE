@@ -1207,6 +1207,14 @@ fn resolve_file_lists(
             return Err("relocate_apple_rpath requires a single runtime file".into());
         }
         for path in files.files(&entry.input, false, true)? {
+            // Running Python in the workspace can populate caches beside authored modules.
+            if project
+                && path
+                    .components()
+                    .any(|part| part.as_os_str() == "__pycache__")
+            {
+                continue;
+            }
             let elf_runpath = entry
                 .elf_runpath
                 .as_ref()
@@ -1881,34 +1889,46 @@ mod tests {
     }
 
     #[test]
-    fn runtime_directory_applies_runpath_to_shared_objects() -> Result<()> {
+    fn runtime_directory_filters_workspace_bytecode_and_applies_runpath() -> Result<()> {
         let fixture = tempfile::tempdir()?;
         for name in ["binding.abi3.so", "binding.abi3.so.debug", "__init__.py"] {
             fs::write(fixture.path().join(name), [])?;
         }
-        let mut target = Target {
-            runtime_data: vec![RuntimeFile {
-                input: fixture.path().to_path_buf(),
-                destination: PathBuf::from("package"),
-                elf_runpath: Some("$ORIGIN/..".into()),
-                relocate_apple_rpath: None,
-            }],
-            ..Target::default()
-        };
-        resolve_file_lists(
-            &mut target,
-            &mut FileIndex::default(),
-            fixture.path(),
-            false,
-            |path| Ok(path.to_path_buf()),
-        )?;
-        assert_eq!(target.runtime_data.len(), 3);
-        for file in target.runtime_data {
-            let shared_object = file.destination == Path::new("package/binding.abi3.so");
+        let bytecode = Path::new("ui/__pycache__/panel.cpython-310.pyc");
+        fs::create_dir_all(fixture.path().join(bytecode.parent().unwrap()))?;
+        fs::write(fixture.path().join(bytecode), [])?;
+        for (project, expected_files) in [(true, 3), (false, 4)] {
+            let mut target = Target {
+                runtime_data: vec![RuntimeFile {
+                    input: fixture.path().to_path_buf(),
+                    destination: PathBuf::from("package"),
+                    elf_runpath: Some("$ORIGIN/..".into()),
+                    relocate_apple_rpath: None,
+                }],
+                ..Target::default()
+            };
+            resolve_file_lists(
+                &mut target,
+                &mut FileIndex::default(),
+                fixture.path(),
+                project,
+                |path| Ok(path.to_path_buf()),
+            )?;
+            assert_eq!(target.runtime_data.len(), expected_files);
             assert_eq!(
-                file.elf_runpath.as_deref(),
-                shared_object.then_some("$ORIGIN/..")
+                target
+                    .runtime_data
+                    .iter()
+                    .any(|file| file.input.ends_with(bytecode)),
+                !project
             );
+            for file in target.runtime_data {
+                let shared_object = file.destination == Path::new("package/binding.abi3.so");
+                assert_eq!(
+                    file.elf_runpath.as_deref(),
+                    shared_object.then_some("$ORIGIN/..")
+                );
+            }
         }
         Ok(())
     }
