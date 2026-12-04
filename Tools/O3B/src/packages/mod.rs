@@ -546,7 +546,7 @@ pub(crate) fn relative_path(path: &Path, source: &Path) -> Result<PathBuf> {
 #[derive(Default)]
 pub struct Preparation {
     #[cfg(target_os = "linux")]
-    files: KnownFiles,
+    pub(crate) files: KnownFiles,
 }
 
 pub fn prepare(workspace: &Path, graph: &Workspace, targets: &[&str], offline: bool) -> Result<()> {
@@ -620,6 +620,10 @@ fn validate_inputs(name: &str, target: &Target, preparation: &Preparation) -> Re
         );
     validate_source_files(name, source_files, preparation)?;
     for entry in &target.runtime_data {
+        #[cfg(target_os = "linux")]
+        if preparation.files.contains(entry.input.as_os_str()) {
+            continue;
+        }
         if !entry
             .input
             .metadata()

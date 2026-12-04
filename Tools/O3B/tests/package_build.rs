@@ -471,6 +471,10 @@ tools = new ImportedLibrary {{
             input = "bin"
             destination = "Builders"
         }}
+        new {{
+            input = "bin/data/config.txt"
+            destination = "RequiredConfig.txt"
+        }}
     }}
     attribution {{
         name = "Tool fixture"
@@ -546,6 +550,22 @@ consumer = new Application {{
         fs::read_to_string(output_bin.join("Builders/local.txt"))?,
         "unowned"
     );
+
+    let generate = || command(workspace.path(), legacy.path(), &["generate"]);
+    successful(&generate()?);
+    let cached_config = workspace.path().join(format!(
+        "Build/Native/Packages/tar-xz-v1-{}-flat/source/bin/data/config.txt",
+        checksum(&bytes),
+    ));
+    fs::remove_file(&cached_config)?;
+    let missing = generate()?;
+    assert!(!missing.status.success());
+    let diagnostics = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        diagnostics.contains("archive runtime data is missing"),
+        "{diagnostics}"
+    );
+    assert!(diagnostics.contains("config.txt"), "{diagnostics}");
     Ok(())
 }
 

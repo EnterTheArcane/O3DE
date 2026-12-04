@@ -84,6 +84,14 @@ pub struct Session<'a> {
 }
 
 impl<'a> Session<'a> {
+    /// Use the same regular-file snapshot for discovery and package validation.
+    pub fn package_preparation(&self) -> crate::packages::Preparation {
+        crate::packages::Preparation {
+            #[cfg(target_os = "linux")]
+            files: self.files.known_files.clone(),
+        }
+    }
+
     pub fn for_variants(root: &'a Path, project: Option<&Path>) -> Result<Self> {
         let mut session = Self::scan(root, project, frontend::Session::for_variants())?;
         let workers = std::thread::available_parallelism()

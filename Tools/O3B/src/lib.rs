@@ -29,8 +29,9 @@ fn parallel_batches<T: Sync, R: Send>(
     minimum_batch: usize,
     work: impl Fn(&[T]) -> Result<R> + Sync,
 ) -> Result<Vec<R>> {
+    let worker_limit = if cfg!(target_os = "linux") { 8 } else { 4 };
     let workers = std::thread::available_parallelism()
-        .map_or(1, |n| n.get().min(4))
+        .map_or(1, |n| n.get().min(worker_limit))
         .min(items.len().div_ceil(minimum_batch));
     if workers < 2 {
         return Ok(vec![work(items)?]);

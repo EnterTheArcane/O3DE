@@ -866,7 +866,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         // Preparation can overlap publication without keeping two full plans live.
         let publication = (architectures.len() == 1).then(|| std::sync::Mutex::new(()));
         let mut variants = Vec::new();
-        let package_preparation = o3b::packages::Preparation::default();
+        let package_preparation = discovery_session.package_preparation();
         std::thread::scope(|scope| -> Result<()> {
             let mut pending = std::collections::VecDeque::<(
                 Architecture,
