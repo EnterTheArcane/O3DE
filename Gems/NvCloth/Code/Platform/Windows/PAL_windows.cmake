@@ -8,4 +8,8 @@
 
 set(PAL_TRAIT_NVCLOTH_USE_STUB FALSE)
 
-ly_associate_package(PACKAGE_NAME NvCloth-v1.1.6-4-gd243404-pr58-rev1-windows TARGETS NvCloth PACKAGE_HASH 8f7b3d151db93fcd511afcbcb3a34884eec47fb511c90c8f2c770ac602150010)
+if(CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64")
+    add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../../3rdParty" "${CMAKE_CURRENT_BINARY_DIR}/NvClothArm64")
+else()
+    ly_associate_package(PACKAGE_NAME NvCloth-v1.1.6-4-gd243404-pr58-rev1-windows TARGETS NvCloth PACKAGE_HASH 8f7b3d151db93fcd511afcbcb3a34884eec47fb511c90c8f2c770ac602150010)
+endif()
