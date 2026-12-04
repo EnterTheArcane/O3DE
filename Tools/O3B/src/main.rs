@@ -1018,11 +1018,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         cli.mac_sign_identity.as_deref(),
     )?
     .with_compiler_launcher(compiler_launcher);
-    if matches!(command, Commands::Rebuild) {
-        output.clean(cli.target.as_deref())?;
-    }
-    output.publish(&plan, tools.family, pools)?;
-    if let Commands::Test {
+    let tests = if let Commands::Test {
         suite,
         arguments,
         exclude_requirement,
@@ -1036,16 +1032,47 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             suite,
             exclude_requirement,
         )?;
-        let ninja = find_program("ninja")?;
-        let status = output.build(
-            &ninja,
-            &tools,
-            tests
-                .iter()
-                .flat_map(|(name, test)| test.build_targets(name)),
-            cli.jobs.map(|jobs| jobs as usize),
-            cli.verbose,
-        )?;
+        Some((suite, arguments, tests))
+    } else {
+        None
+    };
+    let selected: Vec<_> = if let Some((_, _, tests)) = &tests {
+        tests
+            .iter()
+            .flat_map(|(name, test)| test.build_targets(name))
+            .collect()
+    } else {
+        match &install {
+            Some((target, _, sdk)) => workspace
+                .deployment_closure(target, *sdk)
+                .into_iter()
+                .collect(),
+            None => cli.target.as_deref().into_iter().collect(),
+        }
+    };
+    let builds = matches!(
+        command,
+        Commands::Build | Commands::Rebuild | Commands::Install { .. } | Commands::Test { .. }
+    );
+    if builds {
+        plan.validate_ispc(&selected)?;
+    }
+    if matches!(command, Commands::Rebuild) {
+        output.clean(cli.target.as_deref())?;
+    }
+    output.publish(&plan, tools.family, pools)?;
+    if !builds {
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let status = output.build(
+        &find_program("ninja")?,
+        &tools,
+        selected,
+        cli.jobs.map(|jobs| jobs as usize),
+        cli.verbose,
+    )?;
+    if let Some((suite, arguments, tests)) = tests {
         if status.success()
             && o3b::testing::run(
                 &workspace,
@@ -1061,47 +1088,26 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         return Ok(ExitCode::FAILURE);
     }
-    if matches!(
-        command,
-        Commands::Build | Commands::Rebuild | Commands::Install { .. }
-    ) {
-        let ninja = find_program("ninja")?;
-        let selected: Vec<_> = match install {
-            Some((target, _, sdk)) => workspace
-                .deployment_closure(target, sdk)
-                .into_iter()
-                .collect(),
-            None => cli.target.as_deref().into_iter().collect(),
-        };
-        let status = output.build(
-            &ninja,
-            &tools,
-            selected,
-            cli.jobs.map(|jobs| jobs as usize),
-            cli.verbose,
+    if status.success()
+        && let Some((target, destination, sdk)) = install
+    {
+        o3b::install::runtime(
+            &workspace,
+            &plan,
+            &output,
+            configuration,
+            target,
+            destination,
+            &context.target,
+            sdk.then_some(context.monolithic),
         )?;
-        if status.success()
-            && let Some((target, destination, sdk)) = install
-        {
-            o3b::install::runtime(
-                &workspace,
-                &plan,
-                &output,
-                configuration,
-                target,
-                destination,
-                &context.target,
-                sdk.then_some(context.monolithic),
-            )?;
-        }
-        return Ok(ExitCode::from(
-            status
-                .code()
-                .and_then(|code| code.try_into().ok())
-                .unwrap_or(1),
-        ));
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(ExitCode::from(
+        status
+            .code()
+            .and_then(|code| code.try_into().ok())
+            .unwrap_or(1),
+    ))
 }
 
 fn tuple_directory(

@@ -1,12 +1,64 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use super::{Action, BuildPlan, GENERATED_DIRECTORY, ownership_key, validate_owned};
+use super::{
+    Action, BuildPlan, GENERATED_DIRECTORY, Operation, alias, ownership_key, validate_owned,
+};
 use crate::Result;
 
 impl BuildPlan {
+    pub fn validate_ispc(&self, targets: &[&str]) -> Result<()> {
+        let missing =
+            |action: &Action| action.operation == Operation::Ispc && !action.program.is_absolute();
+        if !self.actions.iter().any(missing) {
+            return Ok(());
+        }
+        let producers: HashMap<_, _> = self
+            .actions
+            .iter()
+            .flat_map(|action| action.outputs.iter().map(move |output| (output, action)))
+            .collect();
+        let aliases: HashMap<_, _> = self
+            .targets
+            .iter()
+            .map(|(name, outputs)| (alias(name), outputs))
+            .collect();
+        let mut pending: Vec<_> = if targets.is_empty() {
+            self.targets.values().flatten().collect()
+        } else {
+            targets
+                .iter()
+                .filter_map(|name| self.targets.get(*name))
+                .flatten()
+                .collect()
+        };
+        let mut visited = HashSet::new();
+        while let Some(path) = pending.pop() {
+            if !visited.insert(path) {
+                continue;
+            }
+            if let Some(action) = producers.get(path) {
+                if missing(action) {
+                    return Err(format!(
+                        "{} requires ISPC to compile {}. Install ISPC 1.32 or later and add it to PATH.",
+                        action.owner, action.description
+                    )
+                    .into());
+                }
+                pending.extend(self.action_inputs(action));
+            } else if let Some(inputs) = aliases
+                .get(path)
+                .copied()
+                .or_else(|| self.header_orders.get(path))
+            {
+                pending.extend(inputs);
+            }
+        }
+        Ok(())
+    }
+
     /// Verify artifact ownership and static producer paths. Ninja checks additional
     /// dependencies when it loads a dyndep file.
     pub fn validate_artifacts(&self) -> Result<()> {
@@ -146,7 +198,6 @@ impl BuildPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ninja::Operation;
     fn action(output: &str, input: &str) -> Action {
         Action {
             owner: "Example".into(),
@@ -190,5 +241,44 @@ mod tests {
             error.contains("produced by graph generation and Example"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn missing_ispc_only_blocks_builds_that_reach_an_ispc_action() -> Result<()> {
+        let mut plan = BuildPlan::default();
+        let mut kernel = action("Intermediate/kernel.o", "kernel.ispc");
+        kernel.owner = "Kernel".into();
+        kernel.description = "kernel.ispc".into();
+        kernel.operation = Operation::Ispc;
+        kernel.program = "ispc".into();
+        kernel.outputs.push("Generated/kernel.h".into());
+        plan.actions.push(kernel);
+        let mut probe = action("bin/probe", "probe.cpp");
+        probe.order_only.push("Generated/headers".into());
+        plan.actions.push(probe);
+        plan.header_orders.insert(
+            "Generated/headers".into(),
+            vec!["Generated/kernel.h".into()],
+        );
+        plan.targets
+            .insert("Kernel".into(), vec!["Intermediate/kernel.o".into()]);
+        plan.targets
+            .insert("Probe".into(), vec!["bin/probe".into()]);
+        plan.targets
+            .insert("Application".into(), vec![alias("Probe")]);
+        plan.targets
+            .insert("Unrelated".into(), vec!["input.txt".into()]);
+
+        plan.validate_ispc(&["Unrelated"])?;
+        for targets in [&[][..], &["Application"][..]] {
+            let error = plan.validate_ispc(targets).unwrap_err().to_string();
+            assert!(
+                error.contains("Kernel requires ISPC to compile kernel.ispc"),
+                "{error}"
+            );
+        }
+        plan.actions[0].program = std::env::current_exe()?;
+        plan.validate_ispc(&["Application"])?;
+        Ok(())
     }
 }
