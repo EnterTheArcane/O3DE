@@ -140,7 +140,19 @@ pub(crate) fn stage(
                 path_string(&staged)?
             )?;
         }
-        let (mut includes, mut system) = stage_headers(decl, stage, index, &mut include_bases)?;
+        let installed_sdk = workspace
+            .origins
+            .get(name)
+            .filter(|definition| definition.ends_with(TARGETS_FILE))
+            .and_then(|definition| definition.parent())
+            .map(|root| crate::ninja::native_path(root.join("sdk")));
+        let (mut includes, mut system) = stage_headers(
+            decl,
+            stage,
+            index,
+            &mut include_bases,
+            installed_sdk.as_deref(),
+        )?;
 
         // A consumer sees generated include roots only for producers in its exported dependency graph.
         let explicit_headers: BTreeSet<_> = decl
@@ -305,6 +317,7 @@ fn stage_headers(
     stage: &Path,
     index: usize,
     include_bases: &mut BTreeMap<PathBuf, PathBuf>,
+    installed_sdk: Option<&Path>,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let roots: BTreeSet<_> = decl
         .includes
@@ -344,9 +357,16 @@ fn stage_headers(
         {
             continue;
         }
+        // The first export already selected the files in these installed include trees.
+        let exported = installed_sdk.is_some_and(|sdk| {
+            root.strip_prefix(sdk).is_ok_and(|relative| {
+                relative.starts_with("include")
+                    || relative.starts_with(crate::ninja::GENERATED_DIRECTORY)
+            })
+        });
         for file in files(root)? {
             let source = root.join(&file);
-            if header(&source) {
+            if exported || header(&source) {
                 copy_into(&source, stage, &relative.join(file))?;
             }
         }
@@ -572,9 +592,9 @@ mod tests {
         let mut bases = BTreeMap::new();
         let mut target = Target::default();
         target.system_include_directories.interface = vec![includes.clone(), core];
-        let (_, first) = stage_headers(&target, stage.path(), 0, &mut bases)?;
+        let (_, first) = stage_headers(&target, stage.path(), 0, &mut bases, None)?;
         target.system_include_directories.interface = vec![widgets, includes];
-        let (_, second) = stage_headers(&target, stage.path(), 1, &mut bases)?;
+        let (_, second) = stage_headers(&target, stage.path(), 1, &mut bases, None)?;
 
         assert_eq!(first[0], second[1]);
         assert!(stage.path().join(&first[1]).join("QString").is_file());

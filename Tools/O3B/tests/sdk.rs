@@ -145,6 +145,7 @@ fn relocated_sdk_builds_and_runs_a_detached_consumer() -> Result<()> {
         ("vendor/number.hh", "#include \"number.inc\""),
         ("vendor/number.inc", "int number();"),
         ("version.in", "#define SDK_NUMBER 7"),
+        ("include/NotAHeader", "unrelated file"),
         ("number_source/number_source.h", "int source_number();"),
         ("number_source.cpp", "int source_number() { return 7; }"),
         (
@@ -433,6 +434,9 @@ direct = new Application {
 #if defined(SURFACE_EXPORTS) || __has_include(<hidden.h>) || SDK_MAJOR != 7
 #error Incorrect SDK public usage
 #endif
+#if __has_include(<NotAHeader>)
+#error The first SDK export must still select headers
+#endif
 #if defined(NUMBER_SOURCE_INTERNAL) || __has_include(<number_source.h>)
 #error Private link requirements leaked into the consumer compilation
 #endif
@@ -549,14 +553,14 @@ int main()
         String::from_utf8_lossy(&wrong_mode.stderr).contains("3rdParty/Numbers"),
         "{wrong_mode:?}"
     );
-    let reexport = temporary.path().join("reexported provider");
+    let reexport = temporary.path().join("reexported SDK");
     let result = run(
         &consumer,
         &[
             "install",
             "--sdk",
             "--target",
-            "AZ/Provider",
+            "AZ/Surface",
             "--output",
             reexport.to_str().unwrap(),
         ],
@@ -565,31 +569,7 @@ int main()
     fs::rename(&moved, temporary.path().join("original SDK"))?;
     fs::write(
         consumer.join("project.json"),
-        r#"{"project_name":"Reexported","external_subdirectories":["../reexported provider"]}"#,
-    )?;
-    fs::write(
-        consumer.join("O3B"),
-        r#"
-direct = new Application {
-    name = "Direct"
-
-    sources {
-        new {
-            files {
-                "direct.cpp"
-            }
-        }
-    }
-    dependencies {
-        private {
-            "AZ/Provider"
-        }
-    }
-    tests {
-        ["main"] {}
-    }
-}
-"#,
+        r#"{"project_name":"Reexported","external_subdirectories":["../reexported SDK"]}"#,
     )?;
     let output = temporary.path().join("installed reexport consumer");
     let result = run(
@@ -597,7 +577,7 @@ direct = new Application {
         &[
             "install",
             "--target",
-            "Direct",
+            "Probe",
             "--output",
             output.to_str().unwrap(),
         ],
@@ -605,7 +585,7 @@ direct = new Application {
     assert!(result.status.success(), "{result:?}");
     let bin = output.join("bin/Profile");
     assert!(
-        Command::new(bin.join(format!("Direct{}", std::env::consts::EXE_SUFFIX)))
+        Command::new(bin.join(format!("Probe{}", std::env::consts::EXE_SUFFIX)))
             .current_dir(&bin)
             .status()?
             .success()
