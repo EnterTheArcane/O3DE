@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::Output;
@@ -10,15 +11,147 @@ use std::time::{Instant, SystemTime};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::artifacts::ActionGraph;
+use super::artifacts::{ActionGraph, ReadyActions};
+use super::dyndep::{self, DiscoveredArtifacts};
 use super::execution::{CompilerLauncher, DependencyDiscovery, JobClass, response_arguments};
 use super::{
-    Action, BuildDirectory, BuildPlan, JobPools, Operation, depfile, native_path, write_changed,
+    Action, BuildDirectory, BuildPlan, JobPools, Operation, OutputOwnership, depfile, native_path,
+    ownership_key, validate_artifact, write_changed,
 };
 use crate::Result;
 use crate::toolchain::{Family, Toolchain};
 
 const STATE_FILE: &str = "ActionState.json";
+static NO_DISCOVERY: DiscoveredArtifacts = DiscoveredArtifacts {
+    inputs: Vec::new(),
+    outputs: Vec::new(),
+};
+
+struct DynamicDependencies<'a> {
+    reports: HashMap<&'a Path, Vec<usize>>,
+    artifacts: HashMap<usize, DiscoveredArtifacts>,
+    producers: HashMap<PathBuf, usize>,
+    output_keys: Option<HashSet<String>>,
+    resolved: HashSet<usize>,
+}
+
+impl<'a> DynamicDependencies<'a> {
+    fn new(plan: &'a BuildPlan, graph: &ActionGraph<'a>) -> Result<Self> {
+        let mut reports = HashMap::<&Path, Vec<_>>::new();
+        for (output, report) in &plan.dyndeps {
+            let index = graph
+                .producer(output)
+                .filter(|&index| plan.actions[index].outputs.first() == Some(output))
+                .ok_or_else(|| {
+                    format!(
+                        "{} has no consuming action for {}",
+                        report.display(),
+                        output.display()
+                    )
+                })?;
+            reports.entry(report).or_default().push(index);
+        }
+        Ok(Self {
+            reports,
+            artifacts: HashMap::new(),
+            producers: HashMap::new(),
+            output_keys: None,
+            resolved: HashSet::new(),
+        })
+    }
+
+    fn resolve(
+        &mut self,
+        directory: &BuildDirectory,
+        plan: &BuildPlan,
+        graph: &ActionGraph<'_>,
+        ready: &mut ReadyActions,
+        index: usize,
+    ) -> Result<Vec<usize>> {
+        let action = &plan.actions[index];
+        let Some(report) = plan.dyndeps.get(&action.outputs[0]) else {
+            return Ok(Vec::new());
+        };
+        let mut loaded = Vec::new();
+        if let Some(indices) = self.reports.remove(report.as_path()) {
+            let file = directory.path().join(report);
+            let mut rows = dyndep::parse(&std::fs::read_to_string(&file)?)
+                .map_err(|error| format!("{}: {error}", file.display()))?;
+            for producer in indices {
+                let output = &plan.actions[producer].outputs[0];
+                let artifacts = rows.remove(output).ok_or_else(|| {
+                    format!(
+                        "{}: missing dynamic dependency entry for {}",
+                        report.display(),
+                        output.display()
+                    )
+                })?;
+                for path in &artifacts.outputs {
+                    validate_artifact(path)?;
+                    directory.checked(path)?;
+                    if self.output_keys.is_none() {
+                        let keys = plan
+                            .files
+                            .keys()
+                            .chain(plan.actions.iter().flat_map(|action| &action.outputs))
+                            .map(|path| ownership_key(path))
+                            .collect::<Result<_>>()?;
+                        self.output_keys = Some(keys);
+                    }
+                    if !self
+                        .output_keys
+                        .as_mut()
+                        .unwrap()
+                        .insert(ownership_key(path)?)
+                    {
+                        return Err(format!(
+                            "{}: multiple producers for {}",
+                            report.display(),
+                            path.display()
+                        )
+                        .into());
+                    }
+                    self.producers.insert(path.clone(), producer);
+                }
+                self.artifacts.insert(producer, artifacts);
+                loaded.push(producer);
+            }
+            if let Some(extra) = rows.keys().min() {
+                return Err(format!(
+                    "{}: unexpected dynamic dependency entry for {}",
+                    report.display(),
+                    extra.display()
+                )
+                .into());
+            }
+        }
+        if self.resolved.insert(index) {
+            let inputs = &self.artifacts[&index].inputs;
+            for path in inputs {
+                if graph.producer(path).is_none()
+                    && graph.alias_inputs(path).is_none()
+                    && !self.producers.contains_key(path)
+                    && !plan.files.contains_key(path)
+                    && (validate_artifact(path).is_ok() || !directory.path().join(path).is_file())
+                {
+                    return Err(format!(
+                        "{}: {} needs discovered input {} which has no producer",
+                        report.display(),
+                        action.outputs[0].display(),
+                        path.display()
+                    )
+                    .into());
+                }
+            }
+            graph.add_dynamic_inputs(ready, index, inputs, &self.producers);
+        }
+        Ok(loaded)
+    }
+
+    fn artifacts(&self, index: usize) -> &DiscoveredArtifacts {
+        self.artifacts.get(&index).unwrap_or(&NO_DISCOVERY)
+    }
+}
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct FileStamp {
@@ -35,6 +168,101 @@ struct ActionRecord {
 }
 
 type Records = BTreeMap<PathBuf, ActionRecord>;
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct NativeState {
+    records: Records,
+    output_claims: BTreeMap<PathBuf, Vec<PathBuf>>,
+}
+
+impl NativeState {
+    fn prune(&mut self, plan: &BuildPlan, graph: &ActionGraph<'_>) -> Result<()> {
+        self.records
+            .retain(|path, _| graph.producer(path).is_some());
+        self.output_claims
+            .retain(|primary, _| plan.dyndeps.contains_key(primary));
+        if !self.output_claims.is_empty() {
+            let mut occupied: HashSet<_> = plan
+                .files
+                .keys()
+                .chain(plan.actions.iter().flat_map(|action| &action.outputs))
+                .map(|path| ownership_key(path))
+                .collect::<Result<_>>()?;
+            for outputs in self.output_claims.values_mut() {
+                for output in std::mem::take(outputs) {
+                    validate_artifact(&output)?;
+                    if occupied.insert(ownership_key(&output)?) {
+                        outputs.push(output);
+                    }
+                }
+            }
+            self.output_claims.retain(|_, paths| !paths.is_empty());
+        }
+        Ok(())
+    }
+
+    fn ownership<'a>(
+        &self,
+        plan: &'a BuildPlan,
+        graph: &ActionGraph<'_>,
+    ) -> Cow<'a, OutputOwnership> {
+        if self.output_claims.is_empty() {
+            return Cow::Borrowed(&plan.artifacts);
+        }
+        let mut ownership = plan.artifacts.clone();
+        for (primary, outputs) in &self.output_claims {
+            if let Some(index) = graph.producer(primary) {
+                ownership
+                    .entry(plan.actions[index].owner.clone())
+                    .or_default()
+                    .extend(outputs.iter().cloned());
+            }
+        }
+        Cow::Owned(ownership)
+    }
+
+    fn update_claims(
+        &mut self,
+        plan: &BuildPlan,
+        dynamic: &DynamicDependencies<'_>,
+        loaded: Vec<usize>,
+    ) -> Result<bool> {
+        let mut changed = false;
+        let mut current_owners = HashMap::new();
+        for index in loaded {
+            let primary = &plan.actions[index].outputs[0];
+            let outputs = &dynamic.artifacts(index).outputs;
+            if outputs.is_empty() {
+                changed |= self.output_claims.remove(primary).is_some();
+            } else {
+                for output in outputs {
+                    current_owners.insert(ownership_key(output)?, primary);
+                }
+                if self.output_claims.get(primary) != Some(outputs) {
+                    self.output_claims.insert(primary.clone(), outputs.clone());
+                    changed = true;
+                }
+            }
+        }
+        if !current_owners.is_empty() {
+            for (primary, outputs) in &mut self.output_claims {
+                for output in std::mem::take(outputs) {
+                    if current_owners
+                        .get(&ownership_key(&output)?)
+                        .is_some_and(|owner| *owner != primary)
+                    {
+                        changed = true;
+                    } else {
+                        outputs.push(output);
+                    }
+                }
+            }
+            self.output_claims.retain(|_, paths| !paths.is_empty());
+        }
+        Ok(changed)
+    }
+}
 
 struct Completed {
     process: Output,
@@ -53,24 +281,24 @@ impl BuildDirectory {
         verbose: bool,
     ) -> Result<bool> {
         let graph = ActionGraph::new(plan);
-        let selected = graph.selected_actions(targets);
-        let mut ready = graph.ready_selected(&selected)?;
-        self.publish_outputs(plan)?;
-        self.publish_compilation_database(plan)?;
+        let mut ready = graph.ready_selected(graph.selected_actions(targets));
+        let mut dynamic = DynamicDependencies::new(plan, &graph)?;
         let directory = native_path(self.path.clone());
         let state = self.checked(Path::new(STATE_FILE))?;
-        let mut records: Records = match std::fs::read(&state) {
+        let mut native: NativeState = match std::fs::read(&state) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|error| {
                 eprintln!(
                     "Forge: ignoring unreadable action state at {}: {error}",
                     state.display()
                 );
-                Records::new()
+                NativeState::default()
             }),
-            Err(error) if error.kind() == ErrorKind::NotFound => Records::new(),
+            Err(error) if error.kind() == ErrorKind::NotFound => NativeState::default(),
             Err(error) => return Err(error.into()),
         };
-        records.retain(|path, _| graph.producer(path).is_some());
+        native.prune(plan, &graph)?;
+        self.publish_owned_outputs(plan, &native.ownership(plan, &graph))?;
+        self.publish_compilation_database(plan)?;
 
         let jobs = jobs
             .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |count| count.get()));
@@ -85,9 +313,8 @@ impl BuildDirectory {
             let (sender, receiver) = mpsc::channel();
             let mut busy = [0; 3];
             let mut running = 0;
-            let mut finished = 0;
             let mut failure = false;
-            while finished < selected.len() {
+            while !ready.is_empty() || running != 0 {
                 let mut deferred = Vec::new();
                 while !failure && running < jobs {
                     let Some(index) = ready.take_ready() else {
@@ -99,32 +326,54 @@ impl BuildDirectory {
                         deferred.push(index);
                         continue;
                     }
+                    let loaded = dynamic.resolve(self, plan, &graph, &mut ready, index)?;
+                    if native.update_claims(plan, &dynamic, loaded)? {
+                        self.reconcile_ownership(
+                            &native.ownership(plan, &graph),
+                            None,
+                            &HashSet::new(),
+                        )?;
+                    }
+                    if !ready.is_ready(index) {
+                        continue;
+                    }
+                    let artifacts = dynamic.artifacts(index);
                     let launcher = plan
                         .compiler_launcher
                         .as_ref()
                         .filter(|launcher| launcher.applies(action));
-                    let command = command_digest(action, launcher, tools.family, &environment);
+                    let command =
+                        command_digest(action, artifacts, launcher, tools.family, &environment);
                     let output = &action.outputs[0];
                     let declared = graph
                         .content_inputs(index)
                         .chain(launcher.map(|launcher| &launcher.path))
                         .chain(action.program.is_absolute().then_some(&action.program));
-                    let current = file_stamps(&directory, action.outputs.iter())?;
-                    if let Some(previous) = records.get(output)
+                    let discovered = artifacts
+                        .inputs
+                        .iter()
+                        .filter(|path| graph.alias_inputs(path).is_none());
+                    let input_stamps = || -> Result<_> {
+                        let mut inputs = file_stamps(&directory, declared.clone())?;
+                        inputs.extend(file_stamps(&directory, discovered.clone())?);
+                        Ok(inputs)
+                    };
+                    let current =
+                        file_stamps(&directory, action.outputs.iter().chain(&artifacts.outputs))?;
+                    if let Some(previous) = native.records.get(output)
                         && previous.command == command
                         && current.iter().all(Option::is_some)
                         && current == previous.outputs
                     {
-                        let mut inputs = file_stamps(&directory, declared.clone())?;
+                        let mut inputs = input_stamps()?;
                         inputs.extend(file_stamps(&directory, previous.discovered.iter())?);
                         if inputs.iter().all(Option::is_some) && inputs == previous.inputs {
                             ready.finish(index);
-                            finished += 1;
                             continue;
                         }
                     }
-                    records.remove(output);
-                    let inputs = file_stamps(&directory, declared.clone())?;
+                    native.records.remove(output);
+                    let inputs = input_stamps()?;
                     executed += 1;
                     println!(
                         "[{executed}] {:<8}  {}  {}",
@@ -143,9 +392,18 @@ impl BuildDirectory {
                     running += 1;
                     let directory = &directory;
                     let sender = sender.clone();
+                    let additional_outputs = artifacts.outputs.clone();
                     scope.spawn(move || {
                         let completed = std::panic::catch_unwind(|| {
-                            execute_action(directory, tools, action, launcher, command, inputs)
+                            execute_action(
+                                directory,
+                                tools,
+                                action,
+                                launcher,
+                                command,
+                                inputs,
+                                &additional_outputs,
+                            )
                         })
                         .unwrap_or_else(|_| Err("native action worker panicked".into()));
                         let _ = sender.send((index, class, completed));
@@ -153,8 +411,15 @@ impl BuildDirectory {
                 }
                 ready.defer(deferred.into_iter().rev());
                 if running == 0 {
-                    if failure || finished == selected.len() {
+                    if failure || ready.is_empty() {
                         break;
+                    }
+                    if let Some(index) = ready.first_blocked() {
+                        return Err(format!(
+                            "native action dependency cycle at {}",
+                            plan.actions[index].outputs[0].display()
+                        )
+                        .into());
                     }
                     return Err(
                         "native executor has blocked actions with no running producers".into(),
@@ -170,29 +435,26 @@ impl BuildDirectory {
                         std::io::stderr().write_all(&completed.process.stderr)?;
                         if completed.process.status.success() {
                             if let Some(record) = completed.record {
-                                records.insert(action.outputs[0].clone(), record);
+                                native.records.insert(action.outputs[0].clone(), record);
                             }
                             ready.finish(index);
-                            finished += 1;
                         } else {
                             eprintln!(
                                 "Forge: {} {} failed with {}",
                                 action.owner, action.description, completed.process.status
                             );
                             failure = true;
-                            finished += 1;
                         }
                     }
                     Err(error) => {
                         eprintln!("Forge: {} {}: {error}", action.owner, action.description);
                         failure = true;
-                        finished += 1;
                     }
                 }
             }
             Ok(!failure)
         })?;
-        write_changed(&state, &serde_json::to_vec(&records)?)?;
+        write_changed(&state, &serde_json::to_vec(&native)?)?;
         if executed == 0 {
             println!("Forge: no work to do.");
         }
@@ -207,17 +469,19 @@ fn execute_action(
     launcher: Option<&CompilerLauncher>,
     command: [u8; 32],
     mut inputs: Vec<Option<FileStamp>>,
+    additional_outputs: &[PathBuf],
 ) -> Result<Completed> {
     let started = SystemTime::now();
-    let (process, discovered) = run_action(directory, tools, action, launcher)?;
+    let (process, discovered) = run_action(directory, tools, action, launcher, additional_outputs)?;
     if !process.status.success() {
         return Ok(Completed {
             process,
             record: None,
         });
     }
-    let outputs = file_stamps(directory, &action.outputs)?;
-    for (path, stamp) in action.outputs.iter().zip(&outputs) {
+    let paths = action.outputs.iter().chain(additional_outputs);
+    let outputs = file_stamps(directory, paths.clone())?;
+    for (path, stamp) in paths.zip(&outputs) {
         if stamp.is_none() {
             return Err(format!("did not produce {}", path.display()).into());
         }
@@ -284,6 +548,7 @@ fn environment_digest(directory: &Path) -> [u8; 32] {
 
 fn command_digest(
     action: &Action,
+    artifacts: &DiscoveredArtifacts,
     launcher: Option<&CompilerLauncher>,
     family: Family,
     environment: &[u8; 32],
@@ -302,7 +567,13 @@ fn command_digest(
     for argument in action.arguments.iter() {
         hash_value(&mut hash, argument.as_bytes());
     }
-    for paths in [&action.inputs, &action.implicit, &action.outputs] {
+    for paths in [
+        &action.inputs,
+        &action.implicit,
+        &action.outputs,
+        &artifacts.inputs,
+        &artifacts.outputs,
+    ] {
         hash.update(paths.len().to_le_bytes());
         for file in paths {
             hash_value(&mut hash, file.as_os_str().as_encoded_bytes());
@@ -317,6 +588,7 @@ fn run_action(
     tools: &Toolchain,
     action: &Action,
     launcher: Option<&CompilerLauncher>,
+    additional_outputs: &[PathBuf],
 ) -> Result<(Output, Vec<PathBuf>)> {
     let mut command = tools.command(launcher.map_or(&action.program, |launcher| &launcher.path));
     command.current_dir(directory);
@@ -324,7 +596,7 @@ fn run_action(
         command.arg(&action.program);
     }
     let primary = directory.join(&action.outputs[0]);
-    for path in &action.outputs {
+    for path in action.outputs.iter().chain(additional_outputs) {
         std::fs::create_dir_all(
             directory
                 .join(path)

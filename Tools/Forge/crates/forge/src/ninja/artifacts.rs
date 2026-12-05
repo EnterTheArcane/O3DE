@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -11,12 +12,15 @@ use crate::Result;
 pub(super) struct ActionGraph<'a> {
     plan: &'a BuildPlan,
     producers: HashMap<&'a Path, usize>,
+    aliases: OnceCell<HashMap<PathBuf, &'a Vec<PathBuf>>>,
 }
 
 pub(super) struct ReadyActions {
     pending: Vec<usize>,
     consumers: Vec<Vec<usize>>,
     ready: Vec<usize>,
+    finished: Vec<bool>,
+    unfinished: usize,
 }
 
 impl ReadyActions {
@@ -24,10 +28,14 @@ impl ReadyActions {
         let ready = (0..pending.len())
             .filter(|&index| pending[index] == 0)
             .collect();
+        let finished = vec![false; pending.len()];
+        let unfinished = pending.iter().filter(|&&count| count != usize::MAX).count();
         Self {
             pending,
             consumers,
             ready,
+            finished,
+            unfinished,
         }
     }
 
@@ -40,11 +48,34 @@ impl ReadyActions {
     }
 
     pub(super) fn finish(&mut self, index: usize) {
+        self.finished[index] = true;
+        self.unfinished -= 1;
         for &consumer in &self.consumers[index] {
             self.pending[consumer] -= 1;
             if self.pending[consumer] == 0 {
                 self.ready.push(consumer);
             }
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.unfinished == 0
+    }
+
+    pub(super) fn is_ready(&self, index: usize) -> bool {
+        self.pending[index] == 0
+    }
+
+    pub(super) fn first_blocked(&self) -> Option<usize> {
+        self.pending
+            .iter()
+            .position(|&count| count != 0 && count != usize::MAX)
+    }
+
+    fn require(&mut self, index: usize, producer: usize) {
+        if !self.finished[producer] && !self.consumers[producer].contains(&index) {
+            self.consumers[producer].push(index);
+            self.pending[index] += 1;
         }
     }
 
@@ -66,7 +97,11 @@ impl<'a> ActionGraph<'a> {
                     .map(move |path| (path.as_path(), index))
             })
             .collect();
-        Self { plan, producers }
+        Self {
+            plan,
+            producers,
+            aliases: OnceCell::new(),
+        }
     }
 
     pub(super) fn producer(&self, output: &Path) -> Option<usize> {
@@ -94,7 +129,6 @@ impl<'a> ActionGraph<'a> {
     }
 
     pub(super) fn selected_actions(&self, targets: &[&str]) -> Vec<usize> {
-        let aliases = self.aliases();
         let mut pending: Vec<_> = if targets.is_empty() {
             self.plan.targets.values().flatten().collect()
         } else {
@@ -117,61 +151,104 @@ impl<'a> ActionGraph<'a> {
                     selected.push(index);
                     pending.extend(self.inputs(index));
                 }
-            } else if let Some(inputs) = aliases
-                .get(path)
-                .copied()
-                .or_else(|| self.plan.header_orders.get(path))
-            {
+            } else if let Some(inputs) = self.alias_inputs(path) {
                 pending.extend(inputs);
             }
         }
         selected
     }
 
-    fn aliases(&self) -> HashMap<PathBuf, &'a Vec<PathBuf>> {
-        self.plan
-            .targets
-            .iter()
-            .map(|(name, paths)| (alias(name), paths))
-            .collect()
+    pub(super) fn alias_inputs(&self, path: &Path) -> Option<&'a Vec<PathBuf>> {
+        if path.is_absolute() {
+            return None;
+        }
+        self.aliases
+            .get_or_init(|| {
+                self.plan
+                    .targets
+                    .iter()
+                    .map(|(name, paths)| (alias(name), paths))
+                    .collect()
+            })
+            .get(path)
+            .copied()
+            .or_else(|| self.plan.header_orders.get(path))
     }
 
-    pub(super) fn ready_selected(&self, selected: &[usize]) -> Result<ReadyActions> {
+    pub(super) fn ready_selected(&self, selected: Vec<usize>) -> ReadyActions {
         let count = self.plan.actions.len();
-        let mut pending = vec![usize::MAX; count];
-        let mut consumers = vec![Vec::new(); count];
-        let mut seen = vec![usize::MAX; count];
-        let aliases = self.aliases();
-        for &index in selected {
-            let action = &self.plan.actions[index];
-            if self.plan.dyndeps.contains_key(&action.outputs[0]) {
-                return Err(format!(
-                    "{}: native execution does not yet support dynamic dependencies",
-                    action.owner
-                )
-                .into());
+        let mut ready = ReadyActions::new(vec![usize::MAX; count], vec![Vec::new(); count]);
+        self.activate(&mut ready, selected, &HashMap::new());
+        ready
+    }
+
+    pub(super) fn add_dynamic_inputs(
+        &self,
+        ready: &mut ReadyActions,
+        index: usize,
+        paths: &[PathBuf],
+        producers: &HashMap<PathBuf, usize>,
+    ) {
+        let mut activate = Vec::new();
+        self.attach_inputs(
+            ready,
+            index,
+            paths.iter().collect(),
+            producers,
+            &mut activate,
+        );
+        self.activate(ready, activate, producers);
+    }
+
+    fn activate(
+        &self,
+        ready: &mut ReadyActions,
+        mut indices: Vec<usize>,
+        producers: &HashMap<PathBuf, usize>,
+    ) {
+        while let Some(index) = indices.pop() {
+            if ready.pending[index] != usize::MAX {
+                continue;
             }
-            pending[index] = 0;
-            let mut paths: Vec<_> = self.inputs(index).collect();
-            let mut expanded = HashSet::new();
-            while let Some(path) = paths.pop() {
-                if let Some(producer) = self.producer(path) {
-                    if seen[producer] != index {
-                        seen[producer] = index;
-                        pending[index] += 1;
-                        consumers[producer].push(index);
-                    }
-                } else if expanded.insert(path)
-                    && let Some(inputs) = aliases
-                        .get(path)
-                        .copied()
-                        .or_else(|| self.plan.header_orders.get(path))
-                {
-                    paths.extend(inputs);
-                }
+            ready.pending[index] = 0;
+            ready.unfinished += 1;
+            self.attach_inputs(
+                ready,
+                index,
+                self.inputs(index).collect(),
+                producers,
+                &mut indices,
+            );
+            if ready.is_ready(index) {
+                ready.ready.push(index);
             }
         }
-        Ok(ReadyActions::new(pending, consumers))
+    }
+
+    fn attach_inputs<'paths>(
+        &'paths self,
+        ready: &mut ReadyActions,
+        index: usize,
+        mut paths: Vec<&'paths PathBuf>,
+        producers: &HashMap<PathBuf, usize>,
+        activate: &mut Vec<usize>,
+    ) {
+        let mut expanded = HashSet::new();
+        while let Some(path) = paths.pop() {
+            if path.is_absolute() {
+                continue;
+            }
+            if let Some(producer) = self.producer(path).or_else(|| producers.get(path).copied()) {
+                ready.require(index, producer);
+                if ready.pending[producer] == usize::MAX {
+                    activate.push(producer);
+                }
+            } else if expanded.insert(path)
+                && let Some(inputs) = self.alias_inputs(path)
+            {
+                paths.extend(inputs);
+            }
+        }
     }
 
     fn ready_actions(&self) -> Result<ReadyActions> {

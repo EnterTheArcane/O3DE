@@ -18,6 +18,7 @@ use crate::toolchain::{Family, Toolchain};
 mod artifacts;
 mod dependencies;
 mod depfile;
+mod dyndep;
 mod emit;
 mod execution;
 mod lower;
@@ -29,6 +30,7 @@ pub const BUILD_ROOT: &str = "Build/Native";
 pub(crate) const GENERATED_DIRECTORY: &str = "Generated";
 const INTERMEDIATE_DIRECTORY: &str = "Intermediate";
 const OUTPUT_MANIFEST: &str = "BuildOutputs.json";
+type OutputOwnership = BTreeMap<String, BTreeSet<PathBuf>>;
 
 #[derive(Clone, Copy, Default)]
 pub struct JobPools {
@@ -875,12 +877,11 @@ impl BuildDirectory {
         &self,
         mut directories: Option<&mut HashSet<PathBuf>>,
         verified: &HashSet<&Path>,
-    ) -> Result<BTreeMap<String, BTreeSet<PathBuf>>> {
+    ) -> Result<OutputOwnership> {
         let manifest = self.checked(Path::new(OUTPUT_MANIFEST))?;
         match fs::read(&manifest) {
             Ok(bytes) => {
-                let ownership: BTreeMap<String, BTreeSet<PathBuf>> =
-                    serde_json::from_slice(&bytes)?;
+                let ownership: OutputOwnership = serde_json::from_slice(&bytes)?;
                 for artifact in ownership.values().flatten() {
                     validate_artifact(artifact)?;
                     if !verified.contains(artifact.as_path()) {
@@ -965,6 +966,10 @@ impl BuildDirectory {
     }
 
     fn publish_outputs(&self, plan: &BuildPlan) -> Result<()> {
+        self.publish_owned_outputs(plan, &plan.artifacts)
+    }
+
+    fn publish_owned_outputs(&self, plan: &BuildPlan, ownership: &OutputOwnership) -> Result<()> {
         let outputs = tracing::info_span!("ninja.validate_outputs").entered();
         let action_outputs: Vec<_> = plan.actions.iter().flat_map(|edge| &edge.outputs).collect();
         for output in &action_outputs {
@@ -986,9 +991,18 @@ impl BuildDirectory {
             .chain(plan.files.keys())
             .map(PathBuf::as_path)
             .collect();
-        let current: BTreeSet<_> = plan.artifacts.values().flatten().collect();
+        self.reconcile_ownership(ownership, Some(&mut checked_directories), &verified)
+    }
+
+    fn reconcile_ownership(
+        &self,
+        ownership: &OutputOwnership,
+        checked_directories: Option<&mut HashSet<PathBuf>>,
+        verified: &HashSet<&Path>,
+    ) -> Result<()> {
+        let current: BTreeSet<_> = ownership.values().flatten().collect();
         for output in self
-            .ownership(Some(&mut checked_directories), &verified)?
+            .ownership(checked_directories, verified)?
             .values()
             .flatten()
         {
@@ -997,7 +1011,7 @@ impl BuildDirectory {
             }
         }
         let recorded = self.checked(Path::new(OUTPUT_MANIFEST))?;
-        write_changed(&recorded, &serde_json::to_vec(&plan.artifacts)?)?;
+        write_changed(&recorded, &serde_json::to_vec(ownership)?)?;
         Ok(())
     }
 

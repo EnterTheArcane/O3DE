@@ -34,7 +34,7 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
         .to_owned(),
     );
     plan.dyndeps.insert(primary.clone(), dyndep.clone());
-    plan.dyndeps.insert(consumed.clone(), dyndep);
+    plan.dyndeps.insert(consumed.clone(), dyndep.clone());
     plan.actions.push(Action {
         owner: "Consumer".into(),
         operation: Operation::Copy,
@@ -67,11 +67,97 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
         ]
         .into(),
         inputs: vec![source],
-        outputs: vec![primary],
+        outputs: vec![primary.clone()],
         implicit: Vec::new(),
         order_only: Vec::new(),
     });
+    plan.targets
+        .insert("Consumer".into(), vec![consumed.clone()]);
+    plan.artifacts
+        .insert("Consumer".into(), [consumed.clone()].into());
+    plan.artifacts
+        .insert("Producer".into(), [primary.clone()].into());
     plan.validate_artifacts()?;
+    let mut tools = Toolchain::discover()?;
+    tools.family = Family::Unix;
+    let native = BuildDirectory::open(&root.join("native"))?;
+    let run_native = || -> Result<()> {
+        assert!(native.build_native(
+            &plan,
+            &tools,
+            &["Consumer"],
+            Some(2),
+            Default::default(),
+            false
+        )?);
+        assert_eq!(
+            fs::read(native.path().join(&consumed))?,
+            fs::read(native.path().join(&discovered))?,
+        );
+        Ok(())
+    };
+    run_native()?;
+    let unchanged = fs::read(native.path().join("ActionState.json"))?;
+    run_native()?;
+    assert_eq!(unchanged, fs::read(native.path().join("ActionState.json"))?);
+    fs::remove_file(native.path().join(&discovered))?;
+    run_native()?;
+    native.clean(Some("Producer"))?;
+    assert!(!native.path().join(&discovered).exists());
+    assert!(!native.path().join(&primary).exists());
+    assert!(native.path().join(&consumed).exists());
+    run_native()?;
+    let cyclic = concat!(
+        "ninja_dyndep_version = 1\n",
+        "build Intermediate/primary.o | Intermediate/headers.d: dyndep | Intermediate/copied.d\n",
+        "build Intermediate/copied.d: dyndep | Intermediate/headers.d\n",
+    );
+    let valid_report = plan
+        .files
+        .insert(dyndep.clone(), cyclic.as_bytes().to_owned())
+        .unwrap();
+    let rejected = BuildDirectory::open(&root.join("cycle"))?;
+    let error = rejected
+        .build_native(
+            &plan,
+            &tools,
+            &["Consumer"],
+            Some(2),
+            Default::default(),
+            false,
+        )
+        .unwrap_err();
+    assert!(error.to_string().contains("dependency cycle"), "{error}");
+    let changed_report =
+        String::from_utf8(valid_report.clone())?.replace("headers.d", "new-headers.d");
+    plan.files
+        .insert(dyndep.clone(), changed_report.into_bytes());
+    let mut previous_arguments = Vec::new();
+    for action in &mut plan.actions {
+        let revised = action
+            .arguments
+            .iter()
+            .map(|arg| arg.replace("headers.d", "new-headers.d"))
+            .collect::<Vec<_>>();
+        previous_arguments.push(std::mem::replace(&mut action.arguments, revised.into()));
+    }
+    assert!(native.build_native(
+        &plan,
+        &tools,
+        &["Consumer"],
+        Some(2),
+        Default::default(),
+        false
+    )?);
+    assert!(!native.path().join(&discovered).exists());
+    assert_eq!(
+        fs::read(native.path().join(&consumed))?,
+        fs::read(native.path().join("Intermediate/new-headers.d"))?
+    );
+    for (action, previous) in plan.actions.iter_mut().zip(previous_arguments) {
+        action.arguments = previous;
+    }
+    plan.files.insert(dyndep, valid_report);
     let output = BuildDirectory::open(&root.join("build"))?;
     output.publish(&plan, Family::Unix, Default::default())?;
     let run = || -> Result<()> {
@@ -193,7 +279,7 @@ fn clang_schedules_new_transitive_generated_includes_on_clean_and_incremental_bu
     tools.c = find_program("clang")?;
     tools.cpp = find_program("clang++")?;
     tools.includes.clear();
-    let plan = BuildPlan::lower(
+    let mut plan = BuildPlan::lower(
         &workspace,
         &tools,
         Configuration::Profile,
@@ -235,6 +321,59 @@ fn clang_schedules_new_transitive_generated_includes_on_clean_and_incremental_bu
     let independent_object = compile(&independent);
     let consumer_object = compile(&consumer);
     let direct_object = compile(&explicit);
+    plan.targets
+        .insert("NativeConsumer".into(), vec![consumer_object.clone()]);
+    plan.targets
+        .insert("NativeIndependent".into(), vec![independent_object.clone()]);
+    let native = BuildDirectory::open(&root.join("native"))?;
+    let native_build = |targets: &[&str]| -> Result<()> {
+        assert!(native.build_native(&plan, &tools, targets, Some(8), Default::default(), false)?);
+        Ok(())
+    };
+    let original = fs::read(&indirect)?;
+    native_build(&["NativeIndependent", "NativeConsumer"])?;
+    assert!(
+        !native.path().join(header).exists(),
+        "native scheduling ran an unrelated generator"
+    );
+    let unchanged = fs::read(native.path().join("ActionState.json"))?;
+    native_build(&["NativeIndependent", "NativeConsumer"])?;
+    assert_eq!(unchanged, fs::read(native.path().join("ActionState.json"))?);
+    let independent_stamp = fs::metadata(native.path().join(independent_object))?.modified()?;
+    fs::write(
+        &indirect,
+        "#if __has_include(<Data.AutoPackets.h>)\n#define RESULT 1\n#else\n#define RESULT 0\n#endif\n",
+    )?;
+    native_build(&["NativeConsumer"])?;
+    assert!(
+        native.path().join(header).is_file(),
+        "native scan missed a conditional lookup"
+    );
+    fs::write(
+        &indirect,
+        "#include <Data.AutoPackets.h>\n#define RESULT PACKET_VALUE\n",
+    )?;
+    native_build(&["NativeIndependent", "NativeConsumer"])?;
+    assert!(native.path().join(header).is_file());
+    let updated = fs::read(native.path().join(consumer_object))?;
+    fs::write(&header_template, "#define PACKET_VALUE 9\n")?;
+    native_build(&["NativeIndependent", "NativeConsumer"])?;
+    assert_ne!(updated, fs::read(native.path().join(consumer_object))?);
+    assert_eq!(
+        independent_stamp,
+        fs::metadata(native.path().join(independent_object))?.modified()?
+    );
+    let xml_original = fs::read(&xml)?;
+    let consumer_stamp = fs::metadata(native.path().join(consumer_object))?.modified()?;
+    fs::write(&xml, "<Packets changed=\"yes\"/>")?;
+    native_build(&["NativeIndependent", "NativeConsumer"])?;
+    assert_eq!(
+        consumer_stamp,
+        fs::metadata(native.path().join(consumer_object))?.modified()?
+    );
+    fs::write(&xml, xml_original)?;
+    fs::write(&header_template, "#define PACKET_VALUE 1\n")?;
+    fs::write(&indirect, original)?;
     let log = run(&["-j", "8"], &[independent_object, consumer_object])?;
     assert!(log.contains("SCAN") && log.contains("CXX"), "{log}");
     assert!(
