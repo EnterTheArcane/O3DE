@@ -9,10 +9,23 @@ use super::{
 use crate::Result;
 
 impl BuildPlan {
-    pub fn validate_ispc(&self, targets: &[&str]) -> Result<()> {
-        let missing =
-            |action: &Action| action.operation == Operation::Ispc && !action.program.is_absolute();
-        if !self.actions.iter().any(missing) {
+    pub fn validate_build_tools(&self, targets: &[&str]) -> Result<()> {
+        let missing_tool = |action: &Action| match action.operation {
+            Operation::Ispc if !action.program.is_absolute() => Some((
+                "ISPC to compile",
+                "Install ISPC 1.32 or later and add it to PATH.",
+            )),
+            Operation::Runpath if action.program.as_os_str() == "patchelf" => Some((
+                "patchelf to set the ELF RUNPATH for",
+                "Install patchelf and add it to PATH.",
+            )),
+            _ => None,
+        };
+        if !self
+            .actions
+            .iter()
+            .any(|action| missing_tool(action).is_some())
+        {
             return Ok(());
         }
         let producers: HashMap<_, _> = self
@@ -40,9 +53,9 @@ impl BuildPlan {
                 continue;
             }
             if let Some(action) = producers.get(path) {
-                if missing(action) {
+                if let Some((requirement, guidance)) = missing_tool(action) {
                     return Err(format!(
-                        "{} requires ISPC to compile {}. Install ISPC 1.32 or later and add it to PATH.",
+                        "{} requires {requirement} {}. {guidance}",
                         action.owner, action.description
                     )
                     .into());
@@ -269,16 +282,45 @@ mod tests {
         plan.targets
             .insert("Unrelated".into(), vec!["input.txt".into()]);
 
-        plan.validate_ispc(&["Unrelated"])?;
+        plan.validate_build_tools(&["Unrelated"])?;
         for targets in [&[][..], &["Application"][..]] {
-            let error = plan.validate_ispc(targets).unwrap_err().to_string();
+            let error = plan.validate_build_tools(targets).unwrap_err().to_string();
             assert!(
                 error.contains("Kernel requires ISPC to compile kernel.ispc"),
                 "{error}"
             );
         }
         plan.actions[0].program = std::env::current_exe()?;
-        plan.validate_ispc(&["Application"])?;
+        plan.validate_build_tools(&["Application"])?;
+        Ok(())
+    }
+
+    #[test]
+    fn missing_patchelf_only_blocks_builds_that_relocate_elf_binaries() -> Result<()> {
+        let mut plan = BuildPlan::default();
+        let mut deployment = action("bin/plugins/libexample.so", "packages/libexample.so");
+        deployment.owner = "Example".into();
+        deployment.description = "bin/plugins/libexample.so".into();
+        deployment.operation = Operation::Runpath;
+        deployment.program = "patchelf".into();
+        plan.actions.push(deployment);
+        plan.targets
+            .insert("Example".into(), vec!["bin/plugins/libexample.so".into()]);
+        plan.targets
+            .insert("Application".into(), vec![alias("Example")]);
+        plan.targets
+            .insert("Unrelated".into(), vec!["input.txt".into()]);
+
+        plan.validate_build_tools(&["Unrelated"])?;
+        for targets in [&[][..], &["Application"][..]] {
+            let error = plan.validate_build_tools(targets).unwrap_err().to_string();
+            assert!(
+                error.contains("Example requires patchelf to set the ELF RUNPATH"),
+                "{error}"
+            );
+        }
+        plan.actions[0].program = std::env::current_exe()?;
+        plan.validate_build_tools(&["Application"])?;
         Ok(())
     }
 }

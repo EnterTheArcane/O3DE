@@ -1055,7 +1055,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         Commands::Build | Commands::Rebuild | Commands::Install { .. } | Commands::Test { .. }
     );
     if builds {
-        plan.validate_ispc(&selected)?;
+        plan.validate_build_tools(&selected)?;
     }
     if matches!(command, Commands::Rebuild) {
         output.clean(cli.target.as_deref())?;
