@@ -73,6 +73,9 @@ struct Cli {
     /// Maximum simultaneous linker and archiver jobs within Ninja's overall job limit.
     #[arg(long, global = true)]
     link_jobs: Option<NonZeroUsize>,
+    /// Select the build executor. Native is experimental.
+    #[arg(long, global = true, value_enum, default_value = "ninja")]
+    executor: Executor,
     #[arg(short, long, global = true)]
     verbose: bool,
     /// Write a wall-clock trace for Perfetto or Chrome's trace viewer.
@@ -83,6 +86,12 @@ struct Cli {
     timings: bool,
     #[command(subcommand)]
     command: Commands,
+}
+
+#[derive(Clone, Copy, ValueEnum, PartialEq, Eq)]
+enum Executor {
+    Ninja,
+    Native,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -801,6 +810,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         if let Some(jobs) = cli.jobs {
             arguments.push(format!("--jobs={jobs}"));
         }
+        if cli.executor == Executor::Native {
+            arguments.push("--executor=native".into());
+        }
         if let Some(program) = if launcher_is_path {
             compiler_launcher.as_deref()
         } else {
@@ -1062,20 +1074,27 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     if matches!(command, Commands::Rebuild) {
         output.clean(cli.target.as_deref())?;
     }
-    output.publish(&plan, tools.family, pools)?;
     if !builds {
+        output.publish(&plan, tools.family, pools)?;
         return Ok(ExitCode::SUCCESS);
     }
 
-    let status = output.build(
-        &find_program("ninja")?,
-        &tools,
-        selected,
-        cli.jobs.map(|jobs| jobs as usize),
-        cli.verbose,
-    )?;
+    let jobs = cli.jobs.map(|jobs| jobs as usize);
+    let status = match cli.executor {
+        Executor::Ninja => {
+            output.publish(&plan, tools.family, pools)?;
+            output
+                .build(&find_program("ninja")?, &tools, selected, jobs, cli.verbose)?
+                .code()
+                .and_then(|code| u8::try_from(code).ok())
+                .unwrap_or(1)
+        }
+        Executor::Native => {
+            u8::from(!output.build_native(&plan, &tools, &selected, jobs, pools, cli.verbose)?)
+        }
+    };
     if let Some((suite, arguments, tests)) = tests {
-        if status.success()
+        if status == 0
             && forge::testing::run(
                 &workspace,
                 Some(&plan),
@@ -1090,7 +1109,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         return Ok(ExitCode::FAILURE);
     }
-    if status.success()
+    if status == 0
         && let Some((target, destination, sdk)) = install
     {
         forge::install::runtime(
@@ -1104,12 +1123,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             sdk.then_some(context.monolithic),
         )?;
     }
-    Ok(ExitCode::from(
-        status
-            .code()
-            .and_then(|code| code.try_into().ok())
-            .unwrap_or(1),
-    ))
+    Ok(ExitCode::from(status))
 }
 
 fn tuple_directory(

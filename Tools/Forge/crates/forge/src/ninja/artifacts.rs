@@ -35,6 +35,10 @@ impl ReadyActions {
         self.ready.pop()
     }
 
+    pub(super) fn defer(&mut self, actions: impl IntoIterator<Item = usize>) {
+        self.ready.extend(actions);
+    }
+
     pub(super) fn finish(&mut self, index: usize) {
         for &consumer in &self.consumers[index] {
             self.pending[consumer] -= 1;
@@ -69,7 +73,7 @@ impl<'a> ActionGraph<'a> {
         self.producers.get(output).copied()
     }
 
-    pub(super) fn content_inputs(&self, index: usize) -> impl Iterator<Item = &'a PathBuf> {
+    pub(super) fn content_inputs(&self, index: usize) -> impl Iterator<Item = &'a PathBuf> + Clone {
         let action = &self.plan.actions[index];
         action.inputs.iter().chain(&action.implicit)
     }
@@ -90,12 +94,7 @@ impl<'a> ActionGraph<'a> {
     }
 
     pub(super) fn selected_actions(&self, targets: &[&str]) -> Vec<usize> {
-        let aliases: HashMap<_, _> = self
-            .plan
-            .targets
-            .iter()
-            .map(|(name, outputs)| (alias(name), outputs))
-            .collect();
+        let aliases = self.aliases();
         let mut pending: Vec<_> = if targets.is_empty() {
             self.plan.targets.values().flatten().collect()
         } else {
@@ -127,6 +126,52 @@ impl<'a> ActionGraph<'a> {
             }
         }
         selected
+    }
+
+    fn aliases(&self) -> HashMap<PathBuf, &'a Vec<PathBuf>> {
+        self.plan
+            .targets
+            .iter()
+            .map(|(name, paths)| (alias(name), paths))
+            .collect()
+    }
+
+    pub(super) fn ready_selected(&self, selected: &[usize]) -> Result<ReadyActions> {
+        let count = self.plan.actions.len();
+        let mut pending = vec![usize::MAX; count];
+        let mut consumers = vec![Vec::new(); count];
+        let mut seen = vec![usize::MAX; count];
+        let aliases = self.aliases();
+        for &index in selected {
+            let action = &self.plan.actions[index];
+            if self.plan.dyndeps.contains_key(&action.outputs[0]) {
+                return Err(format!(
+                    "{}: native execution does not yet support dynamic dependencies",
+                    action.owner
+                )
+                .into());
+            }
+            pending[index] = 0;
+            let mut paths: Vec<_> = self.inputs(index).collect();
+            let mut expanded = HashSet::new();
+            while let Some(path) = paths.pop() {
+                if let Some(producer) = self.producer(path) {
+                    if seen[producer] != index {
+                        seen[producer] = index;
+                        pending[index] += 1;
+                        consumers[producer].push(index);
+                    }
+                } else if expanded.insert(path)
+                    && let Some(inputs) = aliases
+                        .get(path)
+                        .copied()
+                        .or_else(|| self.plan.header_orders.get(path))
+                {
+                    paths.extend(inputs);
+                }
+            }
+        }
+        Ok(ReadyActions::new(pending, consumers))
     }
 
     fn ready_actions(&self) -> Result<ReadyActions> {

@@ -21,6 +21,7 @@ mod depfile;
 mod emit;
 mod execution;
 mod lower;
+mod native;
 pub use dependencies::scan_generated_headers;
 pub(crate) use emit::command_argument;
 
@@ -954,6 +955,16 @@ impl BuildDirectory {
     #[tracing::instrument(name = "ninja.publish", skip_all, fields(actions = plan.actions.len()))]
     pub fn publish(&self, plan: &BuildPlan, family: Family, pools: JobPools) -> Result<()> {
         let manifest = plan.emit(family, pools)?;
+        self.publish_outputs(plan)?;
+        write_changed(
+            &self.checked(Path::new("build.ninja"))?,
+            manifest.as_bytes(),
+        )?;
+        drop(manifest);
+        self.publish_compilation_database(plan)
+    }
+
+    fn publish_outputs(&self, plan: &BuildPlan) -> Result<()> {
         let outputs = tracing::info_span!("ninja.validate_outputs").entered();
         let action_outputs: Vec<_> = plan.actions.iter().flat_map(|edge| &edge.outputs).collect();
         for output in &action_outputs {
@@ -987,16 +998,14 @@ impl BuildDirectory {
         }
         let recorded = self.checked(Path::new(OUTPUT_MANIFEST))?;
         write_changed(&recorded, &serde_json::to_vec(&plan.artifacts)?)?;
-        write_changed(
-            &self.checked(Path::new("build.ninja"))?,
-            manifest.as_bytes(),
-        )?;
-        drop(manifest);
+        Ok(())
+    }
+
+    fn publish_compilation_database(&self, plan: &BuildPlan) -> Result<()> {
         write_changed(
             &self.checked(Path::new("compile_commands.json"))?,
             &self.compilation_database(plan)?,
-        )?;
-        Ok(())
+        )
     }
 
     #[tracing::instrument(name = "ninja.render_compilation_database", skip_all)]
