@@ -12,6 +12,7 @@
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/Transform.h>
+#include <AzCore/std/containers/unordered_map.h>
 
 #include <AzToolsFramework/Entity/EntityTypes.h>
 
@@ -27,6 +28,7 @@ namespace AzToolsFramework
         typedef AZ::Outcome<AZ::EntityId, AZStd::string> CreatePrefabResult;
         typedef AZ::Outcome<AZ::EntityId, AZStd::string> InstantiatePrefabResult;
         typedef AZ::Outcome<EntityIdList, AZStd::string> DuplicatePrefabResult;
+        using DuplicatedEntityIdMap = AZStd::unordered_map<AZ::EntityId, AZ::EntityId>;
         typedef AZ::Outcome<void, AZStd::string> PrefabOperationResult;
         typedef AZ::Outcome<bool, AZStd::string> PrefabRequestResult;
         typedef AZ::Outcome<AZ::EntityId, AZStd::string> PrefabEntityResult;
@@ -194,6 +196,13 @@ namespace AzToolsFramework
               *  on failure, it comes with an error message detailing the cause of the error.
               */
             virtual DuplicatePrefabResult DuplicateEntitiesInInstance(const EntityIdList& entityIds) = 0;
+
+            //! Duplicates the entities and maps each requested source ID to its duplicate.
+            virtual DuplicatePrefabResult DuplicateEntitiesInInstanceWithMapping(const EntityIdList&, DuplicatedEntityIdMap& sourceToDuplicate)
+            {
+                sourceToDuplicate.clear();
+                return AZ::Failure(AZStd::string("Mapped entity duplication is unavailable."));
+            }
 
             /**
               * If the entity id is a container entity id, detaches the prefab instance corresponding to it. This includes converting

@@ -1255,6 +1255,21 @@ namespace AzToolsFramework
 
         DuplicatePrefabResult PrefabPublicHandler::DuplicateEntitiesInInstance(const EntityIdList& entityIds)
         {
+            return DuplicateEntities(entityIds, nullptr);
+        }
+
+        DuplicatePrefabResult PrefabPublicHandler::DuplicateEntitiesInInstanceWithMapping(
+            const EntityIdList& entityIds,
+            DuplicatedEntityIdMap& sourceToDuplicate)
+        {
+            sourceToDuplicate.clear();
+            return DuplicateEntities(entityIds, &sourceToDuplicate);
+        }
+
+        DuplicatePrefabResult PrefabPublicHandler::DuplicateEntities(
+            const EntityIdList& entityIds,
+            DuplicatedEntityIdMap* sourceToDuplicate)
+        {
             if (entityIds.empty())
             {
                 return AZ::Failure(AZStd::string("No entities to duplicate."));
@@ -1324,6 +1339,26 @@ namespace AzToolsFramework
                     return AZ::Failure(retrieveEntitiesAndInstancesOutcome.TakeError());
                 }
 
+                if (sourceToDuplicate)
+                {
+                    AZStd::unordered_set<AZ::EntityId> mappedSources;
+                    for (const AZ::Entity* entity : entities)
+                    {
+                        mappedSources.insert(entity->GetId());
+                    }
+                    for (const Instance* instance : instances)
+                    {
+                        mappedSources.insert(instance->GetContainerEntityId());
+                    }
+                    if (!AZStd::all_of(entityIds.begin(), entityIds.end(), [&mappedSources](AZ::EntityId entityId)
+                    {
+                        return mappedSources.contains(entityId);
+                    }))
+                    {
+                        return AZ::Failure(AZStd::string("The selection contains entities that cannot be duplicated individually."));
+                    }
+                }
+
                 // Take a snapshot of the instance DOM before we manipulate it
                 PrefabDom instanceDomBefore;
                 m_instanceToTemplateInterface->GenerateInstanceDomBySerializing(instanceDomBefore, commonOwningInstance->get());
@@ -1389,6 +1424,25 @@ namespace AzToolsFramework
                         AZStd::move(linkPatches),
                         newInstanceAlias,
                         undoBatch.GetUndoBatch());
+                }
+
+                if (sourceToDuplicate)
+                {
+                    const Instance& instance = commonOwningInstance->get();
+                    sourceToDuplicate->reserve(duplicatedEntityAndInstanceIds.size());
+                    for (const auto& [oldAlias, newAlias] : duplicateEntityAliasMap)
+                    {
+                        AliasPath path = instance.GetAbsoluteInstanceAliasPath();
+                        path.Append(newAlias);
+                        sourceToDuplicate->emplace(instance.GetEntityId(oldAlias), InstanceEntityIdMapper::GenerateEntityIdForAliasPath(path));
+                    }
+                    for (const auto& [newAlias, oldInstance] : newInstanceAliasToOldInstanceMap)
+                    {
+                        AliasPath path = instance.GetAbsoluteInstanceAliasPath();
+                        path.Append(newAlias);
+                        path.Append(PrefabDomUtils::ContainerEntityName);
+                        sourceToDuplicate->emplace(oldInstance->GetContainerEntityId(), InstanceEntityIdMapper::GenerateEntityIdForAliasPath(path));
+                    }
                 }
 
                 // Select the duplicated entities/instances

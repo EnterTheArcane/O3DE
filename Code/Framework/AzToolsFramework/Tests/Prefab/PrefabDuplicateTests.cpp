@@ -53,6 +53,31 @@ namespace UnitTest
             });
     }
 
+    TEST_F(PrefabDuplicateTest, DuplicateEntitiesMapsEachSourceToItsCopy)
+    {
+        const AZ::EntityId first = CreateEditorEntityUnderRoot("First");
+        const AZ::EntityId second = CreateEditorEntityUnderRoot("Second");
+        PropagateAllTemplateChanges();
+
+        DuplicatedEntityIdMap copies;
+        const auto result = m_prefabPublicInterface->DuplicateEntitiesInInstanceWithMapping({ second, first, second }, copies);
+        ASSERT_TRUE(result.IsSuccess());
+        ASSERT_EQ(copies.size(), 2);
+        ASSERT_TRUE(copies.contains(first));
+        ASSERT_TRUE(copies.contains(second));
+        EXPECT_NE(copies.at(first), first);
+        EXPECT_NE(copies.at(second), second);
+
+        PropagateAllTemplateChanges();
+
+        const auto* firstCopy = AzToolsFramework::GetEntityById(copies.at(first));
+        const auto* secondCopy = AzToolsFramework::GetEntityById(copies.at(second));
+        ASSERT_NE(firstCopy, nullptr);
+        ASSERT_NE(secondCopy, nullptr);
+        EXPECT_EQ(firstCopy->GetName(), "First");
+        EXPECT_EQ(secondCopy->GetName(), "Second");
+    }
+
     TEST_F(PrefabDuplicateTest, DuplicateSingleInstanceSucceeds)
     {
         const AZStd::string prefabName = "PrefabToDuplicate";

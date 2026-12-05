@@ -42,6 +42,7 @@
 // Qt
 #include <QApplication>
 #include <QMessageBox>
+#include <QScopedValueRollback>
 #include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -778,12 +779,7 @@ namespace LandscapeCanvasEditor
         using namespace AzToolsFramework;
         using namespace LandscapeCanvas;
 
-        m_ignoreGraphUpdates = true;
-
         GraphCanvas::GraphId graphId = GetActiveGraphCanvasGraphId();
-
-        LandscapeCanvasSerialization serialization;
-        LandscapeCanvasSerializationRequestBus::BroadcastResult(serialization, &LandscapeCanvasSerializationRequests::GetSerializedMappings);
 
         EntityIdList entitiesToDuplicate;
 
@@ -808,40 +804,18 @@ namespace LandscapeCanvasEditor
             entitiesToDuplicate.push_back(entityId);
         }
 
-        // Duplicate the corresponding entities
-        auto outcome = m_prefabPublicInterface->DuplicateEntitiesInInstance(entitiesToDuplicate);
-        if (!outcome.IsSuccess())
+        const QScopedValueRollback ignoreGraphUpdates(m_ignoreGraphUpdates, true);
+        AzToolsFramework::Prefab::DuplicatedEntityIdMap sourceToDuplicate;
+        if (!entitiesToDuplicate.empty())
         {
-            AZ_Error("LandscapeCanvas", false, outcome.GetError().c_str());
-            return;
-        }
-
-        auto duplicatedEntities = outcome.GetValue();
-
-        // Create a mapping of the original EntityId's corresponding to the
-        // new EntityId's that were duplicated.
-        int i = 0;
-        const size_t numDuplicatedEntities = duplicatedEntities.size();
-        for (const auto& originalEntityId : entitiesToDuplicate)
-        {
-            // An EntityId might already exist in the mapping for the case where a single node (Entity)
-            // has multiple wrapped nodes on it, corresponding to multiple components on a single Entity
-            if (serialization.m_deserializedEntities.contains(originalEntityId))
+            const auto outcome = m_prefabPublicInterface->DuplicateEntitiesInInstanceWithMapping(entitiesToDuplicate, sourceToDuplicate);
+            if (!outcome.IsSuccess())
             {
-                continue;
+                AZ_Error("LandscapeCanvas", false, "%s", outcome.GetError().c_str());
             }
-
-            if (i >= numDuplicatedEntities)
-            {
-                break;
-            }
-
-            serialization.m_deserializedEntities[originalEntityId] = duplicatedEntities[i++];
         }
-
-        LandscapeCanvas::LandscapeCanvasSerializationRequestBus::Broadcast(&LandscapeCanvas::LandscapeCanvasSerializationRequests::SetDeserializedEntities, serialization.m_deserializedEntities);
-
-        m_ignoreGraphUpdates = false;
+        LandscapeCanvasSerializationRequestBus::Broadcast(
+            &LandscapeCanvasSerializationRequests::SetDeserializedEntities, sourceToDuplicate);
     }
 
     void MainWindow::OnGraphModelGraphModified(GraphModel::NodePtr node)

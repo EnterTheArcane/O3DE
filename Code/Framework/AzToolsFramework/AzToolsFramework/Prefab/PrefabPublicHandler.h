@@ -72,11 +72,13 @@ namespace AzToolsFramework
 
             PrefabOperationResult DeleteEntitiesAndAllDescendantsInInstance(const EntityIdList& entityIds) override;
             DuplicatePrefabResult DuplicateEntitiesInInstance(const EntityIdList& entityIds) override;
+            DuplicatePrefabResult DuplicateEntitiesInInstanceWithMapping(const EntityIdList& entityIds, DuplicatedEntityIdMap& sourceToDuplicate) override;
 
             PrefabOperationResult DetachPrefab(const AZ::EntityId& containerEntityId) override;
             PrefabOperationResult DetachPrefabAndRemoveContainerEntity(const AZ::EntityId& containerEntityId) override;
 
         private:
+            DuplicatePrefabResult DuplicateEntities(const EntityIdList& entityIds, DuplicatedEntityIdMap* sourceToDuplicate);
             PrefabOperationResult DetachPrefabImpl(const AZ::EntityId& containerEntityId, bool keepContainerEntity);
 
             PrefabOperationResult DeleteFromInstance(const EntityIdList& entityIds);
