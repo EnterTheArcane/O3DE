@@ -171,6 +171,7 @@ def generate_actor_group(scene, sceneManifest, meshDataList, paths):
 
     actorGroup = scene_api.actor_group.ActorGroup()
     actorGroup.name = os.path.basename(scene.sourceFilename)
+    actorGroup.id = uuid.uuid5(uuid.NAMESPACE_DNS, f"{actorGroup.name}:ActorGroup")
     actorGroup.add_rule(actorScaleRule)
     actorGroup.add_rule(coordinateSystemRule)
     actorGroup.add_rule(skeletonOptimizationRule)
