@@ -342,6 +342,13 @@ fn stage_descriptors(
         )?;
         if scan_assets {
             copy_tree(&directory.join("Assets"), stage, &relative.join("Assets"))?;
+            let scripts = "Editor/Scripts";
+            copy_tree_filtered(
+                &directory.join(scripts),
+                stage,
+                &relative.join(scripts),
+                |name| name != "__pycache__",
+            )?;
         }
         installed_gems.push(path_text(&relative)?.replace(std::path::MAIN_SEPARATOR, "/"));
     }
@@ -402,6 +409,15 @@ fn stage_descriptors(
 }
 
 fn copy_tree(source: &Path, stage: &Path, relative: &Path) -> Result<()> {
+    copy_tree_filtered(source, stage, relative, |_| true)
+}
+
+fn copy_tree_filtered(
+    source: &Path,
+    stage: &Path,
+    relative: &Path,
+    include: fn(&std::ffi::OsStr) -> bool,
+) -> Result<()> {
     if stage.starts_with(source) {
         return Err(format!(
             "install destination is inside copied inputs: {}",
@@ -421,9 +437,13 @@ fn copy_tree(source: &Path, stage: &Path, relative: &Path) -> Result<()> {
     fs::create_dir_all(stage.join(relative))?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
-        let output = relative.join(entry.file_name());
+        let name = entry.file_name();
+        if !include(&name) {
+            continue;
+        }
+        let output = relative.join(name);
         if entry.file_type()?.is_dir() {
-            copy_tree(&entry.path(), stage, &output)?;
+            copy_tree_filtered(&entry.path(), stage, &output, include)?;
         } else {
             copy_into(&entry.path(), stage, &output)?;
         }
@@ -532,12 +552,21 @@ mod tests {
         let gem = engine.join("Gems/Rendering/Renderer");
         fs::create_dir_all(engine.join("Assets/Engine"))?;
         fs::create_dir_all(gem.join("Assets/Shaders"))?;
+        fs::create_dir_all(gem.join("Editor/Scripts/scene_api/__pycache__"))?;
         let gem = fs::canonicalize(gem)?;
         fs::write(engine.join("engine.json"), "{}")?;
         fs::write(engine.join("Assets/Engine/include.filetag"), "filter")?;
         fs::write(engine.join("Assets/Engine/common.asset"), "engine source")?;
         fs::write(gem.join("gem.json"), "{}")?;
         fs::write(gem.join("Assets/Shaders/Scene.azshader"), "gem source")?;
+        fs::write(
+            gem.join("Editor/Scripts/scene_api/scene_data.py"),
+            "manifest = {}",
+        )?;
+        fs::write(
+            gem.join("Editor/Scripts/scene_api/__pycache__/scene_data.pyc"),
+            "local cache",
+        )?;
 
         let mut workspace = Workspace {
             engine_root: Some(engine.clone()),
@@ -613,6 +642,9 @@ mod tests {
                     .is_file(),
                 scans_assets
             );
+            let scripts = stage.join(gem_path).join("Editor/Scripts/scene_api");
+            assert_eq!(scripts.join("scene_data.py").is_file(), scans_assets);
+            assert!(!scripts.join("__pycache__").exists());
         }
         Ok(())
     }

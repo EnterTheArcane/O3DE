@@ -147,6 +147,10 @@ editor = new Library {
             "Gem/PhysX5.Editor.Static"
         }
     }
+
+    asset_scan_gems {
+        "PhysXCommon"
+    }
 }
 
 runtime_static = new Library {
