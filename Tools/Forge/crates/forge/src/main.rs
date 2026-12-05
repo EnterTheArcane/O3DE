@@ -84,6 +84,9 @@ struct Cli {
     remote_toolchain: Option<String>,
     #[arg(long, global = true, requires = "remote_executor", default_value = "")]
     remote_instance: String,
+    /// Keep remote intermediates in the content store until a local action reads them.
+    #[arg(long, global = true, requires = "remote_executor")]
+    defer_remote_outputs: bool,
     #[arg(long, global = true, requires_all = ["remote_executor", "remote_cert", "remote_key"])]
     remote_ca: Option<PathBuf>,
     #[arg(long, global = true, requires = "remote_ca")]
@@ -1159,6 +1162,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                         instance: cli.remote_instance.clone(),
                         toolchain: cli.remote_toolchain.clone().unwrap(),
                         workspace: root.clone(),
+                        defer_outputs: cli.defer_remote_outputs,
                         identity: cli.remote_ca.as_ref().map(|ca| forge_reapi::IdentityFiles {
                             server_ca: ca.clone(),
                             certificate: cli.remote_cert.clone().unwrap(),

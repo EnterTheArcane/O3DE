@@ -27,6 +27,7 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
         std::env::var_os("FORGE_TEST_SERVER").ok_or("set FORGE_TEST_SERVER to forge-server")?;
     let gcc = find_program("gcc")?;
     let gxx = find_program("g++")?;
+    let ar = find_program("ar")?;
     let scratch = tempfile::tempdir()?;
     let sockets = [
         TcpListener::bind("127.0.0.1:0")?,
@@ -67,6 +68,8 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
             .arg(format!("gcc={}", gcc.display()))
             .arg("--tool")
             .arg(format!("g++={}", gxx.display()))
+            .arg("--tool")
+            .arg(format!("ar={}", ar.display()))
             .spawn()?,
     );
 
@@ -90,6 +93,7 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
                 &format!("http://{client}"),
                 "--remote-toolchain",
                 "GccTest",
+                "--defer-remote-outputs",
             ])
             .output()?;
         let stdout = String::from_utf8(run.stdout)?;
@@ -101,17 +105,65 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
         Ok(stdout)
     };
     let output = run(&first)?;
-    assert_eq!(output.matches("[remote]").count(), 2, "{output}");
+    assert_eq!(output.matches("[remote]").count(), 3, "{output}");
     let output = run(&second)?;
-    assert_eq!(output.matches("[remote cache hit]").count(), 2, "{output}");
+    assert_eq!(output.matches("[remote cache hit]").count(), 3, "{output}");
     let first_runner = runner(&first)?;
     let second_runner = runner(&second)?;
     assert_eq!(Command::new(&first_runner).status()?.code(), Some(12));
     assert_eq!(Command::new(&second_runner).status()?.code(), Some(12));
 
+    let build = second_runner.ancestors().nth(3).ok_or("test build path")?;
+    let (core, core_digest) = deferred_object(build, "Core")?;
+    let (main, main_digest) = deferred_object(build, "Runner")?;
+    assert!(
+        !core.exists(),
+        "a remote archive should not download object files"
+    );
+    assert!(
+        main.is_file(),
+        "a local link requires its standalone object"
+    );
+    let archive = fs::read_dir(core.parent().unwrap())?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .find(|path| path.extension().is_some_and(|extension| extension == "a"))
+        .ok_or("missing archive for the local link")?;
+    let instance = scratch
+        .path()
+        .join("Cache/Instances")
+        .join(forge_reapi::sha256(b""));
+    let evict =
+        |digest: &str| fs::remove_file(instance.join("Blobs").join(&digest[..2]).join(digest));
+    evict(&forge_reapi::sha256(&fs::read(&archive)?))?;
+    evict(&core_digest)?;
+    fs::remove_file(&archive)?;
+    let output = run(&second)?;
+    assert!(
+        output.contains("rebuilding 1 expired remote artifacts"),
+        "{output}"
+    );
+    assert_eq!(output.matches("[remote]").count(), 2, "{output}");
+    assert!(
+        !core.exists(),
+        "archive recovery should leave its object deferred"
+    );
+    assert_eq!(Command::new(&second_runner).status()?.code(), Some(12));
+
+    evict(&main_digest)?;
+    fs::remove_file(&main)?;
+    fs::remove_file(&second_runner)?;
+    let output = run(&second)?;
+    assert!(
+        output.contains("rebuilding 1 expired remote artifacts"),
+        "{output}"
+    );
+    assert_eq!(output.matches("[remote]").count(), 1, "{output}");
+    assert!(main.is_file());
+    assert_eq!(Command::new(&second_runner).status()?.code(), Some(12));
+
     fs::write(second.join("switch.h"), "#define VALUE 20\n")?;
     let output = run(&second)?;
-    assert_eq!(output.matches("[remote]").count(), 1, "{output}");
+    assert_eq!(output.matches("[remote]").count(), 2, "{output}");
     assert_eq!(output.matches("[remote cache hit]").count(), 0, "{output}");
     assert_eq!(Command::new(&second_runner).status()?.code(), Some(22));
 
@@ -130,6 +182,22 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
     let output = run(&second)?;
     assert!(output.contains("no work to do"), "{output}");
     Ok(())
+}
+
+fn deferred_object(build: &Path, target: &str) -> Result<(PathBuf, String)> {
+    let state: serde_json::Value =
+        serde_json::from_slice(&fs::read(build.join("ActionState.json"))?)?;
+    let prefix = format!("Intermediate/{target}_");
+    let (path, record) = state["records"]
+        .as_object()
+        .ok_or("missing action records")?
+        .iter()
+        .find(|(path, _)| path.starts_with(&prefix) && path.ends_with(".o"))
+        .ok_or_else(|| format!("missing object record for {target}"))?;
+    let hash = record["outputs"][0]["artifact"]["hash"]
+        .as_str()
+        .ok_or_else(|| format!("object for {target} was not deferred"))?;
+    Ok((build.join(path), hash.into()))
 }
 
 fn workspace(path: &Path) -> Result<()> {

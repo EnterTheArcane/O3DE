@@ -3,7 +3,7 @@
 mod journal;
 mod remote;
 pub use remote::RemoteConfig;
-use remote::RemoteExecutor;
+use remote::{ExpiredArtifacts, RemoteArtifact, RemoteExecutor};
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -160,10 +160,11 @@ impl<'a> DynamicDependencies<'a> {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct FileStamp {
-    modified: SystemTime,
-    size: u64,
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+enum FileStamp {
+    Local { modified: SystemTime, size: u64 },
+    Remote { artifact: RemoteArtifact },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -184,6 +185,31 @@ struct NativeState {
 }
 
 impl NativeState {
+    fn deferred(&self, path: &Path) -> Option<&RemoteArtifact> {
+        match self.records.get(path)?.outputs.first()?.as_ref()? {
+            FileStamp::Remote { artifact } => Some(artifact),
+            FileStamp::Local { .. } => None,
+        }
+    }
+
+    fn input_stamps<'a>(
+        &self,
+        directory: &Path,
+        paths: impl IntoIterator<Item = &'a PathBuf>,
+    ) -> Result<Vec<Option<FileStamp>>> {
+        paths
+            .into_iter()
+            .map(|path| {
+                if let Some(artifact) = self.deferred(path) {
+                    return Ok(Some(FileStamp::Remote {
+                        artifact: artifact.clone(),
+                    }));
+                }
+                file_stamp(&directory.join(path))
+            })
+            .collect()
+    }
+
     fn read(path: &Path) -> Result<Self> {
         match std::fs::read(path) {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_else(|error| {
@@ -290,6 +316,22 @@ struct Completed {
     record: Option<ActionRecord>,
 }
 
+struct Executed {
+    process: Output,
+    discovered: Vec<PathBuf>,
+    deferred: Option<RemoteArtifact>,
+}
+
+impl Executed {
+    fn local(process: Output, discovered: Vec<PathBuf>) -> Self {
+        Self {
+            process,
+            discovered,
+            deferred: None,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct NativeOptions<'a> {
     pub jobs: Option<usize>,
@@ -331,12 +373,9 @@ impl BuildDirectory {
         options: NativeOptions<'_>,
     ) -> Result<bool> {
         let graph = ActionGraph::new(plan);
-        let mut ready = graph.ready_selected(graph.selected_actions(targets));
-        let mut dynamic = DynamicDependencies::new(plan, &graph)?;
         let directory = native_path(self.path.clone());
         let state = self.checked(Path::new(STATE_FILE))?;
         let mut native = NativeState::read(&state)?;
-        let mut journal = ActionJournal::new(self)?;
         native.prune(plan, &graph)?;
         self.publish_owned_outputs(plan, &native.ownership(plan, &graph))?;
         self.publish_compilation_database(plan)?;
@@ -361,175 +400,234 @@ impl BuildDirectory {
             cancellation,
             remote: remote.as_ref(),
         };
+        let config = remote.as_ref().map(RemoteExecutor::config);
+        let products: HashSet<_> = config
+            .is_some_and(|config| config.defer_outputs)
+            .then(|| plan.targets.values().flatten().collect())
+            .unwrap_or_default();
         let environment = environment_digest(&directory);
         let mut executed = 0;
-        let success = std::thread::scope(|scope| -> Result<bool> {
-            let mut cancel_on_error = CancelOnError(Some(cancellation));
-            let (sender, receiver) = mpsc::channel();
-            let mut busy = [0; 3];
-            let mut running = 0;
-            let mut failure = false;
-            while !ready.is_empty() || running != 0 {
-                let mut deferred = Vec::new();
-                while !failure && !cancellation.is_requested() && running < jobs {
-                    let Some(index) = ready.take_ready() else {
-                        break;
-                    };
-                    let action = &plan.actions[index];
-                    let class = pool(action.operation.job_class());
-                    if busy[class] == limits[class] {
-                        deferred.push(index);
-                        continue;
-                    }
-                    let loaded = dynamic.resolve(self, plan, &graph, &mut ready, index)?;
-                    if native.update_claims(plan, &dynamic, loaded)? {
-                        self.reconcile_ownership(
-                            &native.ownership(plan, &graph),
-                            None,
-                            &HashSet::new(),
-                        )?;
-                    }
-                    if !ready.is_ready(index) {
-                        continue;
-                    }
-                    let artifacts = dynamic.artifacts(index);
-                    let launcher = plan
-                        .compiler_launcher
-                        .as_ref()
-                        .filter(|launcher| launcher.applies(action));
-                    let command = command_digest(
-                        action,
-                        artifacts,
-                        launcher,
-                        tools.family,
-                        &environment,
-                        remote.as_ref().map(RemoteExecutor::toolchain),
-                    );
-                    let output = &action.outputs[0];
-                    let declared = graph
-                        .content_inputs(index)
-                        .chain(launcher.map(|launcher| &launcher.path))
-                        .chain(action.program.is_absolute().then_some(&action.program));
-                    let discovered = artifacts
-                        .inputs
-                        .iter()
-                        .filter(|path| graph.alias_inputs(path).is_none());
-                    let input_stamps = || -> Result<_> {
-                        let mut inputs = file_stamps(&directory, declared.clone())?;
-                        inputs.extend(file_stamps(&directory, discovered.clone())?);
-                        Ok(inputs)
-                    };
-                    let current =
-                        file_stamps(&directory, action.outputs.iter().chain(&artifacts.outputs))?;
-                    if let Some(previous) = native.records.get(output)
-                        && previous.command == command
-                        && current.iter().all(Option::is_some)
-                        && current == previous.outputs
+        for attempt in 0..2 {
+            let mut ready = graph.ready_selected(graph.selected_actions(targets));
+            let mut dynamic = DynamicDependencies::new(plan, &graph)?;
+            let mut journal = ActionJournal::new(self)?;
+            let mut expired = HashSet::new();
+            let success = std::thread::scope(|scope| -> Result<bool> {
+                let mut cancel_on_error = CancelOnError(Some(cancellation));
+                let (sender, receiver) = mpsc::channel();
+                let mut busy = [0; 3];
+                let mut running = 0;
+                let mut failure = false;
+                while !ready.is_empty() || running != 0 {
+                    let mut deferred = Vec::new();
+                    while !failure
+                        && expired.is_empty()
+                        && !cancellation.is_requested()
+                        && running < jobs
                     {
-                        let mut inputs = input_stamps()?;
-                        inputs.extend(file_stamps(&directory, previous.discovered.iter())?);
-                        if inputs.iter().all(Option::is_some) && inputs == previous.inputs {
-                            ready.finish(index);
+                        let Some(index) = ready.take_ready() else {
+                            break;
+                        };
+                        let action = &plan.actions[index];
+                        let class = pool(action.operation.job_class());
+                        if busy[class] == limits[class] {
+                            deferred.push(index);
                             continue;
                         }
-                    }
-                    let inputs = input_stamps()?;
-                    executed += 1;
-                    println!(
-                        "[{executed}] {:<8}  {}  {}",
-                        action.operation.label(),
-                        action.owner,
-                        action.description
-                    );
-                    if options.verbose {
+                        let loaded = dynamic.resolve(self, plan, &graph, &mut ready, index)?;
+                        if native.update_claims(plan, &dynamic, loaded)? {
+                            self.reconcile_ownership(
+                                &native.ownership(plan, &graph),
+                                None,
+                                &HashSet::new(),
+                            )?;
+                        }
+                        if !ready.is_ready(index) {
+                            continue;
+                        }
+                        let artifacts = dynamic.artifacts(index);
+                        let launcher = plan
+                            .compiler_launcher
+                            .as_ref()
+                            .filter(|launcher| launcher.applies(action));
+                        let output = &action.outputs[0];
+                        let defer_output = config.is_some_and(|config| config.defer_outputs)
+                            && !products.contains(output)
+                            && artifacts.outputs.is_empty();
+                        let command = command_digest(
+                            action,
+                            artifacts,
+                            launcher,
+                            tools.family,
+                            &environment,
+                            config,
+                            defer_output,
+                        );
+                        let declared = graph
+                            .content_inputs(index)
+                            .chain(launcher.map(|launcher| &launcher.path))
+                            .chain(action.program.is_absolute().then_some(&action.program));
+                        let discovered = artifacts
+                            .inputs
+                            .iter()
+                            .filter(|path| graph.alias_inputs(path).is_none());
+                        let input_stamps = || -> Result<_> {
+                            let mut inputs = native.input_stamps(&directory, declared.clone())?;
+                            inputs.extend(native.input_stamps(&directory, discovered.clone())?);
+                            Ok(inputs)
+                        };
+                        let outputs = action.outputs.iter().chain(&artifacts.outputs);
+                        let current = if defer_output {
+                            native.input_stamps(&directory, outputs)?
+                        } else {
+                            file_stamps(&directory, outputs)?
+                        };
+                        if let Some(previous) = native.records.get(output)
+                            && previous.command == command
+                            && current.iter().all(Option::is_some)
+                            && current == previous.outputs
+                        {
+                            let mut inputs = input_stamps()?;
+                            inputs.extend(
+                                native.input_stamps(&directory, previous.discovered.iter())?,
+                            );
+                            if inputs.iter().all(Option::is_some) && inputs == previous.inputs {
+                                ready.finish(index);
+                                continue;
+                            }
+                        }
+                        let inputs = input_stamps()?;
+                        let deferred_input = |path: &PathBuf| {
+                            native
+                                .deferred(path)
+                                .map(|artifact| (path.clone(), artifact.clone()))
+                        };
+                        let mut remote_inputs = declared
+                            .filter_map(deferred_input)
+                            .collect::<HashMap<_, _>>();
+                        remote_inputs.extend(discovered.filter_map(deferred_input));
+                        executed += 1;
                         println!(
-                            "  {:?} {:?}",
-                            action.program,
-                            action.arguments.iter().collect::<Vec<_>>()
+                            "[{executed}] {:<8}  {}  {}",
+                            action.operation.label(),
+                            action.owner,
+                            action.description
+                        );
+                        if options.verbose {
+                            println!(
+                                "  {:?} {:?}",
+                                action.program,
+                                action.arguments.iter().collect::<Vec<_>>()
+                            );
+                        }
+                        busy[class] += 1;
+                        running += 1;
+                        let sender = sender.clone();
+                        let additional_outputs = artifacts.outputs.clone();
+                        journal.start(
+                            PendingAction {
+                                outputs: action.outputs.clone(),
+                                additional_outputs: additional_outputs.clone(),
+                                depfile: action
+                                    .operation
+                                    .dependency_discovery(tools.family)
+                                    .depfile(output),
+                            },
+                            &mut native,
+                        )?;
+                        scope.spawn(move || {
+                            let completed =
+                                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                    execute_action(
+                                        context,
+                                        action,
+                                        launcher,
+                                        command,
+                                        inputs,
+                                        &additional_outputs,
+                                        &remote_inputs,
+                                        defer_output,
+                                    )
+                                }))
+                                .unwrap_or_else(|_| Err("native action worker panicked".into()));
+                            let _ = sender.send((index, class, completed));
+                        });
+                    }
+                    ready.defer(deferred.into_iter().rev());
+                    if running == 0 {
+                        if failure
+                            || !expired.is_empty()
+                            || cancellation.is_requested()
+                            || ready.is_empty()
+                        {
+                            break;
+                        }
+                        if let Some(index) = ready.first_blocked() {
+                            return Err(format!(
+                                "native action dependency cycle at {}",
+                                plan.actions[index].outputs[0].display()
+                            )
+                            .into());
+                        }
+                        return Err(
+                            "native executor has blocked actions with no running producers".into(),
                         );
                     }
-                    busy[class] += 1;
-                    running += 1;
-                    let sender = sender.clone();
-                    let additional_outputs = artifacts.outputs.clone();
-                    journal.start(
-                        PendingAction {
-                            outputs: action.outputs.clone(),
-                            additional_outputs: additional_outputs.clone(),
-                            depfile: action
-                                .operation
-                                .dependency_discovery(tools.family)
-                                .depfile(output),
-                        },
-                        &mut native,
-                    )?;
-                    scope.spawn(move || {
-                        let completed =
-                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                execute_action(
-                                    context,
-                                    action,
-                                    launcher,
-                                    command,
-                                    inputs,
-                                    &additional_outputs,
-                                )
-                            }))
-                            .unwrap_or_else(|_| Err("native action worker panicked".into()));
-                        let _ = sender.send((index, class, completed));
-                    });
-                }
-                ready.defer(deferred.into_iter().rev());
-                if running == 0 {
-                    if failure || cancellation.is_requested() || ready.is_empty() {
-                        break;
-                    }
-                    if let Some(index) = ready.first_blocked() {
-                        return Err(format!(
-                            "native action dependency cycle at {}",
-                            plan.actions[index].outputs[0].display()
-                        )
-                        .into());
-                    }
-                    return Err(
-                        "native executor has blocked actions with no running producers".into(),
-                    );
-                }
-                let (index, class, result) = receiver.recv()?;
-                running -= 1;
-                busy[class] -= 1;
-                let action = &plan.actions[index];
-                match result {
-                    Ok(completed) => {
-                        std::io::stdout().write_all(&completed.process.stdout)?;
-                        std::io::stderr().write_all(&completed.process.stderr)?;
-                        if completed.process.status.success() {
-                            journal.finish(&action.outputs[0], completed.record, &mut native)?;
-                            ready.finish(index);
-                        } else if !cancellation.is_requested() {
-                            eprintln!(
-                                "Forge: {} {} failed with {}",
-                                action.owner, action.description, completed.process.status
-                            );
+                    let (index, class, result) = receiver.recv()?;
+                    running -= 1;
+                    busy[class] -= 1;
+                    let action = &plan.actions[index];
+                    match result {
+                        Ok(completed) => {
+                            std::io::stdout().write_all(&completed.process.stdout)?;
+                            std::io::stderr().write_all(&completed.process.stderr)?;
+                            if completed.process.status.success() {
+                                journal.finish(
+                                    &action.outputs[0],
+                                    completed.record,
+                                    &mut native,
+                                )?;
+                                ready.finish(index);
+                            } else if !cancellation.is_requested() {
+                                eprintln!(
+                                    "Forge: {} {} failed with {}",
+                                    action.owner, action.description, completed.process.status
+                                );
+                                failure = true;
+                            }
+                        }
+                        Err(error) if attempt == 0 && error.is::<ExpiredArtifacts>() => {
+                            expired.extend(error.downcast::<ExpiredArtifacts>().unwrap().0);
+                        }
+                        Err(error) if !cancellation.is_requested() => {
+                            eprintln!("Forge: {} {}: {error}", action.owner, action.description);
                             failure = true;
                         }
+                        Err(_) => {}
                     }
-                    Err(error) if !cancellation.is_requested() => {
-                        eprintln!("Forge: {} {}: {error}", action.owner, action.description);
-                        failure = true;
-                    }
-                    Err(_) => {}
                 }
+                cancel_on_error.0 = None;
+                Ok(!failure && !cancellation.is_requested())
+            });
+            if !expired.is_empty() && matches!(success, Ok(true)) {
+                println!(
+                    "Forge: rebuilding {} expired remote artifacts.",
+                    expired.len()
+                );
+                for path in expired {
+                    native.records.remove(&path);
+                }
+                journal.commit(self, &state, &native)?;
+                continue;
             }
-            cancel_on_error.0 = None;
-            Ok(!failure && !cancellation.is_requested())
-        });
-        journal.commit(self, &state, &native)?;
-        let success = success?;
-        if executed == 0 && success {
-            println!("Forge: no work to do.");
+            journal.commit(self, &state, &native)?;
+            let success = success?;
+            if executed == 0 && success {
+                println!("Forge: no work to do.");
+            }
+            return Ok(success);
         }
-        Ok(success)
+        unreachable!("the second attempt cannot retry")
     }
 }
 
@@ -540,9 +638,22 @@ fn execute_action(
     command: [u8; 32],
     mut inputs: Vec<Option<FileStamp>>,
     additional_outputs: &[PathBuf],
+    remote_inputs: &HashMap<PathBuf, RemoteArtifact>,
+    defer_output: bool,
 ) -> Result<Completed> {
     let started = SystemTime::now();
-    let (process, discovered) = run_action(context, action, launcher, additional_outputs)?;
+    let Executed {
+        process,
+        discovered,
+        deferred,
+    } = run_action(
+        context,
+        action,
+        launcher,
+        additional_outputs,
+        remote_inputs,
+        defer_output,
+    )?;
     let directory = context.directory;
     if !process.status.success() {
         return Ok(Completed {
@@ -551,7 +662,10 @@ fn execute_action(
         });
     }
     let paths = action.outputs.iter().chain(additional_outputs);
-    let outputs = file_stamps(directory, paths.clone())?;
+    let mut outputs = file_stamps(directory, paths.clone())?;
+    if let Some(artifact) = deferred {
+        outputs[0] = Some(FileStamp::Remote { artifact });
+    }
     for (path, stamp) in paths.zip(&outputs) {
         if stamp.is_none() {
             return Err(format!("did not produce {}", path.display()).into());
@@ -559,10 +673,10 @@ fn execute_action(
     }
     let stamps = file_stamps(directory, &discovered)?;
     // A dependency edited during compilation may have changed after the tool read it.
-    let stable = stamps
-        .iter()
-        .flatten()
-        .all(|stamp| stamp.modified <= started);
+    let stable = stamps.iter().flatten().all(|stamp| match stamp {
+        FileStamp::Local { modified, .. } => *modified <= started,
+        FileStamp::Remote { .. } => true,
+    });
     let record = stable.then(|| {
         inputs.extend(stamps);
         ActionRecord {
@@ -589,15 +703,19 @@ fn file_stamps<'a>(
 ) -> Result<Vec<Option<FileStamp>>> {
     files
         .into_iter()
-        .map(|file| match std::fs::metadata(directory.join(file)) {
-            Ok(metadata) => Ok(Some(FileStamp {
-                modified: metadata.modified()?,
-                size: metadata.len(),
-            })),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
-        })
+        .map(|file| file_stamp(&directory.join(file)))
         .collect()
+}
+
+fn file_stamp(path: &Path) -> Result<Option<FileStamp>> {
+    match std::fs::metadata(path) {
+        Ok(metadata) => Ok(Some(FileStamp::Local {
+            modified: metadata.modified()?,
+            size: metadata.len(),
+        })),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn hash_value(hash: &mut Sha256, value: &[u8]) {
@@ -623,13 +741,17 @@ fn command_digest(
     launcher: Option<&CompilerLauncher>,
     family: Family,
     environment: &[u8; 32],
-    remote_toolchain: Option<&str>,
+    remote_config: Option<&RemoteConfig>,
+    defer_output: bool,
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(b"forge-native-command-v1");
     hash.update(environment);
-    if let Some(toolchain) = remote_toolchain {
-        hash_value(&mut hash, toolchain.as_bytes());
+    if let Some(config) = remote_config {
+        for setting in [&config.endpoint, &config.instance, &config.toolchain] {
+            hash_value(&mut hash, setting.as_bytes());
+        }
+        hash.update([u8::from(config.defer_outputs), u8::from(defer_output)]);
     }
     hash.update([u8::from(family == Family::Msvc)]);
     hash_value(&mut hash, action.operation.label().as_bytes());
@@ -663,7 +785,9 @@ fn run_action(
     action: &Action,
     launcher: Option<&CompilerLauncher>,
     additional_outputs: &[PathBuf],
-) -> Result<(Output, Vec<PathBuf>)> {
+    remote_inputs: &HashMap<PathBuf, RemoteArtifact>,
+    defer_output: bool,
+) -> Result<Executed> {
     let ActionContext {
         directory,
         tools,
@@ -687,12 +811,19 @@ fn run_action(
                 .expect("validated output path"),
         )?;
     }
-    if let Some(remote) = remote
-        && launcher.is_none()
-        && additional_outputs.is_empty()
-        && let Some(result) = remote.compile(context, action)?
-    {
-        return Ok(result);
+    if let Some(remote) = remote {
+        if additional_outputs.is_empty()
+            && let Some(result) = remote.archive(context, action, remote_inputs)?
+        {
+            return Ok(result);
+        }
+        remote.materialize_inputs(context, remote_inputs)?;
+        if launcher.is_none()
+            && additional_outputs.is_empty()
+            && let Some(result) = remote.compile(context, action, defer_output)?
+        {
+            return Ok(result);
+        }
     }
     let discovery = action.operation.dependency_discovery(tools.family);
     let depfile = discovery.depfile(&primary);
@@ -780,7 +911,7 @@ fn run_action(
     }
     discovered.sort_unstable();
     discovered.dedup();
-    Ok((output, discovered))
+    Ok(Executed::local(output, discovered))
 }
 
 fn filter_msvc_includes(output: &mut Vec<u8>, paths: &mut Vec<PathBuf>) -> Result<()> {

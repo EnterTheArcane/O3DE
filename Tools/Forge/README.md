@@ -45,7 +45,9 @@ CC=gcc CXX=g++ Forge build --executor native --remote-executor http://127.0.0.1:
 
 Forge matches both the toolchain label and the SHA-256 of each mapped compiler executable. Give different GCC installations distinct toolchain labels when their compiler components or assemblers differ, and restart the worker after reprovisioning its tools. Use `--remote-ca`, `--remote-cert`, and `--remote-key` with an HTTPS coordinator.
 
-Forge preprocesses eligible GCC C and C++ actions locally, tracks their discovered header inputs, and sends the preprocessed source to the worker. Remote objects use stable `/Forge/Workspace` and `/Forge/Build` paths for source and debug references. Actions that use restricted inputs, precompiled headers, a compiler launcher, or unsupported flags run locally, as do links and generators.
+Forge preprocesses eligible GCC C and C++ actions locally, tracks their discovered header inputs, and sends the preprocessed source to the worker. Remote objects use stable `/Forge/Workspace` and `/Forge/Build` paths for source and debug references. Actions that use restricted inputs, precompiled headers, a compiler launcher, or unsupported flags run locally.
+
+Pass `--defer-remote-outputs` and provision `--tool ar=/usr/bin/ar` on the worker to keep intermediate objects in the content store. Forge can assemble a static library from remote objects on the worker, and downloads a deferred object only when a local action needs it. Forge materializes target products and runs an affected producer again if a later build needs one of its expired blobs. Archives with local inputs, links, and generators run locally.
 
 ## Platform toolchains
 

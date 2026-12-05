@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+mod action;
+mod artifact;
 mod gcc;
 
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Write};
-use std::path::{Path, PathBuf};
-use std::process::{ExitStatus, Output};
+use std::path::PathBuf;
 use std::time::Duration;
 
-use forge_reapi::{Blob, Client, IdentityFiles, InputTree, reapi};
+use forge_reapi::{Blob, Client, IdentityFiles, reapi};
 use tokio::runtime::Runtime;
 use tokio::sync::OnceCell;
 
-use super::{ActionContext, discovered_path};
+use super::{ActionContext, Executed, discovered_path};
 use crate::Result;
 use crate::ninja::{Action, Operation, depfile};
 use crate::process::{Cancellation, Environment};
 use crate::toolchain::{Compiler, Family, Toolchain};
+use action::{RemoteInput, RemoteJob, progress};
+use artifact::verified_file;
+pub(super) use artifact::{ExpiredArtifacts, RemoteArtifact};
 
 pub struct RemoteConfig {
     pub endpoint: String,
@@ -24,6 +28,7 @@ pub struct RemoteConfig {
     pub toolchain: String,
     pub workspace: PathBuf,
     pub identity: Option<IdentityFiles>,
+    pub defer_outputs: bool,
 }
 
 pub(super) struct RemoteExecutor {
@@ -31,6 +36,7 @@ pub(super) struct RemoteExecutor {
     runtime: Runtime,
     client: OnceCell<Client>,
     compilers: HashMap<PathBuf, Blob>,
+    archiver: Option<Blob>,
 }
 
 impl RemoteExecutor {
@@ -58,16 +64,24 @@ impl RemoteExecutor {
         if compilers.is_empty() {
             return Err("remote compilation currently requires GCC for C or C++".into());
         }
+        let archiver = if config.defer_outputs {
+            Some(runtime.block_on(async {
+                Blob::read(tokio::fs::File::open(&tools.librarian).await?).await
+            })?)
+        } else {
+            None
+        };
         Ok(Self {
             config,
             runtime,
             client: OnceCell::new(),
             compilers,
+            archiver,
         })
     }
 
-    pub(super) fn toolchain(&self) -> &str {
-        &self.config.toolchain
+    pub(super) fn config(&self) -> &RemoteConfig {
+        &self.config
     }
 
     #[tracing::instrument(name = "native.remote_compile", skip_all, fields(target = %action.owner))]
@@ -75,7 +89,8 @@ impl RemoteExecutor {
         &self,
         context: ActionContext<'_>,
         action: &Action,
-    ) -> Result<Option<(Output, Vec<PathBuf>)>> {
+        defer: bool,
+    ) -> Result<Option<Executed>> {
         let Some(signature) = self.compilers.get(&action.program) else {
             return Ok(None);
         };
@@ -105,7 +120,7 @@ impl RemoteExecutor {
                 .cancellation
                 .output(invocation, scratch.path(), Environment::Inherit)?;
         if !process.status.success() {
-            return Ok(Some((process, Vec::new())));
+            return Ok(Some(Executed::local(process, Vec::new())));
         }
 
         let mut inputs = depfile::inputs(&std::fs::read(&dependencies)?)?
@@ -132,24 +147,159 @@ impl RemoteExecutor {
         normalized.flush()?;
         drop(normalized);
         let staging = scratch.path().join("Result.o");
-        let (result, cached) = self.runtime.block_on(self.execute(
-            action.operation,
-            compiler.compile,
-            &source,
+        let (program, language) = if action.operation == Operation::C {
+            ("gcc", "cpp-output")
+        } else {
+            ("g++", "c++-cpp-output")
+        };
+        let input = self
+            .runtime
+            .block_on(async { Blob::read(tokio::fs::File::open(&source).await?).await })?;
+        let job = RemoteJob {
+            program,
             signature,
-            &staging,
-            context.cancellation,
-        ))?;
-        process.status = result.status;
-        process.stdout.extend(result.stdout);
-        process.stderr.extend(result.stderr);
-        if process.status.success() && !context.cancellation.is_requested() {
+            directory: context.directory,
+            arguments: compiler
+                .compile
+                .into_iter()
+                .chain(["-x", language, "-c", "Source.i", "-o", "Result.o"].map(str::to_owned))
+                .collect(),
+            inputs: vec![RemoteInput {
+                name: "Source.i".into(),
+                path: source,
+                blob: input,
+            }],
+            output: "Result.o",
+            salt: b"Forge.Gcc.Preprocessed.v1",
+            staging: (!defer).then_some(staging.as_path()),
+        };
+        let result = self
+            .runtime
+            .block_on(self.execute(job, context.cancellation))?;
+        process.status = result.process.status;
+        process.stdout.extend(result.process.stdout);
+        process.stderr.extend(result.process.stderr);
+        if process.status.success() {
+            ensure_running(context.cancellation)?;
             std::fs::rename(dependencies, output.with_added_extension("d"))?;
-            std::fs::rename(staging, output)?;
-            let label = if cached { "remote cache hit" } else { "remote" };
-            println!("  [{label}] {}", action.description);
+            if defer {
+                match std::fs::remove_file(&output) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error.into()),
+                }
+            } else {
+                std::fs::rename(staging, output)?;
+            }
+            progress(action, result.cached, defer);
         }
-        Ok(Some((process, inputs)))
+        Ok(Some(Executed {
+            process,
+            discovered: inputs,
+            deferred: result.deferred,
+        }))
+    }
+
+    pub(super) fn archive(
+        &self,
+        context: ActionContext<'_>,
+        action: &Action,
+        inputs: &HashMap<PathBuf, RemoteArtifact>,
+    ) -> Result<Option<Executed>> {
+        let Some(signature) = &self.archiver else {
+            return Ok(None);
+        };
+        let mut arguments = action.arguments.iter().map(String::as_str);
+        if action.operation != Operation::Archive
+            || action.inputs.is_empty()
+            || action.outputs.len() != 1
+            || arguments.next() != Some("rcs")
+            || arguments.next() != action.outputs[0].to_str()
+            || !arguments
+                .map(Some)
+                .eq(action.inputs.iter().map(|path| path.to_str()))
+            || !action.inputs.iter().all(|path| inputs.contains_key(path))
+        {
+            return Ok(None);
+        }
+        let files = action
+            .inputs
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                Ok(RemoteInput {
+                    name: format!("Object_{index}.o"),
+                    path: path.clone(),
+                    blob: inputs[path].blob()?,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let output = context.directory.join(&action.outputs[0]);
+        let scratch = tempfile::tempdir_in(output.parent().expect("validated archive path"))?;
+        let staging = scratch.path().join("Result.a");
+        let job = RemoteJob {
+            program: "ar",
+            signature,
+            directory: context.directory,
+            arguments: ["rcsD".into(), "Result.a".into()]
+                .into_iter()
+                .chain(files.iter().map(|file| file.name.clone()))
+                .collect(),
+            inputs: files,
+            output: "Result.a",
+            salt: b"Forge.Ar.Deterministic.v1",
+            staging: Some(&staging),
+        };
+        let result = self
+            .runtime
+            .block_on(self.execute(job, context.cancellation))?;
+        if result.process.status.success() {
+            ensure_running(context.cancellation)?;
+            std::fs::rename(staging, output)?;
+            progress(action, result.cached, false);
+        }
+        Ok(Some(Executed::local(result.process, Vec::new())))
+    }
+
+    pub(super) fn materialize_inputs(
+        &self,
+        context: ActionContext<'_>,
+        inputs: &HashMap<PathBuf, RemoteArtifact>,
+    ) -> Result<()> {
+        for (relative, artifact) in inputs {
+            let path = context.directory.join(relative);
+            let blob = artifact.blob()?;
+            self.runtime.block_on(async {
+                if verified_file(&path, &blob).await?.is_some() {
+                    return Ok(());
+                }
+                let parent = path.parent().expect("validated artifact path");
+                let scratch = tempfile::tempdir_in(parent)?;
+                let staging = scratch.path().join("Artifact");
+                let mut blobs = self.connect().await?.blobs();
+                let transfer = tokio::select! {
+                    _ = interrupted(context.cancellation) => return ensure_running(context.cancellation),
+                    transfer = blobs.new_file(&blob, &staging) => transfer,
+                };
+                match transfer {
+                    Err(status) if status.code() == tonic::Code::NotFound => {
+                        return Err(ExpiredArtifacts(vec![relative.clone()]).into());
+                    }
+                    Err(status) => return Err(status.into()),
+                    Ok(()) => {}
+                }
+                ensure_running(context.cancellation)?;
+                std::fs::rename(staging, &path)?;
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
+
+    async fn connect(&self) -> Result<&Client> {
+        tokio::time::timeout(Duration::from_secs(20), self.client())
+            .await
+            .map_err(|_| "timed out connecting to the REAPI service")?
     }
 
     #[allow(deprecated)]
@@ -178,136 +328,6 @@ impl RemoteExecutor {
             })
             .await
     }
-
-    async fn execute(
-        &self,
-        operation: Operation,
-        flags: Vec<String>,
-        source: &Path,
-        signature: &Blob,
-        staging: &Path,
-        cancellation: &Cancellation,
-    ) -> Result<(Output, bool)> {
-        let client = tokio::time::timeout(Duration::from_secs(20), self.client())
-            .await
-            .map_err(|_| "timed out connecting to the REAPI service")??;
-        let (program, language) = if operation == Operation::C {
-            ("gcc", "cpp-output")
-        } else {
-            ("g++", "c++-cpp-output")
-        };
-        let input = Blob::read(tokio::fs::File::open(source).await?).await?;
-        let mut tree = InputTree::default();
-        tree.file("Source.i", input.clone(), false)?;
-        let tree = tree.finish();
-        let command = reapi::Command {
-            arguments: std::iter::once(program.to_owned())
-                .chain(flags)
-                .chain(["-x", language, "-c", "Source.i", "-o", "Result.o"].map(str::to_owned))
-                .collect(),
-            output_paths: vec!["Result.o".into()],
-            ..Default::default()
-        };
-        let (command_digest, command) = encode(&command);
-        let tool_property = format!("ToolDigest.{program}");
-        let (action, action_data) = encode(&reapi::Action {
-            command_digest: Some(command_digest.clone().into_digest()),
-            input_root_digest: Some(tree.root.into_digest()),
-            platform: Some(reapi::Platform {
-                properties: [
-                    ("Arch", std::env::consts::ARCH),
-                    ("OSFamily", std::env::consts::OS),
-                    (&tool_property, signature.hash()),
-                    ("Toolchain", self.config.toolchain.as_str()),
-                ]
-                .into_iter()
-                .map(|(name, value)| reapi::platform::Property {
-                    name: name.into(),
-                    value: value.into(),
-                })
-                .collect(),
-            }),
-            salt: b"Forge.Gcc.Preprocessed.v1".to_vec(),
-            ..Default::default()
-        });
-        let mut blobs = client.blobs();
-        let cached = client.cached(&action).await?;
-        let (result, cached) = if let Some(cached) = cached {
-            (cached, true)
-        } else {
-            let mut metadata = tree.directories;
-            metadata.extend([(command_digest, command), (action.clone(), action_data)]);
-            let digests = metadata
-                .iter()
-                .map(|(blob, _)| blob.clone())
-                .chain([input.clone()])
-                .collect::<Vec<_>>();
-            let missing = client.missing(&digests).await?;
-            metadata.retain(|(blob, _)| missing.contains(blob));
-            client.put_batch(metadata).await?;
-            if missing.contains(&input) {
-                tokio::select! {
-                    _ = interrupted(cancellation) => return Err(std::io::Error::from(std::io::ErrorKind::Interrupted).into()),
-                    transfer = blobs.upload(&input, tokio::fs::File::open(source).await?) => transfer?,
-                }
-            }
-            let response = client
-                .execute(&action, false, |_| {}, interrupted(cancellation))
-                .await?;
-            if let Some(status) = response.status.filter(|status| status.code != 0) {
-                return Err(format!(
-                    "remote compiler execution failed ({}): {}",
-                    status.code, status.message
-                )
-                .into());
-            }
-            (
-                response
-                    .result
-                    .ok_or("remote execution did not return an action result")?,
-                response.cached_result,
-            )
-        };
-        let status = exit_status(result.exit_code)?;
-        if status.success() {
-            let [file] = result.output_files.as_slice() else {
-                return Err("remote compilation did not return its declared object file".into());
-            };
-            if file.path != "Result.o"
-                || file.is_executable
-                || !result.output_directories.is_empty()
-                || !result.output_symlinks.is_empty()
-            {
-                return Err("unexpected artifacts in remote compile result".into());
-            }
-            let output = Blob::required(file.digest.clone())?;
-            tokio::select! {
-                _ = interrupted(cancellation) => return Err(std::io::Error::from(std::io::ErrorKind::Interrupted).into()),
-                transfer = blobs.new_file(&output, staging) => transfer?,
-            }
-        }
-        let diagnostics = |raw: Vec<u8>, digest| async move {
-            if raw.is_empty()
-                && let Some(digest) = digest
-            {
-                return client
-                    .blobs()
-                    .bytes(&Blob::required(Some(digest))?, 16 * 1024 * 1024)
-                    .await;
-            }
-            Ok(raw)
-        };
-        let stdout = diagnostics(result.stdout_raw, result.stdout_digest).await?;
-        let stderr = diagnostics(result.stderr_raw, result.stderr_digest).await?;
-        Ok((
-            Output {
-                status,
-                stdout,
-                stderr,
-            },
-            cached,
-        ))
-    }
 }
 
 async fn interrupted(cancellation: &Cancellation) {
@@ -316,21 +336,9 @@ async fn interrupted(cancellation: &Cancellation) {
     }
 }
 
-fn encode(message: &impl prost::Message) -> (Blob, Vec<u8>) {
-    let data = message.encode_to_vec();
-    (Blob::of(&data), data)
-}
-
-fn exit_status(code: i32) -> Result<ExitStatus> {
-    let code = u8::try_from(code)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::ExitStatusExt;
-        Ok(ExitStatus::from_raw(i32::from(code) << 8))
+fn ensure_running(cancellation: &Cancellation) -> Result<()> {
+    if cancellation.is_requested() {
+        return Err(std::io::Error::from(std::io::ErrorKind::Interrupted).into());
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::ExitStatusExt;
-        Ok(ExitStatus::from_raw(u32::from(code)))
-    }
+    Ok(())
 }

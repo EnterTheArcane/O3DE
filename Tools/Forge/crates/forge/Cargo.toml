@@ -37,6 +37,7 @@ tar = { version = "0.4", default-features = false }
 tempfile = "3"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }
+tonic.workspace = true
 tracing.workspace = true
 tracing-chrome = "0.7"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }

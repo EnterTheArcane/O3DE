@@ -625,6 +625,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tonic",
  "tracing",
  "tracing-chrome",
  "tracing-subscriber",
