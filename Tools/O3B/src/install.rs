@@ -295,6 +295,10 @@ fn stage_descriptors(
     let Some(engine) = &workspace.engine_root else {
         return Ok(());
     };
+    let scans_assets = closure
+        .iter()
+        .filter_map(|target| workspace.module_loads.get(*target))
+        .any(|modules| modules.scans_assets);
     let mut installed_gems = Vec::new();
     let mut selected_gems = BTreeMap::new();
     for (directory, gem) in &workspace.gem_products {
@@ -303,7 +307,7 @@ fn stage_descriptors(
             .iter()
             .any(|target| closure.contains(target.as_str()))
         {
-            selected_gems.insert(directory, (gem.name.as_str(), false));
+            selected_gems.insert(directory, (gem.name.as_str(), scans_assets));
         }
     }
     for target in closure {
@@ -346,12 +350,16 @@ fn stage_descriptors(
         serde_json::to_vec_pretty(&marker)?,
     )?;
     copy_tree(&engine.join("Registry"), stage, Path::new("Registry"))?;
-    for file in [
-        "Assets/Engine/exclude.filetag",
-        "Assets/Engine/include.filetag",
-    ] {
-        if engine.join(file).is_file() {
-            copy_into(&engine.join(file), stage, Path::new(file))?;
+    if scans_assets {
+        copy_tree(&engine.join("Assets"), stage, Path::new("Assets"))?;
+    } else {
+        for file in [
+            "Assets/Engine/exclude.filetag",
+            "Assets/Engine/include.filetag",
+        ] {
+            if engine.join(file).is_file() {
+                copy_into(&engine.join(file), stage, Path::new(file))?;
+            }
         }
     }
     if engine.join("LICENSE.txt").is_file() {
@@ -504,6 +512,95 @@ mod tests {
                 .to_string()
                 .contains("inside copied inputs")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn staging_includes_module_assets_when_the_package_scans_sources() -> Result<()> {
+        use crate::launcher::{GemLoading, add_tool_registries};
+        use crate::model::{GemProducts, Target};
+        use crate::project::Resolution;
+
+        let fixture = tempfile::tempdir()?;
+        let engine = fixture.path().join("Engine");
+        let gem = engine.join("Gems/Renderer");
+        fs::create_dir_all(engine.join("Assets/Engine"))?;
+        fs::create_dir_all(gem.join("Assets/Shaders"))?;
+        fs::write(engine.join("engine.json"), "{}")?;
+        fs::write(engine.join("Assets/Engine/include.filetag"), "filter")?;
+        fs::write(engine.join("Assets/Engine/common.asset"), "engine source")?;
+        fs::write(gem.join("gem.json"), "{}")?;
+        fs::write(gem.join("Assets/Shaders/Scene.azshader"), "gem source")?;
+
+        let mut workspace = Workspace {
+            engine_root: Some(engine.clone()),
+            targets: BTreeMap::from([
+                ("Gem/Renderer".into(), Target::default()),
+                ("AssetProcessor".into(), Target::default()),
+                (
+                    "Game".into(),
+                    Target {
+                        runtime_dependencies: vec!["Gem/Renderer".into()],
+                        ..Target::default()
+                    },
+                ),
+            ]),
+            gem_products: BTreeMap::from([(
+                gem.clone(),
+                GemProducts {
+                    name: "Renderer".into(),
+                    modules: vec!["Gem/Renderer".into()],
+                    roles: BTreeMap::from([("builder".into(), vec!["Gem/Renderer".into()])]),
+                },
+            )]),
+            ..Workspace::default()
+        };
+        add_tool_registries(
+            &mut workspace,
+            &Resolution {
+                project: None,
+                engine: Some(engine),
+                engine_build_version: 0,
+                roots: BTreeSet::new(),
+                enabled_gems: BTreeMap::from([("Renderer".into(), gem.clone())]),
+                ordered_gems: vec![gem],
+                asset_gems: Vec::new(),
+                launcher_code_gems: BTreeMap::new(),
+                excluded: BTreeSet::new(),
+            },
+            false,
+            BTreeMap::from([(
+                "AssetProcessor".into(),
+                GemLoading {
+                    role: Some("builder".into()),
+                    modules: Vec::new(),
+                },
+            )]),
+        )?;
+
+        for (target, scans_assets) in [("AssetProcessor", true), ("Game", false)] {
+            let stage = fixture.path().join(target);
+            fs::create_dir(&stage)?;
+            stage_descriptors(
+                &workspace,
+                &workspace.runtime_closure(target),
+                None,
+                "Linux",
+                &stage,
+            )?;
+            assert!(stage.join("Gems/Renderer/gem.json").is_file());
+            assert!(stage.join("Assets/Engine/include.filetag").is_file());
+            assert_eq!(
+                stage.join("Assets/Engine/common.asset").is_file(),
+                scans_assets
+            );
+            assert_eq!(
+                stage
+                    .join("Gems/Renderer/Assets/Shaders/Scene.azshader")
+                    .is_file(),
+                scans_assets
+            );
+        }
         Ok(())
     }
 

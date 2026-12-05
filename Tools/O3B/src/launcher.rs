@@ -27,6 +27,7 @@ pub(crate) struct Modules {
     pub project: Option<PathBuf>,
     products: Vec<(String, String)>,
     pub(crate) asset_scan_roots: BTreeMap<String, Vec<(String, PathBuf)>>,
+    pub(crate) scans_assets: bool,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +62,7 @@ pub(crate) fn add_tool_registries(
             project: None,
             products: Vec::new(),
             asset_scan_roots: BTreeMap::new(),
+            scans_assets: false,
         };
         modules.select(
             workspace,
@@ -167,6 +169,7 @@ pub(crate) fn add_launchers(
             project: resolution.project.clone(),
             products: Vec::new(),
             asset_scan_roots: BTreeMap::new(),
+            scans_assets: false,
         };
         if !workspace.unported_launcher_gems.is_empty() {
             workspace.module_loads.insert(name, modules);
@@ -400,6 +403,7 @@ impl Modules {
             )?;
         }
         if matches!(role, Some("builder" | "tool")) {
+            self.scans_assets = true;
             add_asset_scan_roots(
                 &mut self.asset_scan_roots,
                 resolution,
@@ -571,6 +575,7 @@ mod tests {
             monolithic: true,
             project: None,
             asset_scan_roots: BTreeMap::new(),
+            scans_assets: false,
             products: vec![
                 ("SharedGem".into(), "Gem/Common.Runtime".into()),
                 ("GameGem".into(), "Gem/Game".into()),
