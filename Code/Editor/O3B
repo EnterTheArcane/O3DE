@@ -48,6 +48,8 @@ editor_core = new Library {
                 Architecture.X64
             }
         }
+
+        monolithic = false
     }
 
     sources {

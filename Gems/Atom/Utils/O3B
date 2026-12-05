@@ -96,6 +96,8 @@ test_utilities = new Library {
             }
         }
 
+        monolithic = false
+
         requires {
             build.host.platform == build.target.platform
         }

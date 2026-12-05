@@ -13,6 +13,8 @@ local desktop: Compatibility = new {
             Architecture.X64
         }
     }
+
+    monolithic = false
 }
 local python_site_packages =
     if (build.target.platform == Platform.WINDOWS) "Lib/site-packages"

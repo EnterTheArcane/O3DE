@@ -16,6 +16,8 @@ local widgets_compatibility: Compatibility = new {
             Architecture.A64
         }
     }
+
+    monolithic = false
 }
 
 widgets = new Library {
