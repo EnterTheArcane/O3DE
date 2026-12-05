@@ -647,7 +647,11 @@ namespace AzToolsFramework
             void* value = data.value().m_dataContainer->GetElementByIndex(nodePtr->FirstInstance(), data.value().m_valueElement, index);
             if (value)
             {
-                bool removed = data.value().m_dataContainer->RemoveElement(nodePtr->FirstInstance(), value, m_serializeContext);
+                const bool removed = data.value().m_dataContainer->RemoveElement(nodePtr->FirstInstance(), value, m_serializeContext);
+                if (removed)
+                {
+                    PropertyNotify(data.value().m_propertyTreeEditorNode, index);
+                }
                 return { PropertyAccessOutcome::ValueType(removed) };
             }
         }
@@ -662,7 +666,11 @@ namespace AzToolsFramework
             void* keyPairValue = associativeContainer->GetElementByKey(nodePtr->FirstInstance(), nodePtr->GetElementMetadata(), AZStd::any_cast<void>(&key));
             if (keyPairValue)
             {
-                bool removed = data.value().m_dataContainer->RemoveElement(nodePtr->FirstInstance(), keyPairValue, m_serializeContext);
+                const bool removed = data.value().m_dataContainer->RemoveElement(nodePtr->FirstInstance(), keyPairValue, m_serializeContext);
+                if (removed)
+                {
+                    PropertyNotify(data.value().m_propertyTreeEditorNode);
+                }
                 return { PropertyAccessOutcome::ValueType(removed) };
             }
         }

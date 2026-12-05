@@ -107,9 +107,15 @@ namespace UnitTest
 
         AZStd::vector<PropertyTreeEditorNestedTester> m_myList;
         AZStd::unordered_map<AZStd::string, PropertyTreeEditorNestedTester> m_myMap;
+        int m_containerChangeCount = 0;
 
         PropertyTreeEditorNestedTester m_nestedTester;
         PropertyTreeEditorNestedTester m_nestedTesterHiddenChildren;
+
+        void OnContainerChanged()
+        {
+            ++m_containerChangeCount;
+        }
 
         void Reflect(AZ::ReflectContext* context)
         {
@@ -163,7 +169,9 @@ namespace UnitTest
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_nestedTester, "Nested", "A nested class.")
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_myNewInt, "My New Int", "A test int.", "My Old Int")
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_myList, "My New List", "A test vector<>.", "My Old List")
+                            ->Attribute(AZ::Edit::Attributes::ChangeNotify, &PropertyTreeEditorTester::OnContainerChanged)
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_myMap, "My Map", "A test unordered_map<>.", "My Old Map")
+                            ->Attribute(AZ::Edit::Attributes::ChangeNotify, &PropertyTreeEditorTester::OnContainerChanged)
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_myAssetData, "My Asset Data", "An test asset data.")
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_myTestSimpleAsset, "My Test Simple Asset", "A test simple asset ref.")
                         ->DataElement(AZ::Edit::UIHandlers::Default, &PropertyTreeEditorTester::m_myHiddenDouble, "My Hidden Double", "A test hidden node.", "My Old Double")
@@ -470,14 +478,17 @@ namespace UnitTest
         {
             AZStd::any key = AZStd::make_any<AZ::s32>(0);
             AZStd::any keyString = AZStd::make_any<AZStd::string_view>("0");
+            const int changesBeforeRemoval = propertyTreeEditorTester.m_containerChangeCount;
 
             EXPECT_FALSE(propertyTree.RemoveContainerItem("My New Int", key).IsSuccess());
             AZ_TEST_START_TRACE_SUPPRESSION;
             EXPECT_FALSE(propertyTree.RemoveContainerItem("My New List", keyString).IsSuccess());
             AZ_TEST_STOP_TRACE_SUPPRESSION(1);
+            EXPECT_EQ(changesBeforeRemoval, propertyTreeEditorTester.m_containerChangeCount);
 
             PropertyTreeEditor::PropertyAccessOutcome outcomeAdd1 = propertyTree.RemoveContainerItem("My New List", key);
             EXPECT_TRUE(outcomeAdd1.IsSuccess());
+            EXPECT_EQ(changesBeforeRemoval + 1, propertyTreeEditorTester.m_containerChangeCount);
             EXPECT_EQ(0, AZStd::any_cast<AZ::u64>(propertyTree.GetContainerCount("My New List").GetValue()));
         }
 
@@ -566,8 +577,10 @@ namespace UnitTest
         // RemoveContainerItem
         {
             AZStd::any key = AZStd::make_any<AZStd::string>("two");
+            const int changesBeforeRemoval = propertyTreeEditorTester.m_containerChangeCount;
 
             EXPECT_TRUE(propertyTree.RemoveContainerItem("My Map", key).IsSuccess());
+            EXPECT_EQ(changesBeforeRemoval + 1, propertyTreeEditorTester.m_containerChangeCount);
             EXPECT_EQ(1, AZStd::any_cast<AZ::u64>(propertyTree.GetContainerCount("My Map").GetValue()));
         }
 
