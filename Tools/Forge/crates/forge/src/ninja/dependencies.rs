@@ -353,7 +353,9 @@ fn materialized_headers(order: &Path) -> Result<bool> {
 
 fn preprocess(scan: &Scan, dyndep: &Path) -> Result<bool> {
     let mut response = tempfile::NamedTempFile::new_in(dyndep.parent().unwrap())?;
-    response.write_all(super::emit::unix_response_arguments(&scan.arguments)?.as_bytes())?;
+    response.write_all(
+        super::execution::response_arguments(scan.arguments.iter(), Family::Unix)?.as_bytes(),
+    )?;
     let mut argument = std::ffi::OsString::from("@");
     argument.push(response.path());
     Ok(Command::new(&scan.compiler)

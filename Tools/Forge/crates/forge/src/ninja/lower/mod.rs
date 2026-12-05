@@ -9,7 +9,7 @@ use crate::Result;
 use crate::model::{CompileUsage, Target, Workspace};
 use crate::toolchain::{Family, Toolchain};
 
-use super::emit::{arguments, unicode_response};
+use super::execution::response_arguments;
 use super::{
     BuildPlan, Configuration, GENERATED_DIRECTORY, INTERMEDIATE_DIRECTORY, Operation, digest,
     fingerprint, path_text,
@@ -249,9 +249,11 @@ impl<'a> Planner<'a> {
         } = self;
         plan.order_generated_headers(executable, tools.family, compilers)?;
         for action in &mut plan.actions {
-            if let Some(response) = unicode_response(action, tools.family)? {
+            if let Some(response) = action.unicode_response(tools.family) {
                 let contents: Vec<u8> = std::iter::once(0xfeff)
-                    .chain(arguments(action, tools.family)?.encode_utf16())
+                    .chain(
+                        response_arguments(action.arguments.iter(), tools.family)?.encode_utf16(),
+                    )
                     .flat_map(u16::to_le_bytes)
                     .collect();
                 plan.files.insert(response.clone(), contents);

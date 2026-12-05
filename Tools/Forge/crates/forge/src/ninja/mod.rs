@@ -18,6 +18,7 @@ use crate::toolchain::{Family, Toolchain};
 mod artifacts;
 mod dependencies;
 mod emit;
+mod execution;
 mod lower;
 pub use dependencies::scan_generated_headers;
 pub(crate) use emit::command_argument;
@@ -250,12 +251,12 @@ pub struct BuildPlan {
     pub dyndeps: BTreeMap<PathBuf, PathBuf>,
     header_orders: BTreeMap<PathBuf, Vec<PathBuf>>,
     archive_helper: Option<PathBuf>,
-    compiler_launcher: Option<PathBuf>,
+    compiler_launcher: Option<execution::CompilerLauncher>,
 }
 
 impl BuildPlan {
     pub fn with_compiler_launcher(mut self, executable: Option<PathBuf>) -> Self {
-        self.compiler_launcher = executable;
+        self.compiler_launcher = executable.map(execution::CompilerLauncher::new);
         self
     }
 
