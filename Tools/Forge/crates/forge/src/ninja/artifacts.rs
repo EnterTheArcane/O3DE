@@ -13,6 +13,42 @@ pub(super) struct ActionGraph<'a> {
     producers: HashMap<&'a Path, usize>,
 }
 
+pub(super) struct ReadyActions {
+    pending: Vec<usize>,
+    consumers: Vec<Vec<usize>>,
+    ready: Vec<usize>,
+}
+
+impl ReadyActions {
+    fn new(pending: Vec<usize>, consumers: Vec<Vec<usize>>) -> Self {
+        let ready = (0..pending.len())
+            .filter(|&index| pending[index] == 0)
+            .collect();
+        Self {
+            pending,
+            consumers,
+            ready,
+        }
+    }
+
+    pub(super) fn take_ready(&mut self) -> Option<usize> {
+        self.ready.pop()
+    }
+
+    pub(super) fn finish(&mut self, index: usize) {
+        for &consumer in &self.consumers[index] {
+            self.pending[consumer] -= 1;
+            if self.pending[consumer] == 0 {
+                self.ready.push(consumer);
+            }
+        }
+    }
+
+    fn blocked(&self, index: usize) -> bool {
+        self.pending[index] != 0
+    }
+}
+
 impl<'a> ActionGraph<'a> {
     pub(super) fn new(plan: &'a BuildPlan) -> Self {
         let producers = plan
@@ -91,6 +127,41 @@ impl<'a> ActionGraph<'a> {
             }
         }
         selected
+    }
+
+    fn ready_actions(&self) -> Result<ReadyActions> {
+        let count = self.plan.actions.len();
+        let mut pending = vec![0; count];
+        let mut consumers = vec![Vec::new(); count];
+        let mut last_consumer = vec![usize::MAX; count];
+        for (index, action) in self.plan.actions.iter().enumerate() {
+            for input in self.inputs(index) {
+                if input.is_absolute() {
+                    continue;
+                }
+                if let Some(producer) = self.producer(input) {
+                    if last_consumer[producer] != index {
+                        // Several inputs can be outputs of the same generator invocation.
+                        last_consumer[producer] = index;
+                        pending[index] += 1;
+                        consumers[producer].push(index);
+                    }
+                } else if [GENERATED_DIRECTORY, super::INTERMEDIATE_DIRECTORY, "bin"]
+                    .iter()
+                    .any(|dir| input.starts_with(dir))
+                    && !self.plan.files.contains_key(input)
+                {
+                    return Err(format!(
+                        "{}: {} needs {} which has no producer",
+                        action.owner,
+                        action.description,
+                        input.display()
+                    )
+                    .into());
+                }
+            }
+        }
+        Ok(ReadyActions::new(pending, consumers))
     }
 }
 
@@ -185,46 +256,11 @@ impl BuildPlan {
                 .into());
             }
         }
-        let mut pending = vec![0; self.actions.len()];
-        let mut consumers = vec![Vec::new(); self.actions.len()];
-        let mut last_consumer = vec![usize::MAX; self.actions.len()];
-        for (index, action) in self.actions.iter().enumerate() {
-            for input in graph.inputs(index) {
-                if input.is_absolute() {
-                    continue;
-                }
-                if let Some(producer) = graph.producer(input) {
-                    if last_consumer[producer] != index {
-                        // Several inputs can be outputs of the same generator invocation.
-                        last_consumer[producer] = index;
-                        pending[index] += 1;
-                        consumers[producer].push(index);
-                    }
-                } else if [GENERATED_DIRECTORY, super::INTERMEDIATE_DIRECTORY, "bin"]
-                    .iter()
-                    .any(|dir| input.starts_with(dir))
-                    && !self.files.contains_key(input)
-                {
-                    return Err(format!(
-                        "{}: {} needs {} which has no producer",
-                        action.owner,
-                        action.description,
-                        input.display()
-                    )
-                    .into());
-                }
-            }
+        let mut ready = graph.ready_actions()?;
+        while let Some(done) = ready.take_ready() {
+            ready.finish(done);
         }
-        let mut ready: Vec<_> = (0..pending.len()).filter(|&i| pending[i] == 0).collect();
-        while let Some(done) = ready.pop() {
-            for &consumer in &consumers[done] {
-                pending[consumer] -= 1;
-                if pending[consumer] == 0 {
-                    ready.push(consumer);
-                }
-            }
-        }
-        if let Some(mut node) = pending.iter().position(|count| *count != 0) {
+        if let Some(mut node) = (0..self.actions.len()).find(|&index| ready.blocked(index)) {
             let mut chain = Vec::new();
             loop {
                 if let Some(start) = chain.iter().position(|&index| index == node) {
@@ -239,7 +275,7 @@ impl BuildPlan {
                 node = graph
                     .inputs(node)
                     .filter_map(|path| graph.producer(path))
-                    .find(|&i| pending[i] != 0)
+                    .find(|&i| ready.blocked(i))
                     .unwrap();
             }
         }
@@ -296,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn action_selection_preserves_order_only_edges_and_deduplicates_producers() {
+    fn action_selection_preserves_order_only_edges_and_deduplicates_producers() -> Result<()> {
         let mut plan = BuildPlan::default();
         let mut generator = action("Generated/first.h", "input");
         generator.outputs.push("Generated/second.h".into());
@@ -327,6 +363,15 @@ mod tests {
             Path::new("Generated/second.h"),
             Path::new("Intermediate/compile.dd")
         ]));
+
+        let mut ready = graph.ready_actions()?;
+        assert_eq!(ready.take_ready(), Some(1));
+        assert_eq!(ready.take_ready(), Some(0));
+        ready.finish(1);
+        assert_eq!(ready.take_ready(), None);
+        ready.finish(0);
+        assert_eq!(ready.take_ready(), Some(2));
+        Ok(())
     }
 
     #[test]
