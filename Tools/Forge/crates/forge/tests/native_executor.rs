@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::fs;
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 
 use forge::Result;
+use forge::ninja::{Action, BuildDirectory, BuildPlan, Operation};
+use forge::toolchain::Toolchain;
 
 #[test]
 fn native_build_tracks_headers_recovers_from_failure_and_switches_backends() -> Result<()> {
@@ -30,6 +34,7 @@ application = new Application {
         }
     }
 }
+
 "#,
     )?;
     fs::write(
@@ -126,4 +131,169 @@ fn output(result: Output) -> String {
         String::from_utf8_lossy(&result.stderr)
     );
     String::from_utf8_lossy(&result.stdout).into_owned()
+}
+
+#[test]
+fn native_build_recovers_completed_actions_after_abrupt_exit() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let root = workspace.path();
+    let executable = std::env::current_exe()?;
+    let build = |fixture: &Path| {
+        let mut command = Command::new(&executable);
+        command
+            .args(["--exact", "native_recovery_driver", "--nocapture"])
+            .env("FORGE_RECOVERY_FIXTURE", fixture);
+        command
+    };
+    let pause = root.join("Pause");
+    fs::write(&pause, b"")?;
+    fs::write(root.join("Source"), b"stable output")?;
+    let mut interrupted = build(root).spawn()?;
+    wait_until(|| Ok(root.join("Ready").is_file() || interrupted.try_wait()?.is_some()))?;
+    assert!(
+        root.join("Ready").is_file(),
+        "fixture stopped before writing outputs"
+    );
+
+    interrupted.kill()?;
+    interrupted.wait()?;
+    fs::remove_file(&pause)?;
+    wait_until(|| Ok(root.join("Released").is_file()))?;
+
+    let build_dir = root.join("Build");
+    let stable = build_dir.join("Intermediate/Stable");
+    let product = build_dir.join("Intermediate/Product");
+    let secondary = build_dir.join("Intermediate/Secondary");
+    let journal = build_dir.join("ActionJournal.jsonl");
+    assert_eq!(fs::read(&stable)?, b"stable output");
+    assert_eq!(fs::read(&product)?, b"partial");
+    assert_eq!(fs::read(&secondary)?, b"partial");
+    // A partial final entry must not prevent replaying the earlier entries.
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&journal)?
+        .write_all(b"{\"Finish\":")?;
+
+    let recovered = BuildDirectory::open(&build_dir)?;
+    assert!(stable.is_file());
+    assert!(!product.exists());
+    assert!(!secondary.exists());
+    assert!(!journal.exists());
+    drop(recovered);
+
+    let retry = output(build(root).output()?);
+    assert!(
+        retry.contains("write both products") && !retry.contains("copy the stable input"),
+        "{retry}"
+    );
+    assert_eq!(fs::read(&product)?, b"complete");
+    assert_eq!(fs::read(&secondary)?, b"complete");
+    assert!(output(build(root).output()?).contains("no work to do"));
+
+    let fail = root.join("Fail");
+    fs::write(&fail, b"")?;
+    fs::remove_file(&secondary)?;
+    let failed = build(root).output()?;
+    assert!(!failed.status.success());
+    assert!(String::from_utf8_lossy(&failed.stdout).contains("write both products"));
+    assert!(stable.is_file());
+    assert!(!product.exists());
+    assert!(!secondary.exists());
+    assert!(!journal.exists());
+    fs::remove_file(&fail)?;
+    output(build(root).output()?);
+    assert_eq!(fs::read(&secondary)?, b"complete");
+    Ok(())
+}
+
+#[test]
+fn native_recovery_driver() -> Result<()> {
+    let Some(fixture) = std::env::var_os("FORGE_RECOVERY_FIXTURE").map(PathBuf::from) else {
+        return Ok(());
+    };
+    let directory = BuildDirectory::open(&fixture.join("Build"))?;
+    let tools = Toolchain::discover()?;
+    let input = fixture.join("Source");
+    let stable = PathBuf::from("Intermediate/Stable");
+    let product = PathBuf::from("Intermediate/Product");
+    let secondary = PathBuf::from("Intermediate/Secondary");
+    let mut plan = BuildPlan::default();
+    plan.actions.push(Action {
+        owner: "Fixture".into(),
+        operation: Operation::Copy,
+        description: "copy the stable input".into(),
+        program: env!("CARGO_BIN_EXE_Forge").into(),
+        arguments: vec![
+            "internal-copy".into(),
+            input.display().to_string(),
+            stable.display().to_string(),
+        ]
+        .into(),
+        outputs: vec![stable.clone()],
+        inputs: vec![input],
+        implicit: vec![],
+        order_only: vec![],
+    });
+    plan.actions.push(Action {
+        owner: "Fixture".into(),
+        operation: Operation::Copy,
+        description: "write both products".into(),
+        program: std::env::current_exe()?,
+        arguments: vec!["--exact".into(), "native_recovery_action".into()].into(),
+        outputs: vec![product.clone(), secondary.clone()],
+        inputs: vec![stable.clone()],
+        implicit: vec![],
+        order_only: vec![],
+    });
+    plan.targets.insert("Fixture".into(), vec![product.clone()]);
+    plan.artifacts
+        .insert("Fixture".into(), [stable, product, secondary].into());
+    plan.validate_artifacts()?;
+    assert!(directory.build_native(
+        &plan,
+        &tools,
+        &["Fixture"],
+        Some(2),
+        Default::default(),
+        false
+    )?);
+    Ok(())
+}
+
+#[test]
+fn native_recovery_action() -> Result<()> {
+    let Some(fixture) = std::env::var_os("FORGE_RECOVERY_FIXTURE").map(PathBuf::from) else {
+        return Ok(());
+    };
+    let pause = fixture.join("Pause");
+    let waiting = pause.is_file();
+    let fail = fixture.join("Fail").is_file();
+    let content: &[u8] = if waiting || fail {
+        b"partial"
+    } else {
+        b"complete"
+    };
+    fs::write("Intermediate/Product", content)?;
+    fs::write("Intermediate/Secondary", content)?;
+    if fail {
+        return Err("fixture action failed after writing its outputs".into());
+    }
+    if waiting {
+        fs::write(fixture.join("Ready"), b"")?;
+        wait_until(|| Ok(!pause.exists()))?;
+        fs::write(fixture.join("Released"), b"")?;
+    }
+    Ok(())
+}
+
+fn wait_until(mut ready: impl FnMut() -> Result<bool>) -> Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !ready()? {
+        assert!(
+            Instant::now() < deadline,
+            "fixture did not finish within 20 seconds"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(())
 }

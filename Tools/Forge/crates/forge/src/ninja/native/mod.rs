@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+mod journal;
+
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{ErrorKind, Write};
@@ -11,6 +13,7 @@ use std::time::{Instant, SystemTime};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use self::journal::{ActionJournal, PendingAction};
 use super::artifacts::{ActionGraph, ReadyActions};
 use super::dyndep::{self, DiscoveredArtifacts};
 use super::execution::{CompilerLauncher, DependencyDiscovery, JobClass, response_arguments};
@@ -177,6 +180,20 @@ struct NativeState {
 }
 
 impl NativeState {
+    fn read(path: &Path) -> Result<Self> {
+        match std::fs::read(path) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_else(|error| {
+                eprintln!(
+                    "Forge: ignoring unreadable action state at {}: {error}",
+                    path.display()
+                );
+                Self::default()
+            })),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn prune(&mut self, plan: &BuildPlan, graph: &ActionGraph<'_>) -> Result<()> {
         self.records
             .retain(|path, _| graph.producer(path).is_some());
@@ -270,6 +287,10 @@ struct Completed {
 }
 
 impl BuildDirectory {
+    pub(super) fn recover_native_actions(&self) -> Result<()> {
+        ActionJournal::recover(self)
+    }
+
     #[tracing::instrument(name = "native.run", skip_all, fields(jobs))]
     pub fn build_native(
         &self,
@@ -285,17 +306,8 @@ impl BuildDirectory {
         let mut dynamic = DynamicDependencies::new(plan, &graph)?;
         let directory = native_path(self.path.clone());
         let state = self.checked(Path::new(STATE_FILE))?;
-        let mut native: NativeState = match std::fs::read(&state) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|error| {
-                eprintln!(
-                    "Forge: ignoring unreadable action state at {}: {error}",
-                    state.display()
-                );
-                NativeState::default()
-            }),
-            Err(error) if error.kind() == ErrorKind::NotFound => NativeState::default(),
-            Err(error) => return Err(error.into()),
-        };
+        let mut native = NativeState::read(&state)?;
+        let mut journal = ActionJournal::new(self)?;
         native.prune(plan, &graph)?;
         self.publish_owned_outputs(plan, &native.ownership(plan, &graph))?;
         self.publish_compilation_database(plan)?;
@@ -372,7 +384,6 @@ impl BuildDirectory {
                             continue;
                         }
                     }
-                    native.records.remove(output);
                     let inputs = input_stamps()?;
                     executed += 1;
                     println!(
@@ -393,6 +404,17 @@ impl BuildDirectory {
                     let directory = &directory;
                     let sender = sender.clone();
                     let additional_outputs = artifacts.outputs.clone();
+                    journal.start(
+                        PendingAction {
+                            outputs: action.outputs.clone(),
+                            additional_outputs: additional_outputs.clone(),
+                            depfile: action
+                                .operation
+                                .dependency_discovery(tools.family)
+                                .depfile(output),
+                        },
+                        &mut native,
+                    )?;
                     scope.spawn(move || {
                         let completed = std::panic::catch_unwind(|| {
                             execute_action(
@@ -434,9 +456,7 @@ impl BuildDirectory {
                         std::io::stdout().write_all(&completed.process.stdout)?;
                         std::io::stderr().write_all(&completed.process.stderr)?;
                         if completed.process.status.success() {
-                            if let Some(record) = completed.record {
-                                native.records.insert(action.outputs[0].clone(), record);
-                            }
+                            journal.finish(&action.outputs[0], completed.record, &mut native)?;
                             ready.finish(index);
                         } else {
                             eprintln!(
@@ -453,8 +473,9 @@ impl BuildDirectory {
                 }
             }
             Ok(!failure)
-        })?;
-        write_changed(&state, &serde_json::to_vec(&native)?)?;
+        });
+        journal.commit(self, &state, &native)?;
+        let success = success?;
         if executed == 0 {
             println!("Forge: no work to do.");
         }

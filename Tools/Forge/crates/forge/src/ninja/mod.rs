@@ -735,7 +735,9 @@ impl BuildDirectory {
             .open(lock)?;
         tracing::debug_span!("build_directory.wait_for_lock", path = %path.display())
             .in_scope(|| lock.lock())?;
-        Ok(Self { path, _lock: lock })
+        let directory = Self { path, _lock: lock };
+        directory.recover_native_actions()?;
+        Ok(directory)
     }
 
     #[tracing::instrument(name = "build_directory.open", level = "debug", skip_all)]
