@@ -643,14 +643,17 @@ gem = new Gem {{
     )?)?;
     let gems = &registry["O3DE"]["Gems"];
     assert_eq!(gems.as_object().map(|gems| gems.len()), Some(2));
+    let installed_engine: Value =
+        serde_json::from_slice(&fs::read(assets_stage.join("engine.json"))?)?;
+    assert_eq!(
+        installed_engine["external_subdirectories"],
+        json!(["Art", "BuilderArt"])
+    );
     for name in ["Art", "BuilderArt"] {
         assert_eq!(gems[name]["Targets"][format!("{name}.Builders")], json!({}));
-        assert!(
-            assets_stage
-                .join("Gems")
-                .join(name)
-                .join("Assets/fixture.txt")
-                .is_file()
+        assert_eq!(
+            fs::read_to_string(assets_stage.join(name).join("Assets/fixture.txt"))?,
+            "asset scan fixture"
         );
     }
 
