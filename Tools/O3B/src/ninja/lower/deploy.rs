@@ -241,7 +241,8 @@ impl<'a> Planner<'a> {
                             "--output".into(),
                             path_text(&output)?.into(),
                             path_text(source)?.into(),
-                        ],
+                        ]
+                        .into(),
                         inputs: vec![source.clone()],
                         outputs: vec![output.clone()],
                         implicit: patchelf.iter().cloned().collect(),

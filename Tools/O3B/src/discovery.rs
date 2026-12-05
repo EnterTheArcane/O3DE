@@ -1962,7 +1962,7 @@ mod tests {
             "main".into(),
             TestInvocation {
                 runner: Some("AZ/Runner".into()),
-                arguments: Vec::new(),
+                arguments: Default::default(),
                 timeout_seconds: 60,
             },
         );

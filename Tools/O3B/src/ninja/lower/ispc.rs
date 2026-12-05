@@ -118,7 +118,7 @@ impl<'a> Planner<'a> {
                 operation: Operation::Ispc,
                 description: path_text(original)?.into(),
                 program: compiler.clone().unwrap_or_else(|| "ispc".into()),
-                arguments,
+                arguments: arguments.into(),
                 outputs: outputs.objects.into_iter().chain(outputs.headers).collect(),
                 inputs: vec![source],
                 implicit: compiler.iter().cloned().collect(),

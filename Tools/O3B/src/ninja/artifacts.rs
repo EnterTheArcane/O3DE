@@ -204,7 +204,7 @@ mod tests {
             operation: Operation::Copy,
             description: output.into(),
             program: "copy".into(),
-            arguments: Vec::new(),
+            arguments: Default::default(),
             outputs: vec![output.into()],
             inputs: vec![input.into()],
             implicit: Vec::new(),

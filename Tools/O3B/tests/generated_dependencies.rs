@@ -42,7 +42,8 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
             "internal-copy".into(),
             discovered.display().to_string(),
             consumed.display().to_string(),
-        ],
+        ]
+        .into(),
         inputs: Vec::new(),
         outputs: vec![consumed.clone()],
         implicit: Vec::new(),
@@ -61,7 +62,8 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
             "-MD".into(),
             "-MF".into(),
             discovered.display().to_string(),
-        ],
+        ]
+        .into(),
         inputs: vec![source],
         outputs: vec![primary],
         implicit: Vec::new(),

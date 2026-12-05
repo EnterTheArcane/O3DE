@@ -3,7 +3,7 @@
 use crate::{
     Result,
     model::{CompileUsage, Optimization, SourceOptions, Target},
-    ninja::{Configuration, Operation, path_text},
+    ninja::{Arguments, Configuration, Operation, path_text},
     toolchain::Toolchain,
 };
 use std::path::Path;
@@ -14,12 +14,7 @@ pub(super) trait CompilerDriver {
     const WARNINGS_OFF: &'static str = "-w";
     const DEFINE: &'static str = "-D";
 
-    fn use_pch(
-        arguments: &mut Vec<String>,
-        header: &str,
-        wrapper: &Path,
-        pch: String,
-    ) -> Result<()>;
+    fn use_pch(arguments: &mut Arguments, header: &str, wrapper: &Path, pch: String) -> Result<()>;
 
     fn optimization(value: Optimization) -> &'static str {
         match value {
@@ -50,8 +45,8 @@ pub(super) trait CompilerDriver {
         source: &Path,
         output: &Path,
         default_optimization: Option<Optimization>,
-        options: Vec<String>,
-    ) -> Result<Vec<String>> {
+        options: Arguments,
+    ) -> Result<Arguments> {
         let inferred = super::native_operation(source);
         let mut args = vec!["-c".into()];
         if inferred != Some(operation) {
@@ -90,10 +85,10 @@ pub(super) trait CompilerDriver {
         if let Some(value) = default_optimization {
             args.push(Self::optimization(value).into());
         }
-        args.extend(options);
         // Unix drivers apply -x to the input files that follow it.
-        args.push(source.into());
-        Ok(args)
+        let mut command = options.with_prefix(args);
+        command.extend([source.into()]);
+        Ok(command)
     }
 
     fn options(
@@ -137,7 +132,7 @@ pub(super) struct Clang;
 impl CompilerDriver for Gcc {
     const PCH_EXTENSION: &'static str = "h.gch";
 
-    fn use_pch(arguments: &mut Vec<String>, _: &str, wrapper: &Path, _: String) -> Result<()> {
+    fn use_pch(arguments: &mut Arguments, _: &str, wrapper: &Path, _: String) -> Result<()> {
         arguments.extend([
             "-include".into(),
             path_text(wrapper)?.into(),
@@ -148,7 +143,7 @@ impl CompilerDriver for Gcc {
 }
 
 impl CompilerDriver for Clang {
-    fn use_pch(arguments: &mut Vec<String>, _: &str, _: &Path, pch: String) -> Result<()> {
+    fn use_pch(arguments: &mut Arguments, _: &str, _: &Path, pch: String) -> Result<()> {
         arguments.extend(["-include-pch".into(), pch]);
         Ok(())
     }
@@ -159,7 +154,7 @@ impl CompilerDriver for Msvc {
     const WARNINGS_OFF: &'static str = "/w";
     const DEFINE: &'static str = "/D";
 
-    fn use_pch(arguments: &mut Vec<String>, header: &str, _: &Path, pch: String) -> Result<()> {
+    fn use_pch(arguments: &mut Arguments, header: &str, _: &Path, pch: String) -> Result<()> {
         arguments.extend([
             format!("/FI{header}"),
             format!("/Yu{header}"),
@@ -205,8 +200,8 @@ impl CompilerDriver for Msvc {
         source: &Path,
         output: &Path,
         default_optimization: Option<Optimization>,
-        options: Vec<String>,
-    ) -> Result<Vec<String>> {
+        options: Arguments,
+    ) -> Result<Arguments> {
         if operation == Operation::Assembly {
             return Err(format!(
                 "preprocessed assembly requires a GCC-compatible compiler: {}",
@@ -252,8 +247,7 @@ impl CompilerDriver for Msvc {
         if let Some(value) = default_optimization {
             args.push(Self::optimization(value).into());
         }
-        args.extend(options);
-        Ok(args)
+        Ok(options.with_prefix(args))
     }
 }
 

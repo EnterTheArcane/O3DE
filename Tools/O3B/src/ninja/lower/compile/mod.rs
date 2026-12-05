@@ -3,10 +3,11 @@
 use super::{CompileInputs, Planner, TargetBuild, TranslationUnit};
 use crate::Result;
 use crate::model::{Kind, SourceLanguage, SourceOptions};
-use crate::ninja::{Action, Operation, digest, path_text};
+use crate::ninja::{Action, Arguments, Operation, digest, path_text};
 use crate::toolchain::{Compiler, Toolchain};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 mod driver;
 mod pch;
@@ -129,7 +130,7 @@ impl Planner<'_> {
         let target = build.target;
         let tools = self.tools;
         let inherited = SourceOptions::default();
-        let mut default_arguments: [Option<Vec<String>>; 2] = Default::default();
+        let mut default_arguments: [Option<Arc<[String]>>; 2] = Default::default();
         let share_arguments = inputs.units.len() > 1;
         for unit in std::mem::take(&mut inputs.units) {
             if matches!(target.kind, Kind::Interface | Kind::Imported) {
@@ -175,7 +176,7 @@ impl Planner<'_> {
                 operation: unit.operation,
                 description: unit.description,
                 program: program.clone(),
-                arguments: Vec::new(),
+                arguments: Default::default(),
                 outputs: vec![output.clone()],
                 inputs: vec![unit.source],
                 implicit: vec!["Toolchain.stamp".into()],
@@ -227,7 +228,7 @@ impl Planner<'_> {
         build: &TargetBuild<'_>,
         usage: &crate::model::CompileUsage,
         options: &SourceOptions,
-        cached: Option<&mut Option<Vec<String>>>,
+        cached: Option<&mut Option<Arc<[String]>>>,
         action: &mut Action,
         objects: &mut Vec<PathBuf>,
     ) -> Result<()> {
@@ -241,9 +242,11 @@ impl Planner<'_> {
             )
         };
         action.arguments = match cached {
-            Some(Some(arguments)) => arguments.clone(),
-            Some(slot) => slot.insert(flags()?).clone(),
-            None => flags()?,
+            Some(slot) => Arguments::shared(match slot {
+                Some(arguments) => arguments.clone(),
+                None => slot.insert(flags()?.into()).clone(),
+            }),
+            None => flags()?.into(),
         };
         self.precompile::<D>(build, options, action, objects)?;
         action.arguments = D::command(
@@ -312,7 +315,7 @@ fn resource_action(
         operation: Operation::WindowsResource,
         description: unit.description.clone(),
         program: program.clone(),
-        arguments,
+        arguments: arguments.into(),
         outputs: vec![output],
         inputs: vec![source.clone()],
         implicit,
@@ -377,7 +380,7 @@ fn unix_debug_information_defaults_to_development_configurations() -> Result<()>
             Path::new("probe.cpp"),
             Path::new("probe.o"),
             default_optimization(configuration, None),
-            options,
+            options.into(),
         )?;
         assert_eq!(flags.iter().any(|flag| flag == "-g"), debug_information);
     }
@@ -400,7 +403,7 @@ fn msvc_runtime_and_linker_optimizations_match_the_configuration() -> Result<()>
             Path::new("probe.cpp"),
             Path::new("probe.obj"),
             default_optimization(configuration, None),
-            Vec::new(),
+            Default::default(),
         )?;
         let crt: Vec<_> = flags
             .iter()

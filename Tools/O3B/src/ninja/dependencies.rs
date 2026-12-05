@@ -184,7 +184,7 @@ impl BuildPlan {
             .ok_or_else(|| format!("{}: compile action has no output", action.owner))?;
         let dyndep = object.with_added_extension("dd");
         let manifest = dyndep.with_extension("Scan.json");
-        let mut arguments = action.arguments.clone();
+        let mut arguments: Vec<_> = action.arguments.iter().cloned().collect();
         // The driver emits these before user options. Remove its object and depfile destinations.
         for option in ["-o", "-MF"] {
             let index = arguments
@@ -234,7 +234,7 @@ impl BuildPlan {
             operation: Operation::Scan,
             description: action.description.clone(),
             program: executable.to_owned(),
-            arguments: vec!["internal-scan".into(), path_text(&manifest)?.into()],
+            arguments: vec!["internal-scan".into(), path_text(&manifest)?.into()].into(),
             // Existing external source files enter the scan depfile. Generated source files must
             // have a static producer path the first time the scanner opens them.
             outputs: vec![dyndep.clone()],

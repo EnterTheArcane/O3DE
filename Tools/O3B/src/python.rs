@@ -136,7 +136,7 @@ impl PythonScript {
                 .to_string_lossy()
                 .into_owned(),
             program: executable.into(),
-            arguments: args,
+            arguments: args.into(),
             inputs,
             outputs,
             implicit,

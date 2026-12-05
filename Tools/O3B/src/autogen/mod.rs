@@ -261,7 +261,7 @@ impl AutoGen {
                 inputs => format!("{} XML inputs", inputs.len()),
             },
             program: executable.into(),
-            arguments: vec!["internal-autogen".into(), path_text(&list)?.into()],
+            arguments: vec!["internal-autogen".into(), path_text(&list)?.into()].into(),
             outputs,
             inputs: inputs
                 .iter()

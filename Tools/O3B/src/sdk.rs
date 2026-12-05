@@ -523,7 +523,7 @@ mod tests {
             operation: Operation::Link,
             description: String::new(),
             program: PathBuf::new(),
-            arguments: Vec::new(),
+            arguments: Default::default(),
             outputs: vec![library.clone()],
             inputs: Vec::new(),
             implicit: Vec::new(),

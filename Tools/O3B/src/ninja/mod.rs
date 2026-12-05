@@ -7,6 +7,7 @@ use std::io::{self, Read, Write};
 use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -145,11 +146,96 @@ pub struct Action {
     pub operation: Operation,
     pub description: String,
     pub program: PathBuf,
-    pub arguments: Vec<String>,
+    pub arguments: Arguments,
     pub outputs: Vec<PathBuf>,
     pub inputs: Vec<PathBuf>,
     pub implicit: Vec<PathBuf>,
     pub order_only: Vec<PathBuf>,
+}
+
+#[derive(Clone, Default)]
+pub struct Arguments {
+    owned: Vec<String>,
+    shared: Option<Arc<[String]>>,
+    shared_offset: usize,
+}
+
+impl Arguments {
+    fn shared(flags: Arc<[String]>) -> Self {
+        Self {
+            shared: Some(flags),
+            ..Self::default()
+        }
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &String> + Clone {
+        let (prefix, suffix) = self.owned.split_at(self.shared_offset);
+        prefix
+            .iter()
+            .chain(self.shared.as_deref().unwrap_or_default())
+            .chain(suffix)
+    }
+
+    fn len(&self) -> usize {
+        self.owned.len() + self.shared.as_ref().map_or(0, |flags| flags.len())
+    }
+
+    fn with_prefix(mut self, mut prefix: Vec<String>) -> Self {
+        self.shared_offset += prefix.len();
+        prefix.append(&mut self.owned);
+        self.owned = prefix;
+        self
+    }
+}
+
+#[test]
+fn shared_compiler_arguments_preserve_order_and_flat_serialization() -> Result<()> {
+    let common = Arc::from(["-Ipath with spaces".to_owned(), "-DENABLED=1".to_owned()]);
+    let mut arguments = Arguments::shared(common);
+    arguments.extend(["-include-pch".into(), "header.pch".into()]);
+    let mut arguments = arguments.with_prefix(vec!["-c".into()]);
+    arguments.extend(["main.cpp".into()]);
+    let expected = [
+        "-c",
+        "-Ipath with spaces",
+        "-DENABLED=1",
+        "-include-pch",
+        "header.pch",
+        "main.cpp",
+    ];
+    assert_eq!(
+        arguments.iter().map(String::as_str).collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(
+        serde_json::to_vec(&arguments)?,
+        serde_json::to_vec(&expected)?
+    );
+    Ok(())
+}
+
+impl From<Vec<String>> for Arguments {
+    fn from(owned: Vec<String>) -> Self {
+        Self {
+            owned,
+            ..Self::default()
+        }
+    }
+}
+
+impl Extend<String> for Arguments {
+    fn extend<T: IntoIterator<Item = String>>(&mut self, iter: T) {
+        self.owned.extend(iter);
+    }
+}
+
+impl serde::Serialize for Arguments {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.iter())
+    }
 }
 
 #[derive(Default)]
@@ -213,7 +299,8 @@ fn copy_action(owner: &str, executable: &Path, input: &Path, output: PathBuf) ->
             "internal-copy".into(),
             path_text(input)?.into(),
             path_text(&output)?.into(),
-        ],
+        ]
+        .into(),
         outputs: vec![output],
         inputs: vec![input.into()],
         implicit: vec![executable.into()],
@@ -464,7 +551,11 @@ fn compilation_database_preserves_each_argument_when_command_lengths_change() ->
             operation: Operation::Cxx,
             description: String::new(),
             program: "compiler".into(),
-            arguments: command.iter().map(|arg| (*arg).to_owned()).collect(),
+            arguments: command
+                .iter()
+                .map(|arg| (*arg).to_owned())
+                .collect::<Vec<_>>()
+                .into(),
             outputs: vec!["example.o".into()],
             inputs: vec!["source file.cpp".into()],
             implicit: vec![],
@@ -533,7 +624,7 @@ fn output_validation_rejects_links_before_publishing() -> Result<()> {
         operation: Operation::Copy,
         description: "outputs".into(),
         program: PathBuf::from("unused"),
-        arguments: vec![],
+        arguments: Default::default(),
         outputs,
         inputs: vec![],
         implicit: vec![],

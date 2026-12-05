@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use ninja_writer::{
-    BuildRef, BuildVariables, Ninja, PoolRef, RuleRef, RuleVariables, Variables, escape,
-    escape_build,
+    BuildVariables, Ninja, PoolRef, RuleRef, RuleVariables, Variables, build::Build, escape,
+    escape_build, rule::Rule,
 };
 
 use super::{Action, BuildPlan, JobPools, Operation, alias, check_text, digest, path_text};
@@ -37,6 +38,9 @@ impl BuildPlan {
                 .phony(tokens(std::slice::from_ref(order))?)
                 .with_order_only(tokens(headers)?);
         }
+        let mut manifest = ninja.to_string();
+        let mut has_builds = !self.header_orders.is_empty();
+        // Format detached edges so their arguments do not accumulate beside the manifest.
         for action in &self.actions {
             let output = action.outputs.first().ok_or_else(|| {
                 format!(
@@ -45,24 +49,33 @@ impl BuildPlan {
                 )
             })?;
             rules.emit_action(
-                &ninja,
+                &mut manifest,
                 action,
                 self.dyndeps.get(output),
                 compiler_launcher.as_ref(),
+                !has_builds,
             )?;
+            has_builds = true;
         }
+        let targets = Ninja::new();
         let mut defaults = Vec::with_capacity(self.targets.len());
         for (name, paths) in &self.targets {
             let target = alias(name);
-            ninja
+            targets
                 .phony(tokens(std::slice::from_ref(&target))?)
                 .with(tokens(paths)?);
             defaults.push(target);
         }
         if !defaults.is_empty() {
-            ninja.defaults(tokens(&defaults)?);
+            targets.defaults(tokens(&defaults)?);
+            let targets = targets.to_string();
+            manifest.push_str(if has_builds {
+                targets.trim_start_matches('\n')
+            } else {
+                &targets
+            });
         }
-        Ok(ninja.to_string())
+        Ok(manifest)
     }
 }
 
@@ -163,7 +176,7 @@ impl Rules {
         })
     }
 
-    fn pool(&self, edge: BuildRef, operation: Operation) -> BuildRef {
+    fn pool(&self, edge: Build, operation: Operation) -> Build {
         let pool = match operation {
             Operation::Link | Operation::Archive => &self.link_pool,
             Operation::WindowsResource | Operation::Scan => &self.compile_pool,
@@ -212,16 +225,17 @@ impl Rules {
 
     fn emit_action(
         &self,
-        ninja: &Ninja,
+        manifest: &mut String,
         action: &Action,
         dyndep: Option<&PathBuf>,
         compiler_launcher: Option<&CompilerLauncher>,
+        separate: bool,
     ) -> Result<()> {
         if action.operation == Operation::Archive
             && self.family == Family::Unix
             && self.fresh_archive.is_none()
         {
-            return self.emit_unix_archive(ninja, action, dyndep);
+            return self.emit_unix_archive(manifest, action, dyndep);
         }
         let unicode = unicode_response(action, self.family)?;
         let rule = self.rule(action, unicode.is_some());
@@ -249,23 +263,28 @@ impl Rules {
             )?
             .variable("description", description(action)?)
             .variable("program", escape_dollars(program));
-        self.bind_arguments(edge, action, unicode.as_deref())
+        let edge = self.bind_arguments(edge, action, unicode.as_deref())?;
+        if separate {
+            manifest.push('\n');
+        }
+        write!(manifest, "{edge}")?;
+        Ok(())
     }
 
     fn build_edge(
         &self,
-        rule: &RuleRef,
+        rule: &Rule,
         action: &Action,
         dyndep: Option<&PathBuf>,
         launcher: Option<&str>,
-    ) -> Result<BuildRef> {
+    ) -> Result<Build> {
         let mut order = tokens(&action.order_only)?;
         let mut implicit = tokens(&action.implicit)?;
         if let Some(launcher) = launcher {
             implicit.push(launcher.to_owned());
         }
         let mut edge = self
-            .pool(rule.build(tokens(&action.outputs)?), action.operation)
+            .pool(Build::new(rule, tokens(&action.outputs)?), action.operation)
             .with(tokens(&action.inputs)?)
             .with_implicit(implicit);
         if let Some(file) = dyndep {
@@ -279,19 +298,16 @@ impl Rules {
 
     fn bind_arguments(
         &self,
-        mut edge: BuildRef,
+        mut edge: Build,
         action: &Action,
         unicode: Option<&Path>,
-    ) -> Result<()> {
+    ) -> Result<Build> {
         let arguments = if action.operation == Operation::Archive && self.fresh_archive.is_some() {
             edge = edge.variable(
                 "archive_output",
                 escape_dollars(command_argument(path_text(&action.outputs[0])?)),
             );
-            joined_arguments(
-                action.arguments.get(2..).unwrap_or_default(),
-                write_windows_argument,
-            )?
+            joined_arguments(action.arguments.iter().skip(2), write_windows_argument)?
         } else {
             arguments(action, self.family)?
         };
@@ -307,48 +323,49 @@ impl Rules {
             action.operation,
             Operation::Moc | Operation::Scan | Operation::AutoGen
         ) {
-            edge.variable(
+            edge = edge.variable(
                 "depfile",
                 escape_dollars(path_text(&action.outputs[0].with_added_extension("d"))?.to_owned()),
             );
         } else if action.operation == Operation::Ispc {
-            edge.variable(
+            edge = edge.variable(
                 "depfile",
                 path_text(&ispc::depfile(&action.outputs[0]))?.to_owned(),
             );
         } else if let Some(response) = unicode {
-            edge.variable("response", path_text(response)?);
+            edge = edge.variable("response", path_text(response)?);
         } else if action.operation.uses_response_file() {
-            edge.variable(
+            edge = edge.variable(
                 "response",
                 format!("{}.rsp", path_text(&action.outputs[0])?),
             );
         }
 
-        Ok(())
+        Ok(edge)
     }
 
     fn emit_unix_archive(
         &self,
-        ninja: &Ninja,
+        manifest: &mut String,
         action: &Action,
         dyndep: Option<&PathBuf>,
     ) -> Result<()> {
         let output = path_text(&action.outputs[0])?;
-        let rule = ninja
-            .rule(format!("archive_{}", digest(output.as_bytes())), "$command")
+        let rule = Rule::new(format!("archive_{}", digest(output.as_bytes())), "$command")
             .description("$description");
         let mut command = String::from("rm -f -- ");
         write_unix_argument(&mut command, output);
         command.push_str(" && ");
         write_unix_argument(&mut command, path_text(&action.program)?);
-        for argument in &action.arguments {
+        for argument in action.arguments.iter() {
             command.push(' ');
             write_unix_argument(&mut command, argument);
         }
-        self.build_edge(&rule, action, dyndep, None)?
+        let edge = self
+            .build_edge(&rule, action, dyndep, None)?
             .variable("command", escape(&command).into_owned())
             .variable("description", description(action)?);
+        write!(manifest, "\n{rule}\n{edge}")?;
         Ok(())
     }
 }
@@ -387,18 +404,25 @@ fn description(action: &Action) -> Result<String> {
 
 pub(super) fn arguments(action: &Action, family: Family) -> Result<String> {
     match (action.operation.uses_response_file(), family) {
-        (true, Family::Unix) => unix_response_arguments(&action.arguments),
-        (false, _) if !cfg!(windows) => joined_arguments(&action.arguments, write_unix_argument),
-        _ => joined_arguments(&action.arguments, write_windows_argument),
+        (true, Family::Unix) => {
+            joined_arguments(action.arguments.iter(), write_unix_response_argument)
+        }
+        (false, _) if !cfg!(windows) => {
+            joined_arguments(action.arguments.iter(), write_unix_argument)
+        }
+        _ => joined_arguments(action.arguments.iter(), write_windows_argument),
     }
 }
 
 pub(super) fn unix_response_arguments(arguments: &[String]) -> Result<String> {
-    joined_arguments(arguments, write_unix_response_argument)
+    joined_arguments(arguments.iter(), write_unix_response_argument)
 }
 
-fn joined_arguments(arguments: &[String], quote: impl Fn(&mut String, &str)) -> Result<String> {
-    let capacity = arguments.iter().map(|arg| arg.len() + 3).sum();
+fn joined_arguments<'a>(
+    arguments: impl Iterator<Item = &'a String> + Clone,
+    quote: impl Fn(&mut String, &str),
+) -> Result<String> {
+    let capacity = arguments.clone().map(|arg| arg.len() + 3).sum();
     let mut result = String::with_capacity(capacity);
     for argument in arguments {
         check_text(argument)?;
@@ -506,11 +530,11 @@ fn token(path: &Path) -> Result<String> {
 fn unix_shell_and_response_files_use_their_own_quoting() -> Result<()> {
     let values = ["", "a b", r#"don't \"quote\$cafe"#].map(String::from);
     assert_eq!(
-        joined_arguments(&values, write_unix_argument)?,
+        joined_arguments(values.iter(), write_unix_argument)?,
         r#"'' 'a b' 'don'\''t \"quote\$cafe'"#
     );
     assert_eq!(
-        joined_arguments(&values, write_unix_response_argument)?,
+        joined_arguments(values.iter(), write_unix_response_argument)?,
         r#""" "a b" "don't \\\"quote\\$cafe""#
     );
     Ok(())

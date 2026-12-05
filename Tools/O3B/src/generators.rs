@@ -127,7 +127,7 @@ impl Qt {
                     operation,
                     description: source.file_name().unwrap().to_string_lossy().into_owned(),
                     program: program.clone(),
-                    arguments,
+                    arguments: arguments.into(),
                     outputs: vec![output],
                     inputs: vec![source.clone()],
                     implicit,
@@ -220,7 +220,8 @@ pub(crate) fn wayland_actions(
                     mode.into(),
                     path_text(&input)?.into(),
                     path_text(&file)?.into(),
-                ],
+                ]
+                .into(),
                 outputs: vec![file],
                 inputs: vec![input.clone()],
                 implicit: vec![scanner.clone()],
