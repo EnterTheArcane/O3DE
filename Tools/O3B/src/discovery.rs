@@ -11,6 +11,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use crate::Result;
+use crate::autogen::AutogenFamily;
 use crate::files::{FileIndex, FileList, FileSelection};
 use crate::frontend::{self, BuildContext, Declaration, Declarations};
 use crate::model::{
@@ -18,6 +19,9 @@ use crate::model::{
     Visibility, Workspace,
 };
 use crate::packages::PreparedSource;
+
+const MULTIPLAYER_TEMPLATE_PROVIDER: &str = "Gem/Multiplayer.Unified.Static";
+const SCRIPT_CANVAS_TEMPLATE_PROVIDER: &str = "Gem/ScriptCanvas.API";
 
 #[derive(Default, Deserialize)]
 struct Descriptor {
@@ -449,27 +453,29 @@ pub fn load_with_session(
             )?;
         }
     }
-    let script_canvas_templates = workspace
-        .targets
-        .get("Gem/ScriptCanvas.API")
-        .and_then(|provider| {
-            provider
-                .autogen()
-                .find(|(family, _)| *family == crate::autogen::AutogenFamily::ScriptCanvas)
-        })
-        .map(|(_, generation)| generation.template_directory.clone());
-    for (name, target) in &mut workspace.targets {
-        for (family, generation) in &mut target.sources.autogen {
-            if *family == crate::autogen::AutogenFamily::ScriptCanvas
-                && !generation.inputs.is_empty()
-                && generation.template_directory.as_os_str().is_empty()
-            {
-                generation.template_directory =
-                    script_canvas_templates.clone().ok_or_else(|| {
-                        format!(
-                            "{name}: supply template_directory or depend on Gem/ScriptCanvas.API"
-                        )
+    for (kind, provider) in [
+        (AutogenFamily::AutoComponents, MULTIPLAYER_TEMPLATE_PROVIDER),
+        (AutogenFamily::ScriptCanvas, SCRIPT_CANVAS_TEMPLATE_PROVIDER),
+    ] {
+        let templates = workspace
+            .targets
+            .get(provider)
+            .and_then(|target| {
+                target.autogen().find(|(family, generation)| {
+                    *family == kind && !generation.template_directory.as_os_str().is_empty()
+                })
+            })
+            .map(|(_, generation)| generation.template_directory.clone());
+        for (name, target) in &mut workspace.targets {
+            for (family, generation) in &mut target.sources.autogen {
+                if *family == kind
+                    && !generation.inputs.is_empty()
+                    && generation.template_directory.as_os_str().is_empty()
+                {
+                    generation.template_directory = templates.clone().ok_or_else(|| {
+                        format!("{name}: {provider} does not supply {kind:?} templates")
                     })?;
+                }
             }
         }
     }
@@ -1024,13 +1030,12 @@ fn resolve_path_fields(
             *input = resolve(input)?;
         }
     }
-    let script_canvas_api = target
-        .dependencies
-        .own()
-        .any(|dep| dep.target() == Some("Gem/ScriptCanvas.API"));
     for group in &mut target.source_groups {
-        let inherit_templates =
-            script_canvas_api && matches!(group.processing, SourceKind::ScriptCanvas(_));
+        let template_provider = match group.processing {
+            SourceKind::AutoComponents(_) => Some(MULTIPLAYER_TEMPLATE_PROVIDER),
+            SourceKind::ScriptCanvas(_) => Some(SCRIPT_CANVAS_TEMPLATE_PROVIDER),
+            _ => None,
+        };
         match &mut group.processing {
             SourceKind::Cxx(options) => {
                 for path in options
@@ -1056,7 +1061,12 @@ fn resolve_path_fields(
                 };
                 if !g.template_directory.as_os_str().is_empty() {
                     g.template_directory = resolve(&g.template_directory)?;
-                } else if !inherit_templates {
+                } else if !template_provider.is_some_and(|provider| {
+                    target
+                        .dependencies
+                        .own()
+                        .any(|dependency| dependency.target() == Some(provider))
+                }) {
                     g.template_directory = crate::ninja::native_path(base.into());
                 }
             }

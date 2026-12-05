@@ -2344,6 +2344,104 @@ app = new Application {
 }
 
 #[test]
+fn external_project_uses_multiplayer_component_templates() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let engine = fs::canonicalize(fixture.path())?.join("Engine");
+    let project = engine.with_file_name("Project");
+    let templates = engine.join("Templates");
+    fs::create_dir_all(&templates)?;
+    fs::create_dir(&project)?;
+    for name in [
+        "AutoComponent_Header.jinja",
+        "AutoComponent_Source.jinja",
+        "AutoComponentTypes_Header.jinja",
+        "AutoComponentTypes_Source.jinja",
+    ] {
+        fs::write(templates.join(name), "")?;
+    }
+
+    fs::write(engine.join("engine.json"), r#"{"engine_name":"Engine"}"#)?;
+    fs::write(
+        project.join("project.json"),
+        r#"{"project_name":"Project"}"#,
+    )?;
+    fs::write(engine.join("System.AutoComponent.xml"), "<Component/>")?;
+    fs::write(project.join("Player.AutoComponent.xml"), "<Component/>")?;
+    fs::write(
+        engine.join("O3B"),
+        r#"
+library = new Library {
+name = "Multiplayer.Unified.Static"
+namespace = "Gem"
+
+sources {
+    new AutoComponentsSources {
+        files {
+            "System.AutoComponent.xml"
+        }
+
+        template_directory = "Templates"
+    }
+}
+}
+"#,
+    )?;
+    fs::write(
+        project.join("O3B"),
+        r#"
+library = new Library {
+name = "Game"
+
+sources {
+    new AutoComponentsSources {
+        files {
+            "Player.AutoComponent.xml"
+        }
+    }
+}
+
+dependencies {
+    private {
+        "Gem/Multiplayer.Unified.Static"
+    }
+}
+}
+"#,
+    )?;
+
+    run(
+        &engine,
+        &[
+            "--project",
+            project.to_str().unwrap(),
+            "configure",
+            "--target",
+            "Game",
+        ],
+    );
+
+    let pattern = format!(
+        "{}/Engine/Build/**/ComponentInputs_*.json",
+        fixture.path().display()
+    );
+    for path in glob::glob(&pattern)? {
+        let job: serde_json::Value = serde_json::from_slice(&fs::read(path?)?)?;
+        if job["target"] == "Game" {
+            let input = fs::canonicalize(job["inputs"][0].as_str().unwrap())?;
+            assert_eq!(input, project.join("Player.AutoComponent.xml"));
+            let template = fs::canonicalize(
+                job["templates"]["AutoComponent_Header.jinja"]
+                    .as_str()
+                    .unwrap(),
+            )?;
+            assert_eq!(template, templates.join("AutoComponent_Header.jinja"));
+            return Ok(());
+        }
+    }
+    Err("missing component generator for the external project".into())
+}
+
+#[test]
 fn script_canvas_node_template_uses_its_api_dependency_templates() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fs::canonicalize(fixture.path())?;

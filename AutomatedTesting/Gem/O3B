@@ -40,7 +40,6 @@ runtime = new Library {
 
         new AutoComponentsSources {
             source_root = "Code"
-            template_directory = "../../Gems/Multiplayer/Code/Include/Multiplayer/AutoGen"
             files = component_inputs
         }
     }
