@@ -3,6 +3,7 @@
 mod action_cache;
 mod byte_stream;
 mod cache;
+mod disk_limit;
 mod execution;
 mod store;
 #[cfg(test)]
@@ -65,6 +66,9 @@ struct Coordinator {
     instance: String,
     #[arg(long, default_value_t = 16 * 1024 * 1024 * 1024, value_parser = clap::value_parser!(i64).range(1..))]
     max_blob_bytes: i64,
+    /// Bound stored blobs, action results, and resumable uploads for this instance.
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+    max_cache_bytes: Option<u64>,
     #[arg(long)]
     tls_cert: Option<PathBuf>,
     #[arg(long)]
@@ -119,7 +123,12 @@ impl Coordinator {
                 return Err("client and worker listeners need distinct trust roots".into());
             }
         }
-        let cache = Cache::open(&self.storage, self.instance, self.max_blob_bytes)?;
+        let cache = Cache::open(
+            &self.storage,
+            self.instance,
+            self.max_blob_bytes,
+            self.max_cache_bytes,
+        )?;
         let listener = tokio::net::TcpListener::bind(self.listen).await?;
         if let Some(address) = self.worker_listen {
             let workers = tokio::net::TcpListener::bind(address).await?;
@@ -187,10 +196,11 @@ fn client_services(
 }
 
 fn worker_services(
-    cache: Cache,
+    mut cache: Cache,
     tls: Option<ServerTlsConfig>,
     execution: Execution,
 ) -> Result<Router> {
+    cache.worker_uploads = true;
     Ok(server(tls)?
         .add_service(ContentAddressableStorageServer::new(cache.clone()))
         .add_service(ByteStreamServer::new(cache))

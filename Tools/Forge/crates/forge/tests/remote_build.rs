@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 
 use forge::Result;
 use forge::toolchain::find_program;
+use forge_reapi::{Blob, Client};
+
+const CACHE_CAPACITY: usize = 512 * 1024;
 
 struct ChildProcess(Child);
 
@@ -44,6 +47,8 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
                 &client.to_string(),
                 "--worker-listen",
                 &worker.to_string(),
+                "--max-cache-bytes",
+                &CACHE_CAPACITY.to_string(),
             ])
             .arg("--storage")
             .arg(scratch.path().join("Cache"))
@@ -128,14 +133,27 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .find(|path| path.extension().is_some_and(|extension| extension == "a"))
         .ok_or("missing archive for the local link")?;
-    let instance = scratch
-        .path()
-        .join("Cache/Instances")
-        .join(forge_reapi::sha256(b""));
-    let evict =
-        |digest: &str| fs::remove_file(instance.join("Blobs").join(&digest[..2]).join(digest));
-    evict(&forge_reapi::sha256(&fs::read(&archive)?))?;
-    evict(&core_digest)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let remote = runtime.block_on(Client::connect(
+        format!("http://{client}"),
+        String::new(),
+        None,
+    ))?;
+    let evict = |byte, blob: Blob| -> Result<()> {
+        runtime.block_on(async {
+            remote.blobs().put_bytes(vec![byte; CACHE_CAPACITY]).await?;
+            assert!(
+                remote
+                    .missing(std::slice::from_ref(&blob))
+                    .await?
+                    .contains(&blob)
+            );
+            Ok(())
+        })
+    };
+    evict(51, core_digest)?;
     fs::remove_file(&archive)?;
     let output = run(&second)?;
     assert!(
@@ -149,7 +167,7 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
     );
     assert_eq!(Command::new(&second_runner).status()?.code(), Some(12));
 
-    evict(&main_digest)?;
+    evict(52, main_digest)?;
     fs::remove_file(&main)?;
     fs::remove_file(&second_runner)?;
     let output = run(&second)?;
@@ -184,7 +202,7 @@ fn native_cli_dispatches_real_compiles_and_reuses_them_from_another_checkout() -
     Ok(())
 }
 
-fn deferred_object(build: &Path, target: &str) -> Result<(PathBuf, String)> {
+fn deferred_object(build: &Path, target: &str) -> Result<(PathBuf, Blob)> {
     let state: serde_json::Value =
         serde_json::from_slice(&fs::read(build.join("ActionState.json"))?)?;
     let prefix = format!("Intermediate/{target}_");
@@ -194,10 +212,14 @@ fn deferred_object(build: &Path, target: &str) -> Result<(PathBuf, String)> {
         .iter()
         .find(|(path, _)| path.starts_with(&prefix) && path.ends_with(".o"))
         .ok_or_else(|| format!("missing object record for {target}"))?;
-    let hash = record["outputs"][0]["artifact"]["hash"]
+    let artifact = &record["outputs"][0]["artifact"];
+    let hash = artifact["hash"]
         .as_str()
         .ok_or_else(|| format!("object for {target} was not deferred"))?;
-    Ok((build.join(path), hash.into()))
+    let size = artifact["size_bytes"]
+        .as_i64()
+        .ok_or("missing deferred object size")?;
+    Ok((build.join(path), Blob::new(hash.into(), size)?))
 }
 
 fn workspace(path: &Path) -> Result<()> {

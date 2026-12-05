@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::io::{ErrorKind, SeekFrom};
+use std::io::{ErrorKind, SeekFrom, Write};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use bazel_remote_apis::google::bytestream::{self, byte_stream_server::ByteStream};
+use forge_reapi::WORKER_LEASE_HEADER;
 use sha2::{Digest, Sha256};
 use tokio::fs::{self, File};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tonic::{Request, Response, Status, Streaming};
 
 use crate::Responses;
@@ -98,7 +100,7 @@ impl ByteStream for Cache {
         if offset > blob.size() {
             return Err(Status::out_of_range("read offset exceeds blob size"));
         }
-        let mut file = self.store.open_blob(&blob).await?;
+        let (mut file, pin) = self.store.open_blob(&blob).await?;
         if offset != 0 {
             file.seek(SeekFrom::Start(offset))
                 .await
@@ -111,6 +113,7 @@ impl ByteStream for Cache {
             remaining.min(request.read_limit as u64)
         };
         let stream = async_stream::try_stream! {
+            let _pin = pin;
             while remaining != 0 {
                 let size = remaining.min(CHUNK_BYTES as u64) as usize;
                 let mut data = vec![0; size];
@@ -126,6 +129,21 @@ impl ByteStream for Cache {
         &self,
         request: Request<Streaming<bytestream::WriteRequest>>,
     ) -> Result<Response<bytestream::WriteResponse>, Status> {
+        let lease = if self.worker_uploads {
+            Some(
+                request
+                    .metadata()
+                    .get(WORKER_LEASE_HEADER)
+                    .and_then(|value| value.to_str().ok())
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(|| {
+                        Status::permission_denied("worker upload requires a work lease")
+                    })?
+                    .to_owned(),
+            )
+        } else {
+            None
+        };
         let mut stream = request.into_inner();
         let mut message = next_message(&mut stream)
             .await?
@@ -133,14 +151,25 @@ impl ByteStream for Cache {
         let name = message.resource_name.clone();
         let (blob, key) = self.upload_resource(&name)?;
         self.upload_size(&blob)?;
-        if self.store.contains(&blob).await? {
+        if self.store.existing_blob(&blob, lease.as_deref())? {
             return Ok(Response::new(bytestream::WriteResponse {
                 committed_size: blob.size() as i64,
             }));
         }
         let path = self.store.partial_path(&key);
-        let _reservation = self.store.reserve_upload(key)?;
-        if self.store.contains(&blob).await? {
+        let first_offset = partial_size(&path).await?.unwrap_or_default();
+        if message.write_offset != first_offset as i64 {
+            return Err(Status::out_of_range(
+                "write offset does not match committed prefix",
+            ));
+        }
+        if first_offset.saturating_add(message.data.len() as u64) > blob.size() {
+            return Err(Status::invalid_argument(
+                "upload exceeds the declared blob size",
+            ));
+        }
+        let reservation = Arc::new(self.store.reserve_upload(key, blob.size())?);
+        if self.store.existing_blob(&blob, lease.as_deref())? {
             return Ok(Response::new(bytestream::WriteResponse {
                 committed_size: blob.size() as i64,
             }));
@@ -163,11 +192,10 @@ impl ByteStream for Cache {
                 hasher.update(&buffer[..count]);
             }
         }
-        let mut staged = fs::OpenOptions::new()
+        let mut staged = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(&path)
-            .await
             .map_err(storage_error)?;
         loop {
             if !message.resource_name.is_empty() && message.resource_name != name {
@@ -184,12 +212,18 @@ impl ByteStream for Cache {
                     "upload exceeds the declared blob size",
                 ));
             }
-            staged
-                .write_all(&message.data)
-                .await
-                .map_err(storage_error)?;
-            staged.flush().await.map_err(storage_error)?;
             hasher.update(&message.data);
+            let data = std::mem::take(&mut message.data);
+            let writing = reservation.clone();
+            staged = tokio::task::spawn_blocking(move || {
+                // If the RPC is cancelled, the writer still owns its reservation until it stops writing.
+                let _writing = writing;
+                staged.write_all(&data)?;
+                Ok::<_, std::io::Error>(staged)
+            })
+            .await
+            .map_err(|_| Status::internal("cache writer failed"))?
+            .map_err(storage_error)?;
             written = next_size;
             if message.finish_write {
                 break;
@@ -205,11 +239,12 @@ impl ByteStream for Cache {
                 "uploaded bytes do not match digest",
             ));
         }
-        let destination = self.store.blob_path(&blob);
-        fs::create_dir_all(destination.parent().unwrap())
-            .await
-            .map_err(storage_error)?;
-        fs::rename(path, destination).await.map_err(storage_error)?;
+        reservation.publish(
+            &self.store.blob_path(&blob),
+            written,
+            Some(&blob),
+            lease.as_deref(),
+        )?;
         Ok(Response::new(bytestream::WriteResponse {
             committed_size: written as i64,
         }))

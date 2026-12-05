@@ -11,6 +11,7 @@ use prost::Message;
 use tonic::{Code, Request, Response, Status, Streaming};
 
 use crate::Responses;
+use crate::disk_limit::ACCOUNTING_BLOCK;
 use crate::reapi::*;
 use crate::store::{BATCH_BYTES, Blob, Store};
 
@@ -20,10 +21,16 @@ pub(crate) struct Cache {
     pub(crate) name: Arc<str>,
     max_blob_bytes: i64,
     pub(crate) execution_enabled: bool,
+    pub(crate) worker_uploads: bool,
 }
 
 impl Cache {
-    pub(crate) fn open(dir: &Path, name: String, max_blob_bytes: i64) -> io::Result<Self> {
+    pub(crate) fn open(
+        dir: &Path,
+        name: String,
+        max_blob_bytes: i64,
+        max_cache_bytes: Option<u64>,
+    ) -> io::Result<Self> {
         if !name.is_empty()
             && name.split('/').any(|part| {
                 matches!(
@@ -38,12 +45,23 @@ impl Cache {
                 "invalid REAPI instance name",
             ));
         }
-        let store = Arc::new(Store::open(dir, &name)?);
+        if max_cache_bytes.is_some_and(|bytes| bytes < ACCOUNTING_BLOCK) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "cache capacity must hold at least one block",
+            ));
+        }
+        let max_blob_bytes = max_cache_bytes.map_or(max_blob_bytes, |bytes| {
+            max_blob_bytes
+                .min(i64::try_from(bytes / ACCOUNTING_BLOCK * ACCOUNTING_BLOCK).unwrap_or(i64::MAX))
+        });
+        let store = Arc::new(Store::open(dir, &name, max_cache_bytes)?);
         Ok(Self {
             store,
             name: name.into(),
             max_blob_bytes,
             execution_enabled: false,
+            worker_uploads: false,
         })
     }
 
@@ -182,6 +200,11 @@ impl content_addressable_storage_server::ContentAddressableStorage for Cache {
         &self,
         request: Request<BatchUpdateBlobsRequest>,
     ) -> Result<Response<BatchUpdateBlobsResponse>, Status> {
+        if self.worker_uploads {
+            return Err(Status::permission_denied(
+                "workers upload results through ByteStream with a work lease",
+            ));
+        }
         let request = request.into_inner();
         self.instance(&request.instance_name)?;
         sha256_only(request.digest_function)?;

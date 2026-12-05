@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::Responses;
 use crate::cache::{Cache, sha256_only};
 use crate::reapi::{self, action_cache_server::ActionCache, execution_stage::Value as Stage};
-use crate::store::{BATCH_BYTES, Blob};
+use crate::store::{BATCH_BYTES, Blob, BlobPins, LeaseOutputs};
 use crate::wire::{self, workers_server::Workers};
 
 const LEASE_LIFETIME: Duration = Duration::from_secs(15);
@@ -45,6 +45,7 @@ struct Job {
     do_not_cache: bool,
     queued_at: Instant,
     attempts: usize,
+    inputs: Option<BlobPins>,
     state: State,
     updates: watch::Sender<lro::Operation>,
 }
@@ -55,6 +56,7 @@ enum State {
         token: String,
         expiry: Instant,
         deadline: Instant,
+        outputs: LeaseOutputs,
     },
     Publishing,
     Completed(Instant),
@@ -70,6 +72,7 @@ impl Job {
     fn finish(&mut self, response: reapi::ExecuteResponse) {
         let name = self.updates.borrow().name.clone();
         self.state = State::Completed(Instant::now() + COMPLETED_LIFETIME);
+        self.inputs.take();
         self.updates.send_replace(operation(
             name,
             &self.digest,
@@ -84,6 +87,7 @@ impl Job {
                 token: current,
                 expiry,
                 deadline,
+                ..
             } if current == token && now < *expiry && now < *deadline => Ok(expiry),
             _ => Err(Status::not_found("work lease is no longer active")),
         }
@@ -166,6 +170,7 @@ impl Execution {
         let token = Uuid::new_v4().to_string();
         job.attempts += 1;
         job.state = State::Leased {
+            outputs: self.cache.store.lease_outputs(&token),
             token: token.clone(),
             expiry: now + LEASE_LIFETIME,
             deadline: now + job.timeout,
@@ -196,6 +201,7 @@ impl Execution {
         timeout: Duration,
         do_not_cache: bool,
         cached: Option<reapi::ExecuteResponse>,
+        inputs: Option<BlobPins>,
     ) -> Rpc<Responses<lro::Operation>> {
         let mut queue = self.queue.lock().unwrap();
         if queue.jobs.len() >= 10_000 {
@@ -219,6 +225,7 @@ impl Execution {
                 do_not_cache,
                 queued_at: now,
                 attempts: 0,
+                inputs,
                 state,
                 updates,
             },
@@ -245,6 +252,46 @@ impl Execution {
         T::decode(bytes.as_slice())
             .map_err(|_| Status::invalid_argument("invalid action metadata in CAS"))
     }
+
+    async fn pin_inputs(&self, action: &Blob, command: &Blob, root: Blob) -> Rpc<Option<BlobPins>> {
+        let Some(mut pins) = self.cache.store.pins() else {
+            return Ok(None);
+        };
+        pin(&mut pins, action)?;
+        pin(&mut pins, command)?;
+        let mut pending = vec![root];
+        let mut visited = HashSet::new();
+        let mut remaining = 100_000usize;
+        while let Some(blob) = pending.pop() {
+            if !visited.insert(blob.clone()) {
+                continue;
+            }
+            pin(&mut pins, &blob)?;
+            let directory: reapi::Directory = self.metadata_blob(&blob).await?;
+            let nodes =
+                directory.files.len() + directory.directories.len() + directory.symlinks.len();
+            remaining = remaining
+                .checked_sub(nodes)
+                .ok_or_else(|| Status::resource_exhausted("input tree has too many entries"))?;
+            for file in directory.files {
+                pin(&mut pins, &Blob::required(file.digest)?)?;
+            }
+            for directory in directory.directories {
+                pending.push(Blob::required(directory.digest)?);
+            }
+        }
+        Ok(Some(pins))
+    }
+}
+
+fn pin(pins: &mut BlobPins, blob: &Blob) -> Rpc<()> {
+    pins.add(blob).map_err(|status| {
+        if status.code() == Code::NotFound {
+            missing_blob(blob)
+        } else {
+            status
+        }
+    })
 }
 
 pub(crate) fn missing_blob(blob: &Blob) -> Status {
@@ -425,19 +472,20 @@ impl reapi::execution_server::Execution for Execution {
                             result: Some(hit.into_inner()),
                             ..Default::default()
                         }),
+                        None,
                     )?));
                 }
                 Err(status) if status.code() == Code::NotFound => {}
                 Err(status) => return Err(status),
             }
         }
-        let command: reapi::Command = self
-            .metadata_blob(&Blob::required(action.command_digest)?)
-            .await?;
+        let command_digest = Blob::required(action.command_digest)?;
+        let command: reapi::Command = self.metadata_blob(&command_digest).await?;
         let input = Blob::required(action.input_root_digest)?;
         if !self.cache.store.contains(&input).await? {
             return Err(missing_blob(&input));
         }
+        let pins = self.pin_inputs(&digest, &command_digest, input).await?;
         let platform = properties(action.platform.or(command.platform))?;
         Ok(Response::new(self.insert(
             digest,
@@ -445,6 +493,7 @@ impl reapi::execution_server::Execution for Execution {
             deadline,
             action.do_not_cache,
             None,
+            pins,
         )?))
     }
 
@@ -594,18 +643,24 @@ impl Workers for Execution {
         let mut response = reapi::ExecuteResponse::decode(request.execute_response.as_slice())
             .map_err(|_| Status::invalid_argument("invalid execution response"))?;
         response.cached_result = false;
-        let (digest, do_not_cache) = {
+        let (digest, do_not_cache, outputs) = {
             let mut queue = self.queue.lock().unwrap();
             let job = queue
                 .jobs
                 .get_mut(&lease.operation)
                 .ok_or_else(|| Status::not_found("operation is absent"))?;
             job.check_lease(&lease.token, Instant::now())?;
-            job.state = State::Publishing;
-            (job.digest.clone(), job.do_not_cache)
+            let State::Leased { outputs, .. } =
+                std::mem::replace(&mut job.state, State::Publishing)
+            else {
+                unreachable!("a checked work lease is leased");
+            };
+            job.inputs.take();
+            (job.digest.clone(), job.do_not_cache, outputs)
         };
         let execution = self.clone();
         let publish = tokio::spawn(async move {
+            let _outputs = outputs;
             if response
                 .status
                 .as_ref()
@@ -614,18 +669,7 @@ impl Workers for Execution {
                 response = match response.result.take() {
                     Some(result) => {
                         let result = if result.exit_code == 0 && !do_not_cache {
-                            execution
-                                .cache
-                                .update_action_result(Request::new(
-                                    reapi::UpdateActionResultRequest {
-                                        instance_name: execution.cache.name.to_string(),
-                                        action_digest: Some(digest.into_digest()),
-                                        action_result: Some(result),
-                                        ..Default::default()
-                                    },
-                                ))
-                                .await
-                                .map(Response::into_inner)
+                            execution.cache.save_result(&digest, result, false).await
                         } else {
                             execution
                                 .cache

@@ -172,7 +172,12 @@ impl Agent {
             };
             tracing::info!(operation = %lease.operation, "worker accepted action");
             let cancellation = Arc::new(Cancellation::default());
-            let run = self.execute(work.instance_name, work.action_digest, cancellation.clone());
+            let run = self.execute(
+                work.instance_name,
+                work.action_digest,
+                &lease.token,
+                cancellation.clone(),
+            );
             let deadline = tokio::time::sleep(Duration::from_millis(work.timeout_millis));
             let mut heartbeat = tokio::time::interval(Duration::from_secs(2));
             tokio::pin!(run, deadline);
@@ -202,7 +207,7 @@ impl Agent {
             if let Some(result) = result {
                 let completed = client
                     .complete(wire::Completion {
-                        lease: Some(lease),
+                        lease: Some(lease.clone()),
                         execute_response: result.encode_to_vec(),
                     })
                     .await;
@@ -217,13 +222,14 @@ impl Agent {
         &self,
         instance: String,
         digest: Vec<u8>,
+        token: &str,
         cancellation: Arc<Cancellation>,
     ) -> std::result::Result<ExecuteResponse, Status> {
         let blob = Blob::required(Some(
             reapi::Digest::decode(digest.as_slice())
                 .map_err(|_| Status::invalid_argument("invalid leased action digest"))?,
         ))?;
-        let mut blobs = Blobs::new(self.channel.clone(), instance);
+        let mut blobs = Blobs::new(self.channel.clone(), instance).with_worker_lease(token)?;
         let action: reapi::Action = metadata(&mut blobs, &blob).await?;
         let command: reapi::Command =
             metadata(&mut blobs, &Blob::required(action.command_digest)?).await?;

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Output};
 
-use forge_reapi::{Blob, InputTree, reapi};
+use forge_reapi::{Blob, Client, InputTree, reapi};
 use tonic::Code;
 
 use super::{
@@ -80,6 +80,7 @@ impl RemoteExecutor {
         let mut result = client.cached(&action).await?;
         let mut cached = result.is_some();
         let mut bypass_cache = false;
+        let mut retried_inputs = false;
         let mut metadata = tree.directories;
         metadata.extend([(command_digest, command), (action.clone(), action_data)]);
         let digests = metadata
@@ -131,23 +132,27 @@ impl RemoteExecutor {
                 }
                 let response = client
                     .execute(&action, bypass_cache, |_| {}, interrupted(cancellation))
-                    .await?;
+                    .await;
+                let response = match response {
+                    Ok(response) => response,
+                    Err(status)
+                        if status.code() == Code::FailedPrecondition
+                            && !retried_inputs
+                            && check_expired(client, &job.inputs, &digests).await? =>
+                    {
+                        retried_inputs = true;
+                        continue;
+                    }
+                    Err(status) => return Err(status.into()),
+                };
                 cached = response.cached_result;
                 if let Some(status) = response.status.filter(|status| status.code != 0) {
-                    if status.code == Code::FailedPrecondition as i32 {
-                        // An input may expire after FindMissingBlobs but before the worker reads it.
-                        let expired = client.missing(&digests).await?;
-                        let paths = job
-                            .inputs
-                            .iter()
-                            .filter(|entry| {
-                                entry.path.is_relative() && expired.contains(&entry.blob)
-                            })
-                            .map(|entry| entry.path.clone())
-                            .collect::<Vec<_>>();
-                        if !paths.is_empty() {
-                            return Err(ExpiredArtifacts(paths).into());
-                        }
+                    if status.code == Code::FailedPrecondition as i32
+                        && !retried_inputs
+                        && check_expired(client, &job.inputs, &digests).await?
+                    {
+                        retried_inputs = true;
+                        continue;
                     }
                     return Err(format!(
                         "remote {} failed ({}): {}",
@@ -182,7 +187,6 @@ impl RemoteExecutor {
                     if transferred
                         .as_ref()
                         .is_err_and(|status| status.code() == Code::NotFound)
-                        && cached
                         && !bypass_cache
                     {
                         cached = false;
@@ -218,6 +222,19 @@ impl RemoteExecutor {
             });
         }
     }
+}
+
+async fn check_expired(client: &Client, inputs: &[RemoteInput], digests: &[Blob]) -> Result<bool> {
+    let expired = client.missing(digests).await?;
+    let paths = inputs
+        .iter()
+        .filter(|entry| entry.path.is_relative() && expired.contains(&entry.blob))
+        .map(|entry| entry.path.clone())
+        .collect::<Vec<_>>();
+    if !paths.is_empty() {
+        return Err(ExpiredArtifacts(paths).into());
+    }
+    Ok(!expired.is_empty())
 }
 
 pub(super) fn progress(action: &Action, cached: bool, deferred: bool) {

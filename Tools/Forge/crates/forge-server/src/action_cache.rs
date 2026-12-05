@@ -11,7 +11,7 @@ use crate::reapi::{
     ActionResult, Digest, Directory, GetActionResultRequest, UpdateActionResultRequest,
     action_cache_server::ActionCache,
 };
-use crate::store::{BATCH_BYTES, Blob, replace, storage_error};
+use crate::store::{BATCH_BYTES, Blob};
 
 // Directory digests in a Tree refer to the original wire bytes of its embedded messages.
 #[derive(Message)]
@@ -183,6 +183,44 @@ impl Cache {
         }
         Ok(())
     }
+
+    pub(crate) async fn save_result(
+        &self,
+        action: &Blob,
+        mut result: ActionResult,
+        required: bool,
+    ) -> Result<ActionResult, Status> {
+        self.store_inline(&mut result.stdout_raw, &mut result.stdout_digest)
+            .await?;
+        self.store_inline(&mut result.stderr_raw, &mut result.stderr_digest)
+            .await?;
+        for file in &mut result.output_files {
+            self.store_inline(&mut file.contents, &mut file.digest)
+                .await?;
+        }
+        self.verify_result(&result).await.map_err(|error| {
+            if error.code() == Code::NotFound {
+                Status::failed_precondition(error.message())
+            } else {
+                error
+            }
+        })?;
+        let bytes = result.encode_to_vec();
+        let stored = if bytes.len() as u64 > BATCH_BYTES {
+            Err(Status::resource_exhausted(
+                "action result exceeds the cache size limit for metadata",
+            ))
+        } else {
+            self.store.write_action(action, bytes).await
+        };
+        match stored {
+            Err(error) if !required && error.code() == Code::ResourceExhausted => {
+                tracing::debug!(%error, "returning result without an action cache entry");
+            }
+            result => result?,
+        }
+        Ok(result)
+    }
 }
 
 #[tonic::async_trait]
@@ -195,9 +233,7 @@ impl ActionCache for Cache {
         self.instance(&request.instance_name)?;
         sha256_only(request.digest_function)?;
         let action = Blob::required(request.action_digest)?;
-        let data = tokio::fs::read(self.store.action_path(&action))
-            .await
-            .map_err(storage_error)?;
+        let data = self.store.read_action(&action).await?;
         let mut result = ActionResult::decode(data.as_slice())
             .map_err(|_| Status::data_loss("stored action result is invalid"))?;
         self.verify_result(&result).await?;
@@ -240,35 +276,11 @@ impl ActionCache for Cache {
         self.instance(&request.instance_name)?;
         sha256_only(request.digest_function)?;
         let action = Blob::required(request.action_digest)?;
-        let mut result = request
+        let result = request
             .action_result
             .ok_or_else(|| Status::invalid_argument("missing action result"))?;
-        self.store_inline(&mut result.stdout_raw, &mut result.stdout_digest)
-            .await?;
-        self.store_inline(&mut result.stderr_raw, &mut result.stderr_digest)
-            .await?;
-        for file in &mut result.output_files {
-            self.store_inline(&mut file.contents, &mut file.digest)
-                .await?;
-        }
-        self.verify_result(&result).await.map_err(|error| {
-            if error.code() == Code::NotFound {
-                Status::failed_precondition(error.message())
-            } else {
-                error
-            }
-        })?;
-        let bytes = result.encode_to_vec();
-        if bytes.len() as u64 > BATCH_BYTES {
-            return Err(Status::resource_exhausted(
-                "action result exceeds the cache size limit for metadata",
-            ));
-        }
-        let path = self.store.action_path(&action);
-        tokio::task::spawn_blocking(move || replace(&path, &bytes))
-            .await
-            .map_err(|_| Status::internal("action cache writer failed"))?
-            .map_err(storage_error)?;
-        Ok(Response::new(result))
+        Ok(Response::new(
+            self.save_result(&action, result, true).await?,
+        ))
     }
 }

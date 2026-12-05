@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use tokio::fs::File;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 use tonic::Status;
+use tonic::metadata::{Ascii, MetadataValue};
 use tonic::transport::Channel;
 use uuid::Uuid;
 
@@ -19,16 +20,28 @@ use crate::{Blob, CHUNK_BYTES, digest_hex};
 pub struct Blobs {
     client: ByteStreamClient<Channel>,
     instance: String,
+    lease: Option<MetadataValue<Ascii>>,
 }
+
+pub const WORKER_LEASE_HEADER: &str = "x-forge-lease";
 
 impl Blobs {
     pub fn new(channel: Channel, instance: String) -> Self {
         Self {
             client: ByteStreamClient::new(channel),
             instance,
+            lease: None,
         }
     }
 
+    pub fn with_worker_lease(mut self, token: &str) -> Result<Self, Status> {
+        self.lease = Some(
+            token
+                .parse()
+                .map_err(|_| Status::invalid_argument("invalid worker lease token"))?,
+        );
+        Ok(self)
+    }
     pub async fn bytes(&mut self, blob: &Blob, limit: u64) -> Result<Vec<u8>, Status> {
         if blob.size() > limit {
             return Err(Status::resource_exhausted(
@@ -129,7 +142,13 @@ impl Blobs {
                 offset += count as i64;
             }
         };
-        let response = self.client.write(requests).await?.into_inner();
+        let mut request = tonic::Request::new(requests);
+        if let Some(lease) = &self.lease {
+            request
+                .metadata_mut()
+                .insert(WORKER_LEASE_HEADER, lease.clone());
+        }
+        let response = self.client.write(request).await?.into_inner();
         if response.committed_size != size {
             return Err(Status::data_loss(
                 "coordinator acknowledged an incomplete upload",

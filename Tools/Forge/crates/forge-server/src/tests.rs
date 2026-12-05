@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::Duration;
 
@@ -31,6 +32,7 @@ use crate::{
 };
 
 const INSTANCE: &str = "test/windows";
+const BLOCK: usize = crate::disk_limit::ACCOUNTING_BLOCK as usize;
 
 struct CoordinatorFixture {
     address: std::net::SocketAddr,
@@ -42,7 +44,7 @@ struct CoordinatorFixture {
 
 impl CoordinatorFixture {
     async fn start(directory: &Path, name: &str) -> Result<Self> {
-        let cache = Cache::open(directory, name.to_owned(), 32 * 1024 * 1024)?;
+        let cache = Cache::open(directory, name.to_owned(), 32 * 1024 * 1024, None)?;
         let server = client_services(cache.clone(), None, None)?;
         Self::serve(cache, server).await
     }
@@ -77,6 +79,202 @@ impl CoordinatorFixture {
     }
 }
 
+#[tokio::test]
+async fn bounded_cache_evicts_cold_entries_and_resumable_uploads() -> Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let cache = Cache::open(
+        scratch.path(),
+        INSTANCE.into(),
+        2 * 1024 * 1024,
+        Some(3 * BLOCK as u64),
+    )?;
+    let service =
+        CoordinatorFixture::serve(cache.clone(), client_services(cache.clone(), None, None)?)
+            .await?;
+    let client = Client::new(service.channel.clone(), INSTANCE.into());
+    let hot = Blob::of(&vec![1; BLOCK]);
+    let cold = Blob::of(&vec![2; BLOCK]);
+    client
+        .put_batch(vec![
+            (hot.clone(), vec![1; BLOCK]),
+            (cold.clone(), vec![2; BLOCK]),
+        ])
+        .await?;
+
+    let pending = Blob::of(&vec![3; 2 * BLOCK]);
+    let resource = format!(
+        "{INSTANCE}/uploads/interrupted/blobs/{}/{}",
+        pending.hash(),
+        pending.size()
+    );
+    let request = WriteRequest {
+        resource_name: resource.clone(),
+        write_offset: 0,
+        finish_write: false,
+        data: vec![3; BLOCK],
+    };
+    let mut bytes = ByteStreamClient::new(service.channel.clone());
+    assert!(client.missing(std::slice::from_ref(&hot)).await?.is_empty());
+    assert_eq!(
+        bytes
+            .write(tokio_stream::iter([request]))
+            .await
+            .unwrap_err()
+            .code(),
+        Code::InvalidArgument
+    );
+    assert_eq!(
+        bytes
+            .query_write_status(QueryWriteStatusRequest {
+                resource_name: resource.clone()
+            })
+            .await?
+            .into_inner()
+            .committed_size,
+        BLOCK as i64
+    );
+    assert_eq!(
+        client
+            .missing(&[cold.clone(), hot.clone(), pending.clone()])
+            .await?,
+        HashSet::from([cold, pending])
+    );
+
+    let replacement = vec![4; 2 * BLOCK];
+    client.blobs().put_bytes(replacement).await?;
+    assert_eq!(
+        bytes
+            .query_write_status(QueryWriteStatusRequest {
+                resource_name: resource
+            })
+            .await
+            .unwrap_err()
+            .code(),
+        Code::NotFound
+    );
+    assert!(client.missing(std::slice::from_ref(&hot)).await?.is_empty());
+    let capabilities = client.capabilities().await?.cache_capabilities.unwrap();
+    assert_eq!(capabilities.max_cas_blob_size_bytes, (3 * BLOCK) as i64);
+    drop((client, bytes));
+    service.stop().await
+}
+
+#[tokio::test]
+async fn bounded_execution_holds_nested_inputs_and_worker_outputs_through_completion() -> Result<()>
+{
+    use crate::wire::{Completion, LeaseRequest, workers_client::WorkersClient};
+
+    let scratch = tempfile::tempdir()?;
+    let cache = Cache::open(
+        scratch.path(),
+        INSTANCE.into(),
+        2 * 1024 * 1024,
+        Some(11 * BLOCK as u64),
+    )?;
+    let execution = Execution::new(cache.clone());
+    let client_service = CoordinatorFixture::serve(
+        cache.clone(),
+        client_services(cache.clone(), None, Some(execution.clone()))?,
+    )
+    .await?;
+    let workers = CoordinatorFixture::serve(
+        cache.clone(),
+        worker_services(cache.clone(), None, execution)?,
+    )
+    .await?;
+    let source = Blob::required(Some(seed(&cache, vec![1; 3 * BLOCK]).await?))?;
+    let nested = seed(
+        &cache,
+        Directory {
+            files: vec![FileNode {
+                name: "source.cpp".into(),
+                digest: Some(source.digest().clone()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+        .encode_to_vec(),
+    )
+    .await?;
+    let request = seed_action(
+        &cache,
+        Command::default(),
+        Directory {
+            directories: vec![DirectoryNode {
+                name: "src".into(),
+                digest: Some(nested),
+            }],
+            ..Default::default()
+        },
+    )
+    .await?;
+    let action = Blob::required(request.action_digest.clone())?;
+    let mut submit = ExecutionClient::new(client_service.channel.clone());
+    let operations = submit.execute(request).await?.into_inner();
+    let mut worker = WorkersClient::new(workers.channel.clone());
+    let lease = worker
+        .lease(LeaseRequest {
+            platform: [("OSFamily".into(), std::env::consts::OS.into())].into(),
+        })
+        .await?
+        .into_inner()
+        .lease
+        .unwrap();
+    let worker = Client::new(workers.channel.clone(), INSTANCE.into());
+    let mut uploads = worker.blobs().with_worker_lease(&lease.token)?;
+    let output = Blob::required(Some(uploads.put_bytes(vec![2; 2 * BLOCK]).await?))?;
+    let client = Client::new(client_service.channel.clone(), INSTANCE.into());
+    let noise = Blob::required(Some(client.blobs().put_bytes(vec![3; 2 * BLOCK]).await?))?;
+    // Only the unrelated two-block upload can be evicted while this job holds its inputs and outputs.
+    let pressure = client
+        .blobs()
+        .put_bytes(vec![4; 4 * BLOCK])
+        .await
+        .unwrap_err();
+    assert_eq!(pressure.code(), Code::ResourceExhausted);
+    assert!(
+        client
+            .missing(&[source, output.clone(), noise])
+            .await?
+            .is_empty()
+    );
+
+    let result = ActionResult {
+        output_files: vec![OutputFile {
+            path: "object.o".into(),
+            digest: Some(output.digest().clone()),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut control = WorkersClient::new(workers.channel.clone());
+    control
+        .complete(Completion {
+            lease: Some(lease),
+            execute_response: ExecuteResponse {
+                result: Some(result.clone()),
+                ..Default::default()
+            }
+            .encode_to_vec(),
+        })
+        .await?;
+    assert_eq!(finish(operations).await?.result, Some(result.clone()));
+    assert_eq!(client.cached(&action).await?, Some(result));
+    assert_eq!(
+        uploads.put_bytes(vec![5; BLOCK]).await.unwrap_err().code(),
+        Code::NotFound
+    );
+    client.blobs().put_bytes(vec![6; 11 * BLOCK]).await?;
+    assert!(client.cached(&action).await?.is_none());
+    assert_eq!(
+        client.missing(std::slice::from_ref(&output)).await?,
+        HashSet::from([output])
+    );
+    drop((submit, client, control, worker, uploads));
+    workers.stop().await?;
+    client_service.stop().await
+}
+
 #[derive(Clone)]
 struct InterruptExecutionStream(Execution);
 
@@ -106,7 +304,7 @@ impl reapi::execution_server::Execution for InterruptExecutionStream {
 #[tokio::test]
 async fn reapi_client_reconnects_and_reuses_a_portable_action() -> Result<()> {
     let scratch = tempfile::tempdir()?;
-    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024, None)?;
     let execution = Execution::new(cache.clone());
     let router = client_services(cache.clone(), None, None)?
         .add_service(reapi::execution_server::ExecutionServer::new(
@@ -338,7 +536,7 @@ async fn finish(mut operations: tonic::Streaming<Operation>) -> Result<ExecuteRe
 #[tokio::test]
 async fn worker_executes_from_cas_and_publishes_outputs_for_another_client() -> Result<()> {
     let scratch = tempfile::tempdir()?;
-    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024, None)?;
     let execution = Execution::new(cache.clone());
     let client = CoordinatorFixture::serve(
         cache.clone(),
@@ -458,7 +656,7 @@ async fn windows_worker_compiles_x64_and_a64_objects() -> Result<()> {
             .ok_or("set FORGE_TEST_MSVC_BIN to the bin/Hostx64 directory")?,
     );
     let scratch = tempfile::tempdir()?;
-    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024, None)?;
     let execution = Execution::new(cache.clone());
     let client = CoordinatorFixture::serve(
         cache.clone(),
@@ -542,7 +740,7 @@ async fn expired_lease_is_retried_and_cannot_publish() -> Result<()> {
     use bazel_remote_apis::google::longrunning::CancelOperationRequest;
 
     let scratch = tempfile::tempdir()?;
-    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024, None)?;
     let execution = Execution::new(cache.clone());
     let client = CoordinatorFixture::serve(
         cache.clone(),
@@ -959,6 +1157,7 @@ async fn non_loopback_listener_requires_client_authentication() -> Result<()> {
         storage: root.path().into(),
         instance: "".into(),
         max_blob_bytes: 1,
+        max_cache_bytes: None,
         tls_cert: None,
         tls_key: None,
         client_ca: None,

@@ -21,6 +21,8 @@ forge-server coordinator --storage Cache --instance engine
 
 REAPI clients can use `grpc://127.0.0.1:8980` with the instance name `engine`. The coordinator serves the content store, ByteStream, action cache, and capabilities. Set `--listen` to change the address. Network listeners require `--tls-cert`, `--tls-key`, and `--client-ca`. The client CA controls access to the instance, and each instance has its own storage namespace.
 
+Set `--max-cache-bytes` to bound an instance's blobs, action results, and resumable uploads. The coordinator accounts in 4 KiB blocks and evicts least recently used entries. Reads and accepted jobs hold their inputs, and worker uploads stay available through result publication. If reservations fill the cache, uploads return `RESOURCE_EXHAUSTED`. A later build can regenerate an evicted deferred object.
+
 ## Remote execution service
 
 Start a coordinator with a separate worker listener to enable REAPI execution. This example uses unencrypted loopback endpoints for a local test.
