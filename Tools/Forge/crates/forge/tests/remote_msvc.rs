@@ -3,77 +3,24 @@
 #![cfg(windows)]
 
 use std::fs;
-use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Command;
 
 use forge::Result;
-use forge::toolchain::{Architecture, Toolchain};
 use forge_reapi::Client;
 
+#[path = "support/msvc_worker.rs"]
+mod worker;
+use worker::MsvcWorker;
+
 const CACHE_CAPACITY: usize = 2 * 1024 * 1024;
-
-struct ChildProcess(Child);
-
-impl Drop for ChildProcess {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 #[test]
 #[ignore = "requires forge-server and installed MSVC X64 and ARM64 toolchains"]
 fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result<()> {
-    let server =
-        std::env::var_os("FORGE_TEST_SERVER").ok_or("set FORGE_TEST_SERVER to forge-server")?;
-    let x64 = Toolchain::for_architecture(Architecture::X64)?;
-    let a64 = Toolchain::for_architecture(Architecture::A64)?;
     let scratch = tempfile::tempdir()?;
-    let sockets = [
-        TcpListener::bind("127.0.0.1:0")?,
-        TcpListener::bind("127.0.0.1:0")?,
-    ];
-    let [client, worker] = sockets.each_ref().map(TcpListener::local_addr);
-    let (client, worker) = (client?, worker?);
-    drop(sockets);
-    let _coordinator = ChildProcess(
-        Command::new(&server)
-            .args([
-                "coordinator",
-                "--listen",
-                &client.to_string(),
-                "--worker-listen",
-                &worker.to_string(),
-                "--max-cache-bytes",
-                &CACHE_CAPACITY.to_string(),
-            ])
-            .arg("--storage")
-            .arg(scratch.path().join("Cache"))
-            .stdout(Stdio::null())
-            .spawn()?,
-    );
-    wait_until_ready(client)?;
-    let _worker = ChildProcess(
-        Command::new(&server)
-            .args([
-                "worker",
-                "--coordinator",
-                &format!("http://{worker}"),
-                "--platform",
-                "Toolchain=MsvcTest",
-                "--jobs",
-                "2",
-            ])
-            .arg("--work-directory")
-            .arg(scratch.path().join("Worker"))
-            .arg("--tool")
-            .arg(format!("msvc-x64={}", x64.cpp.display()))
-            .arg("--tool")
-            .arg(format!("msvc-a64={}", a64.cpp.display()))
-            .spawn()?,
-    );
+    let worker = MsvcWorker::start(scratch.path(), CACHE_CAPACITY, true)?;
+    let client = worker.client();
 
     let first = scratch.path().join("First Checkout");
     let second = scratch.path().join("Second Checkout");
@@ -113,10 +60,11 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
         assert_eq!(warm.matches("[remote cache hit]").count(), 2, "{warm}");
         let first = build_directory(&first, arch)?;
         let second = build_directory(&second, arch)?;
-        let first_object = object(&first, "Core")?;
-        let second_object = object(&second, "Core")?;
+        let first_object = fs::read(object(&first, "Core")?)?;
+        let second_object = fs::read(object(&second, "Core")?)?;
         assert_eq!(&first_object[..2], &machine.to_le_bytes());
-        assert_eq!(first_object, second_object);
+        assert_eq!(wire_object(&first, "Core")?, wire_object(&second, "Core")?);
+        assert_ne!(first_object, second_object);
         let debug_prefix = br"X:\Forge\Workspace";
         assert!(
             second_object
@@ -136,6 +84,8 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
     }
     let replay = scratch.path().join("Recompiled Checkout");
     workspace(&replay)?;
+    let first_x64 = build_directory(&first, "X64")?;
+    let wire = wire_object(&first_x64, "Core")?;
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
@@ -144,6 +94,15 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
             client.blobs().put_bytes(vec![39; CACHE_CAPACITY]).await?;
             Ok::<_, tonic::Status>(())
         })?;
+    let project = first.join("FORGE");
+    let updated = fs::read_to_string(&project)?.replace(
+        "    name = \"Runner\"",
+        "    name = \"Runner\"\n\n    link_options {\n        private {\n            \"/OPT:NOICF\"\n        }\n    }",
+    );
+    fs::write(project, updated)?;
+    let relink = run(&first, "X64")?;
+    assert!(relink.contains("LINK"), "{relink}");
+    assert!(!relink.contains("[remote"), "{relink}");
     let compiled_again = run(&replay, "X64")?;
     assert_eq!(
         compiled_again.matches("[remote]").count(),
@@ -151,8 +110,8 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
         "{compiled_again}"
     );
     assert_eq!(
-        object(&build_directory(&first, "X64")?, "Core")?,
-        object(&build_directory(&replay, "X64")?, "Core")?
+        wire,
+        wire_object(&build_directory(&replay, "X64")?, "Core")?
     );
 
     fs::write(second.join("Include/Leaf.h"), "#define LEAF 20\n")?;
@@ -242,7 +201,25 @@ fn build_directory(root: &Path, architecture: &str) -> Result<PathBuf> {
     Err(format!("missing Forge build directory for {architecture}").into())
 }
 
-fn object(directory: &Path, target: &str) -> Result<Vec<u8>> {
+fn wire_object(directory: &Path, target: &str) -> Result<forge_reapi::Blob> {
+    let object = object(directory, target)?;
+    let relative = object
+        .strip_prefix(directory)?
+        .to_str()
+        .expect("UTF-8 fixture path");
+    let state: serde_json::Value =
+        serde_json::from_slice(&fs::read(directory.join("ActionState.json"))?)?;
+    let artifact = &state["records"][relative]["outputs"][0]["artifact"];
+    let hash = artifact["hash"]
+        .as_str()
+        .ok_or("missing wire object digest")?;
+    let size = artifact["size_bytes"]
+        .as_i64()
+        .ok_or("missing wire object size")?;
+    Ok(forge_reapi::Blob::new(hash.into(), size)?)
+}
+
+fn object(directory: &Path, target: &str) -> Result<PathBuf> {
     let prefix = format!("{target}_");
     for path in fs::read_dir(directory.join("Intermediate"))? {
         let path = path?;
@@ -253,21 +230,10 @@ fn object(directory: &Path, target: &str) -> Result<Vec<u8>> {
                     .extension()
                     .is_some_and(|extension| extension.eq_ignore_ascii_case("obj"))
                 {
-                    return Ok(fs::read(object)?);
+                    return Ok(object);
                 }
             }
         }
     }
     Err(format!("missing object file for {target}").into())
-}
-
-fn wait_until_ready(address: SocketAddr) -> Result<()> {
-    let until = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < until {
-        if TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_ok() {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    Err("test coordinator did not start".into())
 }

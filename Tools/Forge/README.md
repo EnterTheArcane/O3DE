@@ -55,6 +55,8 @@ On Windows, map `msvc-x64` to `Hostx64\x64\cl.exe` and `msvc-a64` to `Hostx64\ar
 
 The client runs MSVC dependency discovery and uploads original inputs, including ordinary and forced-included headers. Remote objects store stable source and debug paths rooted at `X:\Forge`. Precompiled headers, modules, restricted inputs, compiler launchers, links, and Windows archives run locally. `--defer-remote-outputs` keeps eligible Windows objects in the content store until a local action needs them.
 
+When publishing an MSVC object on the client, Forge restores the local CodeView compiler, source, working directory, and arguments that Live++ needs to recompile it. Set Live++ path remapping from `X:\Forge\Workspace` to the checkout and `X:\Forge\Build` to the configured build directory to track edits to files listed under the stable debug paths. The shared cache keeps the same worker object for every checkout. [Live++ distributed build settings](https://liveplusplus.tech/docs/documentation.html#distributed_builds)
+
 ## Platform toolchains
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.

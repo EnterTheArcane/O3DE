@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include "LIVEPP_API_HEADER"
 
 int PatchValue();
@@ -19,7 +20,12 @@ int wmain(int argc, wchar_t* argv[])
     {
         return 1;
     }
-    auto agent = lpp::LppCreateSynchronizedAgent(nullptr, argv[1]);
+    auto preferences = lpp::LppCreateDefaultProjectPreferences();
+    if (const char* pathMap = std::getenv("FORGE_TEST_LIVEPP_PATH_MAP"))
+    {
+        preferences.hotReload.pathRemapping = pathMap;
+    }
+    auto agent = lpp::LppCreateSynchronizedAgentWithPreferences(nullptr, argv[1], &preferences);
     if (!lpp::LppIsValidSynchronizedAgent(&agent))
     {
         Report("invalid-agent", 0);

@@ -11,12 +11,18 @@ use crate::Result;
 pub(in crate::ninja::native) struct RemoteArtifact {
     hash: String,
     size_bytes: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) codeview_recipe: Option<String>,
 }
 
 impl From<Blob> for RemoteArtifact {
     fn from(blob: Blob) -> Self {
         let reapi::Digest { hash, size_bytes } = blob.into_digest();
-        Self { hash, size_bytes }
+        Self {
+            hash,
+            size_bytes,
+            codeview_recipe: None,
+        }
     }
 }
 

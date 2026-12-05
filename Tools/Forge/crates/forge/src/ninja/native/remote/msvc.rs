@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+mod codeview;
+
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -133,18 +135,31 @@ impl RemoteExecutor {
             salt: b"Forge.Msvc.OriginalSource.v1",
             staging: (!defer).then_some(staging.as_path()),
         };
-        let result = self
+        let mut result = self
             .runtime
             .block_on(self.execute(job, context.cancellation))?;
         if result.process.status.success() {
             ensure_running(context.cancellation)?;
             if defer {
-                match std::fs::remove_file(&output) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(error) => return Err(error.into()),
+                let artifact = result
+                    .deferred
+                    .as_mut()
+                    .ok_or("missing deferred MSVC object")?;
+                let wire = artifact.blob()?;
+                let recipe = codeview::identity(&local_build_info(context.directory, action)?);
+                let keep = self
+                    .runtime
+                    .block_on(is_localized(&output, &recipe, &wire))?;
+                artifact.codeview_recipe = Some(recipe);
+                if !keep {
+                    match std::fs::remove_file(&output) {
+                        Ok(()) => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(error) => return Err(error.into()),
+                    }
                 }
             } else {
+                localize_object(&staging, context.directory, action, None)?;
                 std::fs::rename(&staging, output)?;
             }
             progress(action, result.cached, defer);
@@ -155,6 +170,48 @@ impl RemoteExecutor {
             deferred: result.deferred,
         }))
     }
+}
+
+pub(super) fn localize_object(
+    path: &Path,
+    directory: &Path,
+    action: &Action,
+    wire: Option<(&Blob, &str)>,
+) -> Result<()> {
+    let values = local_build_info(directory, action)?;
+    if let Some((_, recipe)) = wire
+        && codeview::identity(&values) != recipe
+    {
+        return Err("MSVC object was built with a different local command".into());
+    }
+    codeview::localize(path, &values, wire)
+        .map_err(|error| format!("restoring local CodeView for {}: {error}", values[2]).into())
+}
+
+pub(super) async fn is_localized(path: &Path, recipe: &str, blob: &Blob) -> Result<bool> {
+    codeview::is_localized(path, recipe, blob).await
+}
+
+fn local_build_info(directory: &Path, action: &Action) -> Result<[String; 5]> {
+    let source = &action.inputs[0];
+    let source_arg = file_text(source)?;
+    let arguments = response_arguments(
+        action.arguments.iter().filter(|argument| {
+            argument.as_str() != source_arg
+                && !argument.starts_with("/Fo")
+                && argument.as_str() != "/showIncludes"
+        }),
+        Family::Msvc,
+    )?;
+    let directory = dunce::simplified(directory);
+    let source = directory.join(source);
+    Ok([
+        file_text(directory)?.into(),
+        file_text(dunce::simplified(&action.program))?.into(),
+        file_text(dunce::simplified(&source))?.into(),
+        String::new(),
+        arguments,
+    ])
 }
 
 struct Roots {

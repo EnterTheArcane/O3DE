@@ -3,7 +3,7 @@
 mod journal;
 mod remote;
 pub use remote::RemoteConfig;
-use remote::{ExpiredArtifacts, RemoteArtifact, RemoteExecutor};
+use remote::{DeferredInput, ExpiredArtifacts, RemoteArtifact, RemoteExecutor};
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -498,9 +498,9 @@ impl BuildDirectory {
                         }
                         let inputs = input_stamps()?;
                         let deferred_input = |path: &PathBuf| {
-                            native
-                                .deferred(path)
-                                .map(|artifact| (path.clone(), artifact.clone()))
+                            let artifact = native.deferred(path)?.clone();
+                            let producer = &plan.actions[graph.producer(path)?];
+                            Some((path.clone(), DeferredInput { artifact, producer }))
                         };
                         let mut remote_inputs = declared
                             .filter_map(deferred_input)
@@ -638,7 +638,7 @@ fn execute_action(
     command: [u8; 32],
     mut inputs: Vec<Option<FileStamp>>,
     additional_outputs: &[PathBuf],
-    remote_inputs: &HashMap<PathBuf, RemoteArtifact>,
+    remote_inputs: &HashMap<PathBuf, DeferredInput<'_>>,
     defer_output: bool,
 ) -> Result<Completed> {
     let started = SystemTime::now();
@@ -752,6 +752,9 @@ fn command_digest(
             hash_value(&mut hash, setting.as_bytes());
         }
         hash.update([u8::from(config.defer_outputs), u8::from(defer_output)]);
+        if family == Family::Msvc && matches!(action.operation, Operation::C | Operation::Cxx) {
+            hash.update(b"local-codeview-v1");
+        }
     }
     hash.update([u8::from(family == Family::Msvc)]);
     hash_value(&mut hash, action.operation.label().as_bytes());
@@ -785,7 +788,7 @@ fn run_action(
     action: &Action,
     launcher: Option<&CompilerLauncher>,
     additional_outputs: &[PathBuf],
-    remote_inputs: &HashMap<PathBuf, RemoteArtifact>,
+    remote_inputs: &HashMap<PathBuf, DeferredInput<'_>>,
     defer_output: bool,
 ) -> Result<Executed> {
     let ActionContext {

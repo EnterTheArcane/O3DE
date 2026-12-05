@@ -8,13 +8,13 @@ mod msvc;
 
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Write};
-use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use forge_reapi::{Blob, Client, IdentityFiles, reapi};
 use tokio::runtime::Runtime;
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex as AsyncMutex, OnceCell};
 
 use super::{ActionContext, Executed, discovered_path};
 use crate::Result;
@@ -24,6 +24,12 @@ use crate::toolchain::{Compiler, Family, Toolchain};
 use action::{RemoteInput, RemoteJob, progress};
 use artifact::verified_file;
 pub(super) use artifact::{ExpiredArtifacts, RemoteArtifact};
+
+pub(super) struct DeferredInput<'a> {
+    pub(super) artifact: RemoteArtifact,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(super) producer: &'a Action,
+}
 
 pub struct RemoteConfig {
     pub endpoint: String,
@@ -40,6 +46,7 @@ pub(super) struct RemoteExecutor {
     client: OnceCell<Client>,
     compilers: HashMap<PathBuf, OnceLock<std::io::Result<Blob>>>,
     archiver: Option<Blob>,
+    materializing: Mutex<HashMap<PathBuf, Arc<AsyncMutex<()>>>>,
 }
 
 impl RemoteExecutor {
@@ -78,6 +85,7 @@ impl RemoteExecutor {
             client: OnceCell::new(),
             compilers,
             archiver,
+            materializing: Mutex::default(),
         })
     }
 
@@ -231,7 +239,7 @@ impl RemoteExecutor {
         &self,
         context: ActionContext<'_>,
         action: &Action,
-        inputs: &HashMap<PathBuf, RemoteArtifact>,
+        inputs: &HashMap<PathBuf, DeferredInput<'_>>,
     ) -> Result<Option<Executed>> {
         let Some(signature) = &self.archiver else {
             return Ok(None);
@@ -257,7 +265,7 @@ impl RemoteExecutor {
                 Ok(RemoteInput {
                     name: format!("Object_{index}.o"),
                     path: path.clone(),
-                    blob: inputs[path].blob()?,
+                    blob: inputs[path].artifact.blob()?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
@@ -293,13 +301,21 @@ impl RemoteExecutor {
     pub(super) fn materialize_inputs(
         &self,
         context: ActionContext<'_>,
-        inputs: &HashMap<PathBuf, RemoteArtifact>,
+        inputs: &HashMap<PathBuf, DeferredInput<'_>>,
     ) -> Result<()> {
-        for (relative, artifact) in inputs {
+        for (relative, input) in inputs {
             let path = context.directory.join(relative);
-            let blob = artifact.blob()?;
+            let blob = input.artifact.blob()?;
+            let lock = self
+                .materializing
+                .lock()
+                .unwrap()
+                .entry(relative.clone())
+                .or_default()
+                .clone();
             self.runtime.block_on(async {
-                if verified_file(&path, &blob).await?.is_some() {
+                let _guard = lock.lock().await;
+                if input.is_materialized(&path, &blob).await? {
                     return Ok(());
                 }
                 let parent = path.parent().expect("validated artifact path");
@@ -318,6 +334,10 @@ impl RemoteExecutor {
                     Ok(()) => {}
                 }
                 ensure_running(context.cancellation)?;
+                #[cfg(windows)]
+                if let Some(recipe) = &input.artifact.codeview_recipe {
+                    msvc::localize_object(&staging, context.directory, input.producer, Some((&blob, recipe)))?;
+                }
                 std::fs::rename(staging, &path)?;
                 Ok(())
             })?;
@@ -356,6 +376,16 @@ impl RemoteExecutor {
                 Ok(connection)
             })
             .await
+    }
+}
+
+impl DeferredInput<'_> {
+    async fn is_materialized(&self, path: &Path, blob: &Blob) -> Result<bool> {
+        #[cfg(windows)]
+        if let Some(recipe) = &self.artifact.codeview_recipe {
+            return msvc::is_localized(path, recipe, blob).await;
+        }
+        Ok(verified_file(path, blob).await?.is_some())
     }
 }
 
