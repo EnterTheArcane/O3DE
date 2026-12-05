@@ -12,7 +12,7 @@ use crate::files::publish_directory;
 use crate::frontend::PlatformInfo;
 use crate::model::{Kind, Workspace};
 use crate::ninja::{
-    BuildDirectory, BuildPlan, Configuration, Operation, reparse_point, validate_owned,
+    BuildDirectory, BuildPlan, Configuration, Operation, path_text, reparse_point, validate_owned,
 };
 
 #[derive(Clone, Copy)]
@@ -299,6 +299,7 @@ fn stage_descriptors(
         .iter()
         .filter_map(|target| workspace.module_loads.get(*target))
         .any(|modules| modules.scans_assets);
+    let source_engine = scans_assets.then(|| fs::canonicalize(engine)).transpose()?;
     let mut installed_gems = Vec::new();
     let mut selected_gems = BTreeMap::new();
     for (directory, gem) in &workspace.gem_products {
@@ -323,12 +324,17 @@ fn stage_descriptors(
         if name.components().count() != 1 {
             return Err(format!("invalid install Gem name {gem:?}").into());
         }
-        let relative = Path::new("Gems").join(name);
-        copy_into(
-            &directory.join("gem.json"),
-            stage,
-            &relative.join("gem.json"),
-        )?;
+        // Asset imports can walk between Gems using their original relative paths.
+        let relative = source_engine
+            .as_ref()
+            .and_then(|root| directory.strip_prefix(root).ok())
+            .filter(|path| !path.as_os_str().is_empty())
+            .map_or_else(|| Path::new("Gems").join(name), Path::to_path_buf);
+        let descriptor = relative.join("gem.json");
+        if stage.join(&descriptor).try_exists()? {
+            return Err(format!("multiple install sources for {}", descriptor.display()).into());
+        }
+        copy_into(&directory.join("gem.json"), stage, &descriptor)?;
         copy_tree(
             &directory.join("Registry"),
             stage,
@@ -337,7 +343,7 @@ fn stage_descriptors(
         if scan_assets {
             copy_tree(&directory.join("Assets"), stage, &relative.join("Assets"))?;
         }
-        installed_gems.push(format!("Gems/{gem}"));
+        installed_gems.push(path_text(&relative)?.replace(std::path::MAIN_SEPARATOR, "/"));
     }
     let mut marker: Value = serde_json::from_slice(&fs::read(engine.join("engine.json"))?)?;
     let engine_fields = marker
@@ -523,9 +529,10 @@ mod tests {
 
         let fixture = tempfile::tempdir()?;
         let engine = fixture.path().join("Engine");
-        let gem = engine.join("Gems/Renderer");
+        let gem = engine.join("Gems/Rendering/Renderer");
         fs::create_dir_all(engine.join("Assets/Engine"))?;
         fs::create_dir_all(gem.join("Assets/Shaders"))?;
+        let gem = fs::canonicalize(gem)?;
         fs::write(engine.join("engine.json"), "{}")?;
         fs::write(engine.join("Assets/Engine/include.filetag"), "filter")?;
         fs::write(engine.join("Assets/Engine/common.asset"), "engine source")?;
@@ -578,7 +585,10 @@ mod tests {
             )]),
         )?;
 
-        for (target, scans_assets) in [("AssetProcessor", true), ("Game", false)] {
+        for (target, scans_assets, gem_path) in [
+            ("AssetProcessor", true, "Gems/Rendering/Renderer"),
+            ("Game", false, "Gems/Renderer"),
+        ] {
             let stage = fixture.path().join(target);
             fs::create_dir(&stage)?;
             stage_descriptors(
@@ -588,7 +598,9 @@ mod tests {
                 "Linux",
                 &stage,
             )?;
-            assert!(stage.join("Gems/Renderer/gem.json").is_file());
+            assert!(stage.join(gem_path).join("gem.json").is_file());
+            let engine: Value = serde_json::from_slice(&fs::read(stage.join("engine.json"))?)?;
+            assert_eq!(engine["external_subdirectories"], json!([gem_path]));
             assert!(stage.join("Assets/Engine/include.filetag").is_file());
             assert_eq!(
                 stage.join("Assets/Engine/common.asset").is_file(),
@@ -596,7 +608,8 @@ mod tests {
             );
             assert_eq!(
                 stage
-                    .join("Gems/Renderer/Assets/Shaders/Scene.azshader")
+                    .join(gem_path)
+                    .join("Assets/Shaders/Scene.azshader")
                     .is_file(),
                 scans_assets
             );
