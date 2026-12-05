@@ -84,6 +84,17 @@ pub(super) fn response_arguments<'a>(
     }
 }
 
+pub(super) fn response_bytes(arguments: String, family: Family) -> Vec<u8> {
+    if family == Family::Msvc && !arguments.is_ascii() {
+        std::iter::once(0xfeff)
+            .chain(arguments.encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    } else {
+        arguments.into_bytes()
+    }
+}
+
 pub(super) fn joined_arguments<'a>(
     arguments: impl Iterator<Item = &'a String> + Clone,
     quote: impl Fn(&mut String, &str),

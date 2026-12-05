@@ -867,15 +867,7 @@ fn run_action(
         let mut response = tempfile::Builder::new()
             .suffix(".rsp")
             .tempfile_in(primary.parent().unwrap())?;
-        if tools.family == Family::Msvc && !arguments.is_ascii() {
-            let bytes: Vec<_> = std::iter::once(0xfeff)
-                .chain(arguments.encode_utf16())
-                .flat_map(u16::to_le_bytes)
-                .collect();
-            response.write_all(&bytes)?;
-        } else {
-            response.write_all(arguments.as_bytes())?;
-        }
+        response.write_all(&super::execution::response_bytes(arguments, tools.family))?;
         // The MSVC linker needs to reopen the file without an active writer.
         let response = response.into_temp_path();
         let mut reference = std::ffi::OsString::from("@");

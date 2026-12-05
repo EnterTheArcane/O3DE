@@ -3,10 +3,13 @@
 mod action;
 mod artifact;
 mod gcc;
+#[cfg(windows)]
+mod msvc;
 
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Write};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use forge_reapi::{Blob, Client, IdentityFiles, reapi};
@@ -35,16 +38,16 @@ pub(super) struct RemoteExecutor {
     config: RemoteConfig,
     runtime: Runtime,
     client: OnceCell<Client>,
-    compilers: HashMap<PathBuf, Blob>,
+    compilers: HashMap<PathBuf, OnceLock<std::io::Result<Blob>>>,
     archiver: Option<Blob>,
 }
 
 impl RemoteExecutor {
     pub(super) fn new(mut config: RemoteConfig, tools: &Toolchain) -> Result<Self> {
-        if !cfg!(target_os = "linux") || tools.family != Family::Unix || tools.android.is_some() {
-            return Err(
-                "remote compilation currently requires a native Linux GCC toolchain".into(),
-            );
+        if !(cfg!(target_os = "linux") && tools.family == Family::Unix && tools.android.is_none()
+            || cfg!(windows) && tools.family == Family::Msvc)
+        {
+            return Err("remote compilation requires a Linux GCC or Windows MSVC toolchain".into());
         }
         config.workspace = config.workspace.canonicalize()?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -54,17 +57,15 @@ impl RemoteExecutor {
         let mut compilers = HashMap::new();
         for program in [&tools.c, &tools.cpp] {
             if !compilers.contains_key(program)
-                && matches!(tools.compiler_for(program), Compiler::Gcc)
+                && matches!(tools.compiler_for(program), Compiler::Gcc | Compiler::Msvc)
             {
-                let signature = runtime
-                    .block_on(async { Blob::read(tokio::fs::File::open(program).await?).await })?;
-                compilers.insert(program.clone(), signature);
+                compilers.insert(program.clone(), OnceLock::new());
             }
         }
         if compilers.is_empty() {
-            return Err("remote compilation currently requires GCC for C or C++".into());
+            return Err("remote compilation requires GCC or MSVC for C or C++".into());
         }
-        let archiver = if config.defer_outputs {
+        let archiver = if config.defer_outputs && tools.family == Family::Unix {
             Some(runtime.block_on(async {
                 Blob::read(tokio::fs::File::open(&tools.librarian).await?).await
             })?)
@@ -91,9 +92,33 @@ impl RemoteExecutor {
         action: &Action,
         defer: bool,
     ) -> Result<Option<Executed>> {
-        let Some(signature) = self.compilers.get(&action.program) else {
+        let Some(digest) = self.compilers.get(&action.program) else {
             return Ok(None);
         };
+        let program = if context.tools.family == Family::Msvc {
+            match context.tools.architecture {
+                crate::toolchain::Architecture::X64 => "msvc-x64",
+                crate::toolchain::Architecture::A64 => "msvc-a64",
+                _ => return Ok(None),
+            }
+        } else if action.operation == Operation::C {
+            "gcc"
+        } else if action.operation == Operation::Cxx {
+            "g++"
+        } else {
+            return Ok(None);
+        };
+        let signature = digest
+            .get_or_init(|| {
+                self.runtime
+                    .block_on(forge_reapi::tool_digest(program, &action.program))
+            })
+            .as_ref()
+            .map_err(|error| format!("fingerprinting {}: {error}", action.program.display()))?;
+        #[cfg(windows)]
+        if context.tools.family == Family::Msvc {
+            return self.compile_msvc(context, action, program, signature, defer);
+        }
         let Some(compiler) = gcc::Arguments::from_action(action) else {
             return Ok(None);
         };
@@ -147,10 +172,10 @@ impl RemoteExecutor {
         normalized.flush()?;
         drop(normalized);
         let staging = scratch.path().join("Result.o");
-        let (program, language) = if action.operation == Operation::C {
-            ("gcc", "cpp-output")
+        let language = if action.operation == Operation::C {
+            "cpp-output"
         } else {
-            ("g++", "c++-cpp-output")
+            "c++-cpp-output"
         };
         let input = self
             .runtime
@@ -169,6 +194,8 @@ impl RemoteExecutor {
                 path: source,
                 blob: input,
             }],
+            directories: Vec::new(),
+            environment: Vec::new(),
             output: "Result.o",
             salt: b"Forge.Gcc.Preprocessed.v1",
             staging: (!defer).then_some(staging.as_path()),
@@ -246,6 +273,8 @@ impl RemoteExecutor {
                 .chain(files.iter().map(|file| file.name.clone()))
                 .collect(),
             inputs: files,
+            directories: Vec::new(),
+            environment: Vec::new(),
             output: "Result.a",
             salt: b"Forge.Ar.Deterministic.v1",
             staging: Some(&staging),

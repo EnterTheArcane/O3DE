@@ -601,6 +601,7 @@ dependencies = [
  "bzip2",
  "clap",
  "ctrlc",
+ "dunce",
  "flate2",
  "forge-process",
  "forge-reapi",

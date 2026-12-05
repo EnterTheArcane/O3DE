@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 mod files;
+#[cfg(windows)]
+mod msvc;
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
@@ -12,6 +14,8 @@ use std::time::Duration;
 
 use forge_process::{Cancellation, Environment};
 use forge_reapi::Blobs;
+#[cfg(windows)]
+use forge_reapi::{MSVC_PATH_MAP_PROPERTY, is_msvc_tool};
 use prost::Message;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
@@ -89,7 +93,7 @@ impl Worker {
                 )
                 .into());
             }
-            let digest = Blob::read(tokio::fs::File::open(&path).await?).await?;
+            let digest = forge_reapi::tool_digest(&name, &path).await?;
             if platform
                 .insert(format!("ToolDigest.{name}"), digest.hash().into())
                 .is_some()
@@ -100,6 +104,10 @@ impl Worker {
                 .into());
             }
             tools.insert(name, path);
+        }
+        #[cfg(windows)]
+        if tools.keys().any(|name| is_msvc_tool(name)) {
+            platform.insert(MSVC_PATH_MAP_PROPERTY.into(), "1".into());
         }
         std::fs::create_dir_all(&self.work_directory)?;
         Cancellation::reap_orphaned_children()?;
@@ -244,6 +252,8 @@ impl Agent {
             .arguments
             .split_first()
             .ok_or_else(|| Status::invalid_argument("action has no executable"))?;
+        #[cfg(windows)]
+        let mapped_msvc = is_msvc_tool(program) && self.tools.contains_key(program);
         let program = match self.tools.get(program) {
             Some(path) => path.clone(),
             None => files::program(&root, &cwd, program).await?,
@@ -262,6 +272,10 @@ impl Agent {
         #[cfg(not(windows))]
         let process_directory = &cwd;
         invocation.current_dir(process_directory).args(arguments);
+        #[cfg(windows)]
+        if mapped_msvc {
+            msvc::map_paths(&mut invocation, &root)?;
+        }
         let scratch = root.with_file_name("Scratch");
         tokio::fs::create_dir(&scratch)
             .await
@@ -302,6 +316,15 @@ impl Agent {
         .await
         .map_err(|_| Status::internal("worker process runner failed"))?
         .map_err(|error| Status::failed_precondition(format!("could not run action: {error}")))?;
+        #[cfg(windows)]
+        let output = if mapped_msvc {
+            let mut output = output;
+            msvc::verify_reads(&mut output.stdout, &root, &cwd)?;
+            msvc::verify_reads(&mut output.stderr, &root, &cwd)?;
+            output
+        } else {
+            output
+        };
         let mut result = reapi::ActionResult {
             exit_code: output.status.code().unwrap_or(1),
             ..Default::default()

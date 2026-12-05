@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Output};
 
-use forge_reapi::{Blob, Client, InputTree, reapi};
+use forge_reapi::{Blob, Client, InputTree, MSVC_PATH_MAP_PROPERTY, is_msvc_tool, reapi};
 use tonic::Code;
 
 use super::{
@@ -25,6 +25,8 @@ pub(super) struct RemoteJob<'a> {
     pub(super) directory: &'a Path,
     pub(super) arguments: Vec<String>,
     pub(super) inputs: Vec<RemoteInput>,
+    pub(super) directories: Vec<String>,
+    pub(super) environment: Vec<reapi::command::EnvironmentVariable>,
     pub(super) output: &'a str,
     pub(super) salt: &'a [u8],
     pub(super) staging: Option<&'a Path>,
@@ -44,6 +46,9 @@ impl RemoteExecutor {
     ) -> Result<RemoteResult> {
         let client = self.connect().await?;
         let mut tree = InputTree::default();
+        for directory in &job.directories {
+            tree.directory(directory)?;
+        }
         for input in &job.inputs {
             tree.file(&input.name, input.blob.clone(), false)?;
         }
@@ -53,26 +58,32 @@ impl RemoteExecutor {
                 .chain(job.arguments)
                 .collect(),
             output_paths: vec![job.output.into()],
+            environment_variables: job.environment,
             ..Default::default()
         };
         let (command_digest, command) = encode(&command);
         let tool_property = format!("ToolDigest.{}", job.program);
+        let mut properties = vec![
+            ("Arch", std::env::consts::ARCH),
+            ("OSFamily", std::env::consts::OS),
+            (&tool_property, job.signature.hash()),
+            ("Toolchain", self.config().toolchain.as_str()),
+        ];
+        if is_msvc_tool(job.program) {
+            properties.push((MSVC_PATH_MAP_PROPERTY, "1"));
+        }
+        properties.sort_unstable_by_key(|property| property.0);
         let (action, action_data) = encode(&reapi::Action {
             command_digest: Some(command_digest.digest().clone()),
             input_root_digest: Some(tree.root.into_digest()),
             platform: Some(reapi::Platform {
-                properties: [
-                    ("Arch", std::env::consts::ARCH),
-                    ("OSFamily", std::env::consts::OS),
-                    (&tool_property, job.signature.hash()),
-                    ("Toolchain", self.config().toolchain.as_str()),
-                ]
-                .into_iter()
-                .map(|(name, value)| reapi::platform::Property {
-                    name: name.into(),
-                    value: value.into(),
-                })
-                .collect(),
+                properties: properties
+                    .into_iter()
+                    .map(|(name, value)| reapi::platform::Property {
+                        name: name.into(),
+                        value: value.into(),
+                    })
+                    .collect(),
             }),
             salt: job.salt.to_vec(),
             ..Default::default()

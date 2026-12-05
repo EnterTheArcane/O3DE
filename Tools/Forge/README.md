@@ -51,6 +51,10 @@ Forge preprocesses eligible GCC C and C++ actions locally, tracks their discover
 
 Pass `--defer-remote-outputs` and provision `--tool ar=/usr/bin/ar` on the worker to keep intermediate objects in the content store. Forge can assemble a static library from remote objects on the worker, and downloads a deferred object only when a local action needs it. Forge materializes target products and runs an affected producer again if a later build needs one of its expired blobs. Archives with local inputs, links, and generators run locally.
 
+On Windows, map `msvc-x64` to `Hostx64\x64\cl.exe` and `msvc-a64` to `Hostx64\arm64\cl.exe` under the installed Visual Studio MSVC `bin` directory. Start the worker with `--platform Toolchain=WindowsMsvc --tool msvc-x64=<path> --tool msvc-a64=<path>`. On the client, run `Forge build --executor native --remote-executor http://127.0.0.1:8980 --remote-instance engine --remote-toolchain WindowsMsvc` and use `--arch A64` to cross-compile from an X64 host. The client and worker must have matching MSVC compiler binaries and components.
+
+The client runs MSVC dependency discovery and uploads original inputs, including ordinary and forced-included headers. Remote objects store stable source and debug paths rooted at `X:\Forge`. Precompiled headers, modules, restricted inputs, compiler launchers, links, and Windows archives run locally. `--defer-remote-outputs` keeps eligible Windows objects in the content store until a local action needs them.
+
 ## Platform toolchains
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.
