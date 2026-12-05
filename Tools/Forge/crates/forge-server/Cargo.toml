@@ -10,6 +10,7 @@ publish = false
 async-stream = "0.3"
 bazel-remote-apis = "0.31"
 clap = { version = "4", features = ["derive"] }
+forge-process = { path = "../forge-process" }
 prost = "0.14"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 sha2.workspace = true
@@ -17,5 +18,14 @@ tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-stream = { version = "0.1", features = ["net"] }
 tonic = { version = "0.14", features = ["tls-ring"] }
+tonic-prost = "0.14"
 tracing.workspace = true
 tracing-subscriber = "0.3"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+dunce = "1"
+
+[build-dependencies]
+protox = "0.9"
+tonic-prost-build = "0.14"

@@ -14,6 +14,8 @@ use windows::Win32::System::JobObjects::{
 };
 use windows_spawn::{CreationFlags, Job, SpawnOptions, Stdio};
 
+use crate::Environment;
+
 pub(super) struct Group(Job);
 
 impl Group {
@@ -64,7 +66,12 @@ impl Child {
     }
 }
 
-pub(super) fn spawn(command: Command, stdout: File, stderr: File) -> io::Result<(Child, Group)> {
+pub(super) fn spawn(
+    command: Command,
+    stdout: File,
+    stderr: File,
+    environment: Environment,
+) -> io::Result<(Child, Group)> {
     let job = Job::create()?;
     job.set_kill_on_close(true)?;
     let program = command.get_program();
@@ -79,6 +86,9 @@ pub(super) fn spawn(command: Command, stdout: File, stderr: File) -> io::Result<
     } else {
         windows_spawn::Command::new(program)
     };
+    if let Environment::Explicit = environment {
+        child.env_clear();
+    }
     child.args(command.get_args());
     if let Some(directory) = command.get_current_dir() {
         child.current_dir(directory);

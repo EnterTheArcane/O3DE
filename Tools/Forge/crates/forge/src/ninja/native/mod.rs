@@ -22,7 +22,7 @@ use super::{
     ownership_key, validate_artifact, write_changed,
 };
 use crate::Result;
-use crate::process::Cancellation;
+use crate::process::{Cancellation, Environment};
 use crate::toolchain::{Family, Toolchain};
 
 const STATE_FILE: &str = "ActionState.json";
@@ -731,7 +731,7 @@ fn run_action(
         // An existing sccache server can still write outputs after its client is killed.
         cancellation.output_from_external_server(command)?
     } else {
-        cancellation.output(command, primary.parent().unwrap())?
+        cancellation.output(command, primary.parent().unwrap(), Environment::Inherit)?
     };
     tracing::debug!(duration = ?start.elapsed(), "Local action exited");
     let mut discovered = Vec::new();

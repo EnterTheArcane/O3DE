@@ -14,7 +14,7 @@ mod launcher;
 pub mod model;
 pub mod ninja;
 pub mod packages;
-pub mod process;
+pub use forge_process as process;
 pub mod project;
 pub mod python;
 mod sdk;

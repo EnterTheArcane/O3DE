@@ -96,7 +96,7 @@ impl Cache {
     }
 
     #[allow(deprecated)]
-    async fn verify_result(&self, result: &ActionResult) -> Result<(), Status> {
+    pub(crate) async fn verify_result(&self, result: &ActionResult) -> Result<(), Status> {
         for file in &result.output_files {
             output_path(&file.path)?;
             self.verify_blob(&Blob::required(file.digest.clone())?)

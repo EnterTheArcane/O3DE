@@ -5,6 +5,8 @@ use std::io;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitStatus, Stdio};
 
+use crate::Environment;
+
 pub(super) struct Group(libc::pid_t);
 
 impl Group {
@@ -74,7 +76,15 @@ pub(super) fn spawn(
     mut command: Command,
     stdout: File,
     stderr: File,
+    environment: Environment,
 ) -> io::Result<(Child, Group)> {
+    if let Environment::Explicit = environment {
+        let variables: Vec<_> = command
+            .get_envs()
+            .filter_map(|(name, value)| Some((name.to_owned(), value?.to_owned())))
+            .collect();
+        command.env_clear().envs(variables);
+    }
     let child = command
         .stdin(Stdio::null())
         .stdout(stdout)

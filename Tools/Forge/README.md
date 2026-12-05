@@ -21,6 +21,19 @@ forge-server coordinator --storage Cache --instance engine
 
 REAPI clients can use `grpc://127.0.0.1:8980` with the instance name `engine`. The coordinator serves the content store, ByteStream, action cache, and capabilities. Set `--listen` to change the address. Network listeners require `--tls-cert`, `--tls-key`, and `--client-ca`. The client CA controls access to the instance, and each instance has its own storage namespace.
 
+## Remote execution service
+
+Start a coordinator with a separate worker listener to enable REAPI execution. This example uses unencrypted loopback endpoints for a local test.
+
+```text
+forge-server coordinator --storage Cache --instance engine --worker-listen 127.0.0.1:8981
+forge-server worker --coordinator http://127.0.0.1:8981 --work-directory Worker --jobs 4 --tool /bin/bash=/bin/bash
+```
+
+Point the REAPI client at the coordinator's client listener and the worker at its worker listener. For a network deployment, the coordinator also needs `--worker-ca`. Use separate trust roots for clients and workers. Configure workers with an `https://` endpoint, `--server-ca`, `--tls-cert`, and `--tls-key`. Run each instance on hosts dedicated to its trusted clients. Actions execute with the worker account's host access.
+
+Workers claim jobs whose platform properties match. They report `OSFamily` and `Arch` by default, using values such as `windows`, `linux`, `x86_64`, and `aarch64`. Use repeated `--platform NAME=VALUE` options for provisioned toolchain properties. An executable can come from the action input tree or a provisioned `--tool NAME=PATH` mapping. Each action uses its declared environment and a fresh working directory. Temporary files default to an action-specific scratch directory. Workers verify inputs from the content store and upload declared outputs and logs before returning the result. The coordinator rejects completion from expired or cancelled leases and reassigns work when a lease expires.
+
 ## Platform toolchains
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.

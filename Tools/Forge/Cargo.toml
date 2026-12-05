@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/forge", "crates/forge-server", "crates/pkl"]
+members = ["crates/forge", "crates/forge-process", "crates/forge-server", "crates/pkl"]
 default-members = ["crates/forge"]
 resolver = "3"
 

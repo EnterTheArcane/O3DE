@@ -15,6 +15,7 @@ base64 = "0.23"
 bzip2 = "0.6"
 clap = { version = "4", features = ["derive"] }
 ctrlc = { version = "3.5", features = ["termination"] }
+forge-process = { path = "../forge-process" }
 flate2 = "1"
 globset = "0.4"
 http-auth = { version = "0.1", default-features = false }
@@ -49,7 +50,6 @@ glob = "0.3"
 windows = { version = "0.62", features = ["Win32_Security", "Win32_System_Com", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading"] }
 windows-core = "0.62"
 windows-registry = "0.6"
-windows-spawn = "0.1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

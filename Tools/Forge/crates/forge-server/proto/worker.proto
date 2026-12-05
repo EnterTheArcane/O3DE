@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+syntax = "proto3";
+package forge.worker.v1;
+
+service Workers {
+    rpc Lease(LeaseRequest) returns (Work);
+    rpc Renew(LeaseToken) returns (Acknowledgement);
+    rpc Complete(Completion) returns (Acknowledgement);
+    rpc Release(LeaseToken) returns (Acknowledgement);
+}
+
+message LeaseRequest {
+    map<string, string> platform = 1;
+}
+
+message LeaseToken {
+    string operation = 1;
+    string token = 2;
+}
+
+message Work {
+    LeaseToken lease = 1;
+    string instance_name = 2;
+    bytes action_digest = 3;
+    uint64 timeout_millis = 4;
+}
+
+message Completion {
+    LeaseToken lease = 1;
+    bytes execute_response = 2;
+}
+
+message Acknowledgement {}

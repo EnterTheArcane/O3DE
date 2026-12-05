@@ -19,6 +19,7 @@ pub(crate) struct Cache {
     pub(crate) store: Arc<Store>,
     pub(crate) name: Arc<str>,
     max_blob_bytes: i64,
+    pub(crate) execution_enabled: bool,
 }
 
 impl Cache {
@@ -42,6 +43,7 @@ impl Cache {
             store,
             name: name.into(),
             max_blob_bytes,
+            execution_enabled: false,
         })
     }
 
@@ -122,9 +124,10 @@ impl capabilities_server::Capabilities for Cache {
         request: Request<GetCapabilitiesRequest>,
     ) -> Result<Response<ServerCapabilities>, Status> {
         self.instance(&request.into_inner().instance_name)?;
+        let sha256 = digest_function::Value::Sha256 as i32;
         Ok(Response::new(ServerCapabilities {
             cache_capabilities: Some(CacheCapabilities {
-                digest_functions: vec![digest_function::Value::Sha256 as i32],
+                digest_functions: vec![sha256],
                 action_cache_update_capabilities: Some(ActionCacheUpdateCapabilities {
                     update_enabled: true,
                 }),
@@ -132,6 +135,12 @@ impl capabilities_server::Capabilities for Cache {
                 max_cas_blob_size_bytes: self.max_blob_bytes,
                 symlink_absolute_path_strategy: symlink_absolute_path_strategy::Value::Disallowed
                     as i32,
+                ..Default::default()
+            }),
+            execution_capabilities: self.execution_enabled.then(|| ExecutionCapabilities {
+                digest_function: sha256,
+                digest_functions: vec![sha256],
+                exec_enabled: true,
                 ..Default::default()
             }),
             low_api_version: Some(SemVer {

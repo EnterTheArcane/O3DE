@@ -17,6 +17,12 @@ use unix as platform;
 #[cfg(windows)]
 use windows as platform;
 
+#[derive(Clone, Copy)]
+pub enum Environment {
+    Inherit,
+    Explicit,
+}
+
 #[derive(Default)]
 pub struct Cancellation {
     requested: AtomicBool,
@@ -46,14 +52,23 @@ impl Cancellation {
         }
     }
 
-    pub(crate) fn output(&self, command: Command, scratch: &Path) -> io::Result<Output> {
+    pub fn output(
+        &self,
+        command: Command,
+        scratch: &Path,
+        environment: Environment,
+    ) -> io::Result<Output> {
         if self.is_requested() {
             return Err(io::ErrorKind::Interrupted.into());
         }
         let mut stdout = tempfile::tempfile_in(scratch)?;
         let mut stderr = tempfile::tempfile_in(scratch)?;
-        let (mut child, group) =
-            platform::spawn(command, stdout.try_clone()?, stderr.try_clone()?)?;
+        let (mut child, group) = platform::spawn(
+            command,
+            stdout.try_clone()?,
+            stderr.try_clone()?,
+            environment,
+        )?;
         let id = child.id();
         let cancellation = {
             let mut running = self.running.lock().unwrap();
@@ -81,7 +96,7 @@ impl Cancellation {
         })
     }
 
-    pub(crate) fn output_from_external_server(&self, mut command: Command) -> io::Result<Output> {
+    pub fn output_from_external_server(&self, mut command: Command) -> io::Result<Output> {
         if self.is_requested() {
             return Err(io::ErrorKind::Interrupted.into());
         }

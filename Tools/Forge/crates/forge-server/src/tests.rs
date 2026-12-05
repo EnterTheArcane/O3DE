@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::path::Path;
+use std::time::Duration;
 
 use bazel_remote_apis::google::bytestream::{
     QueryWriteStatusRequest, ReadRequest, WriteRequest, byte_stream_client::ByteStreamClient,
+};
+use bazel_remote_apis::google::longrunning::{
+    Operation, operation, operations_client::OperationsClient,
 };
 use prost::Message;
 use reapi::action_cache_client::ActionCacheClient;
 use reapi::capabilities_client::CapabilitiesClient;
 use reapi::content_addressable_storage_client::ContentAddressableStorageClient;
-use tokio::sync::oneshot;
+use reapi::execution_client::ExecutionClient;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
 use tonic::{
     Code,
@@ -18,7 +23,9 @@ use tonic::{
 
 use crate::reapi::{self, *};
 use crate::store::{BATCH_BYTES, Blob};
-use crate::{Cache, Coordinator, Result, TcpListenerStream, services};
+use crate::{
+    Cache, Coordinator, Execution, Result, TcpListenerStream, client_services, worker_services,
+};
 
 const INSTANCE: &str = "test/windows";
 
@@ -32,7 +39,11 @@ struct CoordinatorFixture {
 impl CoordinatorFixture {
     async fn start(directory: &Path, name: &str) -> Result<Self> {
         let cache = Cache::open(directory, name.to_owned(), 32 * 1024 * 1024)?;
-        let server = services(cache.clone(), None)?;
+        let server = client_services(cache.clone(), None, None)?;
+        Self::serve(cache, server).await
+    }
+
+    async fn serve(cache: Cache, server: tonic::transport::server::Router) -> Result<Self> {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
         let (shutdown, stopped) = oneshot::channel();
@@ -59,6 +70,334 @@ impl CoordinatorFixture {
         self.task.await??;
         Ok(())
     }
+}
+
+async fn seed(cache: &Cache, data: Vec<u8>) -> Result<Digest> {
+    let blob = Blob::of(&data);
+    if !cache.store.contains(&blob).await? {
+        cache.store.put(&blob, data).await?;
+    }
+    Ok(blob.into_digest())
+}
+
+async fn seed_action(cache: &Cache, command: Command, input: Directory) -> Result<ExecuteRequest> {
+    let input_root_digest = Some(seed(cache, input.encode_to_vec()).await?);
+    let command_digest = Some(seed(cache, command.encode_to_vec()).await?);
+    let action_digest = Some(
+        seed(
+            cache,
+            Action {
+                command_digest,
+                input_root_digest,
+                platform: Some(Platform {
+                    properties: vec![platform::Property {
+                        name: "OSFamily".into(),
+                        value: std::env::consts::OS.into(),
+                    }],
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec(),
+        )
+        .await?,
+    );
+    Ok(ExecuteRequest {
+        instance_name: INSTANCE.into(),
+        action_digest,
+        ..Default::default()
+    })
+}
+
+async fn finish(mut operations: tonic::Streaming<Operation>) -> Result<ExecuteResponse> {
+    loop {
+        let next = tokio::time::timeout(Duration::from_secs(20), operations.message())
+            .await??
+            .ok_or("execution stream ended before completion")?;
+        if next.done {
+            let Some(operation::Result::Response(result)) = next.result else {
+                return Err("completed operation did not carry ExecuteResponse".into());
+            };
+            return Ok(ExecuteResponse::decode(result.value.as_slice())?);
+        }
+    }
+}
+
+#[tokio::test]
+async fn worker_executes_from_cas_and_publishes_outputs_for_another_client() -> Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let execution = Execution::new(cache.clone());
+    let client = CoordinatorFixture::serve(
+        cache.clone(),
+        client_services(cache.clone(), None, Some(execution.clone()))?,
+    )
+    .await?;
+    let workers = CoordinatorFixture::serve(
+        cache.clone(),
+        worker_services(cache.clone(), None, execution)?,
+    )
+    .await?;
+    #[cfg(windows)]
+    let (program, args) = (
+        std::env::var_os("COMSPEC")
+            .ok_or("COMSPEC is absent")?
+            .into(),
+        vec![
+            "/d",
+            "/c",
+            r"type input.txt > out\result.txt && mkdir tree && type input.txt > tree\copy.txt && echo worker",
+        ],
+    );
+    #[cfg(unix)]
+    let (program, args) = (
+        "/bin/sh".into(),
+        vec![
+            "-c",
+            r#"test -z "$HOME" && /bin/cat input.txt > out/result.txt && /bin/mkdir tree && /bin/cat input.txt > tree/copy.txt && printf worker"#,
+        ],
+    );
+    let contents = b"input fetched from the coordinator\n".to_vec();
+    let input = Directory {
+        files: vec![FileNode {
+            name: "input.txt".into(),
+            digest: Some(seed(&cache, contents.clone()).await?),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let request = seed_action(
+        &cache,
+        Command {
+            arguments: std::iter::once("test-tool")
+                .chain(args)
+                .map(str::to_owned)
+                .collect(),
+            output_paths: vec!["out/result.txt".into(), "tree".into()],
+            ..Default::default()
+        },
+        input,
+    )
+    .await?;
+
+    let (stop, stopping) = watch::channel(false);
+    let slot = tokio::spawn(crate::worker::test_slot(
+        workers.channel.clone(),
+        scratch.path().to_owned(),
+        program,
+        stopping,
+    ));
+    let mut submit = ExecutionClient::new(client.channel.clone());
+    let response = finish(submit.execute(request.clone()).await?.into_inner()).await?;
+    assert!(!response.cached_result);
+    assert_eq!(
+        response.status.as_ref().map_or(0, |status| status.code),
+        0,
+        "{response:?}"
+    );
+    let result = response.result.unwrap();
+    if result.exit_code != 0 {
+        let stderr = Blob::required(result.stderr_digest)?;
+        let stderr = cache.store.read(&stderr, BATCH_BYTES).await?;
+        return Err(format!(
+            "worker exited with {}: {}",
+            result.exit_code,
+            String::from_utf8_lossy(&stderr)
+        )
+        .into());
+    }
+    assert_eq!(result.output_files.len(), 1);
+    assert_eq!(result.output_files[0].path, "out/result.txt");
+    let output = Blob::required(result.output_files[0].digest.clone())?;
+    assert_eq!(cache.store.read(&output, BATCH_BYTES).await?, contents);
+    let tree = Blob::required(result.output_directories[0].tree_digest.clone())?;
+    let tree = Tree::decode(cache.store.read(&tree, BATCH_BYTES).await?.as_slice())?;
+    assert_eq!(
+        tree.root.unwrap().files[0].digest.as_ref(),
+        result.output_files[0].digest.as_ref()
+    );
+    let stdout = Blob::required(result.stdout_digest.clone())?;
+    assert!(
+        cache
+            .store
+            .read(&stdout, BATCH_BYTES)
+            .await?
+            .starts_with(b"worker")
+    );
+    stop.send_replace(true);
+    slot.await??;
+    workers.stop().await?;
+
+    let mut independent = ExecutionClient::new(client.channel.clone());
+    let cached = finish(independent.execute(request).await?.into_inner()).await?;
+    assert!(cached.cached_result);
+    assert_eq!(cached.result, Some(result));
+    drop((submit, independent));
+    client.stop().await?;
+    Ok(())
+}
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "requires Visual Studio X64 and ARM64 compilers"]
+async fn windows_worker_compiles_x64_and_a64_objects() -> Result<()> {
+    let compilers = std::path::PathBuf::from(
+        std::env::var_os("FORGE_TEST_MSVC_BIN")
+            .ok_or("set FORGE_TEST_MSVC_BIN to the bin/Hostx64 directory")?,
+    );
+    let scratch = tempfile::tempdir()?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let execution = Execution::new(cache.clone());
+    let client = CoordinatorFixture::serve(
+        cache.clone(),
+        client_services(cache.clone(), None, Some(execution.clone()))?,
+    )
+    .await?;
+    let workers = CoordinatorFixture::serve(
+        cache.clone(),
+        worker_services(cache.clone(), None, execution)?,
+    )
+    .await?;
+    let mut submit = ExecutionClient::new(client.channel.clone());
+    let source = seed(&cache, b"int worker_probe(void) { return 43; }\n".to_vec()).await?;
+    for (architecture, machine) in [("x64", 0x8664u16), ("arm64", 0xaa64u16)] {
+        let output = format!("obj/{architecture}.obj");
+        let request = seed_action(
+            &cache,
+            Command {
+                arguments: vec![
+                    "test-tool".into(),
+                    "/nologo".into(),
+                    "/c".into(),
+                    "/Tcprobe.c".into(),
+                    format!("/Fo{output}"),
+                ],
+                output_paths: vec![output],
+                ..Default::default()
+            },
+            Directory {
+                files: vec![FileNode {
+                    name: "probe.c".into(),
+                    digest: Some(source.clone()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+        )
+        .await?;
+        let (stop, stopping) = watch::channel(false);
+        let slot = tokio::spawn(crate::worker::test_slot(
+            workers.channel.clone(),
+            scratch.path().to_owned(),
+            compilers.join(architecture).join("cl.exe"),
+            stopping,
+        ));
+        let response = finish(submit.execute(request).await?.into_inner()).await?;
+        stop.send_replace(true);
+        slot.await??;
+        assert_eq!(
+            response.status.as_ref().map_or(0, |status| status.code),
+            0,
+            "{response:?}"
+        );
+        let result = response.result.unwrap();
+        if result.exit_code != 0 {
+            for log in [result.stdout_digest, result.stderr_digest]
+                .into_iter()
+                .flatten()
+            {
+                let log = cache
+                    .store
+                    .read(&Blob::required(Some(log))?, BATCH_BYTES)
+                    .await?;
+                println!("{}", String::from_utf8_lossy(&log));
+            }
+            return Err(format!("MSVC {architecture} exited with {}", result.exit_code).into());
+        }
+        let object = Blob::required(result.output_files[0].digest.clone())?;
+        let object = cache.store.read(&object, BATCH_BYTES).await?;
+        assert_eq!(object.get(..2), Some(machine.to_le_bytes().as_slice()));
+    }
+    drop(submit);
+    workers.stop().await?;
+    client.stop().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn expired_lease_is_retried_and_cannot_publish() -> Result<()> {
+    use crate::wire::{Acknowledgement, Completion, LeaseRequest, workers_client::WorkersClient};
+    use bazel_remote_apis::google::longrunning::CancelOperationRequest;
+
+    let scratch = tempfile::tempdir()?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let execution = Execution::new(cache.clone());
+    let client = CoordinatorFixture::serve(
+        cache.clone(),
+        client_services(cache.clone(), None, Some(execution.clone()))?,
+    )
+    .await?;
+    let workers = CoordinatorFixture::serve(
+        cache.clone(),
+        worker_services(cache.clone(), None, execution.clone())?,
+    )
+    .await?;
+    let mut submit = ExecutionClient::new(client.channel.clone());
+    let mut operation_api = OperationsClient::new(client.channel.clone());
+    let request = seed_action(&cache, Command::default(), Directory::default()).await?;
+    let mut operations = submit.execute(request).await?.into_inner();
+    let name = operations.message().await?.unwrap().name;
+    drop(operations);
+
+    let mut worker = WorkersClient::new(workers.channel.clone());
+    let wrong_platform = LeaseRequest {
+        platform: [("OSFamily".into(), "incompatible".into())].into(),
+    };
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), worker.lease(wrong_platform))
+            .await
+            .is_err()
+    );
+    let platform = LeaseRequest {
+        platform: [("OSFamily".into(), std::env::consts::OS.into())].into(),
+    };
+    let stale = worker
+        .lease(platform.clone())
+        .await?
+        .into_inner()
+        .lease
+        .unwrap();
+    execution.expire_leases_for_test();
+    let current = worker.lease(platform).await?.into_inner().lease.unwrap();
+    assert_eq!(stale.operation, current.operation);
+    assert_ne!(stale.token, current.token);
+    let result = Completion {
+        lease: Some(stale),
+        execute_response: ExecuteResponse {
+            result: Some(ActionResult::default()),
+            ..Default::default()
+        }
+        .encode_to_vec(),
+    };
+    let error = worker.complete(result).await.unwrap_err();
+    assert_eq!(error.code(), Code::NotFound);
+    operation_api
+        .cancel_operation(CancelOperationRequest { name: name.clone() })
+        .await?;
+    let renewed: std::result::Result<tonic::Response<Acknowledgement>, _> =
+        worker.renew(current).await;
+    assert_eq!(renewed.unwrap_err().code(), Code::NotFound);
+    let cancelled = finish(
+        submit
+            .wait_execution(WaitExecutionRequest { name })
+            .await?
+            .into_inner(),
+    )
+    .await?;
+    assert_eq!(cancelled.status.unwrap().code, Code::Cancelled as i32);
+    drop((worker, submit, operation_api));
+    workers.stop().await?;
+    client.stop().await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -410,6 +749,8 @@ async fn non_loopback_listener_requires_client_authentication() -> Result<()> {
         tls_cert: None,
         tls_key: None,
         client_ca: None,
+        worker_listen: None,
+        worker_ca: None,
     };
     assert!(options.run().await.is_err());
     assert!(std::fs::read_dir(root.path())?.next().is_none());
