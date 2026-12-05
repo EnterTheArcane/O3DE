@@ -9,6 +9,7 @@
 #include "MainWindow.h"
 
 // AZ
+#include <AzCore/Asset/AssetManagerBus.h>
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Serialization/Utils.h>
 #include <AzCore/Component/ComponentApplicationBus.h>
@@ -37,6 +38,7 @@
 // Gradient Signal
 #include <GradientSignal/Ebuses/GradientPreviewContextRequestBus.h>
 #include <GradientSignal/Ebuses/ImageGradientRequestBus.h>
+#include <GradientSignal/Editor/EditorGradientBakerComponent.h>
 #include <GradientSignal/Editor/EditorGradientImageCreatorRequestBus.h>
 
 // Qt
@@ -3233,13 +3235,6 @@ namespace LandscapeCanvasEditor
 
     void MainWindow::ParseNodeConnections(GraphCanvas::GraphId graphId, GraphModel::NodePtr node, ConnectionsList& connections)
     {
-        auto baseNodePtr = static_cast<LandscapeCanvas::BaseNode*>(node.get());
-        AZ::Component* component = baseNodePtr->GetComponent();
-        if (!component)
-        {
-            return;
-        }
-
         // Find the node mappings for this graph
         auto nodeMapsIt = m_entityIdNodeMapsByGraph.find(graphId);
         if (nodeMapsIt == m_entityIdNodeMapsByGraph.end())
@@ -3247,6 +3242,15 @@ namespace LandscapeCanvasEditor
             return;
         }
         const EntityIdNodeMaps& nodeMaps = nodeMapsIt->second;
+
+        HandleImageAssetSlot(node, nodeMaps[EntityIdNodeMapEnum::Gradients], connections);
+
+        auto baseNodePtr = static_cast<LandscapeCanvas::BaseNode*>(node.get());
+        AZ::Component* component = baseNodePtr->GetComponent();
+        if (!component)
+        {
+            return;
+        }
 
         // Iterate through the component class elements to find any matching fields corresponding
         // to input slots
@@ -3393,9 +3397,6 @@ namespace LandscapeCanvasEditor
             connections.push_back(AZStd::make_pair(source, target));
         }
 
-        // Handle if this node has an image asset slot to parse
-        HandleImageAssetSlot(node, nodeMaps[EntityIdNodeMapEnum::Gradients], connections);
-
         auto handleIndexedSlots = [this, graphId, node, &connections](
                                       const AzToolsFramework::EntityIdList& entityIds,
                                       const EntityIdNodeMap& sourceNodeMap,
@@ -3459,46 +3460,53 @@ namespace LandscapeCanvasEditor
 
     void MainWindow::HandleImageAssetSlot(GraphModel::NodePtr targetNode, const EntityIdNodeMap& gradientNodeMap, ConnectionsList& connections)
     {
-        auto baseNode = static_cast<LandscapeCanvas::BaseNode*>(targetNode.get());
-        const AZ::EntityId& entityId = baseNode->GetVegetationEntityId();
-
-        AZStd::string imageSourceAsset;
-        GradientSignal::ImageGradientRequestBus::EventResult(
-            imageSourceAsset, entityId, &GradientSignal::ImageGradientRequests::GetImageAssetSourcePath);
-        AZ::IO::Path imageSourceAssetPath(imageSourceAsset);
-
-        // The imageSourceAssetPath will only be valid if the targetNode is an Image Gradient that has
-        // a valid image asset path set.
-        if (!imageSourceAssetPath.empty())
+        const auto imageAssetSlot = targetNode->GetSlot(LandscapeCanvas::IMAGE_ASSET_SLOT_ID);
+        if (!imageAssetSlot)
         {
-            // Look through all the gradient nodes in this graph to find a Gradient Baker that
-            // has the same output path as the input image asset to the Image Gradient. There
-            // might not be one if the user is generating the image gradients themselves and
-            // not from a gradient baker.
-            for (auto it = gradientNodeMap.begin(); it != gradientNodeMap.end(); ++it)
+            return;
+        }
+
+        auto* image = static_cast<const LandscapeCanvas::BaseNode*>(targetNode.get())->GetComponentIncludingInactive();
+        if (!image)
+        {
+            return;
+        }
+
+        AzToolsFramework::PropertyTreeEditor properties(image, image->RTTI_GetType());
+        const auto property = properties.GetProperty("Configuration|Image Asset");
+        if (!property.IsSuccess())
+        {
+            return;
+        }
+
+        const auto* assetId = AZStd::any_cast<AZ::Data::AssetId>(&property.GetValue());
+        if (!assetId || !assetId->IsValid())
+        {
+            return;
+        }
+
+        AZStd::string productPath;
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(
+            productPath, &AZ::Data::AssetCatalogRequests::GetAssetPathById, *assetId);
+        const AZ::IO::Path sourcePath = AZ::IO::Path(productPath).ReplaceExtension("");
+        if (sourcePath.empty())
+        {
+            return;
+        }
+
+        for (const auto& [entityId, sourceNode] : gradientNodeMap)
+        {
+            const auto outputImageSlot = sourceNode->GetSlot(LandscapeCanvas::OUTPUT_IMAGE_SLOT_ID);
+            if (!outputImageSlot)
             {
-                const AZ::EntityId& nodeEntityId = it->first;
-                GraphModel::NodePtr sourceNode = it->second;
+                continue;
+            }
 
-                // If this node doesn't have an output image slot, it's not a Gradient Baker
-                // so keep looking
-                GraphModel::SlotPtr outputImageSlot = sourceNode->GetSlot(LandscapeCanvas::OUTPUT_IMAGE_SLOT_ID);
-                if (!outputImageSlot)
-                {
-                    continue;
-                }
-
-                AZ::IO::Path outputImagePath;
-                GradientSignal::GradientImageCreatorRequestBus::EventResult(
-                    outputImagePath, nodeEntityId, &GradientSignal::GradientImageCreatorRequests::GetOutputImagePath);
-
-                if (imageSourceAssetPath == outputImagePath)
-                {
-                    GraphModel::SlotPtr imageAssetSlot = targetNode->GetSlot(LandscapeCanvas::IMAGE_ASSET_SLOT_ID);
-                    auto source = AZStd::make_pair(sourceNode, outputImageSlot);
-                    auto target = AZStd::make_pair(targetNode, imageAssetSlot);
-                    connections.push_back(AZStd::make_pair(source, target));
-                }
+            const auto* baker = static_cast<const LandscapeCanvas::BaseNode*>(sourceNode.get())->GetComponentIncludingInactive();
+            GradientSignal::GradientBakerConfig config;
+            if (baker && baker->GetConfiguration(config) && config.m_outputImagePath == sourcePath)
+            {
+                connections.emplace_back(NodeSlotPair{ sourceNode, outputImageSlot }, NodeSlotPair{ targetNode, imageAssetSlot });
             }
         }
     }

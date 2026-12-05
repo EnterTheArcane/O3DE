@@ -28,6 +28,9 @@ class TestAutomation(EditorTestSuite):
     class test_LandscapeCanvas_ComponentUpdates_UpdateGraph(EditorBatchedTest):
         from .EditorScripts import ComponentUpdates_UpdateGraph as test_module
 
+    class test_LandscapeCanvas_Edit_DisabledImageWireDuplication(EditorSingleTest):
+        from .EditorScripts import Edit_DisabledImageWireDuplication as test_module
+
     class test_LandscapeCanvas_Edit_DisabledNodeDuplication(EditorSingleTest):
         from .EditorScripts import Edit_DisabledNodeDuplication as test_module
 

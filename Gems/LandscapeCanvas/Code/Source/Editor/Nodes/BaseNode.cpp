@@ -9,8 +9,11 @@
 // AZ
 #include <AzCore/Component/ComponentApplicationBus.h>
 #include <AzCore/Serialization/SerializeContext.h>
+#include <AzCore/std/algorithm.h>
 #include <AzCore/std/smart_ptr/make_shared.h>
 #include <AzToolsFramework/Entity/EditorEntityInfoBus.h>
+#include <AzToolsFramework/ToolsComponents/EditorDisabledCompositionBus.h>
+#include <AzToolsFramework/ToolsComponents/EditorPendingCompositionBus.h>
 
 // Qt
 #include <QString>
@@ -118,6 +121,35 @@ namespace LandscapeCanvas
             return component;
         }
 
+        return nullptr;
+    }
+
+    AZ::Component* BaseNode::GetComponentIncludingInactive() const
+    {
+        if (auto* component = GetComponent())
+        {
+            return component;
+        }
+
+        const auto matchesId = [this](const AZ::Component* component)
+        {
+            return component->GetId() == GetComponentId();
+        };
+        AZ::Entity::ComponentArrayType components;
+        AzToolsFramework::EditorDisabledCompositionRequestBus::Event(
+            GetVegetationEntityId(), &AzToolsFramework::EditorDisabledCompositionRequests::GetDisabledComponents, components);
+        if (const auto found = AZStd::find_if(components.begin(), components.end(), matchesId); found != components.end())
+        {
+            return *found;
+        }
+
+        components.clear();
+        AzToolsFramework::EditorPendingCompositionRequestBus::Event(
+            GetVegetationEntityId(), &AzToolsFramework::EditorPendingCompositionRequests::GetPendingComponents, components);
+        if (const auto found = AZStd::find_if(components.begin(), components.end(), matchesId); found != components.end())
+        {
+            return *found;
+        }
         return nullptr;
     }
 

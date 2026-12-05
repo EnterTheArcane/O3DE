@@ -434,6 +434,16 @@ namespace GradientSignal
         AzToolsFramework::Components::EditorComponentBase::Deactivate();
     }
 
+    bool EditorGradientBakerComponent::WriteOutConfig(AZ::ComponentConfig* outConfig) const
+    {
+        if (auto* configuration = azrtti_cast<GradientBakerConfig*>(outConfig))
+        {
+            *configuration = m_configuration;
+            return true;
+        }
+        return false;
+    }
+
     void EditorGradientBakerComponent::OnCompositionChanged()
     {
         m_previewer.SetPreviewEntity(m_configuration.m_inputBounds);

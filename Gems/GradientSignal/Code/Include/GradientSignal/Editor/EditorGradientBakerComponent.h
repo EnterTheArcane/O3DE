@@ -94,6 +94,7 @@ namespace GradientSignal
         //! Component overrides ...
         void Activate() override;
         void Deactivate() override;
+        bool WriteOutConfig(AZ::ComponentConfig* outConfig) const override;
 
         //! GradientRequestBus overrides ...
         float GetValue(const GradientSampleParams& sampleParams) const override;

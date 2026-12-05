@@ -73,6 +73,7 @@ namespace LandscapeCanvas
         /// Retrieve a pointer to the Component on the respective Entity that
         /// this Node represents
         AZ::Component* GetComponent() const;
+        AZ::Component* GetComponentIncludingInactive() const;
 
         /// Returns whether or not this node is a Vegetation Area Extender (Filter/Modifier/Selector)
         bool IsAreaExtender() const;
