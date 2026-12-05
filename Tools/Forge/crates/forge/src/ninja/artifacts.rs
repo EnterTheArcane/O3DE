@@ -1,12 +1,98 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::{
     Action, BuildPlan, GENERATED_DIRECTORY, Operation, alias, ownership_key, validate_owned,
 };
 use crate::Result;
+
+pub(super) struct ActionGraph<'a> {
+    plan: &'a BuildPlan,
+    producers: HashMap<&'a Path, usize>,
+}
+
+impl<'a> ActionGraph<'a> {
+    pub(super) fn new(plan: &'a BuildPlan) -> Self {
+        let producers = plan
+            .actions
+            .iter()
+            .enumerate()
+            .flat_map(|(index, action)| {
+                action
+                    .outputs
+                    .iter()
+                    .map(move |path| (path.as_path(), index))
+            })
+            .collect();
+        Self { plan, producers }
+    }
+
+    pub(super) fn producer(&self, output: &Path) -> Option<usize> {
+        self.producers.get(output).copied()
+    }
+
+    pub(super) fn content_inputs(&self, index: usize) -> impl Iterator<Item = &'a PathBuf> {
+        let action = &self.plan.actions[index];
+        action.inputs.iter().chain(&action.implicit)
+    }
+
+    pub(super) fn order_only_inputs(&self, index: usize) -> impl Iterator<Item = &'a PathBuf> {
+        let action = &self.plan.actions[index];
+        action.order_only.iter().chain(
+            action
+                .outputs
+                .first()
+                .and_then(|output| self.plan.dyndeps.get(output)),
+        )
+    }
+
+    pub(super) fn inputs(&self, index: usize) -> impl Iterator<Item = &'a PathBuf> {
+        self.content_inputs(index)
+            .chain(self.order_only_inputs(index))
+    }
+
+    pub(super) fn selected_actions(&self, targets: &[&str]) -> Vec<usize> {
+        let aliases: HashMap<_, _> = self
+            .plan
+            .targets
+            .iter()
+            .map(|(name, outputs)| (alias(name), outputs))
+            .collect();
+        let mut pending: Vec<_> = if targets.is_empty() {
+            self.plan.targets.values().flatten().collect()
+        } else {
+            targets
+                .iter()
+                .filter_map(|name| self.plan.targets.get(*name))
+                .flatten()
+                .collect()
+        };
+        let mut visited = HashSet::new();
+        let mut selected = Vec::new();
+        let mut actions = vec![false; self.plan.actions.len()];
+        while let Some(path) = pending.pop() {
+            if !visited.insert(path) {
+                continue;
+            }
+            if let Some(index) = self.producer(path) {
+                if !actions[index] {
+                    actions[index] = true;
+                    selected.push(index);
+                    pending.extend(self.inputs(index));
+                }
+            } else if let Some(inputs) = aliases
+                .get(path)
+                .copied()
+                .or_else(|| self.plan.header_orders.get(path))
+            {
+                pending.extend(inputs);
+            }
+        }
+        selected
+    }
+}
 
 impl BuildPlan {
     pub fn validate_build_tools(&self, targets: &[&str]) -> Result<()> {
@@ -28,45 +114,14 @@ impl BuildPlan {
         {
             return Ok(());
         }
-        let producers: HashMap<_, _> = self
-            .actions
-            .iter()
-            .flat_map(|action| action.outputs.iter().map(move |output| (output, action)))
-            .collect();
-        let aliases: HashMap<_, _> = self
-            .targets
-            .iter()
-            .map(|(name, outputs)| (alias(name), outputs))
-            .collect();
-        let mut pending: Vec<_> = if targets.is_empty() {
-            self.targets.values().flatten().collect()
-        } else {
-            targets
-                .iter()
-                .filter_map(|name| self.targets.get(*name))
-                .flatten()
-                .collect()
-        };
-        let mut visited = HashSet::new();
-        while let Some(path) = pending.pop() {
-            if !visited.insert(path) {
-                continue;
-            }
-            if let Some(action) = producers.get(path) {
-                if let Some((requirement, guidance)) = missing_tool(action) {
-                    return Err(format!(
-                        "{} requires {requirement} {}. {guidance}",
-                        action.owner, action.description
-                    )
-                    .into());
-                }
-                pending.extend(self.action_inputs(action));
-            } else if let Some(inputs) = aliases
-                .get(path)
-                .copied()
-                .or_else(|| self.header_orders.get(path))
-            {
-                pending.extend(inputs);
+        for index in ActionGraph::new(self).selected_actions(targets) {
+            let action = &self.actions[index];
+            if let Some((requirement, guidance)) = missing_tool(action) {
+                return Err(format!(
+                    "{} requires {requirement} {}. {guidance}",
+                    action.owner, action.description
+                )
+                .into());
             }
         }
         Ok(())
@@ -75,7 +130,6 @@ impl BuildPlan {
     /// Verify artifact ownership and static producer paths. Ninja checks additional
     /// dependencies when it loads a dyndep file.
     pub fn validate_artifacts(&self) -> Result<()> {
-        let mut producers = HashMap::new();
         let mut owners = HashMap::new();
         for path in self.files.keys() {
             validate_owned(path)?;
@@ -86,7 +140,7 @@ impl BuildPlan {
                 return Err(format!("duplicate generated path {}", path.display()).into());
             }
         }
-        for (index, action) in self.actions.iter().enumerate() {
+        for action in &self.actions {
             if action.outputs.is_empty() {
                 return Err(format!(
                     "{}: action {} has no output",
@@ -104,13 +158,13 @@ impl BuildPlan {
                     )
                     .into());
                 }
-                producers.insert(path.as_path(), index);
             }
         }
+        let graph = ActionGraph::new(self);
         for (output, dyndep) in &self.dyndeps {
-            if producers
-                .get(output.as_path())
-                .is_none_or(|&index| self.actions[index].outputs.first() != Some(output))
+            if graph
+                .producer(output)
+                .is_none_or(|index| self.actions[index].outputs.first() != Some(output))
             {
                 return Err(format!(
                     "dyndep {} has no consuming action for {}",
@@ -120,7 +174,7 @@ impl BuildPlan {
                 .into());
             }
             if dyndep.is_relative()
-                && !producers.contains_key(dyndep.as_path())
+                && graph.producer(dyndep).is_none()
                 && !self.files.contains_key(dyndep)
             {
                 return Err(format!(
@@ -135,11 +189,11 @@ impl BuildPlan {
         let mut consumers = vec![Vec::new(); self.actions.len()];
         let mut last_consumer = vec![usize::MAX; self.actions.len()];
         for (index, action) in self.actions.iter().enumerate() {
-            for input in self.action_inputs(action) {
+            for input in graph.inputs(index) {
                 if input.is_absolute() {
                     continue;
                 }
-                if let Some(&producer) = producers.get(input.as_path()) {
+                if let Some(producer) = graph.producer(input) {
                     if last_consumer[producer] != index {
                         // Several inputs can be outputs of the same generator invocation.
                         last_consumer[producer] = index;
@@ -182,29 +236,14 @@ impl BuildPlan {
                     return Err(format!("build action cycle: {}", cycle.join(" -> ")).into());
                 }
                 chain.push(node);
-                let action = &self.actions[node];
-                node = self
-                    .action_inputs(action)
-                    .filter_map(|path| producers.get(path.as_path()).copied())
+                node = graph
+                    .inputs(node)
+                    .filter_map(|path| graph.producer(path))
                     .find(|&i| pending[i] != 0)
                     .unwrap();
             }
         }
         Ok(())
-    }
-
-    fn action_inputs<'a>(&'a self, action: &'a Action) -> impl Iterator<Item = &'a PathBuf> {
-        action
-            .inputs
-            .iter()
-            .chain(&action.implicit)
-            .chain(&action.order_only)
-            .chain(
-                action
-                    .outputs
-                    .first()
-                    .and_then(|output| self.dyndeps.get(output)),
-            )
     }
 }
 
@@ -254,6 +293,40 @@ mod tests {
             error.contains("produced by graph generation and Example"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn action_selection_preserves_order_only_edges_and_deduplicates_producers() {
+        let mut plan = BuildPlan::default();
+        let mut generator = action("Generated/first.h", "input");
+        generator.outputs.push("Generated/second.h".into());
+        plan.actions.push(generator);
+        plan.actions
+            .push(action("Intermediate/compile.dd", "source.cpp"));
+        let mut compile = action("Intermediate/source.obj", "source.cpp");
+        compile.implicit.push("Generated/first.h".into());
+        compile.order_only.push("Generated/second.h".into());
+        plan.actions.push(compile);
+        plan.dyndeps.insert(
+            "Intermediate/source.obj".into(),
+            "Intermediate/compile.dd".into(),
+        );
+        plan.targets
+            .insert("Example".into(), vec!["Intermediate/source.obj".into()]);
+
+        let graph = ActionGraph::new(&plan);
+        let mut selected = graph.selected_actions(&["Example"]);
+        selected.sort_unstable();
+        assert_eq!(selected, [0, 1, 2]);
+        assert!(
+            graph
+                .content_inputs(2)
+                .eq([Path::new("source.cpp"), Path::new("Generated/first.h")])
+        );
+        assert!(graph.order_only_inputs(2).eq([
+            Path::new("Generated/second.h"),
+            Path::new("Intermediate/compile.dd")
+        ]));
     }
 
     #[test]
