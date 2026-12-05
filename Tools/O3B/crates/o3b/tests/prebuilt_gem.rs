@@ -121,7 +121,8 @@ AZ::Module* CreateModuleClass_Gem_Supplied()
     )?;
     fs::write(
         gem.join("O3B"),
-        include_str!("../../../Templates/PrebuiltGem/Template/O3B").replace("${Name}", "Supplied"),
+        include_str!("../../../../../Templates/PrebuiltGem/Template/O3B")
+            .replace("${Name}", "Supplied"),
     )?;
     fs::write(
         project.join("project.json"),

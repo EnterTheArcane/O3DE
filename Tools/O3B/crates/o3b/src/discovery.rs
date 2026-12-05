@@ -1756,7 +1756,7 @@ mod tests {
 
     #[test]
     fn opt_in_rhi_profilers_match_the_registered_runtime_dependencies() -> Result<()> {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Gems/Atom/RHI/O3B");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../Gems/Atom/RHI/O3B");
         let source = fs::read_to_string(&path)?;
         for (platform, monolithic, features, pix, renderdoc) in [
             ("Windows", false, &[][..], false, false),

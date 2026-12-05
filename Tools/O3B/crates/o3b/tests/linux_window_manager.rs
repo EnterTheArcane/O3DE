@@ -9,7 +9,7 @@ use o3b::toolchain::{Architecture, Compiler, ToolchainInfo};
 #[test]
 fn linux_native_ui_selects_backends_independently() -> Result<()> {
     let definition = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../Code/Framework/AzFramework/Platform/Linux/O3B");
+        .join("../../../../Code/Framework/AzFramework/Platform/Linux/O3B");
     let source = std::fs::read_to_string(&definition)?;
     for (backend, xcb, wayland) in [
         (LinuxWindowManager::default(), true, false),

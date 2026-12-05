@@ -33,7 +33,7 @@ const CONTEXT: BuildContext<'static> = BuildContext {
 
 #[test]
 fn monolithic_pix_consumers_stage_the_selected_architectures_runtime() -> Result<()> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Code/3rdParty/pix/O3B");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../Code/3rdParty/pix/O3B");
     let source = fs::read_to_string(&path)?;
     for (architecture, directory) in [
         (Architecture::X64, "bin/x64"),
@@ -2479,7 +2479,8 @@ api = new Library {
 }
 "#,
     )?;
-    let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Templates/ScriptCanvasNode");
+    let template =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../Templates/ScriptCanvasNode");
     let manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(template.join("template.json"))?)?;
     let node = root.join("ExternalGem/Code/Source/MyNode");
@@ -2604,7 +2605,7 @@ fn renders_shipped_aznetworking_packet_templates() -> Result<()> {
         r#"{"project_name":"PacketTemplates"}"#,
     )?;
     let shipped = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../Code/Framework/AzNetworking/AzNetworking/AutoGen");
+        .join("../../../../Code/Framework/AzNetworking/AzNetworking/AutoGen");
     let inputs = root.join("AzNetworking/AutoGen");
     fs::create_dir_all(&inputs)?;
     for file in [
@@ -3084,7 +3085,8 @@ components = new Library {
 }
 "#,
     )?;
-    let multiplayer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Gems/Multiplayer/Code");
+    let multiplayer =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../Gems/Multiplayer/Code");
     let templates = root.join("templates");
     fs::create_dir(&templates)?;
     for template in fs::read_dir(multiplayer.join("Include/Multiplayer/AutoGen"))? {
