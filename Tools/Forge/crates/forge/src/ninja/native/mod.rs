@@ -22,6 +22,7 @@ use super::{
     ownership_key, validate_artifact, write_changed,
 };
 use crate::Result;
+use crate::process::Cancellation;
 use crate::toolchain::{Family, Toolchain};
 
 const STATE_FILE: &str = "ActionState.json";
@@ -286,20 +287,43 @@ struct Completed {
     record: Option<ActionRecord>,
 }
 
+#[derive(Default)]
+pub struct NativeOptions<'a> {
+    pub jobs: Option<usize>,
+    pub pools: JobPools,
+    pub verbose: bool,
+    pub cancellation: Option<&'a Cancellation>,
+}
+
+#[derive(Clone, Copy)]
+struct ActionContext<'a> {
+    directory: &'a Path,
+    tools: &'a Toolchain,
+    cancellation: &'a Cancellation,
+}
+
+struct CancelOnError<'a>(Option<&'a Cancellation>);
+
+impl Drop for CancelOnError<'_> {
+    fn drop(&mut self) {
+        if let Some(cancellation) = self.0 {
+            cancellation.request();
+        }
+    }
+}
+
 impl BuildDirectory {
     pub(super) fn recover_native_actions(&self) -> Result<()> {
         ActionJournal::recover(self)
     }
 
-    #[tracing::instrument(name = "native.run", skip_all, fields(jobs))]
+    #[tracing::instrument(name = "native.run", skip_all, fields(jobs = ?options.jobs))]
     pub fn build_native(
         &self,
         plan: &BuildPlan,
         tools: &Toolchain,
         targets: &[&str],
-        jobs: Option<usize>,
-        pools: JobPools,
-        verbose: bool,
+        options: NativeOptions<'_>,
     ) -> Result<bool> {
         let graph = ActionGraph::new(plan);
         let mut ready = graph.ready_selected(graph.selected_actions(targets));
@@ -312,23 +336,32 @@ impl BuildDirectory {
         self.publish_owned_outputs(plan, &native.ownership(plan, &graph))?;
         self.publish_compilation_database(plan)?;
 
-        let jobs = jobs
+        let jobs = options
+            .jobs
             .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |count| count.get()));
         let limits = [
-            pools.compile.map_or(jobs, |limit| limit.get()),
-            pools.link.map_or(jobs, |limit| limit.get()),
+            options.pools.compile.map_or(jobs, |limit| limit.get()),
+            options.pools.link.map_or(jobs, |limit| limit.get()),
             jobs,
         ];
+        let local_cancellation = Cancellation::default();
+        let cancellation = options.cancellation.unwrap_or(&local_cancellation);
+        let context = ActionContext {
+            directory: &directory,
+            tools,
+            cancellation,
+        };
         let environment = environment_digest(&directory);
         let mut executed = 0;
         let success = std::thread::scope(|scope| -> Result<bool> {
+            let mut cancel_on_error = CancelOnError(Some(cancellation));
             let (sender, receiver) = mpsc::channel();
             let mut busy = [0; 3];
             let mut running = 0;
             let mut failure = false;
             while !ready.is_empty() || running != 0 {
                 let mut deferred = Vec::new();
-                while !failure && running < jobs {
+                while !failure && !cancellation.is_requested() && running < jobs {
                     let Some(index) = ready.take_ready() else {
                         break;
                     };
@@ -392,7 +425,7 @@ impl BuildDirectory {
                         action.owner,
                         action.description
                     );
-                    if verbose {
+                    if options.verbose {
                         println!(
                             "  {:?} {:?}",
                             action.program,
@@ -401,7 +434,6 @@ impl BuildDirectory {
                     }
                     busy[class] += 1;
                     running += 1;
-                    let directory = &directory;
                     let sender = sender.clone();
                     let additional_outputs = artifacts.outputs.clone();
                     journal.start(
@@ -418,8 +450,7 @@ impl BuildDirectory {
                     scope.spawn(move || {
                         let completed = std::panic::catch_unwind(|| {
                             execute_action(
-                                directory,
-                                tools,
+                                context,
                                 action,
                                 launcher,
                                 command,
@@ -433,7 +464,7 @@ impl BuildDirectory {
                 }
                 ready.defer(deferred.into_iter().rev());
                 if running == 0 {
-                    if failure || ready.is_empty() {
+                    if failure || cancellation.is_requested() || ready.is_empty() {
                         break;
                     }
                     if let Some(index) = ready.first_blocked() {
@@ -458,7 +489,7 @@ impl BuildDirectory {
                         if completed.process.status.success() {
                             journal.finish(&action.outputs[0], completed.record, &mut native)?;
                             ready.finish(index);
-                        } else {
+                        } else if !cancellation.is_requested() {
                             eprintln!(
                                 "Forge: {} {} failed with {}",
                                 action.owner, action.description, completed.process.status
@@ -466,17 +497,19 @@ impl BuildDirectory {
                             failure = true;
                         }
                     }
-                    Err(error) => {
+                    Err(error) if !cancellation.is_requested() => {
                         eprintln!("Forge: {} {}: {error}", action.owner, action.description);
                         failure = true;
                     }
+                    Err(_) => {}
                 }
             }
-            Ok(!failure)
+            cancel_on_error.0 = None;
+            Ok(!failure && !cancellation.is_requested())
         });
         journal.commit(self, &state, &native)?;
         let success = success?;
-        if executed == 0 {
+        if executed == 0 && success {
             println!("Forge: no work to do.");
         }
         Ok(success)
@@ -484,8 +517,7 @@ impl BuildDirectory {
 }
 
 fn execute_action(
-    directory: &Path,
-    tools: &Toolchain,
+    context: ActionContext<'_>,
     action: &Action,
     launcher: Option<&CompilerLauncher>,
     command: [u8; 32],
@@ -493,7 +525,8 @@ fn execute_action(
     additional_outputs: &[PathBuf],
 ) -> Result<Completed> {
     let started = SystemTime::now();
-    let (process, discovered) = run_action(directory, tools, action, launcher, additional_outputs)?;
+    let (process, discovered) = run_action(context, action, launcher, additional_outputs)?;
+    let directory = context.directory;
     if !process.status.success() {
         return Ok(Completed {
             process,
@@ -605,12 +638,19 @@ fn command_digest(
 
 #[tracing::instrument(name = "native.action", skip_all, fields(target = %action.owner, operation = action.operation.label()))]
 fn run_action(
-    directory: &Path,
-    tools: &Toolchain,
+    context: ActionContext<'_>,
     action: &Action,
     launcher: Option<&CompilerLauncher>,
     additional_outputs: &[PathBuf],
 ) -> Result<(Output, Vec<PathBuf>)> {
+    let ActionContext {
+        directory,
+        tools,
+        cancellation,
+    } = context;
+    if cancellation.is_requested() {
+        return Err(std::io::Error::from(ErrorKind::Interrupted).into());
+    }
     let mut command = tools.command(launcher.map_or(&action.program, |launcher| &launcher.path));
     command.current_dir(directory);
     if launcher.is_some() {
@@ -687,7 +727,12 @@ fn run_action(
         None
     };
     let start = Instant::now();
-    let mut output = command.output()?;
+    let mut output = if launcher.is_some_and(CompilerLauncher::uses_external_server) {
+        // An existing sccache server can still write outputs after its client is killed.
+        cancellation.output_from_external_server(command)?
+    } else {
+        cancellation.output(command, primary.parent().unwrap())?
+    };
     tracing::debug!(duration = ?start.elapsed(), "Local action exited");
     let mut discovered = Vec::new();
     if discovery == DependencyDiscovery::MsvcIncludes {

@@ -9,7 +9,7 @@ use forge::autogen::{AutoGen, AutogenFamily};
 use forge::model::{
     Dependency, GeneratedHeader, Kind, SourceOptions, Target, Visibility, Workspace,
 };
-use forge::ninja::{Action, BuildDirectory, BuildPlan, Configuration, Operation};
+use forge::ninja::{Action, BuildDirectory, BuildPlan, Configuration, NativeOptions, Operation};
 use forge::toolchain::{Family, Toolchain, find_program};
 
 #[test]
@@ -86,9 +86,10 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
             &plan,
             &tools,
             &["Consumer"],
-            Some(2),
-            Default::default(),
-            false
+            NativeOptions {
+                jobs: Some(2),
+                ..Default::default()
+            }
         )?);
         assert_eq!(
             fs::read(native.path().join(&consumed))?,
@@ -122,9 +123,10 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
             &plan,
             &tools,
             &["Consumer"],
-            Some(2),
-            Default::default(),
-            false,
+            NativeOptions {
+                jobs: Some(2),
+                ..Default::default()
+            },
         )
         .unwrap_err();
     assert!(error.to_string().contains("dependency cycle"), "{error}");
@@ -145,9 +147,10 @@ fn dyndep_attaches_implicit_outputs_to_existing_actions_in_any_order() -> Result
         &plan,
         &tools,
         &["Consumer"],
-        Some(2),
-        Default::default(),
-        false
+        NativeOptions {
+            jobs: Some(2),
+            ..Default::default()
+        }
     )?);
     assert!(!native.path().join(&discovered).exists());
     assert_eq!(
@@ -327,7 +330,15 @@ fn clang_schedules_new_transitive_generated_includes_on_clean_and_incremental_bu
         .insert("NativeIndependent".into(), vec![independent_object.clone()]);
     let native = BuildDirectory::open(&root.join("native"))?;
     let native_build = |targets: &[&str]| -> Result<()> {
-        assert!(native.build_native(&plan, &tools, targets, Some(8), Default::default(), false)?);
+        assert!(native.build_native(
+            &plan,
+            &tools,
+            targets,
+            NativeOptions {
+                jobs: Some(8),
+                ..Default::default()
+            }
+        )?);
         Ok(())
     };
     let original = fs::read(&indirect)?;

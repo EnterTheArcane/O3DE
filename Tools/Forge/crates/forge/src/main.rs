@@ -182,6 +182,13 @@ enum Commands {
         source: PathBuf,
         destination: PathBuf,
     },
+    #[cfg(windows)]
+    #[command(hide = true)]
+    InternalRunBatch {
+        script: PathBuf,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        arguments: Vec<std::ffi::OsString>,
+    },
     #[command(hide = true)]
     InternalArchive {
         archiver: PathBuf,
@@ -418,6 +425,13 @@ fn run() -> Result<ExitCode> {
     {
         forge::ninja::fresh_archive(archiver, destination, response)?;
         return Ok(ExitCode::SUCCESS);
+    }
+    #[cfg(windows)]
+    if let Commands::InternalRunBatch { script, arguments } = &cli.command {
+        let status = std::process::Command::new(script)
+            .args(arguments)
+            .status()?;
+        std::process::exit(status.code().unwrap_or(1));
     }
     if let Commands::InternalCopy {
         source,
@@ -1090,7 +1104,47 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 .unwrap_or(1)
         }
         Executor::Native => {
-            u8::from(!output.build_native(&plan, &tools, &selected, jobs, pools, cli.verbose)?)
+            use forge::ninja::NativeOptions;
+            use forge::process::Cancellation;
+            use std::sync::Arc;
+
+            Cancellation::reap_orphaned_children()?;
+            let cancellation = Arc::new(Cancellation::default());
+            let interrupt = Arc::downgrade(&cancellation);
+            ctrlc::set_handler(move || {
+                if let Some(cancellation) = interrupt.upgrade() {
+                    cancellation.request();
+                } else {
+                    std::process::exit(130);
+                }
+            })?;
+            #[cfg(windows)]
+            {
+                use windows::Win32::System::Console::{
+                    GetConsoleProcessList, SetConsoleCtrlHandler,
+                };
+                // Console launchers can pass their Ctrl+C ignore setting to Forge.
+                if unsafe { GetConsoleProcessList(&mut [0]) } != 0 {
+                    unsafe { SetConsoleCtrlHandler(None, false) }?;
+                }
+            }
+            let success = output.build_native(
+                &plan,
+                &tools,
+                &selected,
+                NativeOptions {
+                    jobs,
+                    pools,
+                    verbose: cli.verbose,
+                    cancellation: Some(&cancellation),
+                },
+            )?;
+            if cancellation.is_requested() {
+                eprintln!("Forge: build interrupted.");
+                130
+            } else {
+                u8::from(!success)
+            }
         }
     };
     if let Some((suite, arguments, tests)) = tests {

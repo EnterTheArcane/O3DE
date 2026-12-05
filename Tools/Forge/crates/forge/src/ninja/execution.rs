@@ -160,4 +160,9 @@ impl CompilerLauncher {
                 matches!(path.extension().and_then(OsStr::to_str), Some("pch" | "gch"))
             }))
     }
+
+    pub(super) fn uses_external_server(&self) -> bool {
+        let name = self.path.file_name().unwrap_or_default();
+        name.eq_ignore_ascii_case("sccache") || name.eq_ignore_ascii_case("sccache.exe")
+    }
 }
