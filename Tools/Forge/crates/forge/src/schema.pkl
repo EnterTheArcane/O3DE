@@ -1,0 +1,604 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+typealias ArchitectureValue = "A64" | "W32" | "W64" | "X64"
+
+local const Architecture = new {
+    A64 = "A64"
+    W32 = "W32"
+    W64 = "W64"
+    X64 = "X64"
+}
+
+typealias ConfigurationValue = "Debug" | "Profile" | "Release"
+
+local const Configuration = new {
+    DEBUG = "Debug"
+    PROFILE = "Profile"
+    RELEASE = "Release"
+}
+
+typealias PlatformValue = String(matches(Regex("[A-Za-z0-9_-]+")))
+
+local const Platform = new {
+    WINDOWS = "Windows"
+    LINUX = "Linux"
+    MAC = "Mac"
+    EMSCRIPTEN = "Emscripten"
+    ANDROID = "Android"
+    IOS = "iOS"
+}
+
+typealias CompilerValue = "MSVC" | "Clang" | "GCC" | "Unknown"
+
+local const Compiler = new {
+    MSVC = "MSVC"
+    CLANG = "Clang"
+    GCC = "GCC"
+    UNKNOWN = "Unknown"
+}
+
+class PlatformTraits {
+    hidden native_desktop: Boolean = false
+    hidden native_mobile: Boolean = false
+    hidden native_console: Boolean = false
+    hidden native_unix: Boolean = false
+    hidden native_posix: Boolean = false
+    hidden native_apple: Boolean = false
+    hidden native_direct3d12: Boolean = false
+    hidden native_xcb: Boolean = false
+    hidden native_wayland: Boolean = false
+
+    fixed desktop: Boolean = this.native_desktop
+    fixed mobile: Boolean = this.native_mobile
+    fixed console: Boolean = this.native_console
+    fixed unix: Boolean = this.native_unix
+    fixed posix: Boolean = this.native_posix
+    fixed apple: Boolean = this.native_apple
+    fixed direct3d12: Boolean = this.native_direct3d12
+    fixed xcb: Boolean = this.native_xcb
+    fixed wayland: Boolean = this.native_wayland
+}
+
+class PlatformInfo {
+    platform: PlatformValue
+    architecture: ArchitectureValue
+    android_api: Int?
+    traits: PlatformTraits
+}
+
+class ToolchainInfo {
+    compiler: CompilerValue
+    compiler_version: String?
+}
+
+class BuildContext {
+    host: PlatformInfo
+    target: PlatformInfo
+    toolchain: ToolchainInfo
+    configuration: ConfigurationValue
+    monolithic: Boolean
+    features: List<String>
+    cross_compiling: Boolean
+    engine_build_version: Int
+}
+
+local const function __forge_platform(input: Map<String, Any>): PlatformInfo = new PlatformInfo {
+    platform = input["platform"]
+    architecture = input["architecture"]
+    android_api = input["android_api"]
+
+    traits = new PlatformTraits {
+        native_desktop = input["traits"]["desktop"]
+        native_mobile = input["traits"]["mobile"]
+        native_console = input["traits"]["console"]
+        native_unix = input["traits"]["unix"]
+        native_posix = input["traits"]["posix"]
+        native_apple = input["traits"]["apple"]
+        native_direct3d12 = input["traits"]["direct3d12"]
+        native_xcb = input["traits"]["xcb"]
+        native_wayland = input["traits"]["wayland"]
+    }
+}
+
+local const build = new BuildContext {
+    host = __forge_platform(__forge_build_input["host"])
+    target = __forge_platform(__forge_build_input["target"])
+
+    toolchain {
+        compiler = __forge_build_input["toolchain"]["compiler"]
+        compiler_version = __forge_build_input["toolchain"]["compiler_version"]
+    }
+
+    configuration = __forge_build_input["configuration"]
+    monolithic = __forge_build_input["monolithic"]
+    features = __forge_build_input["features"]
+    cross_compiling = __forge_build_input["cross_compiling"]
+    engine_build_version = __forge_build_input["engine_build_version"]
+}
+
+class Compatibility {
+    platforms: Listing<PlatformValue> = new {}
+    architectures: Listing<ArchitectureValue> = new {}
+    configurations: Listing<ConfigurationValue> = new {}
+    monolithic: Boolean? = null
+    requires: Listing<Boolean> = new {}
+}
+
+class StringsByVisibility {
+    private: Listing<String> = new {}
+    public: Listing<String> = new {}
+    interface: Listing<String> = new {}
+}
+
+class SystemLibrary {
+    system: String
+}
+
+class AppleFramework {
+    framework: String
+}
+
+typealias Dependency = String | SystemLibrary | AppleFramework
+
+local function system(name: String): SystemLibrary = new SystemLibrary {
+    system = name
+}
+
+local function framework(name: String): AppleFramework = new AppleFramework {
+    framework = name
+}
+
+class DependenciesByVisibility {
+    private: Listing<Dependency> = new {}
+    public: Listing<Dependency> = new {}
+    interface: Listing<Dependency> = new {}
+}
+
+class Glob {
+    include: Listing<String> = new {}
+    exclude: Listing<String> = new {}
+}
+
+typealias FileSelection = String | Glob
+
+local function glob(pattern: String): Glob = new Glob {
+    include {
+        pattern
+    }
+}
+
+class CompileDefinitionsByVisibility {
+    private: Dynamic = new {}
+    public: Dynamic = new {}
+    interface: Dynamic = new {}
+}
+
+class PreprocessorTokens {
+    text: String
+}
+
+local function raw_tokens(tokens: String): PreprocessorTokens = new PreprocessorTokens {
+    text = tokens
+}
+
+// Project the two kinds of Dynamic members into one renderable list.
+local const function normalize_compile_definitions(definitions: Dynamic) = new Listing {
+    for (element in definitions.toList()) {
+        new {
+            name = if (element is String) element else throw("unkeyed compile definitions must be strings")
+            raw = false
+            replacement = null
+        }
+    }
+    for (macro_name, macro_value in definitions.toMap()) {
+        new {
+            name = macro_name
+            raw = macro_value is PreprocessorTokens
+            replacement = if (raw) macro_value.text
+                else if (macro_value is String || macro_value is Int || macro_value is Boolean) macro_value
+                else throw("compile definition \(macro_name) requires a string, integer, boolean, or raw_tokens()")
+        }
+    }
+}
+
+class UnitySettings {
+    enabled: Boolean = true
+    excluded_sources: Listing<FileSelection> = new {}
+}
+
+class PrecompiledHeaderSettings {
+    file: String? = null
+    disabled: Boolean? = null
+}
+
+typealias OptimizationValue = "None" | "Size" | "Speed"
+
+local const Optimization = new {
+    NONE = "None"
+    SIZE = "Size"
+    SPEED = "Speed"
+}
+
+abstract class Sources {
+    fixed kind: String
+    files: Listing<FileSelection> = new {}
+}
+
+typealias SourceLanguageValue = "C" | "Cxx" | "ObjectiveC" | "ObjectiveCxx"
+
+local const SourceLanguage = new {
+    C = "C"
+    CXX = "Cxx"
+    OBJECTIVE_C = "ObjectiveC"
+    OBJECTIVE_CXX = "ObjectiveCxx"
+}
+
+class CxxSources extends Sources {
+    fixed kind = "cxx"
+    generated_dependencies: Listing<String> = new {}
+    hidden compile_definitions: Dynamic = new {}
+    fixed compile_definition_members = normalize_compile_definitions(compile_definitions)
+    compile_options: Listing<String> = new {}
+    includes: Listing<String> = new {}
+    system_include_directories: Listing<String> = new {}
+    optimization: OptimizationValue? = null
+    warnings_disabled: Boolean? = null
+    language: SourceLanguageValue? = null
+    unity: Boolean? = null
+    precompiled_header: PrecompiledHeaderSettings = new {}
+}
+
+class GeneratedHeader {
+    input: String
+    name: String
+}
+
+class ScriptInput {
+    input: String
+    from_target: String?
+    prefix: String = ""
+}
+
+class ScriptOutput {
+    output: String
+}
+
+class PythonScript extends Sources {
+    fixed kind = "python"
+    script: String
+    arguments: Listing<String | ScriptInput | ScriptOutput> = new {}
+    environment: Mapping<String, String> = new {}
+
+    local function input_file(path: String): ScriptInput = new {
+        input = path
+    }
+
+    local function output_file(path: String): ScriptOutput = new {
+        output = path
+    }
+}
+
+abstract class AutoGenSources extends Sources {
+    template_directory: String = ""
+    source_root: String? = null
+}
+
+class AutoPacketsSources extends AutoGenSources {
+    fixed kind = "auto_packets"
+    dispatcher: Boolean = false
+}
+
+class AutoComponentsSources extends AutoGenSources {
+    fixed kind = "auto_components"
+}
+
+class ScriptCanvasSources extends AutoGenSources {
+    fixed kind = "script_canvas"
+}
+
+class IspcSources extends Sources {
+    fixed kind = "ispc"
+    instruction_sets: Listing<String> = new {}
+    compile_options: Listing<String> = new {}
+}
+
+class QtMetaObjectSources extends Sources {
+    fixed kind = "qt_meta_objects"
+    standalone_moc: Boolean = false
+}
+
+class QtUserInterfaceSources extends Sources {
+    fixed kind = "qt_user_interfaces"
+    ui_include_root: String?
+}
+
+class QtResourceSources extends Sources {
+    fixed kind = "qt_resources"
+}
+
+class StagedSources extends Sources {
+    fixed kind = "staged"
+}
+
+class WaylandSources extends Sources {
+    fixed kind = "wayland"
+}
+
+class WindowsResourceSources extends Sources {
+    fixed kind = "windows_resource"
+    inputs: Listing<FileSelection> = new {}
+}
+
+class Attribution {
+    name: String
+    version: String? = null
+    license: String
+    license_files: Listing<FileSelection> = new {}
+    source_license_files: Listing<FileSelection> = new {}
+    source_url: String? = null
+}
+
+class RuntimeFile {
+    input: String
+    destination: String
+    elf_runpath: String?
+    relocate_apple_rpath: String?
+}
+
+class AssetCatalog {
+    directory: String
+    icon: String
+}
+
+class AppleBundle {
+    info_plist: String?
+    asset_catalog: AssetCatalog?
+    resources: Listing<RuntimeFile> = new {}
+    entitlements: String? = null
+    hardened_runtime: Boolean = false
+}
+
+class TestInvocation {
+    runner: String? = null
+    arguments: Listing<String> = new {}
+    timeout_seconds: Int = 1500
+}
+
+class ProjectAssets {}
+
+class Pytest {
+    name: String
+    namespace: String? = null
+    compatibility: Compatibility = new {}
+    suite: String = "main"
+    path: String
+    arguments: Listing<String> = new {}
+    dependencies: Listing<String | ProjectAssets> = new {}
+    requirements: Listing<String> = new {}
+    timeout_seconds: Int = 1500
+}
+
+local test_platform_arguments: Listing<String> = new {
+    when (build.target.platform == Platform.LINUX) {
+        "--platform"
+        "minimal"
+    }
+}
+
+local function google_test_arguments(target_name: String, suite: String): Listing<String> = new {
+    if (suite == "main")
+        "--gtest_filter=-*SUITE_smoke*:*SUITE_periodic*:*SUITE_benchmark*:*SUITE_sandbox*:*SUITE_awsi*"
+    else
+        "--gtest_filter=*SUITE_\(suite)*"
+    "--gtest_output=xml:\(target_name).\(suite).xml"
+    ...test_platform_arguments
+}
+
+local function google_benchmark(report: String): TestInvocation = new {
+    runner = "AZ/AzTestRunner"
+    arguments {
+        "AzRunBenchmarks"
+        "--benchmark_out_format=json"
+        "--benchmark_out=\(report)"
+        ...test_platform_arguments
+    }
+}
+
+open class TargetSettings {
+    compatibility: Compatibility = new {}
+    output_name: String? = null
+    attribution: Attribution?
+    sources: Listing<Sources> = new {
+        default = (_) -> new CxxSources {}
+    }
+    dependencies: DependenciesByVisibility = new {}
+    includes: StringsByVisibility = new {}
+    system_include_directories: StringsByVisibility = new {}
+    hidden compile_definitions: CompileDefinitionsByVisibility = new {}
+    fixed compile_definition_scopes = new {
+        private = normalize_compile_definitions(compile_definitions.private)
+        public = normalize_compile_definitions(compile_definitions.public)
+        interface = normalize_compile_definitions(compile_definitions.interface)
+    }
+    compile_options: StringsByVisibility = new {}
+    link_options: StringsByVisibility = new {}
+    export_file: String? = null
+    unity: UnitySettings = new {}
+    precompiled_header: PrecompiledHeaderSettings = new {}
+    optimization: OptimizationValue? = null
+    generated_headers: Listing<GeneratedHeader> = new {}
+    system_headers: Listing<FileSelection> = new {}
+    system_header_directory: String? = null
+    runtime_files: Listing<FileSelection> = new {}
+    runtime_data: Listing<RuntimeFile> = new {}
+    runtime_dependencies: Listing<String> = new {}
+    tests: Mapping<String, TestInvocation> = new {}
+    warnings_disabled: Boolean = false
+    python_scripts: Listing<PythonScript> = new {}
+}
+
+typealias LinkageValue = "Automatic" | "Interface" | "Module" | "Object" | "Shared" | "Static"
+
+local const Linkage = new {
+    AUTOMATIC = "Automatic"
+    INTERFACE = "Interface"
+    MODULE = "Module"
+    OBJECT = "Object"
+    SHARED = "Shared"
+    STATIC = "Static"
+}
+
+class Library extends TargetSettings {
+    name: String
+    namespace: String? = null
+    prebuilt_file: String?
+    linkage: LinkageValue = Linkage.AUTOMATIC
+    source: SourcePipeline?
+    asset_scan_gems: Listing<String> = new {}
+    asset_scan_gems_by_role: Mapping<String, Listing<String>> = new {}
+
+    local function google_tests(suites: String | List<String>): Mapping<String, TestInvocation> =
+        let (target_name = name) new {
+            for (suite in (if (suites is String) List(suites) else suites)) {
+                [suite] {
+                    runner = "AZ/AzTestRunner"
+                    arguments {
+                        "AzRunUnitTests"
+                        ...google_test_arguments(target_name, suite)
+                    }
+                }
+            }
+        }
+}
+
+typealias SourcePipeline = Listing<SourceStep>
+
+abstract class SourceStep {
+    fixed kind: String
+}
+
+class Archive extends SourceStep {
+    fixed kind = "archive"
+    url: String
+    sha256: String
+    strip_top_directory: Boolean = true
+}
+
+class Oci extends SourceStep {
+    fixed kind = "oci"
+    reference: String
+    platform: String? = null
+    configuration: ConfigurationValue? = null
+    layer: Int? = null
+    strip_top_directory: Boolean = false
+}
+
+class Git extends SourceStep {
+    fixed kind = "git"
+    url: String
+    revision: String
+}
+
+class GitHub extends SourceStep {
+    fixed kind = "github"
+    repository: String
+    revision: String
+}
+
+class Patch extends SourceStep {
+    fixed kind = "patch"
+    file: FileSelection
+}
+
+class Move extends SourceStep {
+    fixed kind = "move"
+    from: FileSelection
+    to: String
+}
+
+local function github(repo: String, commit: String): GitHub = new GitHub {
+    repository = repo
+    revision = commit
+}
+
+local function patch(path: FileSelection): Patch = new Patch {
+    file = path
+}
+
+local function move(origin: FileSelection, destination: String): Move = new Move {
+    from = origin
+    to = destination
+}
+
+class Application extends TargetSettings {
+    apple_bundle: AppleBundle?
+    name: String
+    namespace: String? = null
+    source: SourcePipeline?
+    output_subdirectory: String?
+    android_native_activity: Boolean = false
+}
+
+class ImportedLibrary extends TargetSettings {
+    name: String
+    namespace: String? = null
+    installed_package: String?
+    source: SourcePipeline?
+    qt_tools_directory: String?
+    library_file: String?
+    /// An ordered set of static libraries supplied together. ELF linkers rescan the set.
+    static_archives: Listing<String> = new {}
+}
+
+class TargetExtension extends TargetSettings {
+    apple_bundle: AppleBundle?
+    name: String
+    namespace: String? = null
+}
+
+abstract class GemRoleNames {
+    hidden const CLIENT = "client"
+    hidden const SERVER = "server"
+    hidden const HEADLESS_SERVER = "headless_server"
+    hidden const UNIFIED = "unified"
+    hidden const TOOL = "tool"
+    hidden const BUILDER = "builder"
+    hidden const LUA_TOOL = "lua_tool"
+}
+
+class GemLoading extends GemRoleNames {
+    application: Application
+    role: String?
+    modules: Listing<String> = new {}
+}
+
+class Gem extends GemRoleNames {
+    name: String
+    hidden modules: Dynamic = new {}
+
+    fixed module_references = new Listing {
+        for (library in modules.toList()) {
+            module_reference(library, List())
+        }
+        // Map entries preserve the type of object keys in the pinned evaluator.
+        for (entry in modules.toMap().entries) {
+            module_reference(entry.first, gem_module_roles(entry.second))
+        }
+    }
+}
+
+local const function gem_module_roles(settings: Dynamic): List<String> =
+    let (members = settings.toMap())
+    if (!settings.toList().isEmpty || members.keys.any((key) -> key != "roles"))
+        throw("Gem module settings only support a roles block")
+    else if (members.isEmpty) List()
+    else let (roles = members["roles"])
+        if (!(roles is Dynamic) || !roles.toMap().isEmpty)
+            throw("Gem module roles must be a list of strings")
+        else roles.toList().map((role) -> role as String)
+
+local const function module_reference(library: Library, selected_roles: List<String>): Dynamic = new {
+    name = library.name
+    namespace = library.namespace
+    roles = selected_roles
+}

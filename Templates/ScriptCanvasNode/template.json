@@ -15,7 +15,7 @@
     "icon_path": "preview.png",
     "copyFiles": [
         {
-            "file": "O3B",
+            "file": "FORGE",
             "isTemplated": true
         },
         {

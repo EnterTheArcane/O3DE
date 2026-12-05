@@ -1,7 +1,7 @@
-diff --git a/include/vulkan/utility/o3b_xrandr.h b/include/vulkan/utility/o3b_xrandr.h
+diff --git a/include/vulkan/utility/xrandr_compat.h b/include/vulkan/utility/xrandr_compat.h
 new file mode 100644
 --- /dev/null
-+++ b/include/vulkan/utility/o3b_xrandr.h
++++ b/include/vulkan/utility/xrandr_compat.h
 @@ -0,0 +1,8 @@
 +// Copyright (c) Contributors to the Open 3D Engine Project.
 +// SPDX-License-Identifier: Apache-2.0 OR MIT

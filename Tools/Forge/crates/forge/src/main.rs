@@ -1,0 +1,1157 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use std::collections::HashMap;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
+use forge::Result;
+use forge::discovery;
+use forge::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
+use forge::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, JobPools, native_path};
+use forge::toolchain::{ANDROID_MIN_API, Architecture, Toolchain, find_program};
+use tracing_subscriber::Layer;
+use tracing_subscriber::filter::{LevelFilter, Targets};
+use tracing_subscriber::fmt::format::FmtSpan;
+use tracing_subscriber::layer::SubscriberExt;
+
+#[derive(Parser)]
+#[command(name = env!("CARGO_BIN_NAME"), version, about = "O3DE build tool")]
+struct Cli {
+    #[arg(long, global = true)]
+    workspace: Option<PathBuf>,
+    #[arg(long, global = true)]
+    project: Option<PathBuf>,
+    #[arg(
+        long,
+        global = true,
+        value_enum,
+        ignore_case = true,
+        default_value = "Profile"
+    )]
+    config: Mode,
+    #[arg(long, global = true)]
+    platform: Option<String>,
+    #[arg(long, global = true, value_enum, ignore_case = true)]
+    arch: Option<Architecture>,
+    /// Override the Android SDK directory used for NDK discovery.
+    #[arg(long, global = true)]
+    android_sdk: Option<PathBuf>,
+    /// Override the Android NDK directory.
+    #[arg(long, global = true)]
+    android_ndk: Option<PathBuf>,
+    /// Android native API level (defaults to 24).
+    #[arg(long, global = true)]
+    android_api: Option<u32>,
+    /// Linux NativeUI backends to compile (defaults to xcb).
+    #[arg(long, global = true, value_enum)]
+    linux_window_manager: Option<LinuxWindowManager>,
+    /// Sign macOS application bundles with this identity (defaults to ad hoc).
+    #[arg(long, global = true)]
+    mac_sign_identity: Option<String>,
+    #[arg(long, global = true)]
+    monolithic: bool,
+    /// Enable an optional workspace feature. May be repeated.
+    #[arg(long = "feature", global = true, value_name = "NAME", value_parser = clap::builder::NonEmptyStringValueParser::new())]
+    features: Vec<String>,
+    #[arg(long, global = true)]
+    no_unity: bool,
+    /// Use locally cached packages only.
+    #[arg(long, global = true)]
+    offline: bool,
+    #[arg(long, global = true)]
+    target: Option<String>,
+    #[arg(short = 'j', long, global = true, value_parser = clap::value_parser!(u32).range(1..))]
+    jobs: Option<u32>,
+    /// Maximum simultaneous compiler jobs within Ninja's overall job limit.
+    #[arg(long, global = true)]
+    compile_jobs: Option<NonZeroUsize>,
+    /// Run C-family compilers through this executable or program on PATH.
+    #[arg(long, global = true, value_name = "PROGRAM")]
+    compiler_launcher: Option<PathBuf>,
+    /// Maximum simultaneous linker and archiver jobs within Ninja's overall job limit.
+    #[arg(long, global = true)]
+    link_jobs: Option<NonZeroUsize>,
+    #[arg(short, long, global = true)]
+    verbose: bool,
+    /// Write a wall-clock trace for Perfetto or Chrome's trace viewer.
+    #[arg(long, global = true, value_name = "FILE")]
+    trace: Option<PathBuf>,
+    /// Print phase timings to stderr as the command runs.
+    #[arg(long, global = true)]
+    timings: bool,
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+#[value(rename_all = "PascalCase")]
+enum Mode {
+    Debug,
+    Profile,
+    Release,
+}
+
+impl From<Mode> for Configuration {
+    fn from(value: Mode) -> Self {
+        match value {
+            Mode::Debug => Self::Debug,
+            Mode::Profile => Self::Profile,
+            Mode::Release => Self::Release,
+        }
+    }
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Inspect installed Apple platforms and SDKs as JSON.
+    AppleSdks {
+        /// An Xcode bundle, developer directory, or Command Line Tools directory.
+        #[arg(long)]
+        developer_dir: Option<PathBuf>,
+        /// Select an SDK by canonical name, alias, unversioned family, or path.
+        #[arg(long)]
+        sdk: Option<String>,
+        /// Print the named variant of the selected SDK.
+        #[arg(long, requires = "sdk")]
+        variant: Option<String>,
+    },
+    /// Validate workspace definitions.
+    Check,
+    /// List the logical targets in the selected configuration.
+    Targets,
+    /// Populate the source cache without compiling.
+    Fetch,
+    /// Write an SPDX manifest and third-party notices for the selected targets.
+    Licenses {
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// Validate the workspace and generate its Ninja manifest.
+    Configure,
+    /// Generate an IDE solution.
+    Generate,
+    /// Validate the workspace and build through Ninja.
+    Build,
+    /// Build one runtime target and stage its payload and third-party licenses.
+    Install {
+        #[arg(long)]
+        output: PathBuf,
+        /// Include the public compile and link files for SDK consumers.
+        #[arg(long)]
+        sdk: bool,
+        /// Package the installation as a .zip or .tar.gz file.
+        #[arg(long)]
+        archive: bool,
+    },
+    /// List registered tests or build and run a test suite.
+    Test {
+        /// Select a suite. Runs main by default and lists all suites by default.
+        #[arg(long)]
+        suite: Option<String>,
+        /// Skip tests tagged with this runtime requirement. May be repeated.
+        #[arg(long, value_name = "NAME")]
+        exclude_requirement: Vec<String>,
+        /// Print each compatible target and suite separated by a tab.
+        #[arg(long)]
+        list: bool,
+        #[arg(last = true, conflicts_with = "list")]
+        arguments: Vec<String>,
+    },
+    /// Remove previously recorded build outputs.
+    Clean,
+    /// Clean and build under one configuration lock.
+    Rebuild,
+    /// Keep package definitions current, optionally building after edits.
+    Watch {
+        #[command(subcommand)]
+        action: Option<WatchAction>,
+    },
+    #[command(hide = true)]
+    InternalCopy {
+        source: PathBuf,
+        destination: PathBuf,
+    },
+    #[command(hide = true)]
+    InternalArchive {
+        archiver: PathBuf,
+        destination: PathBuf,
+        response: PathBuf,
+    },
+    #[command(hide = true)]
+    InternalEvaluate,
+    #[command(hide = true)]
+    InternalAutogen { manifest: PathBuf },
+    #[command(hide = true)]
+    InternalScan { manifest: PathBuf },
+    #[command(hide = true)]
+    InternalPython {
+        #[arg(long = "output")]
+        outputs: Vec<PathBuf>,
+        #[arg(long)]
+        interpreter: Option<PathBuf>,
+        #[arg(long = "env")]
+        environment: Vec<String>,
+        script: PathBuf,
+        #[arg(allow_hyphen_values = true)]
+        arguments: Vec<String>,
+    },
+    #[command(hide = true)]
+    InternalMacAssetCatalog {
+        catalog: PathBuf,
+        info_plist: PathBuf,
+        contents: PathBuf,
+        #[arg(long)]
+        app_icon: String,
+        #[arg(long)]
+        developer_dir: PathBuf,
+        #[arg(long)]
+        sdk: PathBuf,
+        #[arg(long)]
+        deployment_target: String,
+    },
+    #[command(hide = true)]
+    InternalMacSignFramework {
+        source: PathBuf,
+        framework: PathBuf,
+        version: Option<PathBuf>,
+        #[arg(long)]
+        hardened_runtime: bool,
+    },
+    #[command(hide = true)]
+    InternalMacRelocateRpath {
+        source: PathBuf,
+        destination: PathBuf,
+        original: String,
+    },
+    #[command(hide = true)]
+    InternalMacSign {
+        source: PathBuf,
+        destination: PathBuf,
+        #[arg(long)]
+        bundle: bool,
+        #[arg(long)]
+        hardened_runtime: bool,
+        #[arg(long)]
+        entitlements: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum WatchAction {
+    /// Build after a settled change.
+    Build,
+}
+
+fn start_tracing(path: Option<&Path>, timings: bool) -> Result<Option<tracing_chrome::FlushGuard>> {
+    if path.is_none() && !timings {
+        return Ok(None);
+    }
+    let (chrome, guard) = if let Some(path) = path {
+        let file = std::fs::File::create(path)
+            .map_err(|error| format!("cannot open trace {}: {error}", path.display()))?;
+        let (layer, guard) = tracing_chrome::ChromeLayerBuilder::new()
+            .writer(file)
+            .include_args(true)
+            .include_locations(false)
+            .build();
+        (Some(layer), Some(guard))
+    } else {
+        (None, None)
+    };
+    let console = timings.then(|| {
+        tracing_subscriber::fmt::layer()
+            .compact()
+            .with_writer(std::io::stderr)
+            .with_target(false)
+            .with_ansi(false)
+            .with_span_events(FmtSpan::ENTER | FmtSpan::CLOSE)
+            .with_filter(
+                Targets::new()
+                    .with_default(LevelFilter::INFO)
+                    .with_target("pkl", LevelFilter::OFF),
+            )
+    });
+    tracing::subscriber::set_global_default(
+        tracing_subscriber::registry().with(chrome).with(console),
+    )?;
+    Ok(guard)
+}
+
+fn run() -> Result<ExitCode> {
+    let matches = Cli::command().get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let _trace = start_tracing(cli.trace.as_deref(), cli.timings)?;
+    let invocation = tracing::info_span!("cli.invocation", command = %matches.subcommand_name().unwrap_or_default());
+    let _entered = invocation.enter();
+    if let Commands::AppleSdks {
+        developer_dir,
+        sdk,
+        variant,
+    } = &cli.command
+    {
+        let registry = forge::toolchain::AppleSdks::discover(developer_dir.as_deref())?;
+        let json = if let Some(selector) = sdk {
+            let sdk = registry.resolve(selector)?;
+            if let Some(variant) = variant {
+                serde_json::to_string_pretty(sdk.variant(Some(variant))?)?
+            } else {
+                serde_json::to_string_pretty(&sdk)?
+            }
+        } else {
+            serde_json::to_string_pretty(&registry)?
+        };
+        println!("{json}");
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalPython {
+        outputs,
+        interpreter,
+        environment,
+        script,
+        arguments,
+    } = &cli.command
+    {
+        forge::python::run(
+            interpreter.as_deref(),
+            environment,
+            script,
+            arguments,
+            outputs,
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacAssetCatalog {
+        catalog,
+        info_plist,
+        contents,
+        app_icon,
+        developer_dir,
+        sdk,
+        deployment_target,
+    } = &cli.command
+    {
+        forge::apple_bundle::compile_asset_catalog(
+            catalog,
+            info_plist,
+            contents,
+            app_icon,
+            developer_dir,
+            sdk,
+            deployment_target,
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacSignFramework {
+        source,
+        framework,
+        version,
+        hardened_runtime,
+    } = &cli.command
+    {
+        forge::apple_bundle::sign_framework(
+            source,
+            framework,
+            version.as_deref(),
+            cli.mac_sign_identity.as_deref().unwrap_or("-"),
+            *hardened_runtime,
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacRelocateRpath {
+        source,
+        destination,
+        original,
+    } = &cli.command
+    {
+        forge::apple_bundle::relocate_rpath(source, destination, original)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalMacSign {
+        source,
+        destination,
+        bundle,
+        hardened_runtime,
+        entitlements,
+    } = &cli.command
+    {
+        forge::apple_bundle::sign(
+            source,
+            destination,
+            *bundle,
+            cli.mac_sign_identity.as_deref().unwrap_or("-"),
+            *hardened_runtime,
+            entitlements.as_deref(),
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if matches!(cli.command, Commands::InternalEvaluate) {
+        forge::frontend::worker()?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Some(path) = &cli.trace {
+        forge::frontend::trace_workers(path.clone());
+    }
+    if let Commands::InternalAutogen { manifest } = &cli.command {
+        forge::autogen::generate(manifest)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalScan { manifest } = &cli.command {
+        forge::ninja::scan_generated_headers(manifest)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalArchive {
+        archiver,
+        destination,
+        response,
+    } = &cli.command
+    {
+        forge::ninja::fresh_archive(archiver, destination, response)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Commands::InternalCopy {
+        source,
+        destination,
+    } = cli.command
+    {
+        let contents = std::fs::read(&source)?;
+        forge::ninja::write_changed(&destination, &contents)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let executable = std::fs::metadata(&source)?.permissions().mode() & 0o111;
+            let mut permissions = std::fs::metadata(&destination)?.permissions();
+            let mode = (permissions.mode() & !0o111) | executable;
+            if permissions.mode() != mode {
+                permissions.set_mode(mode);
+                std::fs::set_permissions(&destination, permissions)?;
+            }
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    execute(&cli, &cli.command)
+}
+
+#[tracing::instrument(name = "cli.execute", skip_all)]
+fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
+    let root = discovery::root(&std::env::current_dir()?, cli.workspace.as_deref())?;
+    let configuration = Configuration::from(cli.config);
+    let platform = match std::env::consts::OS {
+        "windows" => "Windows",
+        "linux" => "Linux",
+        "macos" => "Mac",
+        other => return Err(format!("unsupported host platform {other}").into()),
+    };
+    let target_platform = cli.platform.as_deref().unwrap_or(platform);
+    let android = target_platform.eq_ignore_ascii_case("Android");
+    let target_platform = if android { "Android" } else { target_platform };
+    if !android
+        && (cli.android_sdk.is_some() || cli.android_ndk.is_some() || cli.android_api.is_some())
+    {
+        return Err("Android toolchain overrides require --platform Android".into());
+    }
+    if cli.linux_window_manager.is_some() && target_platform != "Linux" {
+        return Err("--linux-window-manager requires a Linux target".into());
+    }
+    if cli.mac_sign_identity.is_some() && target_platform != "Mac" {
+        return Err("--mac-sign-identity requires a Mac target".into());
+    }
+    let host_architecture = Architecture::host()?;
+    let architecture = cli.arch.unwrap_or(if android {
+        Architecture::A64
+    } else {
+        host_architecture
+    });
+    #[cfg(target_os = "macos")]
+    let apple_sdks = std::cell::OnceCell::new();
+    let toolchain = |architecture| {
+        if android {
+            if architecture != Architecture::A64 {
+                return Err("Android builds currently support A64".into());
+            }
+            Toolchain::for_android(
+                cli.android_sdk.as_deref(),
+                cli.android_ndk.as_deref(),
+                cli.android_api.unwrap_or(ANDROID_MIN_API),
+            )
+        } else if target_platform == platform {
+            #[cfg(target_os = "macos")]
+            return apple_sdks
+                .get_or_init(|| forge::toolchain::AppleSdks::discover(None))
+                .as_ref()
+                .map_err(|e| e.to_string())?
+                .mac_toolchain(architecture);
+            #[cfg(not(target_os = "macos"))]
+            Toolchain::for_architecture(architecture)
+        } else {
+            Err(format!("no configured toolchain for {target_platform}").into())
+        }
+    };
+    let tools = toolchain(architecture);
+    if (android || (cfg!(target_os = "macos") && target_platform == "Mac"))
+        && matches!(
+            command,
+            Commands::Configure
+                | Commands::Generate
+                | Commands::Build
+                | Commands::Rebuild
+                | Commands::Install { .. }
+        )
+        && let Err(error) = &tools
+    {
+        return Err(error.to_string().into());
+    }
+    let direct3d12_available = cfg!(windows)
+        && std::env::var_os("SystemRoot")
+            .is_some_and(|root| PathBuf::from(root).join("System32/d3d12.dll").is_file());
+    let mut host = PlatformInfo::new(platform, host_architecture);
+    host.direct3d12_available = direct3d12_available;
+    if platform == "Linux" {
+        host.environment = if cfg!(target_env = "musl") {
+            Some("musl".into())
+        } else if cfg!(target_env = "gnu") {
+            Some("gnu".into())
+        } else {
+            None
+        };
+    }
+    let mut target = PlatformInfo::new(target_platform, architecture);
+    if android {
+        target.android_api = Some(cli.android_api.unwrap_or(ANDROID_MIN_API));
+    }
+    target.direct3d12_available = target_platform == "Windows" && direct3d12_available;
+    target.linux_window_manager = cli.linux_window_manager.unwrap_or_default();
+    if target_platform == "Linux" {
+        target.environment = tools.as_ref().ok().and_then(Toolchain::linux_environment);
+    }
+    let context = BuildContext {
+        host,
+        target,
+        toolchain: tools.as_ref().map(Toolchain::metadata).unwrap_or_default(),
+        configuration: configuration.name(),
+        monolithic: cli.monolithic,
+        features: cli.features.iter().cloned().collect(),
+        engine_build_version: 0,
+    };
+    let path = root.join(BUILD_ROOT);
+    if let Commands::Watch { action } = command {
+        let followup = match action {
+            Some(WatchAction::Build) => Commands::Build,
+            None => Commands::Check,
+        };
+        let roots = || discovery::source_roots(&root, cli.project.as_deref());
+        forge::watch::run(target_platform, roots, || {
+            let status = execute(cli, &followup)?;
+            if status == ExitCode::SUCCESS {
+                Ok(())
+            } else {
+                Err("workspace build failed".into())
+            }
+        })?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let project = forge::project::path(&root, cli.project.as_deref())?;
+    let checking = matches!(
+        command,
+        Commands::Check | Commands::Targets | Commands::Test { list: true, .. }
+    );
+    if !checking
+        && !android
+        && !matches!(command, Commands::Fetch | Commands::Licenses { .. })
+        && (context.target.platform != context.host.platform
+            || (context.target.architecture != host_architecture
+                && !(cfg!(any(windows, target_os = "macos"))
+                    && matches!(
+                        context.target.architecture,
+                        Architecture::X64 | Architecture::A64
+                    ))))
+    {
+        return Err("native builds require the host platform and architecture".into());
+    }
+    if matches!(command, Commands::Test { list: false, .. }) && context.cross_compiling() {
+        return Err("running tests requires a build for the host".into());
+    }
+    let project_key = project.as_ref().map(std::fs::canonicalize).transpose()?;
+    let label = project_key.as_deref().unwrap_or(&root);
+    let tuple = tuple_directory(&path, label, &context, cli.no_unity);
+    let output = (!checking)
+        .then(|| BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?))
+        .transpose()?;
+    if matches!(command, Commands::Clean) {
+        output.unwrap().clean(cli.target.as_deref())?;
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    // Definition entries are content-addressed and published atomically.
+    let cache_path = BuildDirectory::prepare_workspace_directory(
+        &root,
+        &Path::new(BUILD_ROOT).join("Definitions"),
+    )?;
+    let generating = matches!(command, Commands::Generate);
+    let mut discovery_session = generating
+        .then(|| discovery::Session::for_variants(&root, project.as_deref()))
+        .transpose()?;
+    let mut workspace = if let Some(session) = &mut discovery_session {
+        discovery::load_with_session(&context, Some(&cache_path), session)?
+    } else {
+        discovery::load(&root, project.as_deref(), &context, Some(&cache_path))?
+    };
+    let testing = matches!(command, Commands::Test { .. });
+    if workspace.targets.is_empty() && (!testing || workspace.pytests.is_empty()) {
+        return Err(format!("no Forge targets found in {}", root.display()).into());
+    }
+    let pytest = cli
+        .target
+        .as_ref()
+        .and_then(|name| testing.then(|| workspace.pytests.get(name)).flatten());
+    if (cli.target.is_some() && pytest.is_none())
+        || matches!(command, Commands::Build | Commands::Rebuild)
+    {
+        workspace.validate_launcher_selection(cli.target.as_deref())?;
+    }
+    if let Some(target) = &cli.target {
+        let reason = if let Some(test) = pytest {
+            &test.incompatibility
+        } else {
+            &workspace
+                .targets
+                .get(target)
+                .ok_or_else(|| format!("unknown target {target}"))?
+                .incompatibility
+        };
+        if let Some(reason) = reason {
+            return Err(format!("target {target} is incompatible: {reason}").into());
+        }
+    }
+    let install = if let Commands::Install {
+        output,
+        sdk,
+        archive,
+    } = command
+    {
+        let target = cli.target.as_deref().ok_or("install requires --target")?;
+        let destination = if *archive {
+            forge::install::Destination::archive(output)?
+        } else {
+            forge::install::Destination::Directory(output)
+        };
+        let kind = workspace.targets[target].kind;
+        if *sdk {
+            if !kind.supports_sdk_export() {
+                return Err(format!(
+                    "{target}: SDK export requires an interface, static, shared, or imported library"
+                )
+                .into());
+            }
+        } else if !matches!(
+            kind,
+            forge::model::Kind::Executable
+                | forge::model::Kind::Shared
+                | forge::model::Kind::Module
+        ) {
+            return Err(
+                format!("{target}: install requires an executable or a loadable library").into(),
+            );
+        }
+        Some((target, destination, *sdk))
+    } else {
+        None
+    };
+    if matches!(command, Commands::Targets) {
+        for (target, _) in workspace.compatible_targets() {
+            println!("{target}");
+        }
+    }
+    if let Commands::Test {
+        list: true,
+        suite,
+        exclude_requirement,
+        ..
+    } = command
+    {
+        let requested_suite = suite.as_deref();
+        for (name, registered_suite, _) in
+            forge::testing::registrations(&workspace, exclude_requirement)
+        {
+            if cli.target.as_deref().is_none_or(|target| target == name)
+                && requested_suite.is_none_or(|suite| suite == registered_suite)
+            {
+                println!("{name}\t{registered_suite}");
+            }
+        }
+    }
+    if checking {
+        if matches!(command, Commands::Check) {
+            let _validation = tracing::info_span!("graph.validate").entered();
+            for name in workspace.order_for(cli.target.as_deref())? {
+                workspace.compile_usage_for(name, configuration)?;
+            }
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    let output = output.unwrap();
+    let targets = if let Commands::Test {
+        suite,
+        arguments,
+        exclude_requirement,
+        ..
+    } = command
+    {
+        let suite = suite.as_deref().unwrap_or("main");
+        let tests = forge::testing::select(
+            &workspace,
+            cli.target.as_deref(),
+            suite,
+            exclude_requirement,
+        )?;
+        let targets = workspace.order_from(
+            tests
+                .iter()
+                .flat_map(|(name, test)| test.build_targets(name)),
+        )?;
+        if targets.is_empty() {
+            return Ok(
+                if forge::testing::run(
+                    &workspace,
+                    None,
+                    output.path(),
+                    configuration.name(),
+                    &tests,
+                    suite,
+                    arguments,
+                )? {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                },
+            );
+        }
+        targets
+    } else {
+        workspace.order_for(cli.target.as_deref())?
+    };
+    if !generating {
+        discovery::validate_installed(&workspace, &targets)?;
+        if let Commands::Licenses { output } = command {
+            forge::packages::prepare_licenses(&root, &workspace, &targets, cli.offline)?;
+            discovery::resolve_acquired_files(&mut workspace, &root)?;
+            forge::spdx::write(&workspace, cli.target.as_deref(), output)?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        forge::packages::prepare(&root, &workspace, &targets, cli.offline)?;
+        discovery::resolve_acquired_files(&mut workspace, &root)?;
+        if matches!(command, Commands::Fetch) {
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
+    let tools = tools?;
+    let launcher = cli.compiler_launcher.as_deref();
+    let launcher_is_path = launcher.is_some_and(|path| path.file_name() != Some(path.as_os_str()));
+    let compiler_launcher = launcher
+        .map(|program| -> Result<_> {
+            if launcher_is_path {
+                if !program.is_file() {
+                    return Err(
+                        format!("compiler launcher {} is not a file", program.display()).into(),
+                    );
+                }
+                Ok(std::path::absolute(program)?)
+            } else {
+                let name = program
+                    .to_str()
+                    .ok_or("compiler launcher name must be UTF-8")?;
+                Ok(std::path::absolute(find_program(name)?)?)
+            }
+        })
+        .transpose()?;
+    let pools = JobPools {
+        compile: cli.compile_jobs,
+        link: cli.link_jobs,
+    };
+    if generating {
+        let _generation = tracing::info_span!("cli.generate").entered();
+        let mut discovery_session = discovery_session.unwrap();
+        let mut arguments = vec![
+            "--workspace".into(),
+            native_path(root.clone())
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "IDE requires a UTF-8 workspace path")?,
+        ];
+        if let Some(project) = &project {
+            arguments.extend([
+                "--project".into(),
+                native_path(project.clone())
+                    .into_os_string()
+                    .into_string()
+                    .map_err(|_| "IDE requires a UTF-8 project path")?,
+            ]);
+        }
+        if cli.no_unity {
+            arguments.push("--no-unity".into());
+        }
+        if cli.offline {
+            arguments.push("--offline".into());
+        }
+        if cli.monolithic {
+            arguments.push("--monolithic".into());
+        }
+        if let Some(jobs) = cli.jobs {
+            arguments.push(format!("--jobs={jobs}"));
+        }
+        if let Some(program) = if launcher_is_path {
+            compiler_launcher.as_deref()
+        } else {
+            launcher
+        } {
+            let program = program
+                .to_str()
+                .ok_or("IDE requires a UTF-8 compiler launcher")?;
+            arguments.push(format!("--compiler-launcher={program}"));
+        }
+        for (flag, limit) in [
+            ("--compile-jobs", pools.compile),
+            ("--link-jobs", pools.link),
+        ] {
+            if let Some(limit) = limit {
+                arguments.push(format!("{flag}={limit}"));
+            }
+        }
+        arguments.extend(
+            context
+                .features
+                .iter()
+                .map(|feature| format!("--feature={feature}")),
+        );
+        if let Some(backend) = cli.linux_window_manager {
+            arguments.extend([
+                "--linux-window-manager".into(),
+                backend.to_possible_value().unwrap().get_name().to_owned(),
+            ]);
+        }
+        if let Some(identity) = &cli.mac_sign_identity {
+            arguments.push(format!("--mac-sign-identity={identity}"));
+        }
+        if android {
+            arguments.push("--platform=Android".into());
+            for (flag, path) in [
+                ("--android-sdk", &cli.android_sdk),
+                ("--android-ndk", &cli.android_ndk),
+            ] {
+                if let Some(path) = path {
+                    arguments.extend([
+                        flag.into(),
+                        std::path::absolute(path)?
+                            .into_os_string()
+                            .into_string()
+                            .map_err(|_| "IDE requires a UTF-8 Android toolchain path")?,
+                    ]);
+                }
+            }
+            if let Some(api) = cli.android_api {
+                arguments.push(format!("--android-api={api}"));
+            }
+        }
+        let executable = std::env::current_exe()?;
+        let primary = (context.target.architecture, configuration);
+        let architectures = tools.supported_architectures();
+        // All variants use the same target platform and compiler invocation environment.
+        let mut compiler_metadata = HashMap::from([(tools.cpp.clone(), context.toolchain.clone())]);
+        let mut primary_input = Some((workspace, tools, tuple.clone(), Some(output)));
+        let secondary = architectures
+            .iter()
+            .copied()
+            .flat_map(|architecture| Configuration::ALL.map(|config| (architecture, config)))
+            .filter(|variant| *variant != primary);
+        // Preparation can overlap publication without keeping two full plans live.
+        let publication = (architectures.len() == 1).then(|| std::sync::Mutex::new(()));
+        let mut variants = Vec::new();
+        let package_preparation = discovery_session.package_preparation();
+        std::thread::scope(|scope| -> Result<()> {
+            let mut pending = std::collections::VecDeque::<(
+                Architecture,
+                Configuration,
+                std::thread::ScopedJoinHandle<'_, Result<forge::ide::Variant>>,
+            )>::new();
+            let mut finish = |architecture: Architecture, config: Configuration, result| {
+                match result {
+                    Ok(variant) => variants.push(variant),
+                    Err(error) if (architecture, config) == primary => return Err(error),
+                    Err(error) => {
+                        tracing::warn!("IDE variant unavailable");
+                        eprintln!(
+                            "Forge: IDE metadata for {} {} is unavailable: {error}",
+                            config.name(),
+                            architecture.name()
+                        );
+                    }
+                }
+                Ok(())
+            };
+            // A single-architecture solution only has three variants and needs two plans in flight.
+            let limit = if architectures.len() > 1 { 3 } else { 2 };
+            let publishers =
+                std::thread::available_parallelism().map_or(1, |count| count.get().min(limit));
+            for (architecture, config) in std::iter::once(primary).chain(secondary) {
+                let variant = tracing::info_span!(
+                    "ide.variant",
+                    architecture = %architecture.name(),
+                    configuration = %config.name()
+                );
+                let input = if let Some(input) = primary_input.take() {
+                    Ok(input)
+                } else {
+                    variant.in_scope(|| -> Result<_> {
+                        let tools = toolchain(architecture)?;
+                        let variant_context = BuildContext {
+                            target: PlatformInfo {
+                                architecture,
+                                ..context.target.clone()
+                            },
+                            toolchain: compiler_metadata
+                                .entry(tools.cpp.clone())
+                                .or_insert_with(|| tools.metadata())
+                                .clone(),
+                            configuration: config.name(),
+                            ..context.clone()
+                        };
+                        let workspace = {
+                            let _cache = BuildDirectory::open_workspace(
+                                &root,
+                                cache_path.strip_prefix(&root)?,
+                            )?;
+                            discovery::load_with_session(
+                                &variant_context,
+                                Some(&cache_path),
+                                &mut discovery_session,
+                            )?
+                        };
+                        let directory =
+                            tuple_directory(&path, label, &variant_context, cli.no_unity);
+                        Ok((workspace, tools, directory, None))
+                    })
+                };
+                let (mut workspace, tools, directory, output) = match input {
+                    Ok(input) => input,
+                    Err(error) => {
+                        finish(architecture, config, Err(error))?;
+                        continue;
+                    }
+                };
+                if pending.len() == publishers {
+                    let (architecture, config, task) = pending.pop_front().unwrap();
+                    finish(
+                        architecture,
+                        config,
+                        task.join().expect("IDE publisher panicked"),
+                    )?;
+                }
+                let root = &root;
+                let executable = &executable;
+                let compiler_launcher = &compiler_launcher;
+                let package_preparation = &package_preparation;
+                let publication = &publication;
+                let task = scope.spawn(move || {
+                    variant.in_scope(|| {
+                        let target = cli.target.as_deref().filter(|name| {
+                            workspace
+                                .targets
+                                .get(*name)
+                                .is_some_and(|target| target.incompatibility.is_none())
+                        });
+                        let targets = workspace.order_for(target)?;
+                        discovery::validate_installed(&workspace, &targets)?;
+                        package_preparation.prepare(root, &workspace, &targets, cli.offline)?;
+                        discovery::resolve_acquired_files(&mut workspace, root)?;
+                        let output = match output {
+                            Some(output) => output,
+                            None => {
+                                BuildDirectory::open_workspace(root, directory.strip_prefix(root)?)?
+                            }
+                        };
+                        let _publication = publication
+                            .as_ref()
+                            .map(|lock| lock.lock().expect("IDE publisher panicked"));
+                        let mut plan = BuildPlan::lower(
+                            &workspace,
+                            &tools,
+                            config,
+                            !cli.no_unity,
+                            executable,
+                            cli.mac_sign_identity.as_deref(),
+                        )?
+                        .with_compiler_launcher(compiler_launcher.clone());
+                        let variant = forge::ide::Variant::new(
+                            architecture,
+                            config,
+                            workspace,
+                            &mut plan,
+                            output.path().to_owned(),
+                        );
+                        output.publish(&plan, tools.family, pools)?;
+                        Ok(variant)
+                    })
+                });
+                pending.push_back((architecture, config, task));
+            }
+            drop(discovery_session);
+            for (architecture, config, task) in pending {
+                finish(
+                    architecture,
+                    config,
+                    task.join().expect("IDE publisher panicked"),
+                )?;
+            }
+            Ok(())
+        })?;
+        let files = forge::ide::generate(&variants, architectures, &executable, &arguments)?;
+        let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
+        println!("{}", native_path(output.write_ide(files)?).display());
+        return Ok(ExitCode::SUCCESS);
+    }
+    let plan = BuildPlan::lower(
+        &workspace,
+        &tools,
+        configuration,
+        !cli.no_unity,
+        &std::env::current_exe()?,
+        cli.mac_sign_identity.as_deref(),
+    )?
+    .with_compiler_launcher(compiler_launcher);
+    let tests = if let Commands::Test {
+        suite,
+        arguments,
+        exclude_requirement,
+        ..
+    } = command
+    {
+        let suite = suite.as_deref().unwrap_or("main");
+        let tests = forge::testing::select(
+            &workspace,
+            cli.target.as_deref(),
+            suite,
+            exclude_requirement,
+        )?;
+        Some((suite, arguments, tests))
+    } else {
+        None
+    };
+    let selected: Vec<_> = if let Some((_, _, tests)) = &tests {
+        tests
+            .iter()
+            .flat_map(|(name, test)| test.build_targets(name))
+            .collect()
+    } else {
+        match &install {
+            Some((target, _, sdk)) => workspace
+                .deployment_closure(target, *sdk)
+                .into_iter()
+                .collect(),
+            None => cli.target.as_deref().into_iter().collect(),
+        }
+    };
+    let builds = matches!(
+        command,
+        Commands::Build | Commands::Rebuild | Commands::Install { .. } | Commands::Test { .. }
+    );
+    if builds {
+        plan.validate_build_tools(&selected)?;
+    }
+    if matches!(command, Commands::Rebuild) {
+        output.clean(cli.target.as_deref())?;
+    }
+    output.publish(&plan, tools.family, pools)?;
+    if !builds {
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let status = output.build(
+        &find_program("ninja")?,
+        &tools,
+        selected,
+        cli.jobs.map(|jobs| jobs as usize),
+        cli.verbose,
+    )?;
+    if let Some((suite, arguments, tests)) = tests {
+        if status.success()
+            && forge::testing::run(
+                &workspace,
+                Some(&plan),
+                output.path(),
+                configuration.name(),
+                &tests,
+                suite,
+                arguments,
+            )?
+        {
+            return Ok(ExitCode::SUCCESS);
+        }
+        return Ok(ExitCode::FAILURE);
+    }
+    if status.success()
+        && let Some((target, destination, sdk)) = install
+    {
+        forge::install::runtime(
+            &workspace,
+            &plan,
+            &output,
+            configuration,
+            target,
+            destination,
+            &context.target,
+            sdk.then_some(context.monolithic),
+        )?;
+    }
+    Ok(ExitCode::from(
+        status
+            .code()
+            .and_then(|code| code.try_into().ok())
+            .unwrap_or(1),
+    ))
+}
+
+fn tuple_directory(
+    path: &Path,
+    project: &Path,
+    context: &BuildContext<'_>,
+    no_unity: bool,
+) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let mut key = Sha256::new();
+    key.update(project.as_os_str().as_encoded_bytes());
+    for feature in &context.features {
+        key.update([0]);
+        key.update(feature.as_bytes());
+    }
+    let key = key.finalize();
+    let key: String = key[..8].iter().map(|byte| format!("{byte:02x}")).collect();
+    let unity = if no_unity { "Individual" } else { "Unity" };
+    let linkage = if context.monolithic {
+        "_Monolithic"
+    } else {
+        ""
+    };
+    path.join(key).join(format!(
+        "{}_{}_{}_{unity}{linkage}{}",
+        context.target.platform,
+        context.target.architecture.name(),
+        context.configuration,
+        match context.target.linux_window_manager {
+            LinuxWindowManager::Xcb => "",
+            LinuxWindowManager::Wayland => "_Wayland",
+            LinuxWindowManager::Both => "_XCB_Wayland",
+        },
+    ))
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("Forge: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -11,7 +11,7 @@
     "icon_path": "preview.png",
     "copyFiles": [
         {
-            "file": "Gem/Tests/O3B",
+            "file": "Gem/Tests/FORGE",
             "isTemplated": true
         },
         {

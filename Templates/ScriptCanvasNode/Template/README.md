@@ -22,15 +22,15 @@ From your gems folder call this command:
 
 After running this template, there are still some manual steps needed in order to make it compile.
 
-### Build with O3B
+### Build with Forge
 
-Add `ScriptCanvas` to the enclosing gem's dependencies in `gem.json`. In the enclosing gem's O3B file, add this entry to the `dependencies.private` block of both the runtime and editor modules.
+Add `ScriptCanvas` to the enclosing gem's dependencies in `gem.json`. In the enclosing gem's FORGE file, add this entry to the `dependencies.private` block of both the runtime and editor modules.
 
 ```pkl
 "ScriptCanvasNodes/${Name}"
 ```
 
-O3B discovers the nested recipe, generates the node from its XML using the ScriptCanvas gem's templates, and links its registration code directly into each module.
+Forge discovers the nested recipe, generates the node from its XML using the ScriptCanvas gem's templates, and links its registration code directly into each module.
 
 For monolithic builds, include the node header in the source file that declares the gem's runtime module. The header references the generated registration function so the launcher linker pulls it from the static module archive.
 
