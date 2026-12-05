@@ -47,6 +47,11 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
     let manifest = home.join(".o3de/o3de_manifest.json");
     let first = fixture.path().join("first");
     let second = fixture.path().join("second");
+    let (user_directory, settings_file) = if cfg!(windows) {
+        ("User", "Project.JSON")
+    } else {
+        ("user", "project.json")
+    };
     fs::create_dir_all(manifest.parent().unwrap())?;
     fs::create_dir(&root)?;
     fs::write(root.join("project.json"), r#"{"project_name":"Fixture"}"#)?;
@@ -57,7 +62,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         )
     };
     for (project, name) in [(&first, "FirstProbe"), (&second, "SecondProbe")] {
-        fs::create_dir_all(project.join("user"))?;
+        fs::create_dir_all(project.join(user_directory))?;
         fs::write(
             project.join("project.json"),
             r#"{"project_name":"Selected"}"#,
@@ -107,7 +112,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         define(&second, "MovedProjectEdit")?;
         evaluated("MovedProjectEdit")?;
         let replacement = fixture.path().join("replacement");
-        fs::create_dir_all(replacement.join("user"))?;
+        fs::create_dir_all(replacement.join(user_directory))?;
         fs::copy(
             second.join("project.json"),
             replacement.join("project.json"),
@@ -118,7 +123,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
         evaluated("ReplacedProject")?;
         define(&second, "ReplacedProjectEdit")?;
         evaluated("ReplacedProjectEdit")?;
-        let settings = second.join("user/project.json");
+        let settings = second.join(user_directory).join(settings_file);
         fs::write(&settings, r#"{"engine_path":"."}"#)?;
         diagnostic("no engine.json at")?;
         define(&second, "RestoredSettings")?;

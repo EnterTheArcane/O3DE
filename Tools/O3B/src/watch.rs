@@ -202,7 +202,16 @@ fn relevant(
 }
 
 fn relevant_source(relative: &Path, restricted: Option<&str>) -> bool {
-    if relative == Path::new("user/project.json") {
+    let matches = |name: &std::ffi::OsStr, text: &str| {
+        name == text || (cfg!(windows) && name.eq_ignore_ascii_case(text))
+    };
+    let mut settings = relative.iter();
+    if settings.next().is_some_and(|name| matches(name, "user"))
+        && settings
+            .next()
+            .is_some_and(|name| matches(name, "project.json"))
+        && settings.next().is_none()
+    {
         return true;
     }
     let mut components = relative.iter();
@@ -213,9 +222,6 @@ fn relevant_source(relative: &Path, restricted: Option<&str>) -> bool {
         // Local overlays live under an otherwise excluded restricted/<platform> directory.
         let Some(platform) = restricted else {
             return false;
-        };
-        let matches = |name: &std::ffi::OsStr, text: &str| {
-            name == text || (cfg!(windows) && name.eq_ignore_ascii_case(text))
         };
         if !matches(name, "restricted")
             || components
