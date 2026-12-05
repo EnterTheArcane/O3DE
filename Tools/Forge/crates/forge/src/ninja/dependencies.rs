@@ -313,7 +313,11 @@ pub fn scan_generated_headers(manifest: &Path) -> Result<()> {
     let depfile = dyndep.with_added_extension("d");
     let conservative = scan.object.is_file() && materialized_headers(&scan.header_order)?;
     let used = if !conservative && preprocess(&scan, &dyndep)? {
-        String::from_utf8_lossy(&fs::read(&depfile)?).contains(PROBE)
+        super::depfile::inputs(&fs::read(&depfile)?).map_or(true, |inputs| {
+            inputs.iter().any(|path| {
+                path.rsplit(|byte| matches!(byte, b'/' | b'\\')).next() == Some(PROBE.as_bytes())
+            })
+        })
     } else {
         // An unopened generated header may define a macro needed by later directives.
         // Also use ordering once every candidate has materialized on an incremental build.

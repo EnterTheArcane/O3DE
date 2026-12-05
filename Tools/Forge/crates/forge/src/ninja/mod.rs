@@ -17,6 +17,7 @@ use crate::toolchain::{Family, Toolchain};
 
 mod artifacts;
 mod dependencies;
+mod depfile;
 mod emit;
 mod execution;
 mod lower;
