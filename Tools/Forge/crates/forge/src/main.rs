@@ -76,6 +76,20 @@ struct Cli {
     /// Select the build executor. Native is experimental.
     #[arg(long, global = true, value_enum, default_value = "ninja")]
     executor: Executor,
+    /// Dispatch compatible native compile actions to a REAPI endpoint.
+    #[arg(long, global = true, requires = "remote_toolchain", value_name = "URL")]
+    remote_executor: Option<String>,
+    /// Match the worker's Toolchain platform property.
+    #[arg(long, global = true, requires = "remote_executor", value_parser = clap::builder::NonEmptyStringValueParser::new())]
+    remote_toolchain: Option<String>,
+    #[arg(long, global = true, requires = "remote_executor", default_value = "")]
+    remote_instance: String,
+    #[arg(long, global = true, requires_all = ["remote_executor", "remote_cert", "remote_key"])]
+    remote_ca: Option<PathBuf>,
+    #[arg(long, global = true, requires = "remote_ca")]
+    remote_cert: Option<PathBuf>,
+    #[arg(long, global = true, requires = "remote_ca")]
+    remote_key: Option<PathBuf>,
     #[arg(short, long, global = true)]
     verbose: bool,
     /// Write a wall-clock trace for Perfetto or Chrome's trace viewer.
@@ -141,7 +155,7 @@ enum Commands {
     Configure,
     /// Generate an IDE solution.
     Generate,
-    /// Validate the workspace and build through Ninja.
+    /// Validate the workspace and build selected targets.
     Build,
     /// Build one runtime target and stage its payload and third-party licenses.
     Install {
@@ -1094,6 +1108,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     }
 
     let jobs = cli.jobs.map(|jobs| jobs as usize);
+    if cli.remote_executor.is_some() && cli.executor != Executor::Native {
+        return Err("--remote-executor requires --executor native".into());
+    }
     let status = match cli.executor {
         Executor::Ninja => {
             output.publish(&plan, tools.family, pools)?;
@@ -1104,7 +1121,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                 .unwrap_or(1)
         }
         Executor::Native => {
-            use forge::ninja::NativeOptions;
+            use forge::ninja::{NativeOptions, RemoteConfig};
             use forge::process::Cancellation;
             use std::sync::Arc;
 
@@ -1137,6 +1154,17 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                     pools,
                     verbose: cli.verbose,
                     cancellation: Some(&cancellation),
+                    remote: cli.remote_executor.as_ref().map(|endpoint| RemoteConfig {
+                        endpoint: endpoint.clone(),
+                        instance: cli.remote_instance.clone(),
+                        toolchain: cli.remote_toolchain.clone().unwrap(),
+                        workspace: root.clone(),
+                        identity: cli.remote_ca.as_ref().map(|ca| forge_reapi::IdentityFiles {
+                            server_ca: ca.clone(),
+                            certificate: cli.remote_cert.clone().unwrap(),
+                            key: cli.remote_key.clone().unwrap(),
+                        }),
+                    }),
                 },
             )?;
             if cancellation.is_requested() {

@@ -89,6 +89,16 @@ impl Worker {
                 )
                 .into());
             }
+            let digest = Blob::read(tokio::fs::File::open(&path).await?).await?;
+            if platform
+                .insert(format!("ToolDigest.{name}"), digest.hash().into())
+                .is_some()
+            {
+                return Err(format!(
+                    "ToolDigest.{name} is derived from the provisioned executable"
+                )
+                .into());
+            }
             tools.insert(name, path);
         }
         std::fs::create_dir_all(&self.work_directory)?;

@@ -16,6 +16,7 @@ bzip2 = "0.6"
 clap = { version = "4", features = ["derive"] }
 ctrlc = { version = "3.5", features = ["termination"] }
 forge-process = { path = "../forge-process" }
+forge-reapi = { path = "../forge-reapi" }
 flate2 = "1"
 globset = "0.4"
 http-auth = { version = "0.1", default-features = false }
@@ -26,6 +27,7 @@ notify = "9.0"
 pep440_rs = "0.7"
 plist = "1"
 pkl = { path = "../pkl", default-features = false, features = ["eval-core", "tracing"] }
+prost.workspace = true
 quick-xml = "0.42"
 ruzstd = "0.8"
 serde = { version = "1", features = ["derive"] }
@@ -34,6 +36,7 @@ sha2.workspace = true
 tar = { version = "0.4", default-features = false }
 tempfile = "3"
 time = { version = "0.3", features = ["formatting"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 tracing.workspace = true
 tracing-chrome = "0.7"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }

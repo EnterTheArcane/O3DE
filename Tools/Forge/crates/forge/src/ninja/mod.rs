@@ -25,7 +25,7 @@ mod lower;
 mod native;
 pub use dependencies::scan_generated_headers;
 pub(crate) use emit::command_argument;
-pub use native::NativeOptions;
+pub use native::{NativeOptions, RemoteConfig};
 
 pub const BUILD_ROOT: &str = "Build/Native";
 pub(crate) const GENERATED_DIRECTORY: &str = "Generated";

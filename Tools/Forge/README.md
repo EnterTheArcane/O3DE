@@ -34,6 +34,19 @@ Point the REAPI client at the coordinator's client listener and the worker at it
 
 Workers claim jobs whose platform properties match. They report `OSFamily` and `Arch` by default, using values such as `windows`, `linux`, `x86_64`, and `aarch64`. Use repeated `--platform NAME=VALUE` options for provisioned toolchain properties. An executable can come from the action input tree or a provisioned `--tool NAME=PATH` mapping. Each action uses its declared environment and a fresh working directory. Temporary files default to an action-specific scratch directory. Workers verify inputs from the content store and upload declared outputs and logs before returning the result. The coordinator rejects completion from expired or cancelled leases and reassigns work when a lease expires.
 
+To opt into remote compilation from Forge on Linux, provision the same GCC toolchain on the client and worker.
+
+```sh
+forge-server worker --coordinator http://127.0.0.1:8981 --work-directory Worker --jobs 4 \
+    --platform Toolchain=LinuxGcc --tool gcc=/usr/bin/gcc --tool g++=/usr/bin/g++
+CC=gcc CXX=g++ Forge build --executor native --remote-executor http://127.0.0.1:8980 \
+    --remote-instance engine --remote-toolchain LinuxGcc
+```
+
+Forge matches both the toolchain label and the SHA-256 of each mapped compiler executable. Give different GCC installations distinct toolchain labels when their compiler components or assemblers differ, and restart the worker after reprovisioning its tools. Use `--remote-ca`, `--remote-cert`, and `--remote-key` with an HTTPS coordinator.
+
+Forge preprocesses eligible GCC C and C++ actions locally, tracks their discovered header inputs, and sends the preprocessed source to the worker. Remote objects use stable `/Forge/Workspace` and `/Forge/Build` paths for source and debug references. Actions that use restricted inputs, precompiled headers, a compiler launcher, or unsupported flags run locally, as do links and generators.
+
 ## Platform toolchains
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 mod journal;
+mod remote;
+pub use remote::RemoteConfig;
+use remote::RemoteExecutor;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -293,6 +296,7 @@ pub struct NativeOptions<'a> {
     pub pools: JobPools,
     pub verbose: bool,
     pub cancellation: Option<&'a Cancellation>,
+    pub remote: Option<RemoteConfig>,
 }
 
 #[derive(Clone, Copy)]
@@ -300,6 +304,7 @@ struct ActionContext<'a> {
     directory: &'a Path,
     tools: &'a Toolchain,
     cancellation: &'a Cancellation,
+    remote: Option<&'a RemoteExecutor>,
 }
 
 struct CancelOnError<'a>(Option<&'a Cancellation>);
@@ -346,10 +351,15 @@ impl BuildDirectory {
         ];
         let local_cancellation = Cancellation::default();
         let cancellation = options.cancellation.unwrap_or(&local_cancellation);
+        let remote = options
+            .remote
+            .map(|config| RemoteExecutor::new(config, tools))
+            .transpose()?;
         let context = ActionContext {
             directory: &directory,
             tools,
             cancellation,
+            remote: remote.as_ref(),
         };
         let environment = environment_digest(&directory);
         let mut executed = 0;
@@ -387,8 +397,14 @@ impl BuildDirectory {
                         .compiler_launcher
                         .as_ref()
                         .filter(|launcher| launcher.applies(action));
-                    let command =
-                        command_digest(action, artifacts, launcher, tools.family, &environment);
+                    let command = command_digest(
+                        action,
+                        artifacts,
+                        launcher,
+                        tools.family,
+                        &environment,
+                        remote.as_ref().map(RemoteExecutor::toolchain),
+                    );
                     let output = &action.outputs[0];
                     let declared = graph
                         .content_inputs(index)
@@ -448,17 +464,18 @@ impl BuildDirectory {
                         &mut native,
                     )?;
                     scope.spawn(move || {
-                        let completed = std::panic::catch_unwind(|| {
-                            execute_action(
-                                context,
-                                action,
-                                launcher,
-                                command,
-                                inputs,
-                                &additional_outputs,
-                            )
-                        })
-                        .unwrap_or_else(|_| Err("native action worker panicked".into()));
+                        let completed =
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                execute_action(
+                                    context,
+                                    action,
+                                    launcher,
+                                    command,
+                                    inputs,
+                                    &additional_outputs,
+                                )
+                            }))
+                            .unwrap_or_else(|_| Err("native action worker panicked".into()));
                         let _ = sender.send((index, class, completed));
                     });
                 }
@@ -606,10 +623,14 @@ fn command_digest(
     launcher: Option<&CompilerLauncher>,
     family: Family,
     environment: &[u8; 32],
+    remote_toolchain: Option<&str>,
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(b"forge-native-command-v1");
     hash.update(environment);
+    if let Some(toolchain) = remote_toolchain {
+        hash_value(&mut hash, toolchain.as_bytes());
+    }
     hash.update([u8::from(family == Family::Msvc)]);
     hash_value(&mut hash, action.operation.label().as_bytes());
     hash_value(&mut hash, action.program.as_os_str().as_encoded_bytes());
@@ -647,6 +668,7 @@ fn run_action(
         directory,
         tools,
         cancellation,
+        remote,
     } = context;
     if cancellation.is_requested() {
         return Err(std::io::Error::from(ErrorKind::Interrupted).into());
@@ -664,6 +686,13 @@ fn run_action(
                 .parent()
                 .expect("validated output path"),
         )?;
+    }
+    if let Some(remote) = remote
+        && launcher.is_none()
+        && additional_outputs.is_empty()
+        && let Some(result) = remote.compile(context, action)?
+    {
+        return Ok(result);
     }
     let discovery = action.operation.dependency_discovery(tools.family);
     let depfile = discovery.depfile(&primary);
