@@ -1,0 +1,21 @@
+[package]
+name = "forge-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+async-stream = "0.3"
+bazel-remote-apis = "0.31"
+clap = { version = "4", features = ["derive"] }
+prost = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+sha2.workspace = true
+tempfile = "3"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = { version = "0.14", features = ["tls-ring"] }
+tracing.workspace = true
+tracing-subscriber = "0.3"

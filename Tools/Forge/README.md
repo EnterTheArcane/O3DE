@@ -11,6 +11,18 @@ cargo test --locked
 
 The release executable is `target/release/Forge.exe` on Windows and `target/release/Forge` on Linux and macOS.
 
+## Shared build cache
+
+Build the REAPI cache coordinator with `cargo build --release --locked -p forge-server`.
+
+```text
+forge-server coordinator --storage Cache --instance engine
+```
+
+REAPI clients can use `grpc://127.0.0.1:8980` with the instance name `engine`. The coordinator serves the content store, ByteStream, action cache, and capabilities. Set `--listen` to change the address. Network listeners require `--tls-cert`, `--tls-key`, and `--client-ca`. The client CA controls access to the instance, and each instance has its own storage namespace.
+
+## Platform toolchains
+
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.
 
 `Forge apple-sdks` prints the platform and SDK inventory as JSON and works outside an engine or project. Use `--developer-dir` to inspect a specific installation, `--sdk` to select one SDK, and `--variant` to inspect one of its supported targets.
