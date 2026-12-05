@@ -7,8 +7,10 @@ use bazel_remote_apis::google::bytestream::{
     QueryWriteStatusRequest, ReadRequest, WriteRequest, byte_stream_client::ByteStreamClient,
 };
 use bazel_remote_apis::google::longrunning::{
-    Operation, operation, operations_client::OperationsClient,
+    GetOperationRequest, Operation, operation, operations_client::OperationsClient,
+    operations_server::OperationsServer,
 };
+use forge_reapi::{Client, InputTree};
 use prost::Message;
 use reapi::action_cache_client::ActionCacheClient;
 use reapi::capabilities_client::CapabilitiesClient;
@@ -16,6 +18,7 @@ use reapi::content_addressable_storage_client::ContentAddressableStorageClient;
 use reapi::execution_client::ExecutionClient;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
+use tokio_stream::StreamExt;
 use tonic::{
     Code,
     transport::{Channel, Endpoint},
@@ -30,6 +33,7 @@ use crate::{
 const INSTANCE: &str = "test/windows";
 
 struct CoordinatorFixture {
+    address: std::net::SocketAddr,
     channel: Channel,
     shutdown: oneshot::Sender<()>,
     task: JoinHandle<std::result::Result<(), tonic::transport::Error>>,
@@ -57,6 +61,7 @@ impl CoordinatorFixture {
             .connect()
             .await?;
         Ok(Self {
+            address,
             channel,
             shutdown,
             task,
@@ -70,6 +75,214 @@ impl CoordinatorFixture {
         self.task.await??;
         Ok(())
     }
+}
+
+#[derive(Clone)]
+struct InterruptExecutionStream(Execution);
+
+#[tonic::async_trait]
+impl reapi::execution_server::Execution for InterruptExecutionStream {
+    type ExecuteStream = crate::Responses<Operation>;
+    type WaitExecutionStream = crate::Responses<Operation>;
+
+    async fn execute(
+        &self,
+        request: tonic::Request<ExecuteRequest>,
+    ) -> std::result::Result<tonic::Response<Self::ExecuteStream>, tonic::Status> {
+        let response = self.0.execute(request).await?;
+        Ok(tonic::Response::new(Box::pin(
+            response.into_inner().take(1),
+        )))
+    }
+
+    async fn wait_execution(
+        &self,
+        request: tonic::Request<WaitExecutionRequest>,
+    ) -> std::result::Result<tonic::Response<Self::WaitExecutionStream>, tonic::Status> {
+        self.0.wait_execution(request).await
+    }
+}
+
+#[tokio::test]
+async fn reapi_client_reconnects_and_reuses_a_portable_action() -> Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let cache = Cache::open(scratch.path(), INSTANCE.into(), 32 * 1024 * 1024)?;
+    let execution = Execution::new(cache.clone());
+    let router = client_services(cache.clone(), None, None)?
+        .add_service(reapi::execution_server::ExecutionServer::new(
+            InterruptExecutionStream(execution.clone()),
+        ))
+        .add_service(OperationsServer::new(execution.clone()));
+    let service = CoordinatorFixture::serve(cache.clone(), router).await?;
+    let workers =
+        CoordinatorFixture::serve(cache.clone(), worker_services(cache, None, execution)?).await?;
+    let endpoint = format!("http://{}", service.address);
+    let client = Client::connect(endpoint.clone(), INSTANCE.into(), None).await?;
+    let first = tempfile::tempdir()?;
+    let second = tempfile::tempdir()?;
+    let bytes = vec![b'R'; 3 * 1024 * 1024];
+    let assemble = |directory: std::path::PathBuf| {
+        let bytes = &bytes;
+        async move {
+            let file = directory.join("input.txt");
+            tokio::fs::write(&file, bytes).await?;
+            let digest = Blob::read(tokio::fs::File::open(file).await?).await?;
+            let mut inputs = InputTree::default();
+            inputs.file("project/input.txt", digest.clone(), false)?;
+            let merkle = inputs.finish();
+            #[cfg(windows)]
+            let arguments = vec!["test-tool", "/d", "/c", "copy /b input.txt result.txt"];
+            #[cfg(unix)]
+            let arguments = vec!["test-tool", "-c", "/bin/cat input.txt > result.txt"];
+            let command = Command {
+                arguments: arguments.into_iter().map(str::to_owned).collect(),
+                working_directory: "project".into(),
+                output_paths: vec!["result.txt".into()],
+                ..Default::default()
+            }
+            .encode_to_vec();
+            let command_digest = Blob::of(&command);
+            let action = Action {
+                command_digest: Some(command_digest.clone().into_digest()),
+                input_root_digest: Some(merkle.root.into_digest()),
+                ..Default::default()
+            }
+            .encode_to_vec();
+            let action_digest = Blob::of(&action);
+            let mut metadata = merkle.directories;
+            metadata.extend([(command_digest, command), (action_digest.clone(), action)]);
+            Ok::<_, Box<dyn std::error::Error + Send + Sync>>((action_digest, digest, metadata))
+        }
+    };
+    let (action, input, metadata) = assemble(first.path().into()).await?;
+    let ids = metadata
+        .iter()
+        .map(|(blob, _)| blob.clone())
+        .chain([input.clone()])
+        .collect::<Vec<_>>();
+    let absent = client.missing(&ids).await?;
+    assert_eq!(absent.len(), ids.len());
+    client.put_batch(metadata).await?;
+    client
+        .blobs()
+        .upload(
+            &input,
+            tokio::fs::File::open(first.path().join("input.txt")).await?,
+        )
+        .await?;
+    assert!(client.missing(&ids).await?.is_empty());
+    assert!(client.cached(&action).await?.is_none());
+
+    #[cfg(windows)]
+    let tool = std::env::var_os("COMSPEC")
+        .ok_or("COMSPEC is absent")?
+        .into();
+    #[cfg(unix)]
+    let tool = "/bin/sh".into();
+    let (named, first_update) = oneshot::channel();
+    let execution = tokio::spawn({
+        let client = client.clone();
+        let action = action.clone();
+        async move {
+            let mut named = Some(named);
+            let mut updates = 0;
+            let response = client
+                .execute(
+                    &action,
+                    false,
+                    |operation| {
+                        updates += 1;
+                        if let Some(named) = named.take() {
+                            let _ = named.send(operation.done);
+                        }
+                    },
+                    std::future::pending(),
+                )
+                .await?;
+            Ok::<_, tonic::Status>((response, updates))
+        }
+    });
+    assert!(!tokio::time::timeout(Duration::from_secs(10), first_update).await??);
+    let (stop_worker, stopping) = watch::channel(false);
+    let worker = tokio::spawn(crate::worker::test_slot(
+        workers.channel.clone(),
+        scratch.path().to_owned(),
+        tool,
+        stopping,
+    ));
+    let (execution, updates) = tokio::time::timeout(Duration::from_secs(20), execution).await???;
+    assert_eq!(
+        execution.status.as_ref().map_or(0, |status| status.code),
+        0,
+        "{execution:?}"
+    );
+    assert!(!execution.cached_result);
+    assert!(
+        updates >= 2,
+        "execution should outlast the interrupted stream"
+    );
+    let result = execution.result.unwrap();
+    assert_eq!(result.exit_code, 0, "{result:?}");
+    let output = Blob::required(result.output_files[0].digest.clone())?;
+    assert_eq!(output, input);
+    stop_worker.send_replace(true);
+    worker.await??;
+    workers.stop().await?;
+
+    let independent = Client::connect(endpoint, INSTANCE.into(), None).await?;
+    let (same_action, _, _) = assemble(second.path().into()).await?;
+    assert_eq!(same_action, action);
+    assert_eq!(independent.cached(&same_action).await?, Some(result));
+    let downloaded = second.path().join("result.txt");
+    independent.blobs().new_file(&output, &downloaded).await?;
+    assert_eq!(tokio::fs::read(downloaded).await?, bytes);
+    let corrupt = Blob::of(b"good");
+    service.cache.store.put(&corrupt, b"good".to_vec()).await?;
+    tokio::fs::write(service.cache.store.blob_path(&corrupt), b"evil").await?;
+    let failed_download = second.path().join("corrupt.txt");
+    let error = independent
+        .blobs()
+        .new_file(&corrupt, &failed_download)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Code::DataLoss);
+    assert!(!failed_download.exists());
+
+    let (cancel, cancelled) = oneshot::channel();
+    let mut cancel = Some(cancel);
+    let mut name = String::new();
+    let error = independent
+        .execute(
+            &same_action,
+            true,
+            |operation| {
+                if let Some(cancel) = cancel.take() {
+                    name.clone_from(&operation.name);
+                    let _ = cancel.send(());
+                }
+            },
+            async {
+                let _ = cancelled.await;
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Code::Cancelled);
+    let completed = OperationsClient::new(service.channel.clone())
+        .get_operation(GetOperationRequest { name })
+        .await?
+        .into_inner();
+    assert!(completed.done);
+    let Some(operation::Result::Response(response)) = completed.result else {
+        return Err("cancelled operation did not carry ExecuteResponse".into());
+    };
+    let status = ExecuteResponse::decode(response.value.as_slice())?
+        .status
+        .unwrap();
+    assert_eq!(status.code, Code::Cancelled as i32);
+    drop((client, independent));
+    service.stop().await?;
+    Ok(())
 }
 
 async fn seed(cache: &Cache, data: Vec<u8>) -> Result<Digest> {

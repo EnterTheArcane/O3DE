@@ -1,75 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::collections::HashSet;
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 use tonic::Status;
 
-use crate::reapi;
+pub(crate) use forge_reapi::{Blob, CHUNK_BYTES, digest_hex, sha256};
 
 pub(crate) const BATCH_BYTES: u64 = 2 * 1024 * 1024;
-pub(crate) const CHUNK_BYTES: usize = 256 * 1024;
-
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub(crate) struct Blob(reapi::Digest);
-
-impl Blob {
-    pub(crate) fn new(hash: String, size_bytes: i64) -> Result<Self, Status> {
-        if size_bytes < 0
-            || hash.len() != 64
-            || !hash
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        {
-            return Err(Status::invalid_argument(
-                "expected a lowercase SHA-256 digest and nonnegative size",
-            ));
-        }
-        Ok(Self(reapi::Digest { hash, size_bytes }))
-    }
-
-    pub(crate) fn required(value: Option<reapi::Digest>) -> Result<Self, Status> {
-        let value = value.ok_or_else(|| Status::invalid_argument("missing digest"))?;
-        Self::new(value.hash, value.size_bytes)
-    }
-
-    pub(crate) fn of(data: &[u8]) -> Self {
-        Self(reapi::Digest {
-            hash: sha256(data),
-            size_bytes: data.len() as i64,
-        })
-    }
-
-    pub(crate) fn size(&self) -> u64 {
-        self.0.size_bytes as u64
-    }
-
-    pub(crate) fn hash(&self) -> &str {
-        &self.0.hash
-    }
-
-    pub(crate) fn into_digest(self) -> reapi::Digest {
-        self.0
-    }
-}
-
-pub(crate) fn sha256(data: &[u8]) -> String {
-    digest_hex(&Sha256::digest(data))
-}
-
-pub(crate) fn digest_hex(digest: &[u8]) -> String {
-    let mut result = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut result, "{byte:02x}").expect("formatting into a String cannot fail");
-    }
-    result
-}
 
 pub(crate) fn storage_error(error: io::Error) -> Status {
     match error.kind() {

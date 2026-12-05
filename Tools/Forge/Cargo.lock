@@ -647,6 +647,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "forge-reapi"
+version = "0.1.0"
+dependencies = [
+ "async-stream",
+ "bazel-remote-apis",
+ "prost",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tonic",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "forge-server"
 version = "0.1.0"
 dependencies = [
@@ -655,6 +670,7 @@ dependencies = [
  "clap",
  "dunce",
  "forge-process",
+ "forge-reapi",
  "prost",
  "protox",
  "rustls",

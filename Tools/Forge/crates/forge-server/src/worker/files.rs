@@ -4,11 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use forge_reapi::Blobs;
 use prost::Message;
 use tokio::fs;
 use tonic::Status;
 
-use super::blobs::Blobs;
+use super::{metadata as action_metadata, missing_blob};
 use crate::reapi;
 use crate::store::{Blob, storage_error};
 
@@ -94,7 +95,7 @@ pub(super) async fn materialize(blobs: &mut Blobs, input: Blob, root: &Path) -> 
         let directory = match directories.entry(digest.clone()) {
             std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::hash_map::Entry::Vacant(entry) => {
-                entry.insert(blobs.metadata(digest).await?)
+                entry.insert(action_metadata(blobs, &digest).await?)
             }
         };
         let mut names = HashSet::new();
@@ -105,9 +106,14 @@ pub(super) async fn materialize(blobs: &mut Blobs, input: Blob, root: &Path) -> 
         for file in &directory.files {
             let name = unique(&mut names, &file.name)?;
             let path = root.join(&relative_dir).join(name);
-            blobs
-                .file(Blob::required(file.digest.clone())?, &path)
-                .await?;
+            let blob = Blob::required(file.digest.clone())?;
+            blobs.new_file(&blob, &path).await.map_err(|status| {
+                if status.code() == tonic::Code::NotFound {
+                    missing_blob(&blob)
+                } else {
+                    status
+                }
+            })?;
             #[cfg(unix)]
             if file.is_executable {
                 use std::os::unix::fs::PermissionsExt;

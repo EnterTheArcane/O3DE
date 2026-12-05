@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-mod blobs;
 mod files;
 
 use std::collections::BTreeMap;
@@ -12,18 +11,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use forge_process::{Cancellation, Environment};
+use forge_reapi::Blobs;
 use prost::Message;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tonic::transport::{Certificate, Channel, ClientTlsConfig, Endpoint, Identity};
 use tonic::{Code, Status};
 
-use crate::execution::failure;
+use crate::execution::{failure, missing_blob};
 use crate::reapi::{self, ExecuteResponse};
-use crate::store::{Blob, storage_error};
+use crate::store::{BATCH_BYTES, Blob, storage_error};
 use crate::wire::{self, workers_client::WorkersClient};
 use crate::{Result, shutdown};
-use blobs::Blobs;
 
 #[derive(clap::Args)]
 pub(crate) struct Worker {
@@ -215,10 +214,9 @@ impl Agent {
                 .map_err(|_| Status::invalid_argument("invalid leased action digest"))?,
         ))?;
         let mut blobs = Blobs::new(self.channel.clone(), instance);
-        let action: reapi::Action = blobs.metadata(blob).await?;
-        let command: reapi::Command = blobs
-            .metadata(Blob::required(action.command_digest)?)
-            .await?;
+        let action: reapi::Action = metadata(&mut blobs, &blob).await?;
+        let command: reapi::Command =
+            metadata(&mut blobs, &Blob::required(action.command_digest)?).await?;
         let work = Arc::new(tempfile::tempdir_in(&self.work_directory).map_err(storage_error)?);
         let root = work.path().join("Root");
         tokio::fs::create_dir(&root).await.map_err(storage_error)?;
@@ -308,6 +306,20 @@ impl Agent {
 
 async fn stopping(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|stop| *stop).await;
+}
+
+async fn metadata<T: Message + Default>(
+    blobs: &mut Blobs,
+    blob: &Blob,
+) -> std::result::Result<T, Status> {
+    let bytes = blobs.bytes(blob, BATCH_BYTES).await.map_err(|status| {
+        if status.code() == Code::NotFound {
+            missing_blob(blob)
+        } else {
+            status
+        }
+    })?;
+    T::decode(bytes.as_slice()).map_err(|_| Status::invalid_argument("invalid action metadata"))
 }
 
 #[cfg(test)]
