@@ -3,6 +3,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use forge::{Result, toolchain::AppleSdks};
@@ -127,6 +128,22 @@ fn sdk_platform_comes_from_its_settings_when_installed_under_another_platform() 
     assert_eq!(
         inventory.resolve("macosx")?.platform.as_deref(),
         Some("macosx")
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
+        .current_dir(temp.path())
+        .args([
+            "toolchain",
+            "apple-sdks",
+            "--sdk",
+            "macosx",
+            "--developer-dir",
+        ])
+        .arg(temp.path())
+        .output()?;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&output.stdout)?,
+        serde_json::to_value(inventory.resolve("macosx")?)?
     );
     Ok(())
 }

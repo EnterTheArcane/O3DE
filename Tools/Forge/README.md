@@ -100,12 +100,12 @@ Build with `--remote-instance restricted/console --remote-restricted` and the re
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.
 
-`Forge apple-sdks` prints the platform and SDK inventory as JSON and works outside an engine or project. Use `--developer-dir` to inspect a specific installation, `--sdk` to select one SDK, and `--variant` to inspect one of its supported targets.
+`Forge toolchain apple-sdks` prints the platform and SDK inventory as JSON and works outside an engine or project. Use `--developer-dir` to inspect a specific installation, `--sdk` to select one SDK, and `--variant` to inspect one of its supported targets.
 
 ```text
-Forge apple-sdks --sdk macosx --variant iosmac
-Forge apple-sdks --sdk iphonesimulator
-Forge apple-sdks --developer-dir /Library/Developer/CommandLineTools
+Forge toolchain apple-sdks --sdk macosx --variant iosmac
+Forge toolchain apple-sdks --sdk iphonesimulator
+Forge toolchain apple-sdks --developer-dir /Library/Developer/CommandLineTools
 ```
 
 Forge generates AutoPackets C++ from XML and Jinja templates in Rust. `AutoPacketsSources` selects XML files and declares their template directory. Set `dispatcher = true` to also generate the packet dispatch header and inline definitions. Ninja tracks the inputs, templates, and Forge executable for regeneration.

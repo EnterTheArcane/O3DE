@@ -331,7 +331,7 @@ fn help_lists_options_for_each_command() -> Result<()> {
     for (command, shown, hidden) in [
         (
             &[][..],
-            &["--trace", "--timings"][..],
+            &["toolchain", "--trace", "--timings"][..],
             &[
                 "--workspace",
                 "--monolithic",
@@ -339,6 +339,7 @@ fn help_lists_options_for_each_command() -> Result<()> {
                 "--target",
                 "--offline",
                 "--verbose",
+                "apple-sdks",
             ][..],
         ),
         (
@@ -374,7 +375,12 @@ fn help_lists_options_for_each_command() -> Result<()> {
             &[][..],
         ),
         (
+            &["toolchain"][..],
             &["apple-sdks"][..],
+            &["--sdk", "--target"][..],
+        ),
+        (
+            &["toolchain", "apple-sdks"][..],
             &["--trace", "--sdk", "--variant"][..],
             &["--workspace", "--config", "--target", "--set"][..],
         ),
@@ -382,9 +388,39 @@ fn help_lists_options_for_each_command() -> Result<()> {
         let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
             .args(command)
             .arg("--help")
+            .env_remove("CLICOLOR_FORCE")
+            .env("NO_COLOR", "1")
             .output()?;
         assert!(output.status.success(), "{command:?}: {output:?}");
         let help = String::from_utf8(output.stdout)?;
+        if command.is_empty() {
+            let commands: Vec<_> = help
+                .lines()
+                .skip_while(|line| *line != "Commands:")
+                .skip(1)
+                .take_while(|line| !line.is_empty())
+                .filter_map(|line| line.split_whitespace().next())
+                .collect();
+            assert_eq!(
+                commands,
+                [
+                    "build",
+                    "test",
+                    "generate",
+                    "rebuild",
+                    "clean",
+                    "check",
+                    "targets",
+                    "watch",
+                    "configure",
+                    "fetch",
+                    "install",
+                    "licenses",
+                    "toolchain",
+                    "help",
+                ]
+            );
+        }
         for flag in shown {
             assert!(help.contains(flag), "{command:?} help is missing {flag}");
         }

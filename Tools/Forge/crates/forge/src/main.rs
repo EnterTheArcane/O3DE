@@ -211,68 +211,8 @@ const CLI_STYLES: Styles = Styles::styled()
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Inspect installed Apple platforms and SDKs as JSON.
-    AppleSdks {
-        /// An Xcode bundle, developer directory, or Command Line Tools directory.
-        #[arg(long)]
-        developer_dir: Option<PathBuf>,
-        /// Select an SDK by canonical name, alias, unversioned family, or path.
-        #[arg(long)]
-        sdk: Option<String>,
-        /// Print the named variant of the selected SDK.
-        #[arg(long, requires = "sdk")]
-        variant: Option<String>,
-    },
-    /// Validate workspace definitions.
-    Check(SelectionArgs),
-    /// List the logical targets in the selected configuration.
-    Targets(VariantArgs),
-    /// Populate the source cache without compiling.
-    Fetch {
-        #[command(flatten)]
-        selection: SelectionArgs,
-        #[command(flatten)]
-        packages: PackageArgs,
-    },
-    /// Write an SPDX manifest and third-party notices for the selected targets.
-    Licenses {
-        #[arg(long)]
-        output: PathBuf,
-        #[command(flatten)]
-        selection: SelectionArgs,
-        #[command(flatten)]
-        packages: PackageArgs,
-    },
-    /// Validate the workspace and generate its Ninja manifest.
-    Configure {
-        #[command(flatten)]
-        selection: SelectionArgs,
-        #[command(flatten)]
-        plan: PlanArgs,
-    },
-    /// Generate IDE projects.
-    Generate {
-        /// Select the IDE project format.
-        #[arg(long, value_enum, default_value = "msbuild")]
-        generator: Generator,
-        #[command(flatten)]
-        build: BuildArgs,
-    },
     /// Validate the workspace and build selected targets.
     Build(BuildArgs),
-    /// Build one runtime target and stage its payload and third-party licenses.
-    Install {
-        #[arg(long)]
-        output: PathBuf,
-        /// Include the public compile and link files for SDK consumers.
-        #[arg(long)]
-        sdk: bool,
-        /// Package the installation as a .zip or .tar.gz file.
-        #[arg(long)]
-        archive: bool,
-        #[command(flatten)]
-        build: BuildArgs,
-    },
     /// List registered tests or build and run a test suite.
     Test {
         /// Select a suite. Runs main by default and lists all suites by default.
@@ -289,6 +229,16 @@ enum Commands {
         #[command(flatten)]
         build: BuildArgs,
     },
+    /// Generate IDE projects.
+    Generate {
+        /// Select the IDE project format.
+        #[arg(long, value_enum, default_value = "msbuild")]
+        generator: Generator,
+        #[command(flatten)]
+        build: BuildArgs,
+    },
+    /// Clean and build under one configuration lock.
+    Rebuild(BuildArgs),
     /// Remove previously recorded build outputs.
     Clean {
         #[command(flatten)]
@@ -296,14 +246,57 @@ enum Commands {
         #[command(flatten)]
         output: OutputArgs,
     },
-    /// Clean and build under one configuration lock.
-    Rebuild(BuildArgs),
+    /// Validate workspace definitions.
+    Check(SelectionArgs),
+    /// List the logical targets in the selected configuration.
+    Targets(VariantArgs),
     /// Keep package definitions current, optionally building after edits.
     Watch {
         #[command(flatten)]
         selection: SelectionArgs,
         #[command(subcommand)]
         action: Option<WatchAction>,
+    },
+    /// Validate the workspace and generate its Ninja manifest.
+    Configure {
+        #[command(flatten)]
+        selection: SelectionArgs,
+        #[command(flatten)]
+        plan: PlanArgs,
+    },
+    /// Populate the source cache without compiling.
+    Fetch {
+        #[command(flatten)]
+        selection: SelectionArgs,
+        #[command(flatten)]
+        packages: PackageArgs,
+    },
+    /// Build one runtime target and stage its payload and third-party licenses.
+    Install {
+        #[arg(long)]
+        output: PathBuf,
+        /// Include the public compile and link files for SDK consumers.
+        #[arg(long)]
+        sdk: bool,
+        /// Package the installation as a .zip or .tar.gz file.
+        #[arg(long)]
+        archive: bool,
+        #[command(flatten)]
+        build: BuildArgs,
+    },
+    /// Write an SPDX manifest and third-party notices for the selected targets.
+    Licenses {
+        #[arg(long)]
+        output: PathBuf,
+        #[command(flatten)]
+        selection: SelectionArgs,
+        #[command(flatten)]
+        packages: PackageArgs,
+    },
+    /// Inspect toolchain installations.
+    Toolchain {
+        #[command(subcommand)]
+        action: ToolchainAction,
     },
     #[command(hide = true)]
     InternalCopy {
@@ -418,6 +411,22 @@ enum WatchAction {
     },
 }
 
+#[derive(Subcommand)]
+enum ToolchainAction {
+    /// Inspect installed Apple platforms and SDKs as JSON.
+    AppleSdks {
+        /// An Xcode bundle, developer directory, or Command Line Tools directory.
+        #[arg(long)]
+        developer_dir: Option<PathBuf>,
+        /// Select an SDK by canonical name, alias, unversioned family, or path.
+        #[arg(long)]
+        sdk: Option<String>,
+        /// Print the named variant of the selected SDK.
+        #[arg(long, requires = "sdk")]
+        variant: Option<String>,
+    },
+}
+
 fn setting_applies(setting: &Override, platform: &str, clean: bool) -> bool {
     match setting.key.split('.').next() {
         Some("android") => platform == "Android" && !clean,
@@ -508,12 +517,12 @@ fn run() -> Result<ExitCode> {
     let _trace = start_tracing(cli.trace.as_deref(), cli.timings)?;
     let invocation = tracing::info_span!("cli.invocation", command = %matches.subcommand_name().unwrap_or_default());
     let _entered = invocation.enter();
-    if let Commands::AppleSdks {
-        developer_dir,
-        sdk,
-        variant,
-    } = &cli.command
-    {
+    if let Commands::Toolchain { action } = &cli.command {
+        let ToolchainAction::AppleSdks {
+            developer_dir,
+            sdk,
+            variant,
+        } = action;
         let registry = forge::toolchain::AppleSdks::discover(developer_dir.as_deref())?;
         let json = if let Some(selector) = sdk {
             let sdk = registry.resolve(selector)?;
