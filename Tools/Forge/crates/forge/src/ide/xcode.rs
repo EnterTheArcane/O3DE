@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-use super::{Variant, display_path};
+use super::{Arguments, Variant, display_path};
 use crate::Result;
 use crate::ninja::digest;
 use crate::toolchain::Architecture;
@@ -18,7 +18,7 @@ const WORKSPACE_SCHEME: &str =
 pub(super) fn generate(
     variants: &[Variant],
     executable: &Path,
-    arguments: &[String],
+    arguments: Arguments<'_>,
 ) -> Result<BTreeMap<PathBuf, String>> {
     let primary = variants.first().ok_or("Xcode needs a configured variant")?;
     let architecture = match primary.architecture {
@@ -125,12 +125,19 @@ pub(super) fn generate(
     );
 
     script.push_str("  *) printf 'Unknown Xcode target: %s\\n' \"$3\" >&2; exit 2 ;;\nesac\n");
+    if !arguments.build.is_empty() {
+        script.push_str("if [ \"$action\" = build ]; then\n  set --");
+        for argument in arguments.build {
+            write!(script, " {}", shell_token(argument))?;
+        }
+        script.push_str(" \"$@\"\nfi\n");
+    }
     write!(
         script,
         "exec {} \"$action\"",
         shell_token(&display_path(executable)?)
     )?;
-    for argument in arguments {
+    for argument in arguments.common {
         write!(script, " {}", shell_token(argument))?;
     }
     writeln!(
@@ -330,7 +337,10 @@ mod tests {
                 &variants,
                 vec![Architecture::A64],
                 &root.join("Forge"),
-                &["--executor=native".into()],
+                Arguments {
+                    common: &[],
+                    build: &["--executor=native".into()],
+                },
             )
         };
         let path = directory.write_ide(project()?)?;
@@ -375,10 +385,10 @@ mod tests {
         let files = generate(
             &[variant(root, Architecture::X64, Configuration::Profile)],
             &executable,
-            &[
-                "--executor=ninja".into(),
-                "--feature=$(literal) isn't a command".into(),
-            ],
+            Arguments {
+                common: &["--feature=$(literal) isn't a command".into()],
+                build: &["--executor=ninja".into()],
+            },
         )?;
         let script = root.join("ForgeBuild.sh");
         std::fs::write(&script, &files[Path::new(SCRIPT)])?;
@@ -386,7 +396,7 @@ mod tests {
             (
                 "build",
                 id("target", "AZ/Example"),
-                "--target\nAZ/Example\n",
+                "--executor=ninja\n--target\nAZ/Example\n",
             ),
             ("clean", id("target", ""), ""),
         ] {
@@ -398,7 +408,7 @@ mod tests {
             assert_eq!(
                 String::from_utf8(output.stdout)?,
                 format!(
-                    "{action}\n--executor=ninja\n--feature=$(literal) isn't a command\n--arch\nX64\n--config\nProfile\n{expected_target}"
+                    "{action}\n--feature=$(literal) isn't a command\n--arch\nX64\n--config\nProfile\n{expected_target}"
                 )
             );
         }

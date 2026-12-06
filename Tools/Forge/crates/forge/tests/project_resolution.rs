@@ -29,8 +29,8 @@ fn targets(root: &Path, home: &Path, args: &[&str]) -> Result<Output> {
         .current_dir(root)
         .env("USERPROFILE", home)
         .env("HOME", home)
-        .args(args)
         .arg("targets")
+        .args(args)
         .output()?)
 }
 
@@ -119,7 +119,7 @@ fn discovers_instantiated_targets_without_loading_template_sources() -> Result<(
     fs::create_dir_all(&instantiated)?;
     library(&instantiated, "Demo.Tests")?;
 
-    let output = targets(&project, fixture.path(), &["--offline"])?;
+    let output = targets(&project, fixture.path(), &[])?;
     assert!(output.status.success(), "{output:?}");
     assert_eq!(String::from_utf8(output.stdout)?.trim(), "AZ/Demo.Tests");
     Ok(())
@@ -161,9 +161,10 @@ cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.
             .current_dir(&engine)
             .env("USERPROFILE", &home)
             .env("HOME", &home)
+            .arg("check")
             .arg("--project")
             .arg(&project)
-            .args(["--offline", "--target", "AZ/Demo.GameLauncher", "check"])
+            .args(["--target", "AZ/Demo.GameLauncher"])
             .output()
     };
     let missing = check()?;
@@ -507,19 +508,20 @@ gem = new Gem {{
         )?;
         fs::write(directory.join("module.cpp"), module_source)?;
     }
-    let select = |target: &str| {
+    let select = |operation: &str, target: &str| {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_Forge"));
         cmd.current_dir(&engine)
             .env("USERPROFILE", &home)
             .env("HOME", &home)
+            .arg(operation)
             .arg("--project")
             .arg(&project)
             .args(["--offline", "--target", target]);
         cmd
     };
     let stage = fixture.path().join("Installed");
-    let result = select("AZ/Demo.GameLauncher")
-        .args(["install", "--output"])
+    let result = select("install", "AZ/Demo.GameLauncher")
+        .arg("--output")
         .arg(&stage)
         .output()?;
     assert!(result.status.success(), "{result:?}");
@@ -565,8 +567,8 @@ gem = new Gem {{
             .is_file()
     );
     let tool_stage = fixture.path().join("Tool");
-    let result = select("FixtureBuilder")
-        .args(["install", "--output"])
+    let result = select("install", "FixtureBuilder")
+        .arg("--output")
         .arg(&tool_stage)
         .output()?;
     assert!(result.status.success(), "{result:?}");
@@ -616,8 +618,8 @@ gem = new Gem {{
         previous = Some(position);
     }
     let standalone_stage = fixture.path().join("Standalone");
-    let result = select("FixtureStandalone")
-        .args(["install", "--output"])
+    let result = select("install", "FixtureStandalone")
+        .arg("--output")
         .arg(&standalone_stage)
         .output()?;
     assert!(result.status.success(), "{result:?}");
@@ -636,8 +638,8 @@ gem = new Gem {{
     assert!(standalone_stage.join("bin/Profile").join(leaf).is_file());
 
     let assets_stage = fixture.path().join("AssetTool");
-    let result = select("FixtureAssetTool")
-        .args(["install", "--output"])
+    let result = select("install", "FixtureAssetTool")
+        .arg("--output")
         .arg(&assets_stage)
         .output()?;
     assert!(result.status.success(), "{result:?}");
@@ -660,8 +662,8 @@ gem = new Gem {{
         );
     }
 
-    let result = select("AZ/Demo.GameLauncher")
-        .args(["--monolithic", "configure"])
+    let result = select("configure", "AZ/Demo.GameLauncher")
+        .arg("--monolithic")
         .output()?;
     assert!(result.status.success(), "{result:?}");
     let build = glob::Pattern::escape(engine.to_str().unwrap());

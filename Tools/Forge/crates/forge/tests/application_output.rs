@@ -28,12 +28,12 @@ tool = new Application {
     fs::write(root.join("FORGE"), definition)?;
     let command = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_Forge"));
-        command.current_dir(root).arg("--offline");
+        command.current_dir(root);
         command
     };
     let stage = root.join("published");
     let result = command()
-        .args(["install", "--target", "NestedTool", "--output"])
+        .args(["install", "--offline", "--target", "NestedTool", "--output"])
         .arg(&stage)
         .output()?;
     assert!(result.status.success(), "{result:?}");
@@ -47,7 +47,7 @@ tool = new Application {
         definition.replace("Builders/Compiler", "../outside"),
     )?;
     let rejected = command()
-        .args(["configure", "--target", "NestedTool"])
+        .args(["configure", "--offline", "--target", "NestedTool"])
         .output()?;
     assert!(!rejected.status.success());
     assert!(

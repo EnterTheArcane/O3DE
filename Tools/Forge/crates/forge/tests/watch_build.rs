@@ -259,6 +259,13 @@ fn watch_registered_sources(executor: &str) -> Result<()> {
         r#"
 application = new Application {
     name = "WatchProbe"
+
+    compatibility {
+        requires {
+            build.features == List("configured", "executor", "watcher")
+        }
+    }
+
     sources {
         new {
             files {
@@ -309,7 +316,11 @@ extern "C" EXPORT int version() {{ return {value}; }}
         .current_dir(&root)
         .args([
             "watch",
+            "--set:build.features=[\"configured\"]",
+            "--feature=watcher",
             "build",
+            "--set:build.configuration=Profile",
+            "--feature=executor",
             "--executor",
             executor,
             "--target",

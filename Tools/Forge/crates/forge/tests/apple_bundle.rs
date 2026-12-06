@@ -108,7 +108,7 @@ fn validates_mac_bundle_inputs_during_discovery() -> Result<()> {
     let check = || {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(root.path())
-            .args(["--platform", "Mac", "--target", "Probe", "check"])
+            .args(["check", "--platform", "Mac", "--target", "Probe"])
             .output()
     };
     let result = check()?;
@@ -138,7 +138,7 @@ fn validates_a_declared_asset_catalog_icon_set() -> Result<()> {
     let check = || {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(root.path())
-            .args(["--platform", "Mac", "--target", "Probe", "check"])
+            .args(["check", "--platform", "Mac", "--target", "Probe"])
             .output()
     };
     let icon = root.path().join("Images.xcassets/ProbeAppIcon.appiconset");
@@ -599,8 +599,9 @@ imported_framework = new ImportedLibrary {
     let run = |args: &[&str]| -> Result<String> {
         let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(workspace)
+            .arg(args[0])
             .args(["--offline", "--target", "Probe"])
-            .args(args)
+            .args(&args[1..])
             .output()?;
         assert!(output.status.success(), "{output:?}");
         Ok(String::from_utf8(output.stdout)?)
@@ -737,14 +738,9 @@ cry = new Library { name = "CrySystem"; namespace = "Legacy"; linkage = Linkage.
     let stage = root.path().join("Installed");
     let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
         .current_dir(&engine)
-        .args(["--offline", "--project"])
+        .args(["install", "--offline", "--project"])
         .arg(&project)
-        .args([
-            "--target",
-            "AZ/BundleProject.GameLauncher",
-            "install",
-            "--output",
-        ])
+        .args(["--target", "AZ/BundleProject.GameLauncher", "--output"])
         .arg(&stage)
         .output()?;
     assert!(output.status.success(), "{output:?}");

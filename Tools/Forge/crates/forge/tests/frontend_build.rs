@@ -371,16 +371,16 @@ tool = new Application {
     run(
         root,
         &[
+            "check",
             "--platform",
             "Emscripten",
             "--arch",
             "W32",
             "--target",
             "Product",
-            "check",
         ],
     );
-    run(root, &["--offline", "--target", "HostTool", "build"]);
+    run(root, &["build", "--offline", "--target", "HostTool"]);
     Ok(())
 }
 
@@ -2056,13 +2056,13 @@ standalone = new Application {
         "--feature=alpha",
         "--feature=standalone",
     ];
-    let selected = run(root, &[&enabled[..], &["targets"]].concat());
+    let selected = run(root, &[&["targets"][..], &enabled].concat());
     assert_eq!(
         String::from_utf8(selected.stdout)?.trim(),
         "Base\nStandalone"
     );
 
-    let solution = String::from_utf8(run(root, &[&enabled[..], &["generate"]].concat()).stdout)?;
+    let solution = String::from_utf8(run(root, &[&["generate"][..], &enabled].concat()).stdout)?;
     assert_ne!(solution, default_solution);
     let workspace = Path::new(solution.trim()).with_file_name("Workspace.vcxproj");
     let commands = fs::read_to_string(workspace)?;
@@ -2350,7 +2350,7 @@ app = new Application {
     assert_eq!(changed.matches("AUTOGEN").count(), 1, "{changed}");
     assert!(changed.contains(unity), "{changed}");
 
-    let separate = String::from_utf8(run(root, &["--no-unity", "test", "--", "5"]).stdout)?;
+    let separate = String::from_utf8(run(root, &["test", "--no-unity", "--", "5"]).stdout)?;
     assert!(
         separate
             .lines()
@@ -2435,9 +2435,9 @@ dependencies {
     run(
         &engine,
         &[
+            "configure",
             "--project",
             project.to_str().unwrap(),
-            "configure",
             "--target",
             "Game",
         ],

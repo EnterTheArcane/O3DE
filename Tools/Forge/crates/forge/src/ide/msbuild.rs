@@ -13,7 +13,7 @@ use crate::model::Kind;
 use crate::ninja::{Configuration, alias, command_argument, digest, native_path};
 use crate::toolchain::Architecture;
 
-use super::{Variant, display_path};
+use super::{Arguments, Variant, display_path};
 
 const MSBUILD: &str = "http://schemas.microsoft.com/developer/msbuild/2003";
 const OPERATIONS: [(&str, &str); 3] = [
@@ -34,7 +34,7 @@ pub(super) fn generate(
     variants: &[Variant],
     mut architectures: Vec<Architecture>,
     executable: &Path,
-    arguments: &[String],
+    arguments: Arguments<'_>,
 ) -> Result<BTreeMap<PathBuf, String>> {
     let primary = &variants[0];
     // Some solution readers use the first declared combination as their default.
@@ -115,7 +115,7 @@ fn render_projects<'a>(
     architectures: &[Architecture],
     configurations: &[Configuration],
     executable: &Path,
-    arguments: &[String],
+    arguments: Arguments<'_>,
 ) -> Result<ProjectFiles<'a>> {
     let primary = &variants[0];
     let variants_by_combination = |configuration, architecture| {
@@ -203,7 +203,10 @@ fn render_projects<'a>(
                 for (operation, property) in OPERATIONS {
                     let mut tokens = vec![display_path(executable)?];
                     tokens.push(operation.to_ascii_lowercase());
-                    tokens.extend(arguments.iter().cloned());
+                    tokens.extend_from_slice(arguments.common);
+                    if operation != "Clean" {
+                        tokens.extend_from_slice(arguments.build);
+                    }
                     tokens.extend([
                         "--config".into(),
                         configuration.name().into(),

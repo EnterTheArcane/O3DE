@@ -13,12 +13,15 @@ use forge::Result;
 use sha2::{Digest, Sha256};
 
 fn command(root: &Path, legacy: &Path, args: &[&str]) -> Result<Output> {
-    Ok(Command::new(env!("CARGO_BIN_EXE_Forge"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Forge"));
+    command
         .current_dir(root)
         .env("LY_PACKAGE_DOWNLOAD_CACHE_LOCATION", legacy)
-        .arg("--offline")
-        .args(args)
-        .output()?)
+        .arg(args[0]);
+    if args[0] != "check" {
+        command.arg("--offline");
+    }
+    Ok(command.args(&args[1..]).output()?)
 }
 
 fn successful(output: &Output) {
@@ -872,13 +875,13 @@ fn oci_fetch(root: &Path, offline: bool) -> Result<Output> {
         .env("NO_PROXY", "127.0.0.1")
         .env_remove("FORGE_OCI_AUTH_FILE")
         .args([
+            "fetch",
             "--platform",
             "Mac",
             "--arch",
             "X64",
             "--config",
             "Debug",
-            "fetch",
             "--target",
             "Package",
         ]);
@@ -1068,11 +1071,11 @@ package = new ImportedLibrary {{
         root,
         root,
         &[
+            "licenses",
             "--platform",
             "Mac",
             "--arch",
             "X64",
-            "licenses",
             "--target",
             "Package",
             "--output",

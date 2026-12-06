@@ -67,9 +67,12 @@ application = new Application {
         let mut runner = Command::new(env!("CARGO_BIN_EXE_Forge"));
         runner
             .current_dir(root)
-            .args(["--offline", "--trace"])
+            .arg("--trace")
             .arg(&trace)
             .args([command, "--target", target]);
+        if command != "check" {
+            runner.arg("--offline");
+        }
         if let Some(executor) = executor {
             runner.args(["--executor", executor]);
         }

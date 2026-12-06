@@ -148,18 +148,23 @@ other = new Application {
 
     let command = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_Forge"));
-        command
-            .current_dir(&root)
-            .arg("--offline")
-            .env("SOURCE_DATE_EPOCH", "0");
+        command.current_dir(&root).env("SOURCE_DATE_EPOCH", "0");
         command
     };
-    let result = command().args(["build", "--target", "Other"]).output()?;
+    let result = command()
+        .args(["build", "--offline", "--target", "Other"])
+        .output()?;
     assert!(result.status.success(), "{result:?}");
     let destination = temporary.path().join("published runtime");
     let install = || {
         command()
-            .args(["install", "--target", "InstallProof", "--output"])
+            .args([
+                "install",
+                "--offline",
+                "--target",
+                "InstallProof",
+                "--output",
+            ])
             .arg(&destination)
             .output()
     };

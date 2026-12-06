@@ -25,6 +25,12 @@ pub struct Project {
     pub(crate) files: BTreeMap<PathBuf, String>,
 }
 
+#[derive(Clone, Copy)]
+pub struct Arguments<'a> {
+    pub common: &'a [String],
+    pub build: &'a [String],
+}
+
 impl Generator {
     pub fn validate_platform(self, platform: &str) -> Result<()> {
         if matches!(self, Self::Xcode) && platform != "Mac" {
@@ -46,7 +52,7 @@ impl Generator {
         variants: &[Variant],
         architectures: Vec<Architecture>,
         executable: &Path,
-        arguments: &[String],
+        arguments: Arguments<'_>,
     ) -> Result<Project> {
         let (entry, manifest, files) = match self {
             Self::MsBuild => (

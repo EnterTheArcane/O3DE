@@ -7,12 +7,12 @@ use std::process::{Command, Output};
 use forge::Result;
 
 fn run(workspace: &Path, args: &[&str]) -> Result<Output> {
-    Ok(Command::new(env!("CARGO_BIN_EXE_Forge"))
-        .arg("--workspace")
-        .arg(workspace)
-        .arg("--offline")
-        .args(args)
-        .output()?)
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Forge"));
+    command.arg(args[0]).arg("--workspace").arg(workspace);
+    if !matches!(args[0], "check" | "targets") {
+        command.arg("--offline");
+    }
+    Ok(command.args(&args[1..]).output()?)
 }
 
 #[test]
@@ -374,8 +374,8 @@ surface = new Library {
     let result = run(
         &producer,
         &[
-            "--monolithic",
             "install",
+            "--monolithic",
             "--sdk",
             "--target",
             "3rdParty/Numbers",
@@ -499,7 +499,7 @@ int main()
         String::from_utf8_lossy(&mismatch.stderr).contains("AZ/Provider"),
         "{mismatch:?}"
     );
-    let wrong_mode = run(&consumer, &["--monolithic", "check"])?;
+    let wrong_mode = run(&consumer, &["check", "--monolithic"])?;
     assert!(!wrong_mode.status.success(), "{wrong_mode:?}");
     assert!(
         String::from_utf8_lossy(&wrong_mode.stderr).contains("AZ/Provider"),
@@ -556,7 +556,7 @@ int main()
     )?;
     let result = run(
         &static_consumer,
-        &["--monolithic", "test", "--target", "NumbersProbe"],
+        &["test", "--monolithic", "--target", "NumbersProbe"],
     )?;
     assert!(result.status.success(), "{result:?}");
     let wrong_mode = run(&static_consumer, &["check"])?;

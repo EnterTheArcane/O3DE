@@ -9,8 +9,9 @@ use forge::Result;
 fn run(root: &Path, arguments: &[&str]) -> Result<()> {
     let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
         .current_dir(root)
+        .arg(arguments[0])
         .arg("--offline")
-        .args(arguments)
+        .args(&arguments[1..])
         .output()?;
     assert!(output.status.success(), "{arguments:?}: {output:?}");
     Ok(())
@@ -178,6 +179,7 @@ int main()
 "#,
     )?;
     let select = [
+        "build",
         "--project",
         project.to_str().unwrap(),
         "--target",
@@ -186,7 +188,7 @@ int main()
     let missing_debug = Command::new(env!("CARGO_BIN_EXE_Forge"))
         .current_dir(&engine)
         .args(select)
-        .args(["--offline", "--config", "debug", "build"])
+        .args(["--offline", "--config", "debug"])
         .output()?;
     assert!(!missing_debug.status.success());
     let diagnostic = String::from_utf8(missing_debug.stderr)?.replace('\\', "/");
@@ -194,7 +196,7 @@ int main()
         diagnostic.contains(&format!("Default/debug/{module_name}")),
         "{diagnostic}"
     );
-    run(&engine, &[&select[..], &["build"]].concat())?;
+    run(&engine, &select)?;
     let deployed = product(&engine, &format!("*/*/bin/Profile/{module_name}"))?;
     assert_eq!(fs::read(&deployed)?, fs::read(binary)?);
     let registry: serde_json::Value = serde_json::from_slice(&fs::read(
@@ -207,7 +209,7 @@ int main()
         registry["O3DE"]["Gems"]["Supplied"]["Targets"]["Supplied"]["Modules"][0],
         module_name
     );
-    run(&engine, &[&select[..], &["--monolithic", "build"]].concat())?;
+    run(&engine, &[&select[..], &["--monolithic"]].concat())?;
     let launcher = product(
         &engine,
         &format!(

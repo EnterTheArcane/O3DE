@@ -120,6 +120,8 @@ Forge uses the accompanying GHCR builds of CPython 3.15.2 and PySide 6.12.0. Thi
 
 Put `.forgeconfig` in the workspace root and one extensionless `FORGE` in each participating source directory. Forge uses the nearest ancestor with a `.forgeconfig` when you run it from a subdirectory. `--workspace` selects a specific directory containing the file. An empty `.forgeconfig` is enough for a standalone workspace. O3DE descriptors still supply engine, project, and Gem metadata.
 
+Put workspace, variant, and build options after the subcommand, such as `Forge build --workspace Engine --config Profile --target AZ/AzCore`. Run `Forge <command> --help` to see which options that command accepts. `--trace` and `--timings` are available across commands.
+
 `.forgeconfig` is Pkl. Use it to set workspace defaults such as the O3DE project, build configuration, and features.
 
 ```pkl

@@ -290,3 +290,107 @@ configuration = new Library {
     }
     Ok(())
 }
+
+#[test]
+fn clean_selects_a_build_without_probing_the_toolchain() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join(".forgeconfig"),
+        "android {\n    ndk_directory = \"missing-ndk\"\n}\n",
+    )?;
+    let run = |arguments: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_Forge"))
+            .current_dir(root)
+            .args(["clean", "--platform", "Android"])
+            .args(arguments)
+            .output()
+    };
+    let output = run(&[])?;
+    assert!(output.status.success(), "{output:?}");
+    for (arguments, diagnostic) in [
+        (&["--compile-jobs", "2"][..], "unexpected argument"),
+        (&["--offline"][..], "unexpected argument"),
+        (
+            &["--set", "android.ndk_directory=missing-ndk"][..],
+            "does not apply to clean",
+        ),
+    ] {
+        let output = run(arguments)?;
+        let error = String::from_utf8(output.stderr)?;
+        assert!(
+            !output.status.success() && error.contains(diagnostic),
+            "{error}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn help_lists_options_for_each_command() -> Result<()> {
+    for (command, shown, hidden) in [
+        (
+            &[][..],
+            &["--trace", "--timings"][..],
+            &[
+                "--workspace",
+                "--monolithic",
+                "--no-unity",
+                "--target",
+                "--offline",
+                "--verbose",
+            ][..],
+        ),
+        (
+            &["clean"][..],
+            &["--workspace", "--monolithic", "--no-unity", "--target"][..],
+            &["--offline", "--verbose", "--executor"][..],
+        ),
+        (
+            &["check"][..],
+            &["--monolithic", "--target"][..],
+            &["--no-unity", "--offline"][..],
+        ),
+        (
+            &["targets"][..],
+            &["--config", "--monolithic"][..],
+            &["--target", "--no-unity", "--offline"][..],
+        ),
+        (
+            &["fetch"][..],
+            &["--target", "--offline"][..],
+            &["--no-unity", "--verbose"][..],
+        ),
+        (
+            &["watch", "build"][..],
+            &[
+                "--monolithic",
+                "--no-unity",
+                "--target",
+                "--offline",
+                "--verbose",
+                "--set",
+            ][..],
+            &[][..],
+        ),
+        (
+            &["apple-sdks"][..],
+            &["--trace", "--sdk", "--variant"][..],
+            &["--workspace", "--config", "--target", "--set"][..],
+        ),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
+            .args(command)
+            .arg("--help")
+            .output()?;
+        assert!(output.status.success(), "{command:?}: {output:?}");
+        let help = String::from_utf8(output.stdout)?;
+        for flag in shown {
+            assert!(help.contains(flag), "{command:?} help is missing {flag}");
+        }
+        for flag in hidden {
+            assert!(!help.contains(flag), "{command:?} help includes {flag}");
+        }
+    }
+    Ok(())
+}

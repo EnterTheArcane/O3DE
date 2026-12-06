@@ -101,13 +101,15 @@ application = new Application {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(root)
             .env("PATH", &path)
-            .args(["--offline", "--executor=ninja", "--target", "Runner"])
-            .args(args)
+            .arg(args[0])
+            .args(["--offline", "--target", "Runner"])
+            .args(&args[1..])
             .output()
     };
     let generated = run(&[
         "generate",
         "--generator=msbuild",
+        "--executor=ninja",
         "--jobs=5",
         "--compile-jobs=3",
         "--link-jobs=1",
@@ -126,6 +128,11 @@ application = new Application {
         .collect();
     assert!(commands.len() >= 3);
     for line in commands {
+        let clean = line.contains("<NMakeCleanCommandLine>");
+        assert!(
+            line.contains("--config") && line.contains("--arch"),
+            "{line}"
+        );
         for flag in [
             "--executor=ninja",
             "--jobs=5",
@@ -133,7 +140,7 @@ application = new Application {
             "--link-jobs=1",
             "--compiler-launcher=sccache",
         ] {
-            assert!(line.contains(flag), "{line}");
+            assert_eq!(line.contains(flag), !clean, "{line}");
         }
     }
     let manifest = ide.parent().unwrap().join("build.ninja");
@@ -229,7 +236,12 @@ application = new Application {
 
         let launcher = root.join(&custom_launcher);
         fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755))?;
-        let args = ["build", "--compiler-launcher", &custom_launcher];
+        let args = [
+            "build",
+            "--executor=ninja",
+            "--compiler-launcher",
+            &custom_launcher,
+        ];
         let built = run(&args)?;
         assert!(built.status.success(), "{built:?}");
         let executions = manifest.with_file_name("compiler-launches.log");
@@ -249,10 +261,15 @@ application = new Application {
             2 * initial
         );
     }
-    let initial = run(&["build", "--compile-jobs=3", "--link-jobs=1"])?;
+    let initial = run(&[
+        "build",
+        "--executor=ninja",
+        "--compile-jobs=3",
+        "--link-jobs=1",
+    ])?;
     assert!(initial.status.success(), "{initial:?}");
     assert_eq!(fs::read(&database)?, compiler_commands);
-    let repeated = run(&["build", "--link-jobs=2"])?;
+    let repeated = run(&["build", "--executor=ninja", "--link-jobs=2"])?;
     assert!(repeated.status.success(), "{repeated:?}");
     assert!(String::from_utf8(repeated.stdout)?.contains("no work to do"));
     let graph = fs::read_to_string(manifest)?;
@@ -313,11 +330,11 @@ probe = new Application {
             .current_dir(root)
             .env("PATH", environment)
             .args([
+                "build",
                 "--offline",
-                "--executor=ninja",
                 "--target",
                 "Probe",
-                "build",
+                "--executor=ninja",
             ])
             .output()?;
         assert!(result.status.success(), "{result:?}");
@@ -574,8 +591,9 @@ second = new Library { name = "Second"; linkage = Linkage.STATIC; sources {
     let run = |directory: &Path, args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(directory)
+            .arg(args[0])
             .arg("--offline")
-            .args(args)
+            .args(&args[1..])
             .output()
     };
     let built = run(&producer, &["build"])?;
@@ -854,7 +872,11 @@ fn test_command_stages_runtime_data_and_reports_failure() -> Result<()> {
         workspace.join("project.json"),
         r#"{"project_name":"TestDeployment"}"#,
     )?;
-    fs::write(workspace.join("fixture.txt"), "expected\n")?;
+    let literal_argument = "--set:build.configuration=Release";
+    fs::write(
+        workspace.join("fixture.txt"),
+        format!("{literal_argument}\n"),
+    )?;
     fs::write(
         workspace.join("main.cpp"),
         r#"
@@ -917,10 +939,17 @@ reader = new Application {
     let run = |expected| {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(workspace)
-            .args(["test", "--target", "Reader", "--", expected])
+            .args([
+                "test",
+                "--target",
+                "Reader",
+                "--set:build.configuration=Profile",
+                "--",
+                expected,
+            ])
             .output()
     };
-    let passed = run("expected")?;
+    let passed = run(literal_argument)?;
     assert!(
         passed.status.success(),
         "{}\n{}",
