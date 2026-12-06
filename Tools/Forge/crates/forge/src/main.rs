@@ -587,6 +587,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         let roots = || discovery::source_roots(&root, cli.project.as_deref());
         forge::watch::run(target_platform, roots, || {
             let status = execute(cli, &followup)?;
+            if status == ExitCode::from(130) {
+                std::process::exit(130);
+            }
             if status == ExitCode::SUCCESS {
                 Ok(())
             } else {
@@ -1129,29 +1132,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         Executor::Native => {
             use forge::ninja::{NativeOptions, RemoteConfig};
-            use forge::process::Cancellation;
-            use std::sync::Arc;
-
-            Cancellation::reap_orphaned_children()?;
-            let cancellation = Arc::new(Cancellation::default());
-            let interrupt = Arc::downgrade(&cancellation);
-            ctrlc::set_handler(move || {
-                if let Some(cancellation) = interrupt.upgrade() {
-                    cancellation.request();
-                } else {
-                    std::process::exit(130);
-                }
-            })?;
-            #[cfg(windows)]
-            {
-                use windows::Win32::System::Console::{
-                    GetConsoleProcessList, SetConsoleCtrlHandler,
-                };
-                // Console launchers can pass their Ctrl+C ignore setting to Forge.
-                if unsafe { GetConsoleProcessList(&mut [0]) } != 0 {
-                    unsafe { SetConsoleCtrlHandler(None, false) }?;
-                }
-            }
+            let cancellation = native_cancellation()?;
             let success = output.build_native(
                 &plan,
                 &tools,
@@ -1215,6 +1196,43 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         )?;
     }
     Ok(ExitCode::from(status))
+}
+
+fn native_cancellation() -> Result<std::sync::Arc<forge::process::Cancellation>> {
+    use forge::process::Cancellation;
+    use std::sync::{Arc, Mutex, Weak};
+
+    static ACTIVE_BUILD: Mutex<Option<Weak<Cancellation>>> = Mutex::new(None);
+
+    Cancellation::reap_orphaned_children()?;
+    let cancellation = Arc::new(Cancellation::default());
+    let mut active = ACTIVE_BUILD.lock().unwrap();
+    if active.is_none() {
+        ctrlc::set_handler(|| {
+            let cancellation = ACTIVE_BUILD
+                .lock()
+                .unwrap()
+                .as_ref()
+                .and_then(Weak::upgrade);
+            if let Some(cancellation) = cancellation {
+                cancellation.request();
+            } else {
+                std::process::exit(130);
+            }
+        })?;
+    }
+    *active = Some(Arc::downgrade(&cancellation));
+    drop(active);
+
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Console::{GetConsoleProcessList, SetConsoleCtrlHandler};
+        // Console launchers can pass their Ctrl+C ignore setting to Forge.
+        if unsafe { GetConsoleProcessList(&mut [0]) } != 0 {
+            unsafe { SetConsoleCtrlHandler(None, false) }?;
+        }
+    }
+    Ok(cancellation)
 }
 
 fn tuple_directory(

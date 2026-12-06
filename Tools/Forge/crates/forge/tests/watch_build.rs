@@ -233,6 +233,15 @@ fn watches_restricted_overlay_creation_edits_and_registration_changes() -> Resul
 
 #[test]
 fn watches_registered_sources_under_an_excluded_directory() -> Result<()> {
+    watch_registered_sources("ninja")
+}
+
+#[test]
+fn native_watches_registered_sources_under_an_excluded_directory() -> Result<()> {
+    watch_registered_sources("native")
+}
+
+fn watch_registered_sources(executor: &str) -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("project");
     let external = root.join("cache/registered");
@@ -294,7 +303,14 @@ extern "C" EXPORT int version() {{ return {value}; }}
     let output = File::create(&log)?;
     let mut watcher = Command::new(env!("CARGO_BIN_EXE_Forge"))
         .current_dir(&root)
-        .args(["watch", "build", "--target", "WatchProbe"])
+        .args([
+            "watch",
+            "build",
+            "--executor",
+            executor,
+            "--target",
+            "WatchProbe",
+        ])
         .stderr(output.try_clone()?)
         .stdout(output)
         .spawn()?;
@@ -351,13 +367,19 @@ extern "C" EXPORT int version() {{ return {value}; }}
                 return Err("failed relink removed the working shared library".into());
             }
         }
-        let links =
-            || fs::read_to_string(&log).map(|text| text.matches("LINK      External ").count());
-        let prior_links = links()?;
+        let library = executable()
+            .ok_or("watched application disappeared")?
+            .with_file_name(format!(
+                "{}External{}",
+                std::env::consts::DLL_PREFIX,
+                std::env::consts::DLL_SUFFIX
+            ));
+        let published = || library.metadata().and_then(|metadata| metadata.modified());
+        let previous = published()?;
         forge::ninja::write_changed(&source, revision(22).as_bytes())?;
         // Running the old probe during relink can lock its DLL on Windows.
         if !wait_for(Duration::from_secs(15), || {
-            links().is_ok_and(|count| count > prior_links)
+            published().is_ok_and(|modified| modified != previous)
         }) || !wait_for(Duration::from_secs(5), || runs(22))
         {
             return Err(format!(
