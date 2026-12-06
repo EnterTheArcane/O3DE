@@ -34,16 +34,16 @@ use crate::{
 const INSTANCE: &str = "test/windows";
 const BLOCK: usize = crate::disk_limit::ACCOUNTING_BLOCK as usize;
 
-struct CoordinatorFixture {
+pub(crate) struct CoordinatorFixture {
     address: std::net::SocketAddr,
-    channel: Channel,
+    pub(crate) channel: Channel,
     shutdown: oneshot::Sender<()>,
     task: JoinHandle<std::result::Result<(), tonic::transport::Error>>,
-    cache: Cache,
+    pub(crate) cache: Cache,
 }
 
 impl CoordinatorFixture {
-    async fn start(directory: &Path, name: &str) -> Result<Self> {
+    pub(crate) async fn start(directory: &Path, name: &str) -> Result<Self> {
         let cache = Cache::open(directory, name.to_owned(), 32 * 1024 * 1024, None)?;
         let server = client_services(cache.clone(), None, None)?;
         Self::serve(cache, server).await
@@ -71,7 +71,7 @@ impl CoordinatorFixture {
         })
     }
 
-    async fn stop(self) -> Result<()> {
+    pub(crate) async fn stop(self) -> Result<()> {
         drop(self.channel);
         self.shutdown.send(()).expect("coordinator already exited");
         self.task.await??;

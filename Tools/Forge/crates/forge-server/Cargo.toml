@@ -31,6 +31,7 @@ rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"]
 
 [target.'cfg(windows)'.dependencies]
 dunce = "1"
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [build-dependencies]
 protox = "0.9"

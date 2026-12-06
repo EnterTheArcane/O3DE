@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::fs::File;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -16,6 +17,16 @@ pub struct MsvcWorker {
 
 impl MsvcWorker {
     pub fn start(scratch: &Path, capacity: usize, arm64: bool) -> Result<Self> {
+        let on_demand = std::env::var_os("FORGE_TEST_ON_DEMAND_INPUTS").is_some();
+        Self::start_with_inputs(scratch, capacity, arm64, on_demand)
+    }
+
+    pub fn start_with_inputs(
+        scratch: &Path,
+        capacity: usize,
+        arm64: bool,
+        on_demand: bool,
+    ) -> Result<Self> {
         let server =
             std::env::var_os("FORGE_TEST_SERVER").ok_or("set FORGE_TEST_SERVER to forge-server")?;
         let x64 = Toolchain::for_architecture(Architecture::X64)?;
@@ -66,6 +77,12 @@ impl MsvcWorker {
         }
         if let Some(observer) = std::env::var_os("FORGE_TEST_COMPILER_OBSERVER") {
             worker.arg("--compiler-observer").arg(observer);
+        }
+        if on_demand {
+            worker
+                .arg("--on-demand-inputs")
+                .env("NO_COLOR", "1")
+                .stderr(File::create(scratch.join("Worker.log"))?);
         }
         let worker = ChildProcess(worker.spawn()?);
         Ok(Self {

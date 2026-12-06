@@ -75,7 +75,7 @@ impl Cancellation {
         command: Command,
         scratch: &Path,
         environment: Environment,
-        #[cfg(windows)] observation: Option<(&Path, &File)>,
+        #[cfg(windows)] observation: Option<file_observation::Observation<'_>>,
     ) -> io::Result<Output> {
         if self.is_requested() {
             return Err(io::ErrorKind::Interrupted.into());

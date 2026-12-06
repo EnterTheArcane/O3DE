@@ -86,7 +86,12 @@ fn symlink_target(path: &Path, target: &str) -> Result<PathBuf, Status> {
     Ok(result)
 }
 
-pub(super) async fn materialize(blobs: &mut Blobs, input: Blob, root: &Path) -> Result<(), Status> {
+pub(super) async fn materialize(
+    blobs: &mut Blobs,
+    input: Blob,
+    root: &Path,
+    #[cfg(windows)] mut guarded: Option<&mut super::inputs::GuardedInputs>,
+) -> Result<(), Status> {
     let mut pending = vec![(input, PathBuf::new())];
     let mut directories = HashMap::<Blob, reapi::Directory>::new();
     let mut symlinks = Vec::new();
@@ -107,6 +112,12 @@ pub(super) async fn materialize(blobs: &mut Blobs, input: Blob, root: &Path) -> 
             let name = unique(&mut names, &file.name)?;
             let path = root.join(&relative_dir).join(name);
             let blob = Blob::required(file.digest.clone())?;
+            #[cfg(windows)]
+            if let Some(guarded) = &mut guarded {
+                if guarded.stage(&path, &blob)? {
+                    continue;
+                }
+            }
             blobs.new_file(&blob, &path).await.map_err(|status| {
                 if status.code() == tonic::Code::NotFound {
                     missing_blob(&blob)

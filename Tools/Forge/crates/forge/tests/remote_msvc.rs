@@ -7,13 +7,164 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use forge::Result;
-use forge_reapi::Client;
+use forge_reapi::{Blob, Client, reapi};
+use prost::Message;
 
 #[path = "support/msvc_worker.rs"]
 mod worker;
 use worker::MsvcWorker;
 
 const CACHE_CAPACITY: usize = 2 * 1024 * 1024;
+
+#[test]
+#[ignore = "requires MSVC, forge-server, and FORGE_TEST_COMPILER_OBSERVER on a sparse-file filesystem"]
+fn windows_worker_fetches_only_requested_cas_inputs() -> Result<()> {
+    const UNUSED_BYTES: usize = 16 * 1024 * 1024;
+    let scratch = match std::env::var_os("FORGE_TEST_NATIVE_SCRATCH") {
+        Some(directory) => tempfile::tempdir_in(directory)?,
+        None => tempfile::tempdir()?,
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let mut digests = Vec::new();
+    for (label, on_demand) in [("Eager", false), ("OnDemand", true)] {
+        let root = scratch.path().join(label);
+        fs::create_dir(&root)?;
+        let worker = MsvcWorker::start_with_inputs(&root, 64 * 1024 * 1024, false, on_demand)?;
+        let result = runtime.block_on(async {
+            let client =
+                Client::connect(format!("http://{}", worker.client()), String::new(), None).await?;
+            let mut blobs = client.blobs();
+            let mut files = Vec::new();
+            for (name, data) in [
+                ("Forced.h", b"#define FORCED 7\n".to_vec()),
+                (
+                    "Presence.h",
+                    b"#error This file should only be probed\n".to_vec(),
+                ),
+                (
+                    "Source.cpp",
+                    br#"#include "value.h"
+#if !__has_include("Presence.h")
+#error The declared file must be visible before it is read
+#endif
+int compile_probe() { return FORCED + VALUE; }
+"#
+                    .to_vec(),
+                ),
+                ("Unused.bin", vec![42; UNUSED_BYTES]),
+                ("Value.h", b"#define VALUE 12\n".to_vec()),
+            ] {
+                files.push(reapi::FileNode {
+                    name: name.into(),
+                    digest: Some(blobs.put_bytes(data).await?),
+                    ..Default::default()
+                });
+            }
+            let retained = blobs
+                .put_bytes(b"unmodified output directory input".to_vec())
+                .await?;
+            let retained_tree = blobs
+                .put_bytes(
+                    reapi::Directory {
+                        files: vec![reapi::FileNode {
+                            name: "Existing.txt".into(),
+                            digest: Some(retained),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    }
+                    .encode_to_vec(),
+                )
+                .await?;
+            let inputs = blobs
+                .put_bytes(
+                    reapi::Directory {
+                        files,
+                        directories: vec![reapi::DirectoryNode {
+                            name: "Retained".into(),
+                            digest: Some(retained_tree),
+                        }],
+                        ..Default::default()
+                    }
+                    .encode_to_vec(),
+                )
+                .await?;
+            let command = blobs
+                .put_bytes(
+                    reapi::Command {
+                        arguments: [
+                            "msvc-x64",
+                            "/nologo",
+                            "/c",
+                            "/FIForced.h",
+                            "/Foprobe.obj",
+                            "Source.cpp",
+                        ]
+                        .map(String::from)
+                        .to_vec(),
+                        output_paths: vec!["retained".into(), "probe.obj".into()],
+                        ..Default::default()
+                    }
+                    .encode_to_vec(),
+                )
+                .await?;
+            let action = Blob::required(Some(
+                blobs
+                    .put_bytes(
+                        reapi::Action {
+                            input_root_digest: Some(inputs),
+                            command_digest: Some(command),
+                            ..Default::default()
+                        }
+                        .encode_to_vec(),
+                    )
+                    .await?,
+            ))?;
+            let response = client
+                .execute(
+                    &action,
+                    false,
+                    |_| {},
+                    tokio::time::sleep(std::time::Duration::from_secs(30)),
+                )
+                .await?;
+            assert_eq!(
+                response.status.as_ref().map_or(0, |status| status.code),
+                0,
+                "{response:?}"
+            );
+            let result = response.result.expect("compile action result");
+            assert_eq!(result.exit_code, 0, "{result:?}");
+            Ok::<_, tonic::Status>(result)
+        })?;
+        digests.push((
+            result.output_files[0].digest.clone(),
+            result.output_directories[0].tree_digest.clone(),
+        ));
+        if on_demand {
+            let log = fs::read_to_string(root.join("Worker.log"))?;
+            let summary = log
+                .lines()
+                .find(|line| line.contains("served on-demand compiler inputs"))
+                .unwrap_or_else(|| panic!("the worker did not use on-demand staging\n{log}"));
+            let fetched: usize = summary
+                .split_whitespace()
+                .find_map(|field| field.strip_prefix("fetched_bytes="))
+                .unwrap()
+                .parse()?;
+            assert!(summary.contains("declared_files=6"), "{summary}");
+            assert!(fetched > 0 && fetched < UNUSED_BYTES, "{summary}");
+            println!("{summary}");
+        }
+    }
+    assert_eq!(
+        digests[0], digests[1],
+        "on-demand staging changed the compiler or retained outputs"
+    );
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires forge-server and installed MSVC X64 and ARM64 toolchains"]

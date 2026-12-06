@@ -2,6 +2,8 @@
 
 mod files;
 #[cfg(windows)]
+mod inputs;
+#[cfg(windows)]
 mod msvc;
 
 use std::collections::BTreeMap;
@@ -44,6 +46,10 @@ pub(crate) struct Worker {
     /// Observe successful MSVC file opens with the provisioned compiler observer DLL.
     #[arg(long, value_name = "DLL")]
     compiler_observer: Option<PathBuf>,
+    #[cfg(windows)]
+    /// Fetch CAS input bytes when the provisioned MSVC compiler opens them.
+    #[arg(long, requires = "compiler_observer")]
+    on_demand_inputs: bool,
     #[arg(long)]
     server_ca: Option<PathBuf>,
     #[arg(long)]
@@ -59,6 +65,8 @@ struct Agent {
     work_directory: PathBuf,
     #[cfg(windows)]
     compiler_observer: Option<PathBuf>,
+    #[cfg(windows)]
+    on_demand_inputs: bool,
 }
 
 impl Worker {
@@ -129,6 +137,8 @@ impl Worker {
             work_directory: self.work_directory,
             #[cfg(windows)]
             compiler_observer,
+            #[cfg(windows)]
+            on_demand_inputs: self.on_demand_inputs,
         });
         let (stop, receiver) = watch::channel(false);
         let mut slots = JoinSet::new();
@@ -254,19 +264,34 @@ impl Agent {
         let action: reapi::Action = metadata(&mut blobs, &blob).await?;
         let command: reapi::Command =
             metadata(&mut blobs, &Blob::required(action.command_digest)?).await?;
-        let work = Arc::new(tempfile::tempdir_in(&self.work_directory).map_err(storage_error)?);
-        let root = work.path().join("Root");
-        tokio::fs::create_dir(&root).await.map_err(storage_error)?;
-        let root = tokio::fs::canonicalize(root).await.map_err(storage_error)?;
-        files::materialize(&mut blobs, Blob::required(action.input_root_digest)?, &root).await?;
-        let cwd = files::working_directory(&root, &command.working_directory).await?;
-        let outputs = files::prepare_outputs(&cwd, &command).await?;
         let (program, arguments) = command
             .arguments
             .split_first()
             .ok_or_else(|| Status::invalid_argument("action has no executable"))?;
         #[cfg(windows)]
         let mapped_msvc = is_msvc_tool(program) && self.tools.contains_key(program);
+        #[cfg(windows)]
+        let mut guarded = (mapped_msvc && self.on_demand_inputs).then(inputs::GuardedInputs::new);
+        let work = Arc::new(tempfile::tempdir_in(&self.work_directory).map_err(storage_error)?);
+        let root = work.path().join("Root");
+        tokio::fs::create_dir(&root).await.map_err(storage_error)?;
+        let root = tokio::fs::canonicalize(root).await.map_err(storage_error)?;
+        files::materialize(
+            &mut blobs,
+            Blob::required(action.input_root_digest)?,
+            &root,
+            #[cfg(windows)]
+            guarded.as_mut(),
+        )
+        .await?;
+        let cwd = files::working_directory(&root, &command.working_directory).await?;
+        let outputs = files::prepare_outputs(&cwd, &command).await?;
+        #[cfg(windows)]
+        if let Some(inputs) = &mut guarded {
+            inputs
+                .prepare_outputs(&cwd, &outputs, &mut blobs, &cancellation)
+                .await?;
+        }
         let program = match self.tools.get(program) {
             Some(path) => path.clone(),
             None => files::program(&root, &cwd, program).await?,
@@ -329,15 +354,54 @@ impl Agent {
             .as_ref()
             .filter(|_| mapped_msvc)
             .map(|observer| (observer.clone(), root.clone()));
+        #[cfg(windows)]
+        let guarded = guarded
+            .filter(|inputs| inputs.len() > 0)
+            .map(|inputs| (inputs, blobs.clone()));
         let output = tokio::task::spawn_blocking(move || {
+            let process_error =
+                |error| Status::failed_precondition(format!("could not run action: {error}"));
             #[cfg(windows)]
             if let Some((observer, root)) = observation {
-                let (output, paths) = cancellation.output_observing_msvc(
-                    invocation,
-                    action_work.path(),
-                    Environment::Explicit,
-                    &observer,
-                )?;
+                let observed = if let Some((mut inputs, mut input_blobs)) = guarded {
+                    let runtime = tokio::runtime::Handle::current();
+                    let mut fault = None;
+                    let result = cancellation.output_materializing_msvc(
+                        invocation,
+                        action_work.path(),
+                        Environment::Explicit,
+                        &observer,
+                        |path| match runtime.block_on(inputs.materialize(
+                            path,
+                            &mut input_blobs,
+                            &cancellation,
+                        )) {
+                            Ok(found) => Ok(found),
+                            Err(status) => {
+                                fault = Some(status);
+                                Err(std::io::Error::other("compiler input fetch failed"))
+                            }
+                        },
+                    );
+                    if let Some(status) = fault {
+                        return Err(status);
+                    }
+                    tracing::info!(
+                        declared_files = inputs.len(),
+                        fetched_files = inputs.fetched_files,
+                        fetched_bytes = inputs.fetched_bytes,
+                        "served on-demand compiler inputs"
+                    );
+                    result
+                } else {
+                    cancellation.output_observing_msvc(
+                        invocation,
+                        action_work.path(),
+                        Environment::Explicit,
+                        &observer,
+                    )
+                };
+                let (output, paths) = observed.map_err(process_error)?;
                 tracing::info!(
                     opened_files = paths.len(),
                     action_files = paths.iter().filter(|path| path.starts_with(&root)).count(),
@@ -345,11 +409,12 @@ impl Agent {
                 );
                 return Ok(output);
             }
-            cancellation.output(invocation, action_work.path(), Environment::Explicit)
+            cancellation
+                .output(invocation, action_work.path(), Environment::Explicit)
+                .map_err(process_error)
         })
         .await
-        .map_err(|_| Status::internal("worker process runner failed"))?
-        .map_err(|error| Status::failed_precondition(format!("could not run action: {error}")))?;
+        .map_err(|_| Status::internal("worker process runner failed"))??;
         #[cfg(windows)]
         let output = if mapped_msvc {
             let mut output = output;
@@ -409,6 +474,8 @@ pub(crate) async fn test_slot(
         tools: BTreeMap::from([("test-tool".into(), executable)]),
         #[cfg(windows)]
         compiler_observer: None,
+        #[cfg(windows)]
+        on_demand_inputs: false,
     }
     .slot(stop)
     .await

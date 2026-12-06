@@ -72,7 +72,7 @@ pub(super) fn spawn(
     stdout: File,
     stderr: File,
     environment: Environment,
-    observation: Option<(&Path, &File)>,
+    observation: Option<file_observation::Observation<'_>>,
 ) -> io::Result<(Child, Group)> {
     let job = Job::create()?;
     job.set_kill_on_close(true)?;
@@ -108,9 +108,9 @@ pub(super) fn spawn(
     let options = SpawnOptions::new()
         .job(&job)
         .creation_flags(CreationFlags::NEW_PROCESS_GROUP);
-    let child = if let Some((dll, journal)) = observation {
+    let child = if let Some(observation) = observation {
         let suspended = child.spawn_suspended_with(options)?;
-        file_observation::attach(&suspended, dll, journal)?;
+        observation.attach(&suspended)?;
         suspended.resume()?
     } else {
         child.spawn_with(options)?
