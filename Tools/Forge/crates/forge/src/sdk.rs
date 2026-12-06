@@ -269,6 +269,7 @@ pub(crate) fn stage(
         writeln!(catalog, "}}")?;
     }
     fs::write(stage.join(TARGETS_FILE), catalog)?;
+    fs::write(stage.join(crate::discovery::WORKSPACE_CONFIG), "")?;
     Ok(())
 }
 

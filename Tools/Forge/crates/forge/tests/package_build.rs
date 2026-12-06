@@ -47,6 +47,7 @@ fn built_executable(workspace: &Path, name: &str) -> Result<Option<PathBuf>> {
 fn building_a_consumer_stages_transitive_interface_runtime_files() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"RuntimeProbe"}"#,
@@ -159,6 +160,7 @@ fn fetch_checks_generator_inputs_on_first_acquisition_and_cache_hits() -> Result
     for kind in ["QtUserInterfaceSources", "AutoPacketsSources"] {
         let temp = tempfile::tempdir()?;
         let root = temp.path();
+        fs::write(root.join(".forgeconfig"), "")?;
         fs::write(root.join("project.json"), r#"{"project_name":"Inputs"}"#)?;
         fs::write(root.join("fixture.tar.gz"), &bytes)?;
         fs::write(
@@ -311,6 +313,7 @@ fn verify_flat_zip(filename: &str, files: &[(&str, &str)]) -> Result<()> {
     let bytes = zip.finish()?.into_inner();
     let digest = checksum(&bytes);
     fs::write(legacy.path().join(filename), bytes)?;
+    fs::write(workspace.path().join(".forgeconfig"), "")?;
     fs::write(
         workspace.path().join("project.json"),
         r#"{"project_name":"Archives"}"#,
@@ -361,6 +364,7 @@ fn imports_two_targets_of_a_pinned_bzip2_package_with_one_notice() -> Result<()>
     let bytes = archive.into_inner()?.finish()?;
     let digest = checksum(&bytes);
     fs::write(legacy.path().join("fixture.tar.bz2"), bytes)?;
+    fs::write(workspace.path().join(".forgeconfig"), "")?;
     fs::write(
         workspace.path().join("project.json"),
         r#"{"project_name":"Bzip2"}"#,
@@ -441,6 +445,7 @@ fn imports_runtime_files_from_a_flat_xz_archive() -> Result<()> {
     }
     let bytes = archive.into_inner()?.finish()?;
     fs::write(legacy.path().join("tools.tar.xz"), &bytes)?;
+    fs::write(workspace.path().join(".forgeconfig"), "")?;
     fs::write(
         workspace.path().join("project.json"),
         r#"{"project_name":"RuntimeImport"}"#,
@@ -570,6 +575,7 @@ consumer = new Application {{
 }
 
 fn fixture(workspace: &Path, legacy: &Path, bytes: &[u8]) -> Result<(PathBuf, PathBuf)> {
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"SourceArchive"}"#,
@@ -709,6 +715,7 @@ fn downloads_a_checksum_pinned_http_archive() -> Result<()> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     listener.set_nonblocking(true)?;
     let address = listener.local_addr()?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"HttpArchive"}"#,
@@ -784,6 +791,7 @@ fn generate_fetches_pending_packages_for_secondary_configurations() -> Result<()
     let sha256 = checksum(&bytes);
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let address = listener.local_addr()?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"DebugPackage"}"#,
@@ -969,6 +977,7 @@ fn oci_index_selects_and_verifies_a_layer_and_reuses_the_offline_cache() -> Resu
         "manifests": [debug, arm64, descriptor.clone(), descriptor]
     }))?;
     let index_digest = format!("sha256:{}", checksum(&index));
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"OciFixture"}"#,
@@ -1100,6 +1109,7 @@ fn oci_rejects_corrupt_registry_content_without_publishing_a_cache_entry() -> Re
         }]
     }))?;
     let digest = format!("sha256:{}", checksum(&manifest));
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"CorruptOciFixture"}"#,
@@ -1203,6 +1213,7 @@ fn ordered_git_source_pipeline_builds_the_pinned_commit_through_ninja() -> Resul
     let remote = remote.to_str().unwrap().replace('\\', "/");
     let prefix = if cfg!(windows) { "file:///" } else { "file://" };
     let url = serde_json::to_string(&format!("{prefix}{remote}"))?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"GitArchive"}"#,
@@ -1572,6 +1583,7 @@ int sdk_value(void) { return value(); }
     assert!(!sdk.join("FORGE").exists());
     assert!(!fs::read_to_string(sdk.join("SdkTargets.pkl"))?.contains("attribution"));
     fs::rename(producer, root.join("original-now-unavailable"))?;
+    fs::write(consumer.join(".forgeconfig"), "")?;
     fs::write(
         consumer.join("project.json"),
         r#"{"project_name":"Detached","external_subdirectories":["../relocated"]}"#,

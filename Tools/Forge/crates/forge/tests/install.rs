@@ -12,6 +12,7 @@ fn stages_a_relocatable_runtime_closure_with_its_licenses() -> Result<()> {
     let root = temporary.path().join("source");
     fs::create_dir(&root)?;
     for (filename, contents) in [
+        (".forgeconfig", ""),
         ("project.json", r#"{"project_name":"InstallProof"}"#),
         ("LICENSE.txt", "Fixture MIT attribution\n"),
         ("data.txt", "payload"),

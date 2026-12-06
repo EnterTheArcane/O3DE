@@ -20,6 +20,7 @@ fn interface_sdk_root_exports_headers_and_builds_its_link_dependencies() -> Resu
     let fixture = tempfile::tempdir()?;
     let producer = fixture.path().join("producer");
     fs::create_dir_all(producer.join("include"))?;
+    fs::write(producer.join(".forgeconfig"), "")?;
     fs::write(
         producer.join("project.json"),
         r#"{"project_name":"Producer"}"#,
@@ -74,6 +75,7 @@ api = new Library {
     fs::rename(producer, fixture.path().join("unused producer"))?;
     let consumer = fixture.path().join("consumer");
     fs::create_dir(&consumer)?;
+    fs::write(consumer.join(".forgeconfig"), "")?;
     fs::write(
         consumer.join("project.json"),
         r#"{"project_name":"Consumer","external_subdirectories":["../SDK"]}"#,
@@ -140,6 +142,7 @@ fn relocated_sdk_builds_and_runs_a_detached_consumer() -> Result<()> {
         fs::write(producer.join(tool_dir).join(filename), tool)?;
     }
     for (file, contents) in [
+        (".forgeconfig", ""),
         ("project.json", r#"{"project_name":"SdkProducer"}"#),
         ("vendor/number.h", "#include \"number.hh\""),
         ("vendor/number.hh", "#include \"number.inc\""),
@@ -383,6 +386,13 @@ surface = new Library {
     assert!(result.status.success(), "{result:?}");
     let moved = temporary.path().join("relocated SDK");
     fs::rename(&original, &moved)?;
+    let targets = run(&moved, &["targets"])?;
+    assert!(targets.status.success(), "{targets:?}");
+    assert!(
+        String::from_utf8(targets.stdout)?
+            .lines()
+            .any(|name| name == "AZ/Surface")
+    );
     fs::rename(&numbers, temporary.path().join("relocated numbers"))?;
     fs::rename(&producer, temporary.path().join("hidden producer"))?;
     let catalog = fs::read_to_string(moved.join("SdkTargets.pkl"))?;
@@ -393,6 +403,7 @@ surface = new Library {
     assert!(!catalog.contains(producer.to_str().unwrap()));
     let consumer = temporary.path().join("consumer");
     fs::create_dir(&consumer)?;
+    fs::write(consumer.join(".forgeconfig"), "")?;
     fs::write(
         consumer.join("project.json"),
         r#"{"project_name":"Detached","external_subdirectories":["../relocated SDK"]}"#,
@@ -497,6 +508,7 @@ int main()
 
     let static_consumer = temporary.path().join("static consumer");
     fs::create_dir(&static_consumer)?;
+    fs::write(static_consumer.join(".forgeconfig"), "")?;
     fs::write(
         static_consumer.join("project.json"),
         r#"{"project_name":"StaticConsumer","external_subdirectories":["../relocated numbers"]}"#,

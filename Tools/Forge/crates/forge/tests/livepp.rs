@@ -68,6 +68,7 @@ fn livepp_patches_a_gem_loaded_by_the_running_editor() -> Result<()> {
     let name = root.file_name().and_then(|name| name.to_str()).unwrap();
     let gem = root.join("Gem");
     fs::create_dir(&gem)?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         serde_json::to_vec(&serde_json::json!({
@@ -365,6 +366,7 @@ fn fixture_inputs() -> Result<(PathBuf, String)> {
 
 fn workspace_files(root: &Path, runner: &str, value: &str) -> Result<()> {
     fs::create_dir_all(root)?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Livepp"}"#)?;
     fs::write(root.join("FORGE"), PROJECT)?;
     fs::write(root.join("Runner.cpp"), runner)?;

@@ -15,6 +15,7 @@ use forge::toolchain::Toolchain;
 fn native_build_tracks_headers_recovers_from_failure_and_switches_backends() -> Result<()> {
     let workspace = tempfile::Builder::new().prefix("Forge native ").tempdir()?;
     let root = workspace.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"LocalExecution"}"#,

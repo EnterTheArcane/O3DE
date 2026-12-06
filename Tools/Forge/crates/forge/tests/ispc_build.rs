@@ -33,6 +33,7 @@ fn artifact(root: &Path, pattern: &str) -> Result<PathBuf> {
 fn native_ispc_library_tracks_transitive_headers_and_dispatch_objects() -> Result<()> {
     let fixture = tempfile::Builder::new().prefix("forge ispc ").tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"IspcProbe"}"#)?;
     fs::write(
         root.join("FORGE"),

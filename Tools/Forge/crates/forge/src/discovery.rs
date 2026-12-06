@@ -50,17 +50,16 @@ struct GemDescriptor {
 pub fn root(current: &Path, requested: Option<&Path>) -> Result<PathBuf> {
     let current = fs::canonicalize(requested.unwrap_or(current))?;
     if requested.is_some() {
-        if marker(&current).is_some() {
+        if current.join(WORKSPACE_CONFIG).is_file() {
             return Ok(current);
         }
-    } else if let Some(directory) = current.ancestors().find(|path| marker(path).is_some()) {
+    } else if let Some(directory) = current
+        .ancestors()
+        .find(|path| path.join(WORKSPACE_CONFIG).is_file())
+    {
         return Ok(directory.into());
     }
-    Err(format!(
-        "no engine.json or project.json workspace at {}",
-        current.display()
-    )
-    .into())
+    Err(format!("no {WORKSPACE_CONFIG} workspace at {}", current.display()).into())
 }
 
 pub fn source_roots(root: &Path, project: Option<&Path>) -> Result<BTreeSet<PathBuf>> {
@@ -709,21 +708,14 @@ fn configure_gem(
     Ok(())
 }
 
-pub(crate) const WORKSPACE_MARKERS: [&str; 2] = ["project.json", "engine.json"];
+pub(crate) const WORKSPACE_CONFIG: &str = ".forgeconfig";
 pub(crate) const TEMPLATE_MARKER: &str = "template.json";
 
-fn marker(path: &Path) -> Option<PathBuf> {
-    WORKSPACE_MARKERS
-        .iter()
+fn descriptor(path: &Path) -> Option<PathBuf> {
+    ["project.json", "engine.json", "gem.json"]
+        .into_iter()
         .map(|name| path.join(name))
         .find(|path| path.is_file())
-}
-
-fn descriptor(path: &Path) -> Option<PathBuf> {
-    marker(path).or_else(|| {
-        let candidate = path.join("gem.json");
-        candidate.is_file().then_some(candidate)
-    })
 }
 
 #[derive(Default)]
@@ -812,7 +804,7 @@ impl SourceScan {
             Ok(entries) => entries,
             Err(_)
                 if root != directory
-                    && (marker(directory).is_some()
+                    && (directory.join(WORKSPACE_CONFIG).is_file()
                         || directory.join(TEMPLATE_MARKER).is_file()) =>
             {
                 return Ok(());
@@ -1697,8 +1689,8 @@ mod tests {
         let fixture = tempfile::tempdir()?;
         let root = fixture.path();
         for (directory, marker) in [
-            ("project", "project.json"),
-            ("engine", "engine.json"),
+            ("project", WORKSPACE_CONFIG),
+            ("engine", WORKSPACE_CONFIG),
             ("template", "template.json"),
         ] {
             fs::create_dir(root.join(directory))?;
@@ -1710,15 +1702,15 @@ mod tests {
         fs::write(root.join("ordinary/FORGE"), "")?;
         fs::write(root.join("ordinary/deep/package/FORGE"), "")?;
         fs::create_dir(root.join("different_case"))?;
-        fs::write(root.join("different_case/PROJECT.JSON"), "")?;
+        fs::write(root.join("different_case/.FORGECONFIG"), "")?;
         fs::write(root.join("different_case/FORGE"), "")?;
         #[cfg(unix)]
         {
             fs::create_dir(root.join("linked"))?;
             fs::write(root.join("linked/FORGE"), "")?;
             std::os::unix::fs::symlink(
-                "../project/project.json",
-                root.join("linked/project.json"),
+                "../project/.forgeconfig",
+                root.join("linked/.forgeconfig"),
             )?;
         }
         let scan = SourceScan::collect(&BTreeSet::from([root.to_owned()]), &BTreeSet::new())?;
@@ -1726,7 +1718,7 @@ mod tests {
             root.join("ordinary/FORGE"),
             root.join("ordinary/deep/package/FORGE"),
         ]);
-        if !root.join("different_case/project.json").is_file() {
+        if !root.join("different_case/.forgeconfig").is_file() {
             expected.insert(root.join("different_case/FORGE"));
         }
         assert_eq!(scan.packages, expected);

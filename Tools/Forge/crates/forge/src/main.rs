@@ -24,14 +24,9 @@ struct Cli {
     workspace: Option<PathBuf>,
     #[arg(long, global = true)]
     project: Option<PathBuf>,
-    #[arg(
-        long,
-        global = true,
-        value_enum,
-        ignore_case = true,
-        default_value = "Profile"
-    )]
-    config: Mode,
+    /// Build configuration. Defaults to the workspace setting or Profile.
+    #[arg(long, global = true, value_enum, ignore_case = true)]
+    config: Option<Configuration>,
     #[arg(long, global = true)]
     platform: Option<String>,
     #[arg(long, global = true, value_enum, ignore_case = true)]
@@ -113,24 +108,6 @@ struct Cli {
 enum Executor {
     Ninja,
     Native,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-#[value(rename_all = "PascalCase")]
-enum Mode {
-    Debug,
-    Profile,
-    Release,
-}
-
-impl From<Mode> for Configuration {
-    fn from(value: Mode) -> Self {
-        match value {
-            Mode::Debug => Self::Debug,
-            Mode::Profile => Self::Profile,
-            Mode::Release => Self::Release,
-        }
-    }
 }
 
 #[derive(Subcommand)]
@@ -479,13 +456,20 @@ fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    execute(&cli, &cli.command)
+    execute(&cli, &cli.command, None)
 }
 
 #[tracing::instrument(name = "cli.execute", skip_all)]
-fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
-    let root = discovery::root(&std::env::current_dir()?, cli.workspace.as_deref())?;
-    let configuration = Configuration::from(cli.config);
+fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<ExitCode> {
+    let root = discovery::root(
+        &std::env::current_dir()?,
+        workspace.or(cli.workspace.as_deref()),
+    )?;
+    let settings = forge::frontend::workspace_settings(&root)?;
+    let configuration = cli
+        .config
+        .or(settings.build.configuration)
+        .unwrap_or_default();
     let platform = match std::env::consts::OS {
         "windows" => "Windows",
         "linux" => "Linux",
@@ -587,7 +571,12 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         toolchain: tools.as_ref().map(Toolchain::metadata).unwrap_or_default(),
         configuration: configuration.name(),
         monolithic: cli.monolithic,
-        features: cli.features.iter().cloned().collect(),
+        features: settings
+            .build
+            .features
+            .into_iter()
+            .chain(cli.features.iter().cloned())
+            .collect(),
         engine_build_version: 0,
     };
     let path = root.join(BUILD_ROOT);
@@ -596,9 +585,15 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             Some(WatchAction::Build) => Commands::Build,
             None => Commands::Check,
         };
-        let roots = || discovery::source_roots(&root, cli.project.as_deref());
+        let roots = || {
+            let settings = forge::frontend::workspace_settings(&root)?;
+            discovery::source_roots(
+                &root,
+                cli.project.as_deref().or(settings.project.as_deref()),
+            )
+        };
         forge::watch::run(target_platform, roots, || {
-            let status = execute(cli, &followup)?;
+            let status = execute(cli, &followup, Some(&root))?;
             if status == ExitCode::from(130) {
                 std::process::exit(130);
             }
@@ -610,7 +605,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         })?;
         return Ok(ExitCode::SUCCESS);
     }
-    let project = forge::project::path(&root, cli.project.as_deref())?;
+    let project = forge::project::path(
+        &root,
+        cli.project.as_deref().or(settings.project.as_deref()),
+    )?;
     let checking = matches!(
         command,
         Commands::Check | Commands::Targets | Commands::Test { list: true, .. }

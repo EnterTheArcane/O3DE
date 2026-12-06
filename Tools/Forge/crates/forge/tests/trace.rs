@@ -32,6 +32,7 @@ fn span_count(events: &[Value], name: &str) -> usize {
 fn traces_commands_and_flushes_when_a_command_fails() -> Result<()> {
     let workspace = tempfile::tempdir()?;
     let root = workspace.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"TraceFixture"}"#,
@@ -135,6 +136,7 @@ application = new Application {
 fn aggregate_tests_prepare_only_the_selected_dependency_graph_once() -> Result<()> {
     let workspace = tempfile::tempdir()?;
     let root = workspace.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Suites"}"#)?;
     fs::write(root.join("main.cpp"), "int main() { return 0; }\n")?;
     fs::write(
@@ -205,6 +207,7 @@ unselected = new Library {
 fn generate_reads_and_prepares_a_recipe_once_across_variants() -> Result<()> {
     let workspace = tempfile::tempdir()?;
     let root = workspace.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"VariantFixture"}"#,

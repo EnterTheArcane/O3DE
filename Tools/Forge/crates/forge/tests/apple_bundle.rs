@@ -10,6 +10,7 @@ use forge::Result;
 fn fixture() -> Result<tempfile::TempDir> {
     let root = tempfile::Builder::new().prefix("forge bundle ").tempdir()?;
     let workspace = root.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("engine.json"),
         r#"{"engine_name":"BundleFixture"}"#,
@@ -703,10 +704,12 @@ fn builds_and_installs_the_generated_project_launcher_as_a_signed_app() -> Resul
     let resources = project.join("Gem/Resources/MacLauncher");
     fs::create_dir_all(&launcher)?;
     fs::create_dir_all(&resources)?;
+    fs::write(engine.join(".forgeconfig"), "")?;
     fs::write(
         engine.join("engine.json"),
         r#"{"engine_name":"BundleEngine"}"#,
     )?;
+    fs::write(project.join(".forgeconfig"), "")?;
     fs::write(
         project.join("project.json"),
         r#"{"project_name":"BundleProject"}"#,

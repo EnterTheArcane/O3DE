@@ -20,6 +20,10 @@
     "icon_path": "preview.png",
     "copyFiles": [
         {
+            "file": ".forgeconfig",
+            "isTemplated": false
+        },
+        {
             "file": ".gitignore",
             "isTemplated": false
         },

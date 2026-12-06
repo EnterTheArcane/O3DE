@@ -86,6 +86,7 @@ fn builds_and_consumes_a_generated_wayland_protocol() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix("forge wayland ")
         .tempdir()?;
+    std::fs::write(root.path().join(".forgeconfig"), "")?;
     std::fs::write(
         root.path().join("engine.json"),
         r#"{"engine_name":"Fixture"}"#,

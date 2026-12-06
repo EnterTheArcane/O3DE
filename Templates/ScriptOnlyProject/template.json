@@ -20,6 +20,10 @@
     "inherits": "EngineFinder",
     "copyFiles": [
         {
+            "file": ".forgeconfig",
+            "isTemplated": false
+        },
+        {
             "file": ".gitignore",
             "isTemplated": false
         },

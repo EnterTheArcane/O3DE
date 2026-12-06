@@ -50,6 +50,7 @@ fn supplied_module_is_staged_and_monolithic_launcher_calls_the_supplied_factory(
         "libSupplied.a"
     };
     fs::create_dir_all(&producer)?;
+    fs::write(producer.join(".forgeconfig"), "")?;
     fs::write(
         producer.join("project.json"),
         r#"{"project_name":"Producer"}"#,
@@ -124,6 +125,7 @@ AZ::Module* CreateModuleClass_Gem_Supplied()
         include_str!("../../../../../Templates/PrebuiltGem/Template/FORGE")
             .replace("${Name}", "Supplied"),
     )?;
+    fs::write(project.join(".forgeconfig"), "")?;
     fs::write(
         project.join("project.json"),
         r#"{"project_name":"Demo","external_subdirectories":["Supplied"],"gem_names":["Supplied"]}"#,
@@ -134,6 +136,7 @@ AZ::Module* CreateModuleClass_Gem_Supplied()
         engine.join("Include/AzCore/std/containers/vector.h"),
         "#include <vector>\nnamespace AZStd { using std::vector; }\n",
     )?;
+    fs::write(engine.join(".forgeconfig"), "")?;
     fs::write(engine.join("engine.json"), r#"{"engine_name":"Engine"}"#)?;
     fs::write(
         engine.join("FORGE"),

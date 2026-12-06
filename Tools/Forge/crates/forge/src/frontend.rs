@@ -398,8 +398,7 @@ impl ContextAxes {
     }
 }
 
-#[tracing::instrument(name = "pkl.read_source", level = "trace", skip_all)]
-fn read_definition(path: &Path) -> Result<RecipeSource> {
+fn read_source(path: &Path) -> Result<String> {
     let mut bytes = Vec::new();
     fs::File::open(path)?
         .take(MAX_DEFINITION_BYTES + 1)
@@ -407,7 +406,12 @@ fn read_definition(path: &Path) -> Result<RecipeSource> {
     if bytes.len() as u64 > MAX_DEFINITION_BYTES {
         return Err(format!("{}: definition exceeds 1 MiB", path.display()).into());
     }
-    let contents = String::from_utf8(bytes)?;
+    Ok(String::from_utf8(bytes)?)
+}
+
+#[tracing::instrument(name = "pkl.read_source", level = "trace", skip_all)]
+fn read_definition(path: &Path) -> Result<RecipeSource> {
+    let contents = read_source(path)?;
     let axes = ContextAxes::for_source(&contents, path);
     Ok(RecipeSource { contents, axes })
 }
@@ -416,13 +420,41 @@ fn read_definition(path: &Path) -> Result<RecipeSource> {
 struct Evaluation<'a> {
     path: PathBuf,
     #[serde(borrow)]
-    context: BuildContext<'a>,
+    context: Option<BuildContext<'a>>,
     source: std::borrow::Cow<'a, str>,
     #[serde(default)]
     retain_prepared: bool,
 }
 
-type EvaluationResult = std::result::Result<Declarations, String>;
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorkspaceSettings {
+    pub project: Option<PathBuf>,
+    pub build: WorkspaceBuildSettings,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorkspaceBuildSettings {
+    pub configuration: Option<Configuration>,
+    pub features: BTreeSet<String>,
+}
+
+#[tracing::instrument(name = "workspace.settings", level = "debug", skip_all)]
+pub fn workspace_settings(root: &Path) -> Result<WorkspaceSettings> {
+    let path = root.join(crate::discovery::WORKSPACE_CONFIG);
+    let source = read_source(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let source = source.strip_prefix('\u{feff}').unwrap_or(&source);
+    if source.trim().is_empty() {
+        return Ok(WorkspaceSettings::default());
+    }
+    Worker::start()?.request(Evaluation {
+        path,
+        source: source.into(),
+        context: None,
+        retain_prepared: false,
+    })
+}
 
 static WORKER_TRACE: OnceLock<PathBuf> = OnceLock::new();
 
@@ -507,17 +539,23 @@ impl Worker {
         context: &BuildContext<'_>,
         retain_prepared: bool,
     ) -> Result<Declarations> {
-        let request = serde_json::to_vec(&Evaluation {
+        self.request(Evaluation {
             path: path.into(),
-            context: context.clone(),
+            context: Some(context.clone()),
             source: source.into(),
             retain_prepared,
-        })?;
-        self.requests.as_ref().unwrap().send(request)?;
+        })
+    }
+
+    fn request<T: serde::de::DeserializeOwned>(&self, request: Evaluation<'_>) -> Result<T> {
+        self.requests
+            .as_ref()
+            .unwrap()
+            .send(serde_json::to_vec(&request)?)?;
         let response = self
             .receive()
-            .map_err(|error| format!("{}: evaluator response: {error}", path.display()))?;
-        let result: EvaluationResult = serde_json::from_slice(&response)?;
+            .map_err(|error| format!("{}: evaluator response: {error}", request.path.display()))?;
+        let result: std::result::Result<T, String> = serde_json::from_slice(&response)?;
         result.map_err(Into::into)
     }
 
@@ -616,7 +654,15 @@ pub fn worker() -> Result<()> {
             return Err("evaluator request exceeds its size limit".into());
         }
         let entry: Evaluation<'_> = serde_json::from_slice(&buffer)?;
-        let result: EvaluationResult = (|| -> Result<Declarations> {
+        let Some(context) = entry.context else {
+            let result = evaluate_workspace_settings(&mut evaluator, &entry.path, &entry.source)
+                .map_err(|error| format!("{}: {error}", entry.path.display()));
+            serde_json::to_writer(&mut output, &result)?;
+            output.write_all(b"\n")?;
+            output.flush()?;
+            continue;
+        };
+        let result = (|| -> Result<Declarations> {
             let transient;
             let recipe = if entry.retain_prepared {
                 if recipes
@@ -631,7 +677,7 @@ pub fn worker() -> Result<()> {
                 transient = PreparedRecipe::parse(&entry.path, &entry.source)?;
                 &transient
             };
-            evaluate_with(&mut evaluator, &entry.path, recipe, &entry.context)
+            evaluate_with(&mut evaluator, &entry.path, recipe, &context)
         })()
         .map_err(|error| error.to_string());
         serde_json::to_writer(&mut output, &result)?;
@@ -690,6 +736,32 @@ fn limit_worker() -> Result<()> {
 pub fn evaluate(path: &Path, source: &str, context: &BuildContext<'_>) -> Result<Declarations> {
     let recipe = PreparedRecipe::parse(path, source)?;
     evaluate_with(&mut configured_evaluator(), path, &recipe, context)
+}
+
+fn evaluate_workspace_settings(
+    evaluator: &mut Evaluator,
+    path: &Path,
+    source: &str,
+) -> Result<WorkspaceSettings> {
+    validate_tokens(path, &lex_named(source, &path.display().to_string())?)?;
+    let settings: WorkspaceSettings = serde_json::from_value(
+        evaluator
+            .eval_source(source, &crate::ninja::native_path(path.into()))?
+            .try_to_json()?,
+    )?;
+    if settings
+        .project
+        .as_ref()
+        .is_some_and(|path| path.as_os_str().is_empty())
+    {
+        return Err("project must be a path or registered project name".into());
+    }
+    for feature in &settings.build.features {
+        if feature.is_empty() || pkl_string(feature).is_err() {
+            return Err(format!("invalid build feature {feature:?}").into());
+        }
+    }
+    Ok(settings)
 }
 
 fn configured_evaluator() -> Evaluator {

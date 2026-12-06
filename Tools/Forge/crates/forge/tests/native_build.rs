@@ -16,6 +16,7 @@ use forge::toolchain::{Toolchain, find_program};
 fn execution_options_follow_ninja_and_ide_commands() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Pools"}"#)?;
     fs::write(root.join("lib.c"), "int value(void) { return 0; }\n")?;
     fs::write(
@@ -271,6 +272,7 @@ application = new Application {
 fn compiler_outputs_follow_tool_search_order_and_ignore_repeated_directories() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"PathProbe"}"#)?;
     fs::write(
         root.join("FORGE"),
@@ -454,6 +456,7 @@ fn uic_headers_follow_the_visibility_of_nested_include_directories() -> Result<(
 fn editing_a_library_export_file_relinks_its_consumer() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"ExportProbe"}"#,
@@ -534,6 +537,7 @@ fn imported_static_archives_resolve_cycles_and_track_each_archive() -> Result<()
     let consumer = fixture.path().join("consumer");
     for directory in [&producer, &consumer] {
         fs::create_dir(directory)?;
+        fs::write(directory.join(".forgeconfig"), "")?;
         fs::write(
             directory.join("project.json"),
             r#"{"project_name":"ArchiveProbe"}"#,
@@ -698,6 +702,7 @@ probe = new Application {{
     fs::rename(&exported, fixture.path().join("relocated archive SDK"))?;
     fs::rename(&consumer, fixture.path().join("original consumer"))?;
     fs::create_dir(&consumer)?;
+    fs::write(consumer.join(".forgeconfig"), "")?;
     fs::write(
         consumer.join("project.json"),
         r#"{"project_name":"Detached","external_subdirectories":["../relocated archive SDK"]}"#,
@@ -844,6 +849,7 @@ fn graph_rejects_missing_targets_and_cycles() {
 fn test_command_stages_runtime_data_and_reports_failure() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let workspace = directory.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"TestDeployment"}"#,
@@ -939,6 +945,7 @@ reader = new Application {
 fn unix_compiler_applies_target_language_before_the_source_operand() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"LanguageProbe"}"#,
@@ -996,6 +1003,7 @@ exec clang++ "$@"
 "#,
     )?;
     fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755))?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Mixed"}"#)?;
     fs::write(
         root.join("common.h"),
@@ -1065,6 +1073,7 @@ probe = new Application {
 fn loads_a_sibling_shared_library_from_another_working_directory() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let workspace = directory.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"SharedProbe"}"#,
@@ -1394,6 +1403,7 @@ fn native_unity_build_and_incremental_header() -> Result<()> {
 fn windows_resource_compilation_tracks_local_headers_and_assets() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let workspace = directory.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"ResourceTest"}"#,

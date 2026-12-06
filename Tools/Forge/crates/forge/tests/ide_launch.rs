@@ -24,6 +24,7 @@ fn debugger_launches_main_suite_with_its_runner_arguments_and_working_directory(
         .prefix("forge solution $(Configuration) ")
         .tempdir()?;
     let workspace = directory.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"DebugSuite"}"#,
@@ -219,6 +220,7 @@ suite = new Library {
 fn ide_resolves_transitive_generated_headers_and_lists_their_staged_paths() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let workspace = fixture.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"GeneratedIde"}"#,
@@ -385,6 +387,7 @@ app = new Application {
 fn project_lists_authored_generator_inputs_and_generated_companions() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let workspace = fixture.path();
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"QtIde"}"#,

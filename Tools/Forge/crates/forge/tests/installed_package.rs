@@ -20,6 +20,7 @@ fn selected_import_checks_the_registered_package_identity() -> Result<()> {
         home.join(".o3de/o3de_manifest.json"),
         serde_json::to_vec(&serde_json::json!({"default_third_party_folder": cache}))?,
     )?;
+    fs::write(workspace.join(".forgeconfig"), "")?;
     fs::write(
         workspace.join("project.json"),
         r#"{"project_name":"Probe"}"#,

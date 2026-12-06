@@ -39,7 +39,8 @@ pub struct JobPools {
     pub link: Option<NonZeroUsize>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize, clap::ValueEnum)]
+#[value(rename_all = "PascalCase")]
 pub enum Configuration {
     Debug,
     #[default]

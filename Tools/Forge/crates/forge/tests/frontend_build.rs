@@ -247,6 +247,7 @@ library = new Library {
 fn android_api_is_available_to_recipes_and_part_of_the_definition_cache_key() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"AndroidApiProbe"}"#,
@@ -327,6 +328,7 @@ library = new Library {
 fn host_tool_build_uses_the_host_configuration_in_a_cross_platform_workspace() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"HostTools"}"#)?;
     fs::write(root.join("tool.cpp"), "int main() { return 0; }\n")?;
     fs::write(
@@ -403,6 +405,7 @@ fn run(workspace: &Path, args: &[&str]) -> Output {
 fn lists_registered_tests_for_the_configured_target_without_building() -> Result<()> {
     let root = tempfile::tempdir()?;
     let root = root.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"TestList"}"#)?;
     fs::write(
         root.join("FORGE"),
@@ -459,6 +462,7 @@ other = new Application {
 fn pytest_uses_the_same_selection_with_or_without_build_dependencies() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"PytestProbe"}"#,
@@ -568,6 +572,7 @@ fn pytest_prepares_project_assets_once_before_consumer_tests() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("Project with spaces");
     fs::create_dir(&root)?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"AssetProbe"}"#,
@@ -675,6 +680,7 @@ second = new Pytest {
 #[test]
 fn local_function_does_not_hide_the_next_target() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"LocalFunction"}"#,
@@ -697,6 +703,7 @@ sdk = new Library {
 #[test]
 fn architecture_aliases_expose_only_canonical_names_to_pkl() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"Architectures"}"#,
@@ -913,6 +920,7 @@ gem = new Gem {
 #[test]
 fn structured_compatibility_resolves_in_the_build_graph() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("engine.json"),
         r#"{"engine_name":"Compatibility"}"#,
@@ -1090,6 +1098,7 @@ fn cached_compatibility_uses_the_selected_compiler_version_and_environment() -> 
     use std::os::unix::fs::PermissionsExt;
 
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("engine.json"),
         r#"{"engine_name":"CompilerContext"}"#,
@@ -1294,6 +1303,7 @@ tests = new Library {
 #[test]
 fn native_library_linkage_follows_build_mode_and_explicit_overrides() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"LinkagePolicy"}"#,
@@ -1550,6 +1560,7 @@ fn compile_definitions_reject_invalid_members_and_conflicts() {
 #[test]
 fn compiler_receives_exact_definition_values() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"MacroProbe"}"#,
@@ -1619,6 +1630,7 @@ int main()
 #[test]
 fn check_rejects_conflicting_definitions_inherited_from_dependencies() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"MacroConflict"}"#,
@@ -1656,6 +1668,7 @@ fn source_groups_merge_without_leaking_into_unity_batches_or_precompiled_headers
     let root = tempfile::Builder::new()
         .prefix("forge source options ")
         .tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"SourceOptionsProbe"}"#,
@@ -1840,6 +1853,7 @@ application = new Application {
 #[test]
 fn source_groups_reject_missing_files() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"SourceSelection"}"#,
@@ -1897,6 +1911,7 @@ fn cli_discovers_platform_extensions_and_rebuilds() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix("forge frontend fixture ")
         .tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"Fixture"}"#,
@@ -1993,6 +2008,7 @@ extension = new TargetExtension {
 fn workspace_features_survive_ide_generation_and_keep_variants_separate() -> Result<()> {
     let root = tempfile::tempdir()?;
     let root = root.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"FeatureProbe"}"#,
@@ -2084,6 +2100,7 @@ fn native_auto_packets_regenerates_after_xml_and_template_edits() -> Result<()> 
         .prefix("forge packets fixture ")
         .tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"PacketFixture"}"#,
@@ -2211,6 +2228,7 @@ packets = new Application {
 fn target_generated_headers_take_precedence_over_dependencies() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Headers"}"#)?;
     fs::write(
         root.join("FORGE"),
@@ -2270,6 +2288,7 @@ application = new Application {
 fn script_canvas_generated_sources_build_together_and_rebuild_after_an_input_edit() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Canvas"}"#)?;
     fs::write(
         root.join("FORGE"),
@@ -2364,7 +2383,9 @@ fn external_project_uses_multiplayer_component_templates() -> Result<()> {
         fs::write(templates.join(name), "")?;
     }
 
+    fs::write(engine.join(".forgeconfig"), "")?;
     fs::write(engine.join("engine.json"), r#"{"engine_name":"Engine"}"#)?;
+    fs::write(project.join(".forgeconfig"), "")?;
     fs::write(
         project.join("project.json"),
         r#"{"project_name":"Project"}"#,
@@ -2449,6 +2470,7 @@ dependencies {
 fn script_canvas_node_template_uses_its_api_dependency_templates() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fs::canonicalize(fixture.path())?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Canvas"}"#)?;
     let provider = root.join("Provider");
     let templates = provider.join("templates");
@@ -2531,6 +2553,7 @@ fn script_canvas_generation_is_available_to_consumers_and_rebuilds_on_template_e
 {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Canvas"}"#)?;
     fs::write(
         root.join("FORGE"),
@@ -2604,6 +2627,7 @@ int main(int argc, char** argv) {
 fn renders_shipped_aznetworking_packet_templates() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"PacketTemplates"}"#,
@@ -2670,6 +2694,7 @@ fn gem_owns_runtime_and_editor_products() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix("forge gem fixture ")
         .tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"Fixture"}"#,
@@ -2863,6 +2888,7 @@ fn restricted_contribution_extends_the_same_target() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix("forge restricted fixture ")
         .tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("engine.json"),
         r#"{"engine_name":"Fixture","restricted":"forge-synthetic-fixture"}"#,
@@ -2893,6 +2919,7 @@ extension = new TargetExtension { name = "Optional"; namespace = "AZ"; compatibi
     let result = run(root.path(), &["targets", "--platform", "ExampleConsole"]);
     assert_eq!(String::from_utf8(result.stdout)?.trim(), "AZ/Always");
 
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("engine.json"),
         r#"{"engine_name":"Fixture"}"#,
@@ -2918,6 +2945,7 @@ extension = new TargetExtension { name = "Optional"; namespace = "AZ"; compatibi
 #[test]
 fn check_does_not_wait_for_build_or_definition_cache_locks() -> Result<()> {
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"LockScope"}"#,
@@ -2972,6 +3000,7 @@ fn configure_reuses_evaluated_definitions_when_a_cache_file_is_locked() -> Resul
     use std::os::windows::fs::OpenOptionsExt;
 
     let root = tempfile::tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"LockedDefinitions"}"#,
@@ -3001,6 +3030,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
     let root = tempfile::Builder::new()
         .prefix(".forge watch fixture ")
         .tempdir()?;
+    fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"Fixture"}"#,
@@ -3069,6 +3099,7 @@ fn watch_updates_definitions_without_compiling() -> Result<()> {
 fn multiplayer_components_generate_rpc_code_and_one_shared_registry() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"MultiplayerFixture"}"#,

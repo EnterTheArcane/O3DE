@@ -356,6 +356,7 @@ fn build_with_worker(
 
 fn workspace(root: &Path) -> Result<()> {
     fs::create_dir_all(root.join("Include"))?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"RemoteMsvc"}"#,

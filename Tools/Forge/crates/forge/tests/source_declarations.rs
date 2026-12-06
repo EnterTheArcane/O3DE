@@ -102,6 +102,7 @@ fn clang_builds_c_cpp_and_both_objective_languages_with_separate_unity_and_pch()
     use std::{fs, process::Command};
 
     let root = tempfile::tempdir()?;
+    std::fs::write(root.path().join(".forgeconfig"), "")?;
     fs::write(
         root.path().join("project.json"),
         r#"{"project_name":"Languages"}"#,

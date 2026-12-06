@@ -9,6 +9,7 @@ use forge::Result;
 fn installs_and_runs_a_tool_in_its_output_subdirectory() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Tools"}"#)?;
     fs::write(root.join("tool.c"), "int main(void) { return 0; }\n")?;
     let definition = r#"

@@ -216,6 +216,10 @@ fn relevant_source(relative: &Path, restricted: Option<&str>) -> bool {
     }
     let mut components = relative.iter();
     while let Some(name) = components.next() {
+        if matches(name, crate::discovery::WORKSPACE_CONFIG) && components.clone().next().is_none()
+        {
+            return true;
+        }
         if !crate::discovery::ignored_directory_name(Path::new(name), true) {
             continue;
         }
@@ -252,5 +256,12 @@ mod tests {
         for platform in ["", "..", "../outside", "one/two"] {
             assert!(crate::discovery::restricted_platform(platform).is_err());
         }
+    }
+
+    #[test]
+    fn workspace_config_changes_wake_the_watcher() {
+        assert!(relevant_source(Path::new(".forgeconfig"), None));
+        assert!(relevant_source(Path::new("Nested/.forgeconfig"), None));
+        assert!(!relevant_source(Path::new("Build/.forgeconfig"), None));
     }
 }

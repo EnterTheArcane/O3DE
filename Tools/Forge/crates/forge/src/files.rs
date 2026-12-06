@@ -305,16 +305,18 @@ impl FileIndex {
             {
                 entries.gem_descriptor = directory.join("gem.json").is_file();
             }
-            // A linked descriptor can mark a nested workspace even though links are never traversed.
+            // A linked config can mark a nested workspace even though links are never traversed.
             if !entries.workspace_boundary {
-                entries.workspace_boundary = crate::discovery::WORKSPACE_MARKERS
-                    .into_iter()
-                    .chain([crate::discovery::TEMPLATE_MARKER])
-                    .any(|marker| {
-                        name.as_encoded_bytes()
-                            .eq_ignore_ascii_case(marker.as_bytes())
-                            && directory.join(marker).is_file()
-                    });
+                entries.workspace_boundary = [
+                    crate::discovery::WORKSPACE_CONFIG,
+                    crate::discovery::TEMPLATE_MARKER,
+                ]
+                .into_iter()
+                .any(|marker| {
+                    name.as_encoded_bytes()
+                        .eq_ignore_ascii_case(marker.as_bytes())
+                        && directory.join(marker).is_file()
+                });
             }
             #[cfg(windows)]
             let kind = {
@@ -438,13 +440,11 @@ impl FileIndex {
         let entries = self.entries(&directory)?;
         if project
             && !relative.as_os_str().is_empty()
-            && entries.children.iter().any(|entry| {
-                !entry.directory
-                    && (entry.name == "FORGE"
-                        || entry.name == crate::sdk::TARGETS_FILE
-                        || entry.name == "project.json"
-                        || entry.name == "engine.json")
-            })
+            && (entries.workspace_boundary
+                || entries.children.iter().any(|entry| {
+                    !entry.directory
+                        && (entry.name == "FORGE" || entry.name == crate::sdk::TARGETS_FILE)
+                }))
         {
             return Ok(());
         }

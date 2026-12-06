@@ -118,7 +118,23 @@ Forge uses the accompanying GHCR builds of CPython 3.15.2 and PySide 6.12.0. Thi
 
 ## A Forge workspace
 
-Given a directory with `project.json` or `engine.json`, put one extensionless `FORGE` in each participating source directory. For a minimal standalone project, `{"project_name":"Example"}` is sufficient.
+Put `.forgeconfig` in the workspace root and one extensionless `FORGE` in each participating source directory. Forge uses the nearest ancestor with a `.forgeconfig` when you run it from a subdirectory. `--workspace` selects a specific directory containing the file. An empty `.forgeconfig` is enough for a standalone workspace. O3DE descriptors still supply engine, project, and Gem metadata.
+
+`.forgeconfig` is Pkl. Use it to set workspace defaults such as the O3DE project, build configuration, and features.
+
+```pkl
+project = "AutomatedTesting"
+
+build {
+    configuration = "Profile"
+
+    features {
+        "pix"
+    }
+}
+```
+
+Relative project paths resolve against the workspace root. A registered project name also works. `--project` and `--config` override the defaults. `--feature` adds to the configured features.
 
 ```pkl
 application = new Application {

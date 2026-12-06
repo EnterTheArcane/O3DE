@@ -61,6 +61,7 @@ fn executable(root: &Path) -> Result<PathBuf> {
 fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> Result<()> {
     let fixture = tempfile::Builder::new().prefix("forge glob ").tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     write(root, "project.json", r#"{"project_name":"GlobProbe"}"#)?;
     write(
         root,
@@ -133,6 +134,12 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
         "Source/Owned/FORGE",
         "child = new Library {\n    name = \"Child\"\n    linkage = Linkage.INTERFACE\n}\n",
     )?;
+    write(root, "Source/SeparateWorkspace/.forgeconfig", "")?;
+    write(
+        root,
+        "Source/SeparateWorkspace/outside.cpp",
+        "#error nested workspace\n",
+    )?;
     write(
         root,
         "main.cpp",
@@ -204,6 +211,7 @@ fn globs_rebuild_on_membership_changes_with_an_unchanged_definition_cache() -> R
 fn invalid_patterns_missing_literals_and_empty_selections_report_errors() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path();
+    fs::write(root.join(".forgeconfig"), "")?;
     write(root, "project.json", r#"{"project_name":"BadGlob"}"#)?;
     write(root, "Source/existing.cpp", "")?;
     for (selection, context) in [

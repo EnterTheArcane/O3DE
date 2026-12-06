@@ -54,6 +54,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
     };
     fs::create_dir_all(manifest.parent().unwrap())?;
     fs::create_dir(&root)?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Fixture"}"#)?;
     let define = |project: &Path, target| {
         fs::write(
@@ -63,6 +64,7 @@ fn watches_registration_changes_and_project_engine_overrides() -> Result<()> {
     };
     for (project, name) in [(&first, "FirstProbe"), (&second, "SecondProbe")] {
         fs::create_dir_all(project.join(user_directory))?;
+        fs::write(project.join(".forgeconfig"), "")?;
         fs::write(
             project.join("project.json"),
             r#"{"project_name":"Selected"}"#,
@@ -148,6 +150,7 @@ fn watches_restricted_overlay_creation_edits_and_registration_changes() -> Resul
     let manifest = home.join(".o3de/o3de_manifest.json");
     fs::create_dir_all(manifest.parent().unwrap())?;
     fs::create_dir(&engine)?;
+    fs::write(engine.join(".forgeconfig"), "")?;
     fs::write(
         engine.join("engine.json"),
         r#"{"engine_name":"Engine","restricted":"FixturePAL"}"#,
@@ -246,6 +249,7 @@ fn watch_registered_sources(executor: &str) -> Result<()> {
     let root = fixture.path().join("project");
     let external = root.join("cache/registered");
     fs::create_dir_all(external.join("Assets/Runtime"))?;
+    fs::write(root.join(".forgeconfig"), "")?;
     fs::write(
         root.join("project.json"),
         r#"{"project_name":"WatchProbe","external_subdirectories":["cache/registered"]}"#,

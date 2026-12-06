@@ -11,6 +11,7 @@ fn python_outputs_track_script_arguments_helpers_and_failures() -> Result<()> {
         .prefix("Python generator ")
         .tempdir()?;
     let root = project.path();
+    std::fs::write(root.join(".forgeconfig"), "")?;
     fs::write(root.join("project.json"), r#"{"project_name":"Generator"}"#)?;
     fs::write(root.join("value.txt"), "39")?;
     fs::write(root.join("helper.py"), "offset = 3\n")?;

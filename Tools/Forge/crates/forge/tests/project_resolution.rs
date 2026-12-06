@@ -9,6 +9,9 @@ use serde_json::{Value, json};
 
 fn descriptor(root: &Path, file: &str, value: Value) -> Result<()> {
     fs::create_dir_all(root)?;
+    if matches!(file, "engine.json" | "project.json") {
+        fs::write(root.join(".forgeconfig"), "")?;
+    }
     Ok(fs::write(root.join(file), serde_json::to_vec(&value)?)?)
 }
 

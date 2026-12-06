@@ -224,6 +224,7 @@ fn deferred_object(build: &Path, target: &str) -> Result<(PathBuf, Blob)> {
 
 fn workspace(path: &Path) -> Result<()> {
     fs::create_dir(path)?;
+    fs::write(path.join(".forgeconfig"), "")?;
     fs::write(path.join("project.json"), r#"{"project_name":"RemoteCpp"}"#)?;
     fs::write(path.join("switch.h"), "#define VALUE 10\n")?;
     fs::write(path.join("forced.h"), "#define FORCED 2\n")?;
