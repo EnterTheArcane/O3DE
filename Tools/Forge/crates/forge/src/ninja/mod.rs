@@ -589,7 +589,12 @@ fn ide_publication_keeps_the_previous_solution_if_a_project_write_fails() -> Res
         .collect();
     let solution = PathBuf::from("Workspace.slnx");
     files.insert(solution.clone(), "first".into());
-    let published = directory.write_ide(files.clone())?;
+    let project = |files| crate::ide::Project {
+        entry: "Workspace.slnx",
+        manifest: "Workspace.slnx",
+        files,
+    };
+    let published = directory.write_ide(project(files.clone()))?;
     for (relative, content) in &files {
         assert_eq!(
             fs::read_to_string(root.path().join("IDE").join(relative))?,
@@ -599,7 +604,7 @@ fn ide_publication_keeps_the_previous_solution_if_a_project_write_fails() -> Res
     fs::create_dir(root.path().join("IDE/Blocked.vcxproj"))?;
     files.insert("Blocked.vcxproj".into(), "project".into());
     files.insert(solution, "second".into());
-    assert!(directory.write_ide(files).is_err());
+    assert!(directory.write_ide(project(files)).is_err());
     assert_eq!(fs::read_to_string(published)?, "first");
     Ok(())
 }
@@ -676,23 +681,25 @@ impl BuildDirectory {
         &self.path
     }
 
-    #[tracing::instrument(name = "ide.write", skip_all, fields(count = files.len()))]
-    pub fn write_ide(&self, mut files: BTreeMap<PathBuf, String>) -> Result<PathBuf> {
-        let directory = self.checked(Path::new("IDE"))?;
+    #[tracing::instrument(name = "ide.write", skip_all, fields(count = project.files.len()))]
+    pub fn write_ide(&self, project: crate::ide::Project) -> Result<PathBuf> {
+        let root = Path::new("IDE");
+        let directory = self.checked(root)?;
         fs::create_dir_all(&directory)?;
-        let solution = files.remove(Path::new("Workspace.slnx"));
+        let mut files = project.files;
+        let manifest = files
+            .remove(Path::new(project.manifest))
+            .ok_or("IDE project has no manifest")?;
         let files = files
             .into_iter()
-            .map(|(path, contents)| (Path::new("IDE").join(path), contents))
+            .map(|(path, contents)| (root.join(path), contents))
             .collect::<BTreeMap<_, _>>();
         let paths: Vec<_> = files.keys().map(PathBuf::as_path).collect();
         let mut directories = self.check_paths(&paths)?;
         self.write_checked_files(&files, &mut directories)?;
-        let path = self.checked(Path::new("IDE/Workspace.slnx"))?;
-        if let Some(contents) = solution {
-            write_changed(&path, contents.as_bytes())?;
-        }
-        Ok(path)
+        let path = self.checked(&root.join(project.manifest))?;
+        write_changed(&path, manifest.as_bytes())?;
+        self.checked(&root.join(project.entry))
     }
 
     fn write_checked_files(

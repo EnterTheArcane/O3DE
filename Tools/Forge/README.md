@@ -151,6 +151,8 @@ Forge generate
 Forge watch
 ```
 
+`Forge generate` uses the MSBuild backend and produces `Workspace.slnx`. On macOS, run `Forge generate --generator xcode` and open the printed `Workspace.xcodeproj` path. Xcode lists Forge targets and their source files, and the shared **Build Workspace** scheme delegates builds and cleans to Forge. Use `--arch X64` or `--arch A64` to select the architecture of the Xcode project. Both IDE formats retain the executor selected during generation.
+
 Forge uses `Debug`, `Profile`, and `Release` in build definitions and output paths. `--config` accepts any capitalization and defaults to `Profile`.
 
 `--jobs` limits total concurrency for either executor. Use `--compile-jobs` and `--link-jobs` to cap compilers and linkers separately. Static archives share the link pool. For example, `Forge build --jobs 16 --link-jobs 2` allows up to two link or archive operations among the 16 active jobs. Pass the executor and pool limits to `generate` to keep them in the IDE's build commands.

@@ -9,9 +9,11 @@ use std::process::Command;
 use quick_xml::escape::escape;
 
 use crate::Result;
-use crate::model::{Kind, TestInvocation, Workspace};
-use crate::ninja::{BuildPlan, Configuration, alias, command_argument, digest, native_path};
+use crate::model::Kind;
+use crate::ninja::{Configuration, alias, command_argument, digest, native_path};
 use crate::toolchain::Architecture;
+
+use super::{Variant, display_path};
 
 const MSBUILD: &str = "http://schemas.microsoft.com/developer/msbuild/2003";
 const OPERATIONS: [(&str, &str); 3] = [
@@ -19,111 +21,6 @@ const OPERATIONS: [(&str, &str); 3] = [
     ("Clean", "Clean"),
     ("Rebuild", "ReBuild"),
 ];
-
-pub struct Variant {
-    architecture: Architecture,
-    configuration: Configuration,
-    targets: BTreeMap<String, ProjectTarget>,
-    directory: PathBuf,
-    generated: BTreeMap<String, Vec<PathBuf>>,
-    includes: BTreeMap<String, Vec<PathBuf>>,
-    compile_definitions: BTreeMap<String, Vec<String>>,
-    linked_outputs: BTreeMap<String, PathBuf>,
-}
-
-struct ProjectTarget {
-    kind: Kind,
-    test: Option<TestInvocation>,
-    launcher_project: Option<PathBuf>,
-    origin: Option<PathBuf>,
-    sources: Vec<PathBuf>,
-    resources: Vec<PathBuf>,
-}
-
-impl Variant {
-    pub fn new(
-        architecture: Architecture,
-        configuration: Configuration,
-        workspace: Workspace,
-        plan: &mut BuildPlan,
-        directory: PathBuf,
-    ) -> Self {
-        let Workspace {
-            targets,
-            mut origins,
-            mut module_loads,
-            ..
-        } = workspace;
-        let targets = targets
-            .into_iter()
-            .filter(|(_, target)| target.incompatibility.is_none())
-            .map(|(name, mut target)| {
-                let project = ProjectTarget {
-                    kind: target.kind,
-                    test: target.tests.remove("main"),
-                    launcher_project: module_loads
-                        .remove(&name)
-                        .and_then(|modules| modules.project),
-                    origin: origins.remove(&name),
-                    sources: target
-                        .sources
-                        .code_files()
-                        .cloned()
-                        .chain(target.system_headers)
-                        .collect(),
-                    resources: target.sources.supporting_files().cloned().collect(),
-                };
-                (name, project)
-            })
-            .collect();
-        let generated = plan
-            .targets
-            .iter()
-            .map(|(name, paths)| {
-                let generated =
-                    |path: &&PathBuf| path.starts_with(crate::ninja::GENERATED_DIRECTORY);
-                let paths = paths
-                    .iter()
-                    .filter(generated)
-                    .chain(
-                        plan.artifacts
-                            .get(name)
-                            .into_iter()
-                            .flatten()
-                            .filter(generated)
-                            .filter(|path| {
-                                matches!(
-                                    path.extension().and_then(|extension| extension.to_str()),
-                                    Some("c" | "cc" | "cpp" | "cxx" | "inl")
-                                )
-                            }),
-                    )
-                    .cloned()
-                    .collect();
-                (name.clone(), paths)
-            })
-            .collect();
-        // Later bundle actions can replace the executable as the launch product.
-        let mut linked_outputs = BTreeMap::new();
-        for action in &plan.actions {
-            if action.operation.has_linked_output()
-                && let Some(output) = action.outputs.first()
-            {
-                linked_outputs.insert(action.owner.clone(), output.clone());
-            }
-        }
-        Self {
-            architecture,
-            configuration,
-            targets,
-            directory,
-            generated,
-            includes: std::mem::take(&mut plan.includes),
-            compile_definitions: std::mem::take(&mut plan.compile_definitions),
-            linked_outputs,
-        }
-    }
-}
 
 fn project_platform(architecture: Architecture) -> &'static str {
     match architecture {
@@ -133,8 +30,7 @@ fn project_platform(architecture: Architecture) -> &'static str {
     }
 }
 
-#[tracing::instrument(name = "ide.render", skip_all, fields(variants = variants.len()))]
-pub fn generate(
+pub(super) fn generate(
     variants: &[Variant],
     mut architectures: Vec<Architecture>,
     executable: &Path,
@@ -579,19 +475,4 @@ fn guid(value: &str) -> String {
         &hash[16..20],
         &hash[20..32]
     )
-}
-
-fn display_path(path: &Path) -> Result<String> {
-    let path = native_path(path.into())
-        .into_os_string()
-        .into_string()
-        .map_err(|_| "IDE requires a UTF-8 path")?;
-    if path.contains('\r')
-        || path.contains('\n')
-        || path.contains('\0')
-        || (cfg!(windows) && (path.contains('%') || path.contains('!')))
-    {
-        return Err(format!("unsupported IDE path {path:?}").into());
-    }
-    Ok(path)
 }

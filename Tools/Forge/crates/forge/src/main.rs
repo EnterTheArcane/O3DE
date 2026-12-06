@@ -9,6 +9,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use forge::Result;
 use forge::discovery;
 use forge::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
+use forge::ide::Generator;
 use forge::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, JobPools, native_path};
 use forge::toolchain::{ANDROID_MIN_API, Architecture, Toolchain, find_program};
 use tracing_subscriber::Layer;
@@ -159,8 +160,12 @@ enum Commands {
     },
     /// Validate the workspace and generate its Ninja manifest.
     Configure,
-    /// Generate an IDE solution.
-    Generate,
+    /// Generate IDE projects.
+    Generate {
+        /// Select the IDE project format.
+        #[arg(long, value_enum, default_value = "msbuild")]
+        generator: Generator,
+    },
     /// Validate the workspace and build selected targets.
     Build,
     /// Build one runtime target and stage its payload and third-party licenses.
@@ -490,6 +495,13 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
     let target_platform = cli.platform.as_deref().unwrap_or(platform);
     let android = target_platform.eq_ignore_ascii_case("Android");
     let target_platform = if android { "Android" } else { target_platform };
+    let generator = match command {
+        Commands::Generate { generator } => Some(*generator),
+        _ => None,
+    };
+    if let Some(generator) = generator {
+        generator.validate_platform(target_platform)?;
+    }
     if !android
         && (cli.android_sdk.is_some() || cli.android_ndk.is_some() || cli.android_api.is_some())
     {
@@ -537,7 +549,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         && matches!(
             command,
             Commands::Configure
-                | Commands::Generate
+                | Commands::Generate { .. }
                 | Commands::Build
                 | Commands::Rebuild
                 | Commands::Install { .. }
@@ -635,7 +647,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         &root,
         &Path::new(BUILD_ROOT).join("Definitions"),
     )?;
-    let generating = matches!(command, Commands::Generate);
+    let generating = generator.is_some();
     let mut discovery_session = generating
         .then(|| discovery::Session::for_variants(&root, project.as_deref()))
         .transpose()?;
@@ -816,7 +828,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         compile: cli.compile_jobs,
         link: cli.link_jobs,
     };
-    if generating {
+    if let Some(generator) = generator {
         let _generation = tracing::info_span!("cli.generate").entered();
         let mut discovery_session = discovery_session.unwrap();
         let mut arguments = vec![
@@ -906,7 +918,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         }
         let executable = std::env::current_exe()?;
         let primary = (context.target.architecture, configuration);
-        let architectures = tools.supported_architectures();
+        let architectures = generator.architectures(&tools, primary.0);
         // All variants use the same target platform and compiler invocation environment.
         let mut compiler_metadata = HashMap::from([(tools.cpp.clone(), context.toolchain.clone())]);
         let mut primary_input = Some((workspace, tools, tuple.clone(), Some(output)));
@@ -1056,9 +1068,9 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
             }
             Ok(())
         })?;
-        let files = forge::ide::generate(&variants, architectures, &executable, &arguments)?;
+        let project = generator.generate(&variants, architectures, &executable, &arguments)?;
         let output = BuildDirectory::open_workspace(&root, tuple.strip_prefix(&root)?)?;
-        println!("{}", native_path(output.write_ide(files)?).display());
+        println!("{}", native_path(output.write_ide(project)?).display());
         return Ok(ExitCode::SUCCESS);
     }
     let plan = BuildPlan::lower(

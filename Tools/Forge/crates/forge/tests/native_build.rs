@@ -106,6 +106,7 @@ application = new Application {
     };
     let generated = run(&[
         "generate",
+        "--generator=msbuild",
         "--jobs=5",
         "--compile-jobs=3",
         "--link-jobs=1",
