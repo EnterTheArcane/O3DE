@@ -174,7 +174,7 @@ impl Arguments {
         }
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &String> + Clone {
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &String> + Clone {
         let (prefix, suffix) = self.owned.split_at(self.shared_offset);
         prefix
             .iter()

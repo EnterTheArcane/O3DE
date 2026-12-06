@@ -292,7 +292,11 @@ impl Arguments {
         };
         let mut scan = Vec::new();
         let mut compile = Vec::new();
-        let mut arguments = action.arguments.iter().map(String::as_str);
+        let mut arguments = action
+            .arguments
+            .iter()
+            .take(portable_argument_count(action))
+            .map(String::as_str);
         let mut source_seen = false;
         let mut output_seen = false;
         while let Some(argument) = arguments.next() {
@@ -339,9 +343,14 @@ impl Arguments {
                 let Some(mapped) = roots.file(path)? else {
                     return Ok(None);
                 };
-                if prefix != "/FI" {
+                let mapped = if prefix == "/FI" {
+                    // MSVC resolves a quoted forced include from the translation unit's directory.
+                    let parents = "../".repeat(mapped_source.split('/').count() - 1);
+                    format!("{parents}{mapped}")
+                } else {
                     directories.insert(mapped.clone());
-                }
+                    mapped
+                };
                 compile.push(format!("{prefix}{}", windows_path(&mapped)));
             } else if supported_flag(argument) {
                 scan.push(argument.into());
@@ -352,6 +361,31 @@ impl Arguments {
         }
         Ok((source_seen && output_seen).then_some(Self { scan, compile }))
     }
+}
+
+fn portable_argument_count(action: &Action) -> usize {
+    let count = action.arguments.len();
+    let mut tail = action.arguments.iter().rev();
+    let (Some(binary), Some(use_pch), Some(include)) = (tail.next(), tail.next(), tail.next())
+    else {
+        return count;
+    };
+    let Some(header) = use_pch
+        .strip_prefix("/Yu")
+        .filter(|header| !header.is_empty())
+    else {
+        return count;
+    };
+    let Some(binary) = binary.strip_prefix("/Fp").map(Path::new) else {
+        return count;
+    };
+    if include.strip_prefix("/FI") == Some(header)
+        && action.implicit.iter().any(|input| input == binary)
+    {
+        // Keep the forced header. A binary PCH is tied to the machine that built it.
+        return count - 2;
+    }
+    count
 }
 
 fn supported_flag(option: &str) -> bool {

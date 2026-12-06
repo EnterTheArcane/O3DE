@@ -21,9 +21,29 @@ fn livepp_patches_the_running_process_after_ninja_and_native_builds() -> Result<
     for executor in ["ninja", "native"] {
         let workspace = tempfile::Builder::new().prefix("Forge LivePP ").tempdir()?;
         let root = workspace.path();
-        workspace_files(root, &runner, false)?;
+        workspace_files(root, &runner, "17")?;
         build(root, executor, &[])?;
-        verify_reload(root, &sdk, executor, "Patch.cpp")?;
+        verify_reload(
+            root,
+            &sdk,
+            executor,
+            false,
+            "Patch.cpp",
+            &patch_source("31"),
+        )?;
+
+        let pch = workspace.path().join("Precompiled Checkout");
+        workspace_files(&pch, &runner, "PATCH_BASE + 9")?;
+        let output = build(&pch, executor, &["--feature", "precompiled"])?;
+        assert!(output.contains("precompile"), "{output}");
+        verify_reload(
+            &pch,
+            &sdk,
+            executor,
+            false,
+            "Patch.cpp",
+            &patch_source("PATCH_BASE + 23"),
+        )?;
     }
     Ok(())
 }
@@ -40,11 +60,13 @@ fn livepp_patches_fresh_and_cached_msvc_worker_objects() -> Result<()> {
         &endpoint,
         "--remote-toolchain",
         "MsvcTest",
+        "--feature",
+        "forced_include",
     ];
     let first = scratch.path().join("First Checkout");
     let cached = scratch.path().join("Cached Checkout");
-    workspace_files(&first, &runner, true)?;
-    workspace_files(&cached, &runner, true)?;
+    workspace_files(&first, &runner, "PATCH_BASE + 9")?;
+    workspace_files(&cached, &runner, "PATCH_BASE + 9")?;
     let fresh = build(&first, "native", &remote)?;
     assert_eq!(fresh.matches("[remote]").count(), 1, "{fresh}");
     let mut deferred = remote.to_vec();
@@ -52,8 +74,85 @@ fn livepp_patches_fresh_and_cached_msvc_worker_objects() -> Result<()> {
     let reused = build(&cached, "native", &deferred)?;
     assert_eq!(reused.matches("[remote cache hit]").count(), 1, "{reused}");
     assert!(reused.contains("(deferred)"), "{reused}");
-    verify_reload(&first, &sdk, "worker", "Patch.cpp")?;
-    verify_reload(&cached, &sdk, "shared-cache", "Forced.h")?;
+    verify_reload(
+        &first,
+        &sdk,
+        "worker",
+        false,
+        "Patch.cpp",
+        &patch_source("PATCH_BASE + 23"),
+    )?;
+    verify_reload(
+        &cached,
+        &sdk,
+        "shared-cache",
+        true,
+        "Forced.h",
+        "#define PATCH_BASE 22\n",
+    )?;
+
+    let unity = scratch.path().join("Unity Checkout");
+    workspace_files(&unity, &runner, "StableValue() + 10")?;
+    let output = build(
+        &unity,
+        "native",
+        &[
+            "--remote-executor",
+            &endpoint,
+            "--remote-toolchain",
+            "MsvcTest",
+            "--feature",
+            "unity_fixture",
+        ],
+    )?;
+    assert!(
+        output
+            .lines()
+            .any(|line| line.contains("[remote]") && line.contains("Unity_")),
+        "{output}"
+    );
+    verify_reload(
+        &unity,
+        &sdk,
+        "worker unity",
+        true,
+        "Patch.cpp",
+        &patch_source("StableValue() + 24"),
+    )?;
+
+    let precompiled = scratch.path().join("Worker PCH Checkout");
+    let cached_precompiled = scratch.path().join("Cached PCH Checkout");
+    let pch_options = [
+        "--remote-executor",
+        &endpoint,
+        "--remote-toolchain",
+        "MsvcTest",
+        "--defer-remote-outputs",
+        "--feature",
+        "precompiled",
+    ];
+    for (root, status) in [
+        (&precompiled, "[remote]"),
+        (&cached_precompiled, "[remote cache hit]"),
+    ] {
+        workspace_files(root, &runner, "PATCH_BASE + 9")?;
+        let output = build(root, "native", &pch_options)?;
+        assert!(output.contains("precompile"), "{output}");
+        assert!(
+            output
+                .lines()
+                .any(|line| line.contains(status) && line.contains("Patch.cpp")),
+            "{output}"
+        );
+        verify_reload(
+            root,
+            &sdk,
+            status,
+            false,
+            "Patch.cpp",
+            &patch_source("PATCH_BASE + 23"),
+        )?;
+    }
     Ok(())
 }
 
@@ -69,34 +168,21 @@ fn fixture_inputs() -> Result<(PathBuf, String)> {
     Ok((sdk, runner))
 }
 
-fn workspace_files(root: &Path, runner: &str, forced_include: bool) -> Result<()> {
+fn workspace_files(root: &Path, runner: &str, value: &str) -> Result<()> {
     fs::create_dir_all(root)?;
     fs::write(root.join("project.json"), r#"{"project_name":"Livepp"}"#)?;
-    let project = if forced_include {
-        fs::write(root.join("Forced.h"), "#define PATCH_BASE 8\n")?;
-        PROJECT.replace(
-            "            unity = false",
-            concat!(
-                "            unity = false\n",
-                "            compile_options {\n",
-                "                \"/FIForced.h\"\n",
-                "            }\n",
-                "            includes {\n",
-                "                \".\"\n",
-                "            }"
-            ),
-        )
-    } else {
-        PROJECT.into()
-    };
-    fs::write(root.join("FORGE"), project)?;
+    fs::write(root.join("FORGE"), PROJECT)?;
     fs::write(root.join("Runner.cpp"), runner)?;
-    let expected = if forced_include {
-        "PATCH_BASE + 9"
-    } else {
-        "17"
-    };
-    write_patch(&root.join("Patch.cpp"), expected)?;
+    fs::write(root.join("Patch.cpp"), patch_source(value))?;
+    fs::write(root.join("Forced.h"), "#define PATCH_BASE 8\n")?;
+    fs::write(
+        root.join("Precompiled.h"),
+        "#pragma once\n#include \"Forced.h\"\n",
+    )?;
+    fs::write(
+        root.join("Stable.cpp"),
+        "__declspec(noinline) int StableValue() { return 7; }\n",
+    )?;
     Ok(())
 }
 
@@ -122,12 +208,19 @@ fn build(root: &Path, executor: &str, extra: &[&str]) -> Result<String> {
     Ok(stdout)
 }
 
-fn verify_reload(root: &Path, sdk: &Path, executor: &str, patch: &str) -> Result<()> {
+fn verify_reload(
+    root: &Path,
+    sdk: &Path,
+    executor: &str,
+    remote_paths: bool,
+    patch: &str,
+    contents: &str,
+) -> Result<()> {
     let executable = product(root)?;
     let original = fs::read(&executable)?;
     let log = root.join("Reload.log");
     let mut command = Command::new(&executable);
-    if patch == "Forced.h" {
+    if remote_paths {
         let build = executable
             .ancestors()
             .nth(3)
@@ -161,16 +254,7 @@ fn verify_reload(root: &Path, sdk: &Path, executor: &str, patch: &str) -> Result
     }
     // Enabling the module queues work in the Live++ broker.
     thread::sleep(Duration::from_secs(1));
-    if patch == "Forced.h" {
-        fs::write(root.join(patch), "#define PATCH_BASE 22\n")?;
-    } else {
-        let value = if root.join("Forced.h").exists() {
-            "PATCH_BASE + 23"
-        } else {
-            "31"
-        };
-        write_patch(&root.join(patch), value)?;
-    }
+    fs::write(root.join(patch), contents)?;
     File::create(root.join("TriggerReload"))?;
 
     let start = Instant::now();
@@ -211,12 +295,8 @@ fn product(root: &Path) -> Result<PathBuf> {
     Err("Live++ fixture executable was not built".into())
 }
 
-fn write_patch(path: &Path, value: &str) -> Result<()> {
-    fs::write(
-        path,
-        format!("__declspec(noinline) int PatchValue() {{ return {value}; }}\n"),
-    )?;
-    Ok(())
+fn patch_source(value: &str) -> String {
+    format!("int StableValue();\n__declspec(noinline) int PatchValue() {{ return {value}; }}\n")
 }
 
 struct Running(Child);
@@ -236,10 +316,37 @@ application = new Application {
         new {
             files {
                 "Runner.cpp"
-                "Patch.cpp"
             }
 
             unity = false
+        }
+
+        new {
+            files {
+                "Patch.cpp"
+
+                when (build.features.contains("unity_fixture")) {
+                    "Stable.cpp"
+                }
+            }
+
+            unity = build.features.contains("unity_fixture")
+
+            when (build.features.contains("forced_include")) {
+                compile_options {
+                    "/FIForced.h"
+                }
+
+                includes {
+                    "."
+                }
+            }
+
+            when (build.features.contains("precompiled")) {
+                precompiled_header {
+                    file = "Precompiled.h"
+                }
+            }
         }
     }
 
