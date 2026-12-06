@@ -46,11 +46,9 @@ application = new Application {
     let header = root.join("value.h");
     fs::write(&header, "#define VALUE 6\n")?;
 
-    let command = |executor| {
+    let command = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_Forge"));
         command.args(["build", "--workspace"]).arg(root).args([
-            "--executor",
-            executor,
             "--target",
             "Test/NativeProbe",
             "--no-unity",
@@ -62,9 +60,9 @@ application = new Application {
         ]);
         command
     };
-    let build = |executor| command(executor).output();
+    let build = || command().output();
 
-    let initial = output(build("native")?);
+    let initial = output(build()?);
     assert!(
         initial.contains("main.cpp") && initial.contains("other.cpp"),
         "{initial}"
@@ -88,33 +86,33 @@ application = new Application {
         .join("bin/Profile")
         .join(format!("NativeProbe{}", std::env::consts::EXE_SUFFIX));
     assert_eq!(run(&program)?, Some(7));
-    assert!(output(build("native")?).contains("no work to do"));
+    assert!(output(build()?).contains("no work to do"));
 
     fs::write(&header, "#define VALUE 20\n")?;
-    let edited = output(build("native")?);
+    let edited = output(build()?);
     assert!(
         edited.contains("main.cpp") && !edited.contains("other.cpp"),
         "{edited}"
     );
     assert_eq!(run(&program)?, Some(21));
-    assert!(output(build("native")?).contains("no work to do"));
+    assert!(output(build()?).contains("no work to do"));
 
     fs::write(&header, "#error NativeFailureProbe\n")?;
-    let failure = build("native")?;
+    let failure = build()?;
     assert!(!failure.status.success());
     let diagnostics = [failure.stdout.as_slice(), failure.stderr.as_slice()].concat();
     assert!(String::from_utf8_lossy(&diagnostics).contains("NativeFailureProbe"));
     assert_eq!(run(&program)?, Some(21));
 
     fs::write(&header, "#define VALUE 30\n")?;
-    output(build("native")?);
+    output(build()?);
     assert_eq!(run(&program)?, Some(31));
     fs::write(&header, "#define VALUE 40\n")?;
-    output(build("ninja")?);
+    output(command().arg("--executor=ninja").output()?);
     assert_eq!(run(&program)?, Some(41));
     assert!(bin.join("build.ninja").is_file());
-    output(build("native")?);
-    assert!(output(build("native")?).contains("no work to do"));
+    output(build()?);
+    assert!(output(build()?).contains("no work to do"));
     assert_eq!(run(&program)?, Some(41));
     #[cfg(windows)]
     {
@@ -124,7 +122,7 @@ application = new Application {
             "@echo off\r\necho used > \"%~dp0LauncherRan\"\r\n%*\r\nexit /b %errorlevel%\r\n",
         )?;
         output(
-            command("native")
+            command()
                 .arg("--compiler-launcher")
                 .arg(launcher)
                 .output()?,

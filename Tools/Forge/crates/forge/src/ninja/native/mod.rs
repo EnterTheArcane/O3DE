@@ -13,6 +13,7 @@ use std::process::Output;
 use std::sync::mpsc;
 use std::time::{Instant, SystemTime};
 
+use clap::builder::styling::{AnsiColor, Style};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -429,7 +430,8 @@ impl BuildDirectory {
                             break;
                         };
                         let action = &plan.actions[index];
-                        let class = pool(action.operation.job_class());
+                        let job_class = action.operation.job_class();
+                        let class = pool(job_class);
                         if busy[class] == limits[class] {
                             deferred.push(index);
                             continue;
@@ -507,12 +509,7 @@ impl BuildDirectory {
                             .collect::<HashMap<_, _>>();
                         remote_inputs.extend(discovered.filter_map(deferred_input));
                         executed += 1;
-                        println!(
-                            "[{executed}] {:<8}  {}  {}",
-                            action.operation.label(),
-                            action.owner,
-                            action.description
-                        );
+                        print_progress(executed, job_class, action);
                         if options.verbose {
                             println!(
                                 "  {:?} {:?}",
@@ -527,6 +524,7 @@ impl BuildDirectory {
                         journal.start(
                             PendingAction {
                                 outputs: action.outputs.clone(),
+                                stages_primary: stages_product(action, tools.family),
                                 additional_outputs: additional_outputs.clone(),
                                 depfile: action
                                     .operation
@@ -697,6 +695,32 @@ fn pool(class: JobClass) -> usize {
     }
 }
 
+fn print_progress(executed: usize, class: JobClass, action: &Action) {
+    let color = match class {
+        JobClass::Compile => AnsiColor::Cyan,
+        JobClass::Link => AnsiColor::Green,
+        JobClass::Other => AnsiColor::Yellow,
+    };
+    let style = Style::new().fg_color(Some(color.into()));
+    anstream::println!(
+        "[{executed}] {style}{:<8}{style:#}  {}  {}",
+        action.operation.label(),
+        action.owner,
+        action.description
+    );
+}
+
+fn stages_product(action: &Action, family: Family) -> bool {
+    if family != Family::Unix {
+        return false;
+    }
+    action.operation == Operation::Archive
+        || (cfg!(target_os = "linux")
+            && action.operation == Operation::Link
+            && action.outputs.len() == 1
+            && action.arguments.iter().any(|arg| arg == "-shared"))
+}
+
 fn file_stamps<'a>(
     directory: &Path,
     files: impl IntoIterator<Item = &'a PathBuf>,
@@ -840,18 +864,13 @@ fn run_action(
             Err(error) => return Err(error.into()),
         }
     }
-    let archive = action.operation == Operation::Archive && tools.family == Family::Unix;
-    let shared = cfg!(target_os = "linux")
-        && tools.family == Family::Unix
-        && action.operation == Operation::Link
-        && action.outputs.len() == 1
-        && action.arguments.iter().any(|arg| arg == "-shared");
-    let temporary = (archive || shared)
+    let temporary = stages_product(action, tools.family)
         .then(|| tempfile::tempdir_in(primary.parent().unwrap()))
         .transpose()?;
     let staged = temporary
         .as_ref()
         .map(|temporary| temporary.path().join("product"));
+    let archive = staged.is_some() && action.operation == Operation::Archive;
     let mut extra = Vec::new();
     if let Some(staged) = &staged {
         let path = staged

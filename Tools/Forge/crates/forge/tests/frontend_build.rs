@@ -476,7 +476,7 @@ assert any(Path(arg).name == "test input.py" and Path(arg).is_file() for arg in 
 assert "--extra=with spaces" in args
 report = Path(args[args.index("--junitxml") + 1])
 assert report.name == "smoke.xml"
-assert Path("build.ninja").is_file() == (report.parent.name == "WithDependency")
+assert Path("ActionState.json").is_file() == (report.parent.name == "WithDependency")
 if report.parent.name == "WithDependency":
     assert list(Path("bin/Profile").glob("Tool*"))
 report.write_text("<testsuite/>")

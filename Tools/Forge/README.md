@@ -1,8 +1,8 @@
 # Forge
 
-Forge is an experimental, standalone O3DE build tool. It builds native C and C++ workspaces through Ninja. O3DE will continue to support its CMake workflow alongside the Forge migration.
+Forge is an experimental, standalone O3DE build tool. It builds native C and C++ workspaces with its native executor by default. O3DE will continue to support its CMake workflow alongside the Forge migration.
 
-Build it from this directory with the pinned Rust toolchain. Put Ninja on PATH. Windows compiler discovery uses Visual Studio Setup Configuration and the installed Windows Kits SDK.
+Build it from this directory with the pinned Rust toolchain. To use Ninja, put it on PATH and pass `--executor=ninja`. Windows compiler discovery uses Visual Studio Setup Configuration and the installed Windows Kits SDK.
 
 ```text
 cargo build --release --locked
@@ -153,7 +153,9 @@ Forge watch
 
 Forge uses `Debug`, `Profile`, and `Release` in build definitions and output paths. `--config` accepts any capitalization and defaults to `Profile`.
 
-`--jobs` limits Ninja's total concurrency. Use `--compile-jobs` and `--link-jobs` to cap compilers and linkers separately. Static archives share the link pool. For example, `Forge build --jobs 16 --link-jobs 2` allows up to two link or archive operations among the 16 active jobs. Pass the pool limits to `generate` to keep them in the IDE's build commands.
+`--jobs` limits total concurrency for either executor. Use `--compile-jobs` and `--link-jobs` to cap compilers and linkers separately. Static archives share the link pool. For example, `Forge build --jobs 16 --link-jobs 2` allows up to two link or archive operations among the 16 active jobs. Pass the executor and pool limits to `generate` to keep them in the IDE's build commands.
+
+Native progress labels are colorized in capable terminals. Redirected logs use plain text. Set `NO_COLOR=1` to turn off progress colors.
 
 Use `Forge build --compiler-launcher sccache` to run C-family compile actions through a launcher. Specify a program on PATH or a path to an executable. The launcher receives the compiler executable followed by its arguments, which may be in a response file. Pass the same option to `generate` to keep it in the IDE build commands.
 

@@ -350,12 +350,19 @@ extern "C" EXPORT int version() {{ return {value}; }}
         }
         #[cfg(target_os = "linux")]
         {
+            let program = executable().ok_or("watched application disappeared")?;
+            let journal = program
+                .ancestors()
+                .nth(3)
+                .unwrap()
+                .join("ActionJournal.jsonl");
             fs::write(
                 &source,
                 "extern \"C\" int missing_watch_symbol();\nextern \"C\" int version() { return missing_watch_symbol(); }\n",
             )?;
             if !wait_for(Duration::from_secs(10), || {
                 fs::read_to_string(&log).is_ok_and(|s| s.contains("missing_watch_symbol"))
+                    && !journal.exists()
             }) {
                 return Err(format!(
                     "link failure was not observed:\n{}",

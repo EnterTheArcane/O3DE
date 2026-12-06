@@ -64,17 +64,17 @@ struct Cli {
     target: Option<String>,
     #[arg(short = 'j', long, global = true, value_parser = clap::value_parser!(u32).range(1..))]
     jobs: Option<u32>,
-    /// Maximum simultaneous compiler jobs within Ninja's overall job limit.
+    /// Maximum simultaneous compiler jobs within the overall job limit.
     #[arg(long, global = true)]
     compile_jobs: Option<NonZeroUsize>,
     /// Run C-family compilers through this executable or program on PATH.
     #[arg(long, global = true, value_name = "PROGRAM")]
     compiler_launcher: Option<PathBuf>,
-    /// Maximum simultaneous linker and archiver jobs within Ninja's overall job limit.
+    /// Maximum simultaneous linker and archiver jobs within the overall job limit.
     #[arg(long, global = true)]
     link_jobs: Option<NonZeroUsize>,
-    /// Select the build executor. Native is experimental.
-    #[arg(long, global = true, value_enum, default_value = "ninja")]
+    /// Select the build executor.
+    #[arg(long, global = true, value_enum, default_value = "native")]
     executor: Executor,
     /// Dispatch compatible native compile actions to a REAPI endpoint.
     #[arg(long, global = true, requires = "remote_toolchain", value_name = "URL")]

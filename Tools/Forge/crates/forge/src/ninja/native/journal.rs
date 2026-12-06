@@ -16,6 +16,8 @@ const JOURNAL_FILE: &str = "ActionJournal.jsonl";
 #[derive(Deserialize, Serialize)]
 pub(super) struct PendingAction {
     pub(super) outputs: Vec<PathBuf>,
+    #[serde(default)]
+    pub(super) stages_primary: bool,
     pub(super) additional_outputs: Vec<PathBuf>,
     pub(super) depfile: Option<PathBuf>,
 }
@@ -139,9 +141,11 @@ impl ActionJournal {
 
     fn discard_pending(&self, directory: &BuildDirectory) -> Result<()> {
         for action in self.pending.values() {
+            // An atomically published product is safe to keep even though its action must rerun.
             for path in action
                 .outputs
                 .iter()
+                .skip(usize::from(action.stages_primary))
                 .chain(&action.additional_outputs)
                 .chain(&action.depfile)
             {

@@ -54,12 +54,13 @@ application = new Application {
 "#,
     )?;
 
-    for (command, target, phase) in [
-        ("check", "TraceFixture", "graph.validate"),
-        ("fetch", "TraceFixture", "packages.prepare"),
-        ("build", "TraceFixture", "ninja.run"),
-        ("generate", "TraceFixture", "ide.render"),
-        ("check", "Missing", "workspace.load"),
+    for (command, target, phase, executor) in [
+        ("check", "TraceFixture", "graph.validate", None),
+        ("fetch", "TraceFixture", "packages.prepare", None),
+        ("build", "TraceFixture", "native.run", None),
+        ("build", "TraceFixture", "ninja.run", Some("ninja")),
+        ("generate", "TraceFixture", "ide.render", None),
+        ("check", "Missing", "workspace.load", None),
     ] {
         let trace = root.join("trace.json");
         let mut runner = Command::new(env!("CARGO_BIN_EXE_Forge"));
@@ -68,6 +69,9 @@ application = new Application {
             .args(["--offline", "--trace"])
             .arg(&trace)
             .args([command, "--target", target]);
+        if let Some(executor) = executor {
+            runner.args(["--executor", executor]);
+        }
         if command == "generate" || (command == "check" && target == "TraceFixture") {
             runner.arg("--timings");
         }

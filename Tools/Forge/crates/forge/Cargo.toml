@@ -11,6 +11,7 @@ name = "Forge"
 path = "src/main.rs"
 
 [dependencies]
+anstream = "1"
 base64 = "0.23"
 bzip2 = "0.6"
 clap = { version = "4", features = ["derive"] }

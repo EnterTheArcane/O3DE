@@ -100,13 +100,12 @@ application = new Application {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(root)
             .env("PATH", &path)
-            .args(["--offline", "--target", "Runner"])
+            .args(["--offline", "--executor=ninja", "--target", "Runner"])
             .args(args)
             .output()
     };
     let generated = run(&[
         "generate",
-        "--executor=ninja",
         "--jobs=5",
         "--compile-jobs=3",
         "--link-jobs=1",
@@ -310,7 +309,13 @@ probe = new Application {
         let result = Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(root)
             .env("PATH", environment)
-            .args(["--offline", "--target", "Probe", "build"])
+            .args([
+                "--offline",
+                "--executor=ninja",
+                "--target",
+                "Probe",
+                "build",
+            ])
             .output()?;
         assert!(result.status.success(), "{result:?}");
         let stdout = String::from_utf8(result.stdout)?;
@@ -631,7 +636,10 @@ probe = new Application {{
             archives[0], archives[1]
         ),
     )?;
-    let passed = run(&consumer, &["test", "--target", "Probe"])?;
+    let passed = run(
+        &consumer,
+        &["test", "--executor=ninja", "--target", "Probe"],
+    )?;
     assert!(passed.status.success(), "{passed:?}");
     let root = glob::Pattern::escape(&consumer.to_string_lossy().replace('\\', "/"));
     let manifest = glob::glob(&format!("{root}/Build/Native/*/*/build.ninja"))?
