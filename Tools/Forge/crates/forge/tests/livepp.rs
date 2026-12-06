@@ -156,6 +156,58 @@ fn livepp_patches_fresh_and_cached_msvc_worker_objects() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires activated Live++ 2.11.5 and a provisioned MSVC Wine worker"]
+fn livepp_patches_an_image_built_by_a_wine_worker() -> Result<()> {
+    let endpoint = std::env::var("FORGE_TEST_WINE_ENDPOINT")?;
+    let (sdk, runner) = fixture_inputs()?;
+    let scratch = tempfile::tempdir()?;
+    let id = scratch
+        .path()
+        .file_name()
+        .expect("fixture id")
+        .to_string_lossy();
+    for (name, status) in [
+        ("Wine Checkout", "[remote]"),
+        ("Cached Wine Checkout", "[remote cache hit]"),
+    ] {
+        let checkout = scratch.path().join(name);
+        workspace_files(&checkout, &runner, "PATCH_BASE + 9")?;
+        fs::write(
+            checkout.join("Patch.cpp"),
+            format!("// {id}\n{}", patch_source("PATCH_BASE + 9")),
+        )?;
+        let output = build(
+            &checkout,
+            "native",
+            &[
+                "--remote-executor",
+                &endpoint,
+                "--remote-toolchain",
+                "MsvcWine",
+                "--defer-remote-outputs",
+                "--feature",
+                "precompiled",
+            ],
+        )?;
+        assert!(
+            output
+                .lines()
+                .any(|line| line.contains(status) && line.contains("Patch.cpp")),
+            "{output}"
+        );
+        verify_reload(
+            &checkout,
+            &sdk,
+            name,
+            false,
+            "Patch.cpp",
+            &patch_source("PATCH_BASE + 23"),
+        )?;
+    }
+    Ok(())
+}
+
 fn fixture_inputs() -> Result<(PathBuf, String)> {
     let sdk = std::env::var_os("FORGE_TEST_LIVEPP").ok_or("set FORGE_TEST_LIVEPP to LivePP")?;
     let sdk = dunce::canonicalize(sdk)?;

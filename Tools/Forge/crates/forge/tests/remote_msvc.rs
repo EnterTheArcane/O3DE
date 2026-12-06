@@ -26,33 +26,9 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
     let second = scratch.path().join("Second Checkout");
     workspace(&first)?;
     workspace(&second)?;
-    let run = |checkout: &Path, arch: &str| -> Result<String> {
-        let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
-            .current_dir(checkout)
-            .args([
-                "build",
-                "--offline",
-                "--executor",
-                "native",
-                "--target",
-                "Runner",
-                "--arch",
-                arch,
-                "--remote-executor",
-                &format!("http://{client}"),
-                "--remote-toolchain",
-                "MsvcTest",
-                "--defer-remote-outputs",
-            ])
-            .output()?;
-        let stdout = String::from_utf8(output.stdout)?;
-        assert!(
-            output.status.success(),
-            "{stdout}\n{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        Ok(stdout)
-    };
+    let endpoint = format!("http://{client}");
+    let run =
+        |checkout: &Path, arch: &str| build_with_worker(checkout, arch, &endpoint, "MsvcTest");
     for (arch, machine) in [("X64", 0x8664u16), ("A64", 0xaa64u16)] {
         let cold = run(&first, arch)?;
         assert_eq!(cold.matches("[remote]").count(), 2, "{cold}");
@@ -120,6 +96,76 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
     let product = build_directory(&second, "X64")?.join("bin/Profile/Runner.exe");
     assert_eq!(Command::new(product).status()?.code(), Some(33));
     Ok(())
+}
+
+#[test]
+#[ignore = "requires a provisioned MSVC Wine worker and local MSVC X64 and ARM64 toolchains"]
+fn wine_worker_builds_x64_and_a64_for_the_windows_client() -> Result<()> {
+    let endpoint = std::env::var("FORGE_TEST_WINE_ENDPOINT")?;
+    let scratch = tempfile::tempdir()?;
+    let id = scratch
+        .path()
+        .file_name()
+        .expect("fixture id")
+        .to_string_lossy();
+    let checkout = scratch.path().join("Wine Checkout");
+    workspace(&checkout)?;
+    for source in ["Core.c", "Main.cpp"] {
+        let source = checkout.join(source);
+        let mut text = fs::read_to_string(&source)?;
+        text.push_str(&format!("\n// {id}\n"));
+        fs::write(source, text)?;
+    }
+
+    for (arch, machine) in [("X64", 0x8664u16), ("A64", 0xaa64u16)] {
+        let output = build_with_worker(&checkout, arch, &endpoint, "MsvcWine")?;
+        assert_eq!(output.matches("[remote]").count(), 2, "{output}");
+        let build = build_directory(&checkout, arch)?;
+        let object = fs::read(object(&build, "Core")?)?;
+        assert_eq!(&object[..2], &machine.to_le_bytes());
+        if arch == "X64" {
+            assert_eq!(
+                Command::new(build.join("bin/Profile/Runner.exe"))
+                    .status()?
+                    .code(),
+                Some(17)
+            );
+        }
+    }
+    Ok(())
+}
+
+fn build_with_worker(
+    checkout: &Path,
+    arch: &str,
+    endpoint: &str,
+    toolchain: &str,
+) -> Result<String> {
+    let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
+        .current_dir(checkout)
+        .args([
+            "build",
+            "--offline",
+            "--executor",
+            "native",
+            "--target",
+            "Runner",
+            "--arch",
+            arch,
+            "--remote-executor",
+            endpoint,
+            "--remote-toolchain",
+            toolchain,
+            "--defer-remote-outputs",
+        ])
+        .output()?;
+    let stdout = String::from_utf8(output.stdout)?;
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(stdout)
 }
 
 fn workspace(root: &Path) -> Result<()> {

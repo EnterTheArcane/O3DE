@@ -57,6 +57,18 @@ The client runs MSVC dependency discovery and uploads original inputs, including
 
 When publishing an MSVC object on the client, Forge restores the local CodeView compiler, source, working directory, and arguments that Live++ needs to recompile it. Set Live++ path remapping from `X:\Forge\Workspace` to the checkout and `X:\Forge\Build` to the configured build directory to track edits to files listed under the stable debug paths. The shared cache keeps the same worker object for every checkout. [Live++ distributed build settings](https://liveplusplus.tech/docs/documentation.html#distributed_builds)
 
+On Linux, run the Windows `forge-server.exe` worker in a 64-bit Wine prefix to execute MSVC. Keep the prefix, MSVC installation, and work directory on the Linux filesystem. Use paths as Windows sees them inside the prefix and route Windows clients with `--remote-toolchain MsvcWine`. This example uses a coordinator worker listener on the same host.
+
+```sh
+WINEPREFIX=/var/lib/forge/wine wine /opt/forge/forge-server.exe worker \
+    --coordinator http://127.0.0.1:8981 --work-directory 'Z:\var\lib\forge\worker' \
+    --platform Toolchain=MsvcWine \
+    --tool 'msvc-x64=Z:\opt\msvc\Hostx64\x64\cl.exe' \
+    --tool 'msvc-a64=Z:\opt\msvc\Hostx64\arm64\cl.exe'
+```
+
+To run the Wine acceptance tests from Windows, set `FORGE_TEST_WINE_ENDPOINT` to the coordinator's client endpoint and `FORGE_TEST_LIVEPP` to the activated Live++ SDK directory. Run `cargo test --locked -p forge --test livepp --test remote_msvc wine_worker -- --ignored`.
+
 ## Platform toolchains
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.
