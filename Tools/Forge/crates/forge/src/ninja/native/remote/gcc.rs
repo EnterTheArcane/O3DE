@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::io::{self, BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::ninja::{Action, Operation};
@@ -126,50 +126,63 @@ fn compile_flag(arg: &str) -> bool {
 pub(super) struct Paths<'a> {
     workspace: &'a Path,
     directory: &'a Path,
+    extra: &'a [PathBuf],
 }
 
 impl<'a> Paths<'a> {
-    pub(super) fn new(workspace: &'a Path, directory: &'a Path) -> Option<Self> {
-        if [workspace, directory].into_iter().all(|path| {
-            path.to_str().is_some_and(|path| {
-                !path.contains(['\\', '"', '=']) && !path.chars().any(char::is_control)
+    pub(super) fn new(
+        workspace: &'a Path,
+        directory: &'a Path,
+        extra: &'a [PathBuf],
+    ) -> Option<Self> {
+        if [workspace, directory]
+            .into_iter()
+            .chain(extra.iter().map(PathBuf::as_path))
+            .all(|path| {
+                path.to_str().is_some_and(|path| {
+                    !path.contains(['\\', '"', '=']) && !path.chars().any(char::is_control)
+                })
             })
-        }) {
+        {
             Some(Self {
                 workspace,
                 directory,
+                extra,
             })
         } else {
             None
         }
     }
 
-    pub(super) fn input_allowed(&self, input: &Path) -> std::io::Result<bool> {
-        let input = self.directory.join(input);
-        let physical = input.canonicalize()?;
-        let shareable = |path: &Path| {
-            !path
-                .components()
-                .any(|part| part.as_os_str().eq_ignore_ascii_case("restricted"))
-        };
-        Ok(shareable(&input)
-            && shareable(&physical)
-            && [
-                self.workspace,
-                self.directory,
-                Path::new("/usr/include"),
-                Path::new("/usr/lib/gcc"),
-                Path::new("/usr/lib64/gcc"),
-            ]
-            .into_iter()
-            .any(|root| physical.starts_with(root)))
+    pub(super) fn contains(&self, physical: &Path) -> bool {
+        [
+            self.workspace,
+            self.directory,
+            Path::new("/usr/include"),
+            Path::new("/usr/lib/gcc"),
+            Path::new("/usr/lib64/gcc"),
+        ]
+        .into_iter()
+        .chain(self.extra.iter().map(PathBuf::as_path))
+        .any(|root| physical.starts_with(root))
+    }
+
+    fn maps(&self) -> impl DoubleEndedIterator<Item = (&Path, String)> {
+        [
+            (self.directory, "/Forge/Build".into()),
+            (self.workspace, "/Forge/Workspace".into()),
+        ]
+        .into_iter()
+        .chain(
+            self.extra
+                .iter()
+                .enumerate()
+                .map(|(index, path)| (path.as_path(), format!("/Forge/Restricted/{index}"))),
+        )
     }
 
     pub(super) fn add_macro_maps(&self, command: &mut Command) {
-        for (local, portable) in [
-            (self.workspace, "/Forge/Workspace"),
-            (self.directory, "/Forge/Build"),
-        ] {
+        for (local, portable) in self.maps().rev() {
             command.arg(format!(
                 "-fmacro-prefix-map={}/={portable}/",
                 local.display()
@@ -184,16 +197,10 @@ impl<'a> Paths<'a> {
     ) -> io::Result<bool> {
         const LOCAL_COMPILER_MARKERS: [&[u8]; 3] =
             [b"R\"", b".incbin", b"#pragma GCC pch_preprocess"];
-        let prefixes = [
-            (
-                format!("{}/", self.directory.display()),
-                b"/Forge/Build/".as_slice(),
-            ),
-            (
-                format!("{}/", self.workspace.display()),
-                b"/Forge/Workspace/".as_slice(),
-            ),
-        ];
+        let prefixes = self
+            .maps()
+            .map(|(path, portable)| (format!("{}/", path.display()), format!("{portable}/")))
+            .collect::<Vec<_>>();
         let mut line = Vec::new();
         while source.read_until(b'\n', &mut line)? != 0 {
             // A multiline raw string can contain text that looks like a line marker.
@@ -209,7 +216,7 @@ impl<'a> Paths<'a> {
                     .find(|(prefix, _)| path.starts_with(prefix.as_bytes()))
             {
                 normalized.write_all(&line[..line.len() - path.len()])?;
-                normalized.write_all(portable)?;
+                normalized.write_all(portable.as_bytes())?;
                 normalized.write_all(&path[source.len()..])?;
             } else {
                 normalized.write_all(&line)?;
@@ -234,7 +241,7 @@ fn marker_path(line: &[u8]) -> Option<&[u8]> {
 
 #[test]
 fn maps_only_compiler_markers_and_leaves_literals_alone() {
-    let paths = Paths::new(Path::new("/work/tree"), Path::new("/work/tree/out")).unwrap();
+    let paths = Paths::new(Path::new("/work/tree"), Path::new("/work/tree/out"), &[]).unwrap();
     let source =
         b"# 1 \"/work/tree/out//\"\n# 3 \"/work/tree/a.cpp\" 1\nconst char* s = \"/work/tree\";\n";
     let expected = b"# 1 \"/Forge/Build//\"\n# 3 \"/Forge/Workspace/a.cpp\" 1\nconst char* s = \"/work/tree\";\n";

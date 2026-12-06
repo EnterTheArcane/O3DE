@@ -95,6 +95,41 @@ fn windows_cli_builds_x64_and_a64_and_reuses_original_source_actions() -> Result
     assert_eq!(output.matches("[remote]").count(), 1, "{output}");
     let product = build_directory(&second, "X64")?.join("bin/Profile/Runner.exe");
     assert_eq!(Command::new(product).status()?.code(), Some(33));
+
+    fs::create_dir(second.join("Restricted"))?;
+    fs::write(second.join("Restricted/Input.h"), "#define LEAF 25\n")?;
+    let project = second.join("FORGE");
+    let definition = fs::read_to_string(&project)?.replace(
+        "    name = \"Core\"",
+        concat!(
+            "    name = \"Core\"\n\n",
+            "    generated_headers {\n",
+            "        new {\n",
+            "            input = \"Restricted/Input.h\"\n",
+            "            name = \"GeneratedLeaf.h\"\n",
+            "        }\n",
+            "    }"
+        ),
+    );
+    fs::write(project, definition)?;
+    let source = second.join("Core.c");
+    fs::write(
+        &source,
+        fs::read_to_string(&source)?.replace("\"Leaf.h\"", "\"GeneratedLeaf.h\""),
+    )?;
+    let output = run(&second, "X64")?;
+    assert!(output.contains("COPY"), "{output}");
+    let build = build_directory(&second, "X64")?;
+    assert!(
+        wire_object(&build, "Core").is_err(),
+        "a generated copy of a restricted header was sent to a worker\n{output}"
+    );
+    assert_eq!(
+        Command::new(build.join("bin/Profile/Runner.exe"))
+            .status()?
+            .code(),
+        Some(38)
+    );
     Ok(())
 }
 

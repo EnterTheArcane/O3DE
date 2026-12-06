@@ -6,7 +6,7 @@ mod gcc;
 #[cfg(windows)]
 mod msvc;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -18,7 +18,8 @@ use tokio::sync::{Mutex as AsyncMutex, OnceCell};
 
 use super::{ActionContext, Executed, discovered_path};
 use crate::Result;
-use crate::ninja::{Action, Operation, depfile};
+use crate::ninja::artifacts::ActionGraph;
+use crate::ninja::{Action, BuildPlan, Operation, depfile};
 use crate::process::{Cancellation, Environment};
 use crate::toolchain::{Compiler, Family, Toolchain};
 use action::{RemoteInput, RemoteJob, progress};
@@ -38,6 +39,7 @@ pub struct RemoteConfig {
     pub workspace: PathBuf,
     pub identity: Option<IdentityFiles>,
     pub defer_outputs: bool,
+    pub restricted: bool,
 }
 
 pub(super) struct RemoteExecutor {
@@ -46,17 +48,41 @@ pub(super) struct RemoteExecutor {
     client: OnceCell<Client>,
     compilers: HashMap<PathBuf, OnceLock<std::io::Result<Blob>>>,
     archiver: Option<Blob>,
+    restricted_roots: Vec<PathBuf>,
+    restricted_outputs: HashSet<PathBuf>,
     materializing: Mutex<HashMap<PathBuf, Arc<AsyncMutex<()>>>>,
 }
 
 impl RemoteExecutor {
-    pub(super) fn new(mut config: RemoteConfig, tools: &Toolchain) -> Result<Self> {
+    pub(super) fn new<'a>(
+        mut config: RemoteConfig,
+        tools: &Toolchain,
+        directory: &Path,
+        plan: &'a BuildPlan,
+        graph: &ActionGraph<'a>,
+    ) -> Result<Self> {
         if !(cfg!(target_os = "linux") && tools.family == Family::Unix && tools.android.is_none()
             || cfg!(windows) && tools.family == Family::Msvc)
         {
             return Err("remote compilation requires a Linux GCC or Windows MSVC toolchain".into());
         }
         config.workspace = config.workspace.canonicalize()?;
+        if config.restricted && config.identity.is_none() {
+            return Err("restricted remote execution requires a TLS client identity".into());
+        }
+        let mut restricted_roots = Vec::new();
+        for registration in crate::discovery::restricted_registrations()? {
+            #[cfg(windows)]
+            let canonical = dunce::canonicalize(registration);
+            #[cfg(not(windows))]
+            let canonical = registration.canonicalize();
+            match canonical {
+                Ok(root) if !restricted_roots.contains(&root) => restricted_roots.push(root),
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -79,18 +105,43 @@ impl RemoteExecutor {
         } else {
             None
         };
+        let restricted_outputs = if config.restricted {
+            HashSet::new()
+        } else {
+            restricted_outputs(directory, plan, graph, &restricted_roots)
+        };
         Ok(Self {
             config,
             runtime,
             client: OnceCell::new(),
             compilers,
             archiver,
+            restricted_roots,
+            restricted_outputs,
             materializing: Mutex::default(),
         })
     }
 
     pub(super) fn config(&self) -> &RemoteConfig {
         &self.config
+    }
+
+    fn extra_input_roots(&self) -> &[PathBuf] {
+        if self.config.restricted {
+            &self.restricted_roots
+        } else {
+            &[]
+        }
+    }
+
+    fn permits_input(&self, logical: &Path, physical: &Path) -> bool {
+        if self.config.restricted {
+            return true;
+        }
+        [logical, physical].into_iter().all(|path| {
+            !restricted_path(path, &self.restricted_roots)
+                && !self.restricted_outputs.contains(path)
+        })
     }
 
     #[tracing::instrument(name = "native.remote_compile", skip_all, fields(target = %action.owner))]
@@ -100,6 +151,13 @@ impl RemoteExecutor {
         action: &Action,
         defer: bool,
     ) -> Result<Option<Executed>> {
+        if !self.config.restricted
+            && self
+                .restricted_outputs
+                .contains(&context.directory.join(&action.outputs[0]))
+        {
+            return Ok(None);
+        }
         let Some(digest) = self.compilers.get(&action.program) else {
             return Ok(None);
         };
@@ -134,7 +192,11 @@ impl RemoteExecutor {
         let scratch = tempfile::tempdir_in(output.parent().expect("validated output path"))?;
         let preprocessed = scratch.path().join("Source.i");
         let dependencies = scratch.path().join("Dependencies.d");
-        let Some(paths) = gcc::Paths::new(&self.config.workspace, context.directory) else {
+        let Some(paths) = gcc::Paths::new(
+            &self.config.workspace,
+            context.directory,
+            self.extra_input_roots(),
+        ) else {
             return Ok(None);
         };
         let mut invocation = context.tools.command(&action.program);
@@ -163,7 +225,9 @@ impl RemoteExecutor {
         inputs.sort_unstable();
         inputs.dedup();
         for input in &inputs {
-            if !paths.input_allowed(input)? {
+            let logical = context.directory.join(input);
+            let physical = logical.canonicalize()?;
+            if !self.permits_input(&logical, &physical) || !paths.contains(&physical) {
                 tracing::debug!(path = %input.display(), "compile input cannot be sent to this worker");
                 return Ok(None);
             }
@@ -361,7 +425,9 @@ impl RemoteExecutor {
                     self.config.identity.as_ref(),
                 )
                 .await?;
-                let capabilities = connection.capabilities().await?;
+                let capabilities = connection
+                    .capabilities_for_pool(self.config.restricted)
+                    .await?;
                 let sha256 = reapi::digest_function::Value::Sha256 as i32;
                 let available = capabilities
                     .execution_capabilities
@@ -377,6 +443,74 @@ impl RemoteExecutor {
             })
             .await
     }
+}
+
+fn within(path: &Path, root: &Path) -> bool {
+    if cfg!(windows) {
+        let mut path = path.components();
+        return root.components().all(|part| {
+            path.next()
+                .is_some_and(|other| other.as_os_str().eq_ignore_ascii_case(part.as_os_str()))
+        });
+    }
+    path.starts_with(root)
+}
+
+fn restricted_path(path: &Path, roots: &[PathBuf]) -> bool {
+    path.components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case("Restricted"))
+        || roots.iter().any(|root| within(path, root))
+}
+
+fn restricted_outputs<'a>(
+    directory: &Path,
+    plan: &'a BuildPlan,
+    graph: &ActionGraph<'a>,
+    roots: &[PathBuf],
+) -> HashSet<PathBuf> {
+    let mut known_inputs = HashMap::new();
+    let mut consumers = vec![Vec::new(); plan.actions.len()];
+    let mut restricted = vec![false; plan.actions.len()];
+    let mut pending = Vec::new();
+    for (index, action) in plan.actions.iter().enumerate() {
+        for input in graph.content_inputs(index).chain(&action.order_only) {
+            if let Some(producer) = graph.producer(input) {
+                consumers[producer].push(index);
+                continue;
+            }
+            if *known_inputs.entry(input).or_insert_with(|| {
+                let path = directory.join(input);
+                if restricted_path(&path, roots) {
+                    return true;
+                }
+                #[cfg(windows)]
+                let physical = dunce::canonicalize(path);
+                #[cfg(not(windows))]
+                let physical = path.canonicalize();
+                physical.is_ok_and(|path| restricted_path(&path, roots))
+            }) && !restricted[index]
+            {
+                restricted[index] = true;
+                pending.push(index);
+            }
+        }
+    }
+    let mut outputs = HashSet::new();
+    while let Some(producer) = pending.pop() {
+        outputs.extend(
+            plan.actions[producer]
+                .outputs
+                .iter()
+                .map(|path| directory.join(path)),
+        );
+        for &consumer in &consumers[producer] {
+            if !restricted[consumer] {
+                restricted[consumer] = true;
+                pending.push(consumer);
+            }
+        }
+    }
+    outputs
 }
 
 impl DeferredInput<'_> {

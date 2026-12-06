@@ -69,6 +69,27 @@ WINEPREFIX=/var/lib/forge/wine wine /opt/forge/forge-server.exe worker \
 
 To run the Wine acceptance tests from Windows, set `FORGE_TEST_WINE_ENDPOINT` to the coordinator's client endpoint and `FORGE_TEST_LIVEPP` to the activated Live++ SDK directory. Run `cargo test --locked -p forge --test livepp --test remote_msvc wine_worker -- --ignored`.
 
+### Restricted worker pools
+
+Pass `--pool-config Pools.json --tls-cert Server.pem --tls-key Server.key` to the coordinator. The JSON file contains one entry per REAPI instance. Each entry owns its worker queue, client endpoint, worker endpoint, and cache. Paths to the CA bundles are relative to the file.
+
+```json
+[
+    {
+        "instance": "restricted/console",
+        "listen": "127.0.0.1:9180",
+        "client_ca": "ConsoleClients.pem",
+        "worker_listen": "127.0.0.1:9181",
+        "worker_ca": "ConsoleWorkers.pem",
+        "restricted": true
+    }
+]
+```
+
+Issue client and worker certificates from dedicated CAs for each listener. Keep the coordinator's storage private to its service account and provision workers on hosts trusted for that pool. Connect authorized workers to the corresponding worker endpoint using the existing TLS options.
+
+Build with `--remote-instance restricted/console --remote-restricted` and the restricted client credentials. Forge verifies the pool policy before uploading inputs. Paths under `Restricted`, registered restricted roots, and generated outputs with declared restricted inputs stay local in ordinary remote builds. Restricted instances use separate cache storage even when an ordinary coordinator is configured later with the same name.
+
 ## Platform toolchains
 
 On macOS, Forge reads platform and SDK metadata from the active Xcode or Command Line Tools installation. Set `DEVELOPER_DIR` to select another installation. Mac builds use the newest public macOS SDK by default, including when `SDKROOT=/`. Set `SDKROOT` to select an SDK by name or path and `MACOSX_DEPLOYMENT_TARGET` to override the engine's 15.0 deployment target. If several SDKs share an alias, a configured build uses its target platform to select the matching cohort. The selected SDK supplies the supported architectures and LLVM target information for the compiler and linker.

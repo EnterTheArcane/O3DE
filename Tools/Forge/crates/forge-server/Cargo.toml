@@ -14,6 +14,8 @@ forge-process = { path = "../forge-process" }
 forge-reapi = { path = "../forge-reapi" }
 prost.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
 sha2.workspace = true
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
@@ -23,6 +25,9 @@ tonic-prost = "0.14"
 tracing.workspace = true
 tracing-subscriber = "0.3"
 uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 
 [target.'cfg(windows)'.dependencies]
 dunce = "1"

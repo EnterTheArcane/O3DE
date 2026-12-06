@@ -21,7 +21,7 @@ use crate::reapi::{
     content_addressable_storage_client::ContentAddressableStorageClient,
     execution_client::ExecutionClient,
 };
-use crate::{Blob, Blobs};
+use crate::{Blob, Blobs, RESTRICTED_POOL_HEADER};
 
 const EXECUTE_RESPONSE: &str =
     "type.googleapis.com/build.bazel.remote.execution.v2.ExecuteResponse";
@@ -93,12 +93,34 @@ impl Client {
     }
 
     pub async fn capabilities(&self) -> Result<reapi::ServerCapabilities, Status> {
-        Ok(CapabilitiesClient::new(self.channel.clone())
+        Ok(self.capabilities_response().await?.into_inner())
+    }
+
+    pub async fn capabilities_for_pool(
+        &self,
+        restricted: bool,
+    ) -> Result<reapi::ServerCapabilities, Status> {
+        let response = self.capabilities_response().await?;
+        match response.metadata().get(RESTRICTED_POOL_HEADER) {
+            None if !restricted => {}
+            Some(value) if restricted && value == "1" => {}
+            _ => {
+                return Err(Status::permission_denied(
+                    "REAPI endpoint does not match the requested restricted pool policy",
+                ));
+            }
+        }
+        Ok(response.into_inner())
+    }
+
+    async fn capabilities_response(
+        &self,
+    ) -> Result<tonic::Response<reapi::ServerCapabilities>, Status> {
+        CapabilitiesClient::new(self.channel.clone())
             .get_capabilities(unary(reapi::GetCapabilitiesRequest {
                 instance_name: self.instance.clone(),
             }))
-            .await?
-            .into_inner())
+            .await
     }
 
     pub async fn cached(&self, action: &Blob) -> Result<Option<reapi::ActionResult>, Status> {

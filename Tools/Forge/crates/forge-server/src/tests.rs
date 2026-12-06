@@ -1163,6 +1163,7 @@ async fn non_loopback_listener_requires_client_authentication() -> Result<()> {
         client_ca: None,
         worker_listen: None,
         worker_ca: None,
+        pool_config: None,
     };
     assert!(options.run().await.is_err());
     assert!(std::fs::read_dir(root.path())?.next().is_none());

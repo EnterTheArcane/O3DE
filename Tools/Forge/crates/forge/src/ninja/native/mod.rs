@@ -392,7 +392,7 @@ impl BuildDirectory {
         let cancellation = options.cancellation.unwrap_or(&local_cancellation);
         let remote = options
             .remote
-            .map(|config| RemoteExecutor::new(config, tools))
+            .map(|config| RemoteExecutor::new(config, tools, &directory, plan, &graph))
             .transpose()?;
         let context = ActionContext {
             directory: &directory,
@@ -752,6 +752,9 @@ fn command_digest(
             hash_value(&mut hash, setting.as_bytes());
         }
         hash.update([u8::from(config.defer_outputs), u8::from(defer_output)]);
+        if config.restricted {
+            hash.update(b"restricted-reapi-pool");
+        }
         if family == Family::Msvc && matches!(action.operation, Operation::C | Operation::Cxx) {
             hash.update(b"local-codeview-v1");
         }

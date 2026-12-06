@@ -12,6 +12,7 @@ pub use digest::{Blob, CHUNK_BYTES, digest_hex, sha256};
 pub use tree::{InputTree, MerkleTree};
 
 pub const MSVC_PATH_MAP_PROPERTY: &str = "ForgeMsvcPathMap";
+pub const RESTRICTED_POOL_HEADER: &str = "forge-restricted-pool";
 
 pub fn is_msvc_tool(name: &str) -> bool {
     matches!(name, "msvc-x64" | "msvc-a64")

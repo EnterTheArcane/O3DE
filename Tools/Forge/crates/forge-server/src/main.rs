@@ -5,6 +5,7 @@ mod byte_stream;
 mod cache;
 mod disk_limit;
 mod execution;
+mod pools;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -13,7 +14,6 @@ mod wire {
     tonic::include_proto!("forge.worker.v1");
 }
 
-use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -27,7 +27,7 @@ use reapi::action_cache_server::ActionCacheServer;
 use reapi::capabilities_server::CapabilitiesServer;
 use reapi::content_addressable_storage_server::ContentAddressableStorageServer;
 use reapi::execution_server::ExecutionServer;
-use rustls::pki_types::{CertificateDer, pem::PemObject};
+use tokio::task::JoinSet;
 use tokio_stream::Stream;
 use tokio_stream::wrappers::TcpListenerStream;
 use tonic::Status;
@@ -36,6 +36,7 @@ use tonic::transport::{Certificate, Identity, Server, ServerTlsConfig};
 
 use crate::cache::Cache;
 use crate::execution::Execution;
+use crate::pools::{Pool, PoolConfig, ServerIdentity, trust_keys};
 use crate::wire::workers_server::WorkersServer;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -79,6 +80,9 @@ struct Coordinator {
     worker_listen: Option<SocketAddr>,
     #[arg(long, requires = "worker_listen")]
     worker_ca: Option<PathBuf>,
+    /// Configure isolated REAPI instances and worker listeners from a JSON file.
+    #[arg(long, requires_all = ["tls_cert", "tls_key"], conflicts_with_all = ["instance", "listen", "client_ca", "worker_listen", "worker_ca"])]
+    pool_config: Option<PathBuf>,
 }
 
 impl Coordinator {
@@ -110,6 +114,31 @@ impl Coordinator {
     }
 
     async fn run(self) -> Result<()> {
+        let pools = self.prepare().await?;
+        let mut servers = JoinSet::new();
+        for pool in pools {
+            servers.spawn(pool.serve());
+        }
+        tokio::select! {
+            _ = shutdown() => Ok(()),
+            result = servers.join_next() => result.expect("at least one configured pool")?,
+        }
+    }
+
+    async fn prepare(&self) -> Result<Vec<Pool>> {
+        if let Some(path) = &self.pool_config {
+            let identity =
+                ServerIdentity::read(self.tls_cert.as_deref(), self.tls_key.as_deref()).await?;
+            return PoolConfig::read(path)
+                .await?
+                .bind(
+                    &self.storage,
+                    &identity,
+                    self.max_blob_bytes,
+                    self.max_cache_bytes,
+                )
+                .await;
+        }
         let tls = self.tls().await?;
         let worker_tls = if let Some(address) = self.worker_listen {
             self.listener_tls(address, self.worker_ca.as_ref()).await?
@@ -117,51 +146,28 @@ impl Coordinator {
             None
         };
         if let (Some(client), Some(worker)) = (&self.client_ca, &self.worker_ca) {
-            let client = trust_roots(&tokio::fs::read(client).await?)?;
-            let worker = trust_roots(&tokio::fs::read(worker).await?)?;
+            let client = trust_keys(&tokio::fs::read(client).await?)?;
+            let worker = trust_keys(&tokio::fs::read(worker).await?)?;
             if !client.is_disjoint(&worker) {
                 return Err("client and worker listeners need distinct trust roots".into());
             }
         }
         let cache = Cache::open(
             &self.storage,
-            self.instance,
+            self.instance.clone(),
             self.max_blob_bytes,
             self.max_cache_bytes,
         )?;
-        let listener = tokio::net::TcpListener::bind(self.listen).await?;
-        if let Some(address) = self.worker_listen {
-            let workers = tokio::net::TcpListener::bind(address).await?;
-            let execution = Execution::new(cache.clone());
-            let client_service = client_services(cache.clone(), tls, Some(execution.clone()))?;
-            let worker_service = worker_services(cache, worker_tls, execution.clone())?;
-            println!("{}", listener.local_addr()?);
-            tracing::info!(address = %workers.local_addr()?, "worker listener ready");
-            tokio::select! {
-                result = client_service.serve_with_incoming(TcpListenerStream::new(listener)) => result?,
-                result = worker_service.serve_with_incoming(TcpListenerStream::new(workers)) => result?,
-                _ = execution.maintain() => {},
-                _ = shutdown() => {},
-            }
-        } else {
-            let router = client_services(cache, tls, None)?;
-            println!("{}", listener.local_addr()?);
-            router
-                .serve_with_incoming_shutdown(TcpListenerStream::new(listener), shutdown())
-                .await?;
-        }
-        Ok(())
+        Ok(vec![
+            Pool::bind(
+                cache,
+                self.listen,
+                tls,
+                self.worker_listen.map(|addr| (addr, worker_tls)),
+            )
+            .await?,
+        ])
     }
-}
-
-fn trust_roots(pem: &[u8]) -> Result<HashSet<Vec<u8>>> {
-    let roots = CertificateDer::pem_slice_iter(pem)
-        .map(|cert| cert.map(|cert| cert.to_vec()))
-        .collect::<std::result::Result<HashSet<_>, _>>()?;
-    if roots.is_empty() {
-        return Err("certificate authority bundle contains no certificates".into());
-    }
-    Ok(roots)
 }
 
 fn server(tls: Option<ServerTlsConfig>) -> Result<Server> {

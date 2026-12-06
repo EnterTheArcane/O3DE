@@ -93,6 +93,9 @@ struct Cli {
     remote_cert: Option<PathBuf>,
     #[arg(long, global = true, requires = "remote_ca")]
     remote_key: Option<PathBuf>,
+    /// Allow restricted inputs only on a coordinator instance configured for them.
+    #[arg(long, global = true, requires = "remote_ca")]
+    remote_restricted: bool,
     #[arg(short, long, global = true)]
     verbose: bool,
     /// Write a wall-clock trace for Perfetto or Chrome's trace viewer.
@@ -1163,6 +1166,7 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
                         toolchain: cli.remote_toolchain.clone().unwrap(),
                         workspace: root.clone(),
                         defer_outputs: cli.defer_remote_outputs,
+                        restricted: cli.remote_restricted,
                         identity: cli.remote_ca.as_ref().map(|ca| forge_reapi::IdentityFiles {
                             server_ca: ca.clone(),
                             certificate: cli.remote_cert.clone().unwrap(),

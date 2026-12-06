@@ -22,6 +22,7 @@ pub(crate) struct Cache {
     max_blob_bytes: i64,
     pub(crate) execution_enabled: bool,
     pub(crate) worker_uploads: bool,
+    pub(crate) restricted: bool,
 }
 
 impl Cache {
@@ -62,6 +63,7 @@ impl Cache {
             max_blob_bytes,
             execution_enabled: false,
             worker_uploads: false,
+            restricted: false,
         })
     }
 
@@ -143,7 +145,7 @@ impl capabilities_server::Capabilities for Cache {
     ) -> Result<Response<ServerCapabilities>, Status> {
         self.instance(&request.into_inner().instance_name)?;
         let sha256 = digest_function::Value::Sha256 as i32;
-        Ok(Response::new(ServerCapabilities {
+        let mut response = Response::new(ServerCapabilities {
             cache_capabilities: Some(CacheCapabilities {
                 digest_functions: vec![sha256],
                 action_cache_update_capabilities: Some(ActionCacheUpdateCapabilities {
@@ -171,7 +173,14 @@ impl capabilities_server::Capabilities for Cache {
                 ..Default::default()
             }),
             ..Default::default()
-        }))
+        });
+        if self.restricted {
+            response.metadata_mut().insert(
+                forge_reapi::RESTRICTED_POOL_HEADER,
+                tonic::metadata::MetadataValue::from_static("1"),
+            );
+        }
+        Ok(response)
     }
 }
 

@@ -32,7 +32,7 @@ impl RemoteExecutor {
         if !matches!(action.operation, Operation::C | Operation::Cxx) || action.outputs.len() != 1 {
             return Ok(None);
         }
-        let roots = Roots::new(context, &self.config().workspace)?;
+        let roots = Roots::new(context, self)?;
         let mut directories = BTreeSet::new();
         let Some(arguments) = Arguments::prepare(action, &roots, &mut directories)? else {
             return Ok(None);
@@ -95,7 +95,7 @@ impl RemoteExecutor {
         let mut inputs = Vec::with_capacity(files.len() + 1);
         for input in &files {
             let physical = dunce::canonicalize(input)?;
-            let Some(name) = roots.mapped(&physical) else {
+            let Some(name) = roots.mapped(input, &physical) else {
                 tracing::debug!(path = %input.display(), "MSVC input cannot be sent to this worker");
                 return Ok(None);
             };
@@ -214,15 +214,16 @@ fn local_build_info(directory: &Path, action: &Action) -> Result<[String; 5]> {
     ])
 }
 
-struct Roots {
+struct Roots<'a> {
     directory: PathBuf,
     roots: Vec<(PathBuf, String)>,
+    executor: &'a RemoteExecutor,
 }
 
-impl Roots {
-    fn new(context: ActionContext<'_>, workspace: &Path) -> Result<Self> {
+impl<'a> Roots<'a> {
+    fn new(context: ActionContext<'_>, executor: &'a RemoteExecutor) -> Result<Self> {
         let directory = dunce::canonicalize(context.directory)?;
-        let workspace = dunce::canonicalize(workspace)?;
+        let workspace = dunce::canonicalize(&executor.config().workspace)?;
         let mut roots = vec![
             (directory.clone(), "Build".into()),
             (workspace, "Workspace".into()),
@@ -232,19 +233,24 @@ impl Roots {
                 roots.push((path, format!("Sdk/{index}")));
             }
         }
-        Ok(Self { directory, roots })
+        for (index, path) in executor.extra_input_roots().iter().enumerate() {
+            roots.push((path.clone(), format!("Restricted/{index}")));
+        }
+        Ok(Self {
+            directory,
+            roots,
+            executor,
+        })
     }
 
     fn file(&self, path: &Path) -> Result<Option<String>> {
-        let local = dunce::canonicalize(self.directory.join(path))?;
-        Ok(self.mapped(&local))
+        let logical = self.directory.join(path);
+        let local = dunce::canonicalize(&logical)?;
+        Ok(self.mapped(&logical, &local))
     }
 
-    fn mapped(&self, local: &Path) -> Option<String> {
-        if local
-            .components()
-            .any(|part| part.as_os_str().eq_ignore_ascii_case("Restricted"))
-        {
+    fn mapped(&self, logical: &Path, local: &Path) -> Option<String> {
+        if !self.executor.permits_input(logical, local) {
             return None;
         }
         self.roots.iter().find_map(|(root, remote)| {
@@ -282,7 +288,7 @@ struct Arguments {
 impl Arguments {
     fn prepare(
         action: &Action,
-        roots: &Roots,
+        roots: &Roots<'_>,
         directories: &mut BTreeSet<String>,
     ) -> Result<Option<Self>> {
         let source = &action.inputs[0];
@@ -462,7 +468,7 @@ fn is_unity_source(source: &Path) -> bool {
             })
 }
 
-fn unity_source(roots: &Roots, source: &Path) -> Result<Option<Vec<u8>>> {
+fn unity_source(roots: &Roots<'_>, source: &Path) -> Result<Option<Vec<u8>>> {
     let virtual_source = roots.file(source)?.ok_or("cannot map unity source")?;
     let parents = "../".repeat(virtual_source.split('/').count() - 1);
     let physical = roots.directory.join(source);
