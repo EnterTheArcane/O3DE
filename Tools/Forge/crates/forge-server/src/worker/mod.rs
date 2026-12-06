@@ -40,6 +40,10 @@ pub(crate) struct Worker {
     platform: Vec<String>,
     #[arg(long, value_name = "NAME=PATH")]
     tool: Vec<String>,
+    #[cfg(windows)]
+    /// Observe successful MSVC file opens with the provisioned compiler observer DLL.
+    #[arg(long, value_name = "DLL")]
+    compiler_observer: Option<PathBuf>,
     #[arg(long)]
     server_ca: Option<PathBuf>,
     #[arg(long)]
@@ -53,6 +57,8 @@ struct Agent {
     platform: BTreeMap<String, String>,
     tools: BTreeMap<String, PathBuf>,
     work_directory: PathBuf,
+    #[cfg(windows)]
+    compiler_observer: Option<PathBuf>,
 }
 
 impl Worker {
@@ -109,6 +115,11 @@ impl Worker {
         if tools.keys().any(|name| is_msvc_tool(name)) {
             platform.insert(MSVC_PATH_MAP_PROPERTY.into(), "1".into());
         }
+        #[cfg(windows)]
+        let compiler_observer = self
+            .compiler_observer
+            .map(dunce::canonicalize)
+            .transpose()?;
         std::fs::create_dir_all(&self.work_directory)?;
         Cancellation::reap_orphaned_children()?;
         let agent = Arc::new(Agent {
@@ -116,6 +127,8 @@ impl Worker {
             platform,
             tools,
             work_directory: self.work_directory,
+            #[cfg(windows)]
+            compiler_observer,
         });
         let (stop, receiver) = watch::channel(false);
         let mut slots = JoinSet::new();
@@ -310,7 +323,28 @@ impl Agent {
             invocation.env(variable.name, variable.value);
         }
         let action_work = work.clone();
+        #[cfg(windows)]
+        let observation = self
+            .compiler_observer
+            .as_ref()
+            .filter(|_| mapped_msvc)
+            .map(|observer| (observer.clone(), root.clone()));
         let output = tokio::task::spawn_blocking(move || {
+            #[cfg(windows)]
+            if let Some((observer, root)) = observation {
+                let (output, paths) = cancellation.output_observing_msvc(
+                    invocation,
+                    action_work.path(),
+                    Environment::Explicit,
+                    &observer,
+                )?;
+                tracing::info!(
+                    opened_files = paths.len(),
+                    action_files = paths.iter().filter(|path| path.starts_with(&root)).count(),
+                    "observed MSVC file opens"
+                );
+                return Ok(output);
+            }
             cancellation.output(invocation, action_work.path(), Environment::Explicit)
         })
         .await
@@ -373,6 +407,8 @@ pub(crate) async fn test_slot(
         work_directory,
         platform: BTreeMap::from([("OSFamily".into(), std::env::consts::OS.into())]),
         tools: BTreeMap::from([("test-tool".into(), executable)]),
+        #[cfg(windows)]
+        compiler_observer: None,
     }
     .slot(stop)
     .await

@@ -1,0 +1,18 @@
+[package]
+name = "forge-compiler-observer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+forge-process = { path = "../forge-process" }
+windows-detours = "0.1"
+windows-sys = { version = "0.61", features = [
+    "Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security",
+    "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_SystemServices",
+] }

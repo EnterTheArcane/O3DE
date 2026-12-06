@@ -709,6 +709,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "forge-compiler-observer"
+version = "0.1.0"
+dependencies = [
+ "forge-process",
+ "windows-detours",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "forge-process"
 version = "0.1.0"
 dependencies = [
@@ -716,7 +725,9 @@ dependencies = [
  "tempfile",
  "tracing",
  "windows",
+ "windows-detours",
  "windows-spawn",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3230,6 +3241,16 @@ dependencies = [
  "windows-link",
  "windows-result",
  "windows-strings",
+]
+
+[[package]]
+name = "windows-detours"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c793b0f1810ec099f327301d4d829898173b81d46cddaede3b6a380a05dae889"
+dependencies = [
+ "cc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

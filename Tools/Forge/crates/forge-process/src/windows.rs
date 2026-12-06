@@ -15,6 +15,7 @@ use windows::Win32::System::JobObjects::{
 use windows_spawn::{CreationFlags, Job, SpawnOptions, Stdio};
 
 use crate::Environment;
+use crate::file_observation;
 
 pub(super) struct Group(Job);
 
@@ -71,6 +72,7 @@ pub(super) fn spawn(
     stdout: File,
     stderr: File,
     environment: Environment,
+    observation: Option<(&Path, &File)>,
 ) -> io::Result<(Child, Group)> {
     let job = Job::create()?;
     job.set_kill_on_close(true)?;
@@ -99,14 +101,19 @@ pub(super) fn spawn(
             None => child.env_remove(name),
         };
     }
-    let child = child
+    child
         .stdin(Stdio::null())
         .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr))
-        .spawn_with(
-            SpawnOptions::new()
-                .job(&job)
-                .creation_flags(CreationFlags::NEW_PROCESS_GROUP),
-        )?;
+        .stderr(Stdio::from(stderr));
+    let options = SpawnOptions::new()
+        .job(&job)
+        .creation_flags(CreationFlags::NEW_PROCESS_GROUP);
+    let child = if let Some((dll, journal)) = observation {
+        let suspended = child.spawn_suspended_with(options)?;
+        file_observation::attach(&suspended, dll, journal)?;
+        suspended.resume()?
+    } else {
+        child.spawn_with(options)?
+    };
     Ok((Child(child), Group(job)))
 }

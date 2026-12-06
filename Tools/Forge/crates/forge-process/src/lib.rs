@@ -8,6 +8,9 @@ use std::process::{Command, Output};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(windows)]
+#[doc(hidden)]
+pub mod file_observation;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -58,6 +61,22 @@ impl Cancellation {
         scratch: &Path,
         environment: Environment,
     ) -> io::Result<Output> {
+        self.run(
+            command,
+            scratch,
+            environment,
+            #[cfg(windows)]
+            None,
+        )
+    }
+
+    fn run(
+        &self,
+        command: Command,
+        scratch: &Path,
+        environment: Environment,
+        #[cfg(windows)] observation: Option<(&Path, &File)>,
+    ) -> io::Result<Output> {
         if self.is_requested() {
             return Err(io::ErrorKind::Interrupted.into());
         }
@@ -68,6 +87,8 @@ impl Cancellation {
             stdout.try_clone()?,
             stderr.try_clone()?,
             environment,
+            #[cfg(windows)]
+            observation,
         )?;
         let id = child.id();
         let cancellation = {

@@ -64,6 +64,9 @@ impl MsvcWorker {
                 .arg("--tool")
                 .arg(format!("msvc-a64={}", tools.cpp.display()));
         }
+        if let Some(observer) = std::env::var_os("FORGE_TEST_COMPILER_OBSERVER") {
+            worker.arg("--compiler-observer").arg(observer);
+        }
         let worker = ChildProcess(worker.spawn()?);
         Ok(Self {
             client,
