@@ -71,6 +71,8 @@ WINEPREFIX=/var/lib/forge/wine wine /opt/forge/forge-server.exe worker \
 
 To run the Wine acceptance tests from Windows, set `FORGE_TEST_WINE_ENDPOINT` to the coordinator's client endpoint and `FORGE_TEST_LIVEPP` to the activated Live++ SDK directory. Run `cargo test --locked -p forge --test livepp --test remote_msvc wine_worker -- --ignored`.
 
+To verify hot reload in the Editor, build `Legacy/Editor` for Windows X64 Profile with Forge. Set `FORGE_TEST_EDITOR` to the resulting `Editor.exe` and `FORGE_TEST_LIVEPP` to the activated SDK directory. Run `cargo test --locked -p forge --test livepp livepp_patches_a_gem_loaded_by_the_running_editor -- --ignored`. The probe checks that the Editor loads a test Gem and that Live++ patches it in the same process while leaving the base DLL intact.
+
 ### Restricted worker pools
 
 Pass `--pool-config Pools.json --tls-cert Server.pem --tls-key Server.key` to the coordinator. The JSON file contains one entry per REAPI instance. Each entry owns its worker queue, client endpoint, worker endpoint, and cache. Paths to the CA bundles are relative to the file.

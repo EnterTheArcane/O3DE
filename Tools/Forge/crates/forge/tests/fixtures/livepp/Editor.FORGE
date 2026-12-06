@@ -1,0 +1,53 @@
+editor = new Library {
+    name = "PROBE_NAME.Editor"
+    namespace = "Gem"
+
+    sources {
+        new {
+            files {
+                "Runner.cpp"
+            }
+
+            unity = false
+
+            compile_definitions {
+                "FORGE_EDITOR_LIVEPP_PROBE"
+            }
+        }
+
+        new {
+            files {
+                "Patch.cpp"
+            }
+
+            unity = false
+        }
+    }
+
+    dependencies {
+        private {
+            "AZ/AzCore"
+        }
+    }
+
+    link_options {
+        private {
+            "/FUNCTIONPADMIN"
+            "/OPT:NOREF"
+            "/OPT:NOICF"
+            "/DEBUG:FULL"
+        }
+    }
+}
+
+gem = new Gem {
+    name = "PROBE_NAME"
+
+    modules {
+        [editor] {
+            roles {
+                TOOL
+            }
+        }
+    }
+}

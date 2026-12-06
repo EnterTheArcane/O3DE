@@ -49,6 +49,149 @@ fn livepp_patches_the_running_process_after_ninja_and_native_builds() -> Result<
 }
 
 #[test]
+#[ignore = "requires a Forge-built Windows Profile Editor and an activated Live++ 2.11.5 installation"]
+fn livepp_patches_a_gem_loaded_by_the_running_editor() -> Result<()> {
+    let (sdk, runner) = fixture_inputs()?;
+    let editor = dunce::canonicalize(
+        std::env::var_os("FORGE_TEST_EDITOR").ok_or("set FORGE_TEST_EDITOR to Editor.exe")?,
+    )?;
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .expect("Forge engine checkout");
+    let engine_descriptor: serde_json::Value =
+        serde_json::from_slice(&fs::read(engine.join("engine.json"))?)?;
+    let scratch = tempfile::Builder::new()
+        .prefix("ForgeEditorPatch")
+        .tempdir()?;
+    let root = scratch.path();
+    let name = root.file_name().and_then(|name| name.to_str()).unwrap();
+    let gem = root.join("Gem");
+    fs::create_dir(&gem)?;
+    fs::write(
+        root.join("project.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "project_name": name,
+            "project_id": "{56749355-6FFF-4D0E-B35D-B0695B43C5C3}",
+            "engine": engine_descriptor["engine_name"],
+            "version": "1.0.0",
+            "external_subdirectories": ["Gem"],
+            "gem_names": [name, "Atom", "LmbrCentral", "EditorPythonBindings"]
+        }))?,
+    )?;
+    fs::write(
+        gem.join("gem.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "gem_name": name,
+            "version": "1.0.0",
+            "type": "Code"
+        }))?,
+    )?;
+    fs::write(
+        gem.join("FORGE"),
+        include_str!("fixtures/livepp/Editor.FORGE").replace("PROBE_NAME", name),
+    )?;
+    fs::write(gem.join("Runner.cpp"), runner)?;
+    let patch = gem.join("Patch.cpp");
+    fs::write(&patch, patch_source("17"))?;
+    let target = format!("{name}.Editor");
+    let build = Command::new(env!("CARGO_BIN_EXE_Forge"))
+        .current_dir(engine)
+        .args(["build", "--offline", "--executor", "native", "--project"])
+        .arg(root)
+        .args(["--target", &format!("Gem/{target}")])
+        .output()?;
+    assert!(
+        build.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr),
+    );
+    let module = product(engine, &format!("{target}.dll"))?;
+    let original = fs::read(&module)?;
+    let registry = root.join("EditorProbe.setreg");
+    fs::write(
+        &registry,
+        serde_json::to_vec(&serde_json::json!({
+            "O3DE": {"Gems": {(name): {"Targets": {(target): {"Modules": [module]}}}}}
+        }))?,
+    )?;
+    let report = root.join("Reload.log");
+    let trigger = root.join("TriggerReload");
+    let mut running = Running(
+        Command::new(editor)
+            .current_dir(engine)
+            .arg(format!("--engine-path={}", engine.display()))
+            .arg(format!("--project-path={}", root.display()))
+            .arg(format!("--regset-file={}", registry.display()))
+            .args([
+                "-BatchMode",
+                "-autotest_mode",
+                "-NullRenderer",
+                "-skipWelcomeScreenDialog",
+            ])
+            .env("FORGE_TEST_LIVEPP", &sdk)
+            .env("FORGE_EDITOR_TEST_REPORT", &report)
+            .env("FORGE_EDITOR_TEST_TRIGGER", &trigger)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?,
+    );
+    let pid = running.0.id();
+    let events = wait_for_editor_report(
+        &mut running,
+        &report,
+        &format!("before pid={pid} value=17"),
+        75,
+    )?;
+    assert!(
+        events.contains(&format!("loaded pid={pid} value=0")),
+        "{events}"
+    );
+    // Enabling the module queues work in the Live++ broker.
+    thread::sleep(Duration::from_secs(1));
+    fs::write(patch, patch_source("31"))?;
+    File::create(trigger)?;
+    let events = wait_for_editor_report(
+        &mut running,
+        &report,
+        &format!("after pid={pid} value=31"),
+        45,
+    )?;
+    assert_eq!(
+        original,
+        fs::read(module)?,
+        "Editor Gem image changed on disk"
+    );
+    println!("{events}");
+    Ok(())
+}
+
+fn wait_for_editor_report(
+    editor: &mut Running,
+    report: &Path,
+    expected: &str,
+    seconds: u64,
+) -> Result<String> {
+    let until = Instant::now() + Duration::from_secs(seconds);
+    loop {
+        let events = match fs::read_to_string(report) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            contents => contents?,
+        };
+        if events.contains(expected) {
+            return Ok(events);
+        }
+        let exit = editor.0.try_wait()?;
+        assert!(
+            exit.is_none() && Instant::now() < until,
+            "Editor did not report {expected}. Exit status {exit:?}\n{events}"
+        );
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
 #[ignore = "requires activated Live++ 2.11.5, forge-server, and MSVC X64"]
 fn livepp_patches_fresh_and_cached_msvc_worker_objects() -> Result<()> {
     let (sdk, runner) = fixture_inputs()?;
@@ -268,7 +411,7 @@ fn verify_reload(
     patch: &str,
     contents: &str,
 ) -> Result<()> {
-    let executable = product(root)?;
+    let executable = product(root, "Livepp.exe")?;
     let original = fs::read(&executable)?;
     let log = root.join("Reload.log");
     let mut command = Command::new(&executable);
@@ -335,16 +478,17 @@ fn verify_reload(
     Ok(())
 }
 
-fn product(root: &Path) -> Result<PathBuf> {
+fn product(root: &Path, filename: &str) -> Result<PathBuf> {
     for directory in fs::read_dir(root.join("Build/Native"))? {
-        let executable = directory?
+        let path = directory?
             .path()
-            .join("Windows_X64_Profile_Unity/bin/Profile/Livepp.exe");
-        if executable.is_file() {
-            return Ok(executable);
+            .join("Windows_X64_Profile_Unity/bin/Profile")
+            .join(filename);
+        if path.is_file() {
+            return Ok(path);
         }
     }
-    Err("Live++ fixture executable was not built".into())
+    Err(format!("Live++ fixture output {filename} was not built").into())
 }
 
 fn patch_source(value: &str) -> String {
