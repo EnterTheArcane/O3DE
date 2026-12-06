@@ -176,3 +176,117 @@ fn invalid_workspace_config_reports_its_path() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn layers_user_settings_profiles_and_cli_overrides() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    fs::write(
+        root.join("FORGE"),
+        r#"
+linux = new Library {
+    name = "Configured"
+    linkage = Linkage.INTERFACE
+
+    compatibility {
+        requires {
+            build.target.traits.wayland
+            build.features.contains("workspace")
+        }
+    }
+}
+
+configuration = new Library {
+    name = build.configuration
+    linkage = Linkage.INTERFACE
+}
+"#,
+    )?;
+    fs::write(
+        root.join(".forgeconfig"),
+        "build {\n    configuration = \"Debug\"\n    features { \"workspace\" }\n}\n",
+    )?;
+    fs::write(
+        root.join(".forgeconfig.user"),
+        "linux {\n    window_manager = \"wayland\"\n}\n",
+    )?;
+    fs::write(
+        root.join("Local.pkl"),
+        "build {\n    configuration = \"Release\"\n}\n",
+    )?;
+    assert_eq!(
+        successful_targets(root, &["--platform", "Linux"])?,
+        "Configured\nDebug\n"
+    );
+    let profile = ["--platform", "Linux", "--profile", "Local.pkl"];
+    assert_eq!(successful_targets(root, &profile)?, "Configured\nRelease\n");
+    assert_eq!(
+        successful_targets(
+            root,
+            &[
+                &profile[..],
+                &[
+                    "--set",
+                    "build.configuration=Profile",
+                    "--set:linux.window-manager=wayland",
+                    "--set=linux.window-manager=xcb",
+                ],
+            ]
+            .concat(),
+        )?,
+        "Profile\n"
+    );
+    assert_eq!(
+        successful_targets(
+            root,
+            &[
+                &profile[..],
+                &[
+                    "--set",
+                    "linux.window_manager=xcb",
+                    "--set:linux.window-manager=both",
+                    "--set",
+                    "build.configuration=Debug",
+                    "--config",
+                    "Profile",
+                ],
+            ]
+            .concat(),
+        )?,
+        "Configured\nProfile\n"
+    );
+    assert_eq!(
+        successful_targets(
+            root,
+            &[
+                "--platform",
+                "Linux",
+                "--set",
+                "build.features=[]",
+                "--set",
+                "build.configuration=null"
+            ],
+        )?,
+        "Profile\n"
+    );
+    for (setting, key, diagnostic) in [
+        (
+            "--set=linux.backend=xcb",
+            "linux.backend",
+            "unknown setting",
+        ),
+        (
+            "--set:linux.window-manager=unknown",
+            "linux.window_manager",
+            "unknown variant",
+        ),
+    ] {
+        let output = targets(root, &["--platform", "Linux", setting])?;
+        let error = String::from_utf8(output.stderr)?;
+        assert!(
+            !output.status.success() && error.contains(key) && error.contains(diagnostic),
+            "{error}"
+        );
+    }
+    Ok(())
+}

@@ -269,15 +269,13 @@ probe = new Library {
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(root)
-            .args([
-                "targets",
-                "--platform",
-                "Android",
-                "--android-api",
-                api,
-                "--android-ndk",
-            ])
-            .arg(root.join("missing-ndk"))
+            .args(["targets", "--platform", "Android", "--set"])
+            .arg(format!("android.api={api}"))
+            .arg("--set")
+            .arg(format!(
+                "android.ndk_directory={}",
+                root.join("missing-ndk").display()
+            ))
             .output()?;
         assert!(
             output.status.success(),

@@ -11,6 +11,7 @@ use forge::discovery;
 use forge::frontend::{BuildContext, LinuxWindowManager, PlatformInfo};
 use forge::ide::Generator;
 use forge::ninja::{BUILD_ROOT, BuildDirectory, BuildPlan, Configuration, JobPools, native_path};
+use forge::settings::{Override, WorkspaceSettings};
 use forge::toolchain::{ANDROID_MIN_API, Architecture, Toolchain, find_program};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::{LevelFilter, Targets};
@@ -31,21 +32,12 @@ struct Cli {
     platform: Option<String>,
     #[arg(long, global = true, value_enum, ignore_case = true)]
     arch: Option<Architecture>,
-    /// Override the Android SDK directory used for NDK discovery.
-    #[arg(long, global = true)]
-    android_sdk: Option<PathBuf>,
-    /// Override the Android NDK directory.
-    #[arg(long, global = true)]
-    android_ndk: Option<PathBuf>,
-    /// Android native API level (defaults to 24).
-    #[arg(long, global = true)]
-    android_api: Option<u32>,
-    /// Linux NativeUI backends to compile (defaults to xcb).
-    #[arg(long, global = true, value_enum)]
-    linux_window_manager: Option<LinuxWindowManager>,
-    /// Sign macOS application bundles with this identity (defaults to ad hoc).
-    #[arg(long, global = true)]
-    mac_sign_identity: Option<String>,
+    /// Load workspace settings from a Pkl profile after local user settings.
+    #[arg(long, global = true, value_name = "FILE")]
+    profile: Option<PathBuf>,
+    /// Override a workspace setting. Also accepts --set:KEY=VALUE. May be repeated.
+    #[arg(long = "set", value_name = "KEY=VALUE")]
+    settings: Vec<Override>,
     #[arg(long, global = true)]
     monolithic: bool,
     /// Enable an optional workspace feature. May be repeated.
@@ -234,6 +226,8 @@ enum Commands {
         source: PathBuf,
         framework: PathBuf,
         version: Option<PathBuf>,
+        #[arg(long, default_value = "-")]
+        apple_sign_identity: String,
         #[arg(long)]
         hardened_runtime: bool,
     },
@@ -247,6 +241,8 @@ enum Commands {
     InternalMacSign {
         source: PathBuf,
         destination: PathBuf,
+        #[arg(long, default_value = "-")]
+        apple_sign_identity: String,
         #[arg(long)]
         bundle: bool,
         #[arg(long)]
@@ -297,9 +293,56 @@ fn start_tracing(path: Option<&Path>, timings: bool) -> Result<Option<tracing_ch
     Ok(guard)
 }
 
+fn add_setting_overrides(command: clap::Command, overrides: &clap::Arg) -> clap::Command {
+    command.mut_subcommands(|subcommand| {
+        if subcommand.is_hide_set() || subcommand.get_name() == "apple-sdks" {
+            subcommand
+        } else {
+            add_setting_overrides(subcommand.arg(overrides.clone()), overrides)
+        }
+    })
+}
+
+fn parse_arguments(mut command: clap::Command) -> clap::ArgMatches {
+    // Let Clap accept positional arguments before interpreting the shorthand as an option.
+    let error = match command.try_get_matches_from_mut(std::env::args_os()) {
+        Ok(matches) => return matches,
+        Err(error) => error,
+    };
+    if error.kind() != clap::error::ErrorKind::UnknownArgument {
+        error.exit();
+    }
+    let mut arguments: Vec<_> = std::env::args_os().collect();
+    let mut rewritten = false;
+    for argument in arguments.iter_mut().skip(1).take_while(|arg| *arg != "--") {
+        if let Some(setting) = argument.to_str().and_then(|arg| arg.strip_prefix("--set:")) {
+            *argument = format!("--set={setting}").into();
+            rewritten = true;
+        }
+    }
+    if !rewritten {
+        error.exit();
+    }
+    command.get_matches_from(arguments)
+}
+
 fn run() -> Result<ExitCode> {
-    let matches = Cli::command().get_matches();
-    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let command = Cli::command();
+    // Keep overrides in command order across the root command and its subcommands.
+    let overrides = command
+        .get_arguments()
+        .find(|argument| argument.get_id() == "settings")
+        .unwrap()
+        .clone();
+    let matches = parse_arguments(add_setting_overrides(command, &overrides));
+    let mut cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let mut subcommand = matches.subcommand();
+    while let Some((_, arguments)) = subcommand {
+        if let Ok(Some(overrides)) = arguments.try_get_many::<Override>("settings") {
+            cli.settings.extend(overrides.cloned());
+        }
+        subcommand = arguments.subcommand();
+    }
     let _trace = start_tracing(cli.trace.as_deref(), cli.timings)?;
     let invocation = tracing::info_span!("cli.invocation", command = %matches.subcommand_name().unwrap_or_default());
     let _entered = invocation.enter();
@@ -365,6 +408,7 @@ fn run() -> Result<ExitCode> {
         source,
         framework,
         version,
+        apple_sign_identity,
         hardened_runtime,
     } = &cli.command
     {
@@ -372,7 +416,7 @@ fn run() -> Result<ExitCode> {
             source,
             framework,
             version.as_deref(),
-            cli.mac_sign_identity.as_deref().unwrap_or("-"),
+            apple_sign_identity,
             *hardened_runtime,
         )?;
         return Ok(ExitCode::SUCCESS);
@@ -390,6 +434,7 @@ fn run() -> Result<ExitCode> {
         source,
         destination,
         bundle,
+        apple_sign_identity,
         hardened_runtime,
         entitlements,
     } = &cli.command
@@ -398,7 +443,7 @@ fn run() -> Result<ExitCode> {
             source,
             destination,
             *bundle,
-            cli.mac_sign_identity.as_deref().unwrap_or("-"),
+            apple_sign_identity,
             *hardened_runtime,
             entitlements.as_deref(),
         )?;
@@ -465,7 +510,13 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
         &std::env::current_dir()?,
         workspace.or(cli.workspace.as_deref()),
     )?;
-    let settings = forge::frontend::workspace_settings(&root)?;
+    let profile = cli
+        .profile
+        .as_deref()
+        .map(std::path::absolute)
+        .transpose()?;
+    let load_settings = || WorkspaceSettings::load(&root, profile.as_deref(), &cli.settings);
+    let settings = load_settings()?;
     let configuration = cli
         .config
         .or(settings.build.configuration)
@@ -486,17 +537,10 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
     if let Some(generator) = generator {
         generator.validate_platform(target_platform)?;
     }
-    if !android
-        && (cli.android_sdk.is_some() || cli.android_ndk.is_some() || cli.android_api.is_some())
-    {
-        return Err("Android toolchain overrides require --platform Android".into());
-    }
-    if cli.linux_window_manager.is_some() && target_platform != "Linux" {
-        return Err("--linux-window-manager requires a Linux target".into());
-    }
-    if cli.mac_sign_identity.is_some() && target_platform != "Mac" {
-        return Err("--mac-sign-identity requires a Mac target".into());
-    }
+    let apple_sign_identity = matches!(target_platform, "Mac" | "iOS" | "tvOS")
+        .then_some(settings.apple.sign_identity.as_deref())
+        .flatten();
+    let android_api = settings.android.api.unwrap_or(ANDROID_MIN_API);
     let host_architecture = Architecture::host()?;
     let architecture = cli.arch.unwrap_or(if android {
         Architecture::A64
@@ -505,15 +549,25 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
     });
     #[cfg(target_os = "macos")]
     let apple_sdks = std::cell::OnceCell::new();
+    let sdk_directory = settings
+        .android
+        .sdk_directory
+        .as_ref()
+        .map(|path| root.join(path));
+    let ndk_directory = settings
+        .android
+        .ndk_directory
+        .as_ref()
+        .map(|path| root.join(path));
     let toolchain = |architecture| {
         if android {
             if architecture != Architecture::A64 {
                 return Err("Android builds currently support A64".into());
             }
             Toolchain::for_android(
-                cli.android_sdk.as_deref(),
-                cli.android_ndk.as_deref(),
-                cli.android_api.unwrap_or(ANDROID_MIN_API),
+                sdk_directory.as_deref(),
+                ndk_directory.as_deref(),
+                android_api,
             )
         } else if target_platform == platform {
             #[cfg(target_os = "macos")]
@@ -558,10 +612,10 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
     }
     let mut target = PlatformInfo::new(target_platform, architecture);
     if android {
-        target.android_api = Some(cli.android_api.unwrap_or(ANDROID_MIN_API));
+        target.android_api = Some(android_api);
     }
     target.direct3d12_available = target_platform == "Windows" && direct3d12_available;
-    target.linux_window_manager = cli.linux_window_manager.unwrap_or_default();
+    target.linux_window_manager = settings.linux.window_manager.unwrap_or_default();
     if target_platform == "Linux" {
         target.environment = tools.as_ref().ok().and_then(Toolchain::linux_environment);
     }
@@ -586,13 +640,13 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
             None => Commands::Check,
         };
         let roots = || {
-            let settings = forge::frontend::workspace_settings(&root)?;
+            let settings = load_settings()?;
             discovery::source_roots(
                 &root,
                 cli.project.as_deref().or(settings.project.as_deref()),
             )
         };
-        forge::watch::run(target_platform, roots, || {
+        forge::watch::run(target_platform, profile.as_deref(), roots, || {
             let status = execute(cli, &followup, Some(&root))?;
             if status == ExitCode::from(130) {
                 std::process::exit(130);
@@ -885,35 +939,21 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
                 .iter()
                 .map(|feature| format!("--feature={feature}")),
         );
-        if let Some(backend) = cli.linux_window_manager {
+        if let Some(profile) = &profile {
             arguments.extend([
-                "--linux-window-manager".into(),
-                backend.to_possible_value().unwrap().get_name().to_owned(),
+                "--profile".into(),
+                native_path(profile.clone())
+                    .into_os_string()
+                    .into_string()
+                    .map_err(|_| "IDE requires a UTF-8 profile path")?,
             ]);
         }
-        if let Some(identity) = &cli.mac_sign_identity {
-            arguments.push(format!("--mac-sign-identity={identity}"));
-        }
-        if android {
-            arguments.push("--platform=Android".into());
-            for (flag, path) in [
-                ("--android-sdk", &cli.android_sdk),
-                ("--android-ndk", &cli.android_ndk),
-            ] {
-                if let Some(path) = path {
-                    arguments.extend([
-                        flag.into(),
-                        std::path::absolute(path)?
-                            .into_os_string()
-                            .into_string()
-                            .map_err(|_| "IDE requires a UTF-8 Android toolchain path")?,
-                    ]);
-                }
-            }
-            if let Some(api) = cli.android_api {
-                arguments.push(format!("--android-api={api}"));
-            }
-        }
+        arguments.push(format!("--platform={target_platform}"));
+        arguments.extend(
+            cli.settings
+                .iter()
+                .map(|setting| format!("--set={}={}", setting.key, setting.value)),
+        );
         let executable = std::env::current_exe()?;
         let primary = (context.target.architecture, configuration);
         let architectures = generator.architectures(&tools, primary.0);
@@ -1040,7 +1080,7 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
                             config,
                             !cli.no_unity,
                             executable,
-                            cli.mac_sign_identity.as_deref(),
+                            apple_sign_identity,
                         )?
                         .with_compiler_launcher(compiler_launcher.clone());
                         let variant = forge::ide::Variant::new(
@@ -1077,7 +1117,7 @@ fn execute(cli: &Cli, command: &Commands, workspace: Option<&Path>) -> Result<Ex
         configuration,
         !cli.no_unity,
         &std::env::current_exe()?,
-        cli.mac_sign_identity.as_deref(),
+        apple_sign_identity,
     )?
     .with_compiler_launcher(compiler_launcher);
     let tests = if let Commands::Test {

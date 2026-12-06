@@ -60,7 +60,7 @@ pub(super) fn discover(sdk: Option<&Path>, ndk: Option<&Path>, api: u32) -> Resu
     }
     let sdk = environment_path(&["ANDROID_HOME", "ANDROID_SDK_ROOT"])
         .or_else(default_sdk)
-        .ok_or("Android SDK location unavailable. Set ANDROID_HOME or pass --android-sdk")?;
+        .ok_or("Android SDK location unavailable. Set ANDROID_HOME or android.sdk_directory")?;
     select_ndk(&sdk, api)
 }
 
@@ -85,7 +85,7 @@ fn select_ndk(sdk: &Path, api: u32) -> Result<Toolchain> {
     let directory = sdk.join("ndk");
     let entries = fs::read_dir(&directory).map_err(|error| {
         format!(
-            "cannot read {}: {error}. Install NDK (Side by side) or pass --android-ndk",
+            "cannot read {}: {error}. Install NDK (Side by side) or set android.ndk_directory",
             directory.display()
         )
     })?;
@@ -110,7 +110,7 @@ fn select_ndk(sdk: &Path, api: u32) -> Result<Toolchain> {
     }
     selected.ok_or_else(|| {
         format!(
-            "no usable Android NDK for API {api} in {}. Install NDK (Side by side) or pass --android-ndk",
+        "no usable Android NDK for API {api} in {}. Install NDK (Side by side) or set android.ndk_directory",
             directory.display()
         )
         .into()

@@ -15,6 +15,7 @@ use crate::Result;
 #[tracing::instrument(name = "watch.run", skip_all)]
 pub fn run(
     platform: &str,
+    profile: Option<&Path>,
     source_roots: impl Fn() -> Result<BTreeSet<PathBuf>>,
     mut refresh: impl FnMut() -> Result<()>,
 ) -> Result<()> {
@@ -23,9 +24,13 @@ pub fn run(
     let rearm_requested = rearm.clone();
     let restricted = crate::discovery::restricted_platform(platform)?;
     let event_platform = restricted.map(str::to_owned);
-    let manifest = crate::project::manifest_path()
-        .map(|path| (watch_path(&path), RecursiveMode::NonRecursive));
-    let inputs = Arc::new(Mutex::new(BTreeMap::from_iter(manifest.clone())));
+    let settings_files: BTreeMap<_, _> = crate::project::manifest_path()
+        .iter()
+        .map(PathBuf::as_path)
+        .chain(profile)
+        .map(|path| (watch_path(path), RecursiveMode::NonRecursive))
+        .collect();
+    let inputs = Arc::new(Mutex::new(settings_files.clone()));
     let event_inputs = inputs.clone();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
         match event {
@@ -54,7 +59,7 @@ pub fn run(
             // Watches are rearmed below. Manual builds also validate from disk.
         }
         match source_roots().and_then(|roots| {
-            let mut paths = BTreeMap::from_iter(manifest.clone());
+            let mut paths = settings_files.clone();
             paths.extend(
                 roots
                     .into_iter()
@@ -216,7 +221,9 @@ fn relevant_source(relative: &Path, restricted: Option<&str>) -> bool {
     }
     let mut components = relative.iter();
     while let Some(name) = components.next() {
-        if matches(name, crate::discovery::WORKSPACE_CONFIG) && components.clone().next().is_none()
+        if (matches(name, crate::discovery::WORKSPACE_CONFIG)
+            || matches(name, crate::settings::USER_FILE))
+            && components.clone().next().is_none()
         {
             return true;
         }
@@ -261,6 +268,7 @@ mod tests {
     #[test]
     fn workspace_config_changes_wake_the_watcher() {
         assert!(relevant_source(Path::new(".forgeconfig"), None));
+        assert!(relevant_source(Path::new(".forgeconfig.user"), None));
         assert!(relevant_source(Path::new("Nested/.forgeconfig"), None));
         assert!(!relevant_source(Path::new("Build/.forgeconfig"), None));
     }

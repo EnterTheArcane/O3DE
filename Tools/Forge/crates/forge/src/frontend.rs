@@ -426,34 +426,30 @@ struct Evaluation<'a> {
     retain_prepared: bool,
 }
 
-#[derive(Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct WorkspaceSettings {
-    pub project: Option<PathBuf>,
-    pub build: WorkspaceBuildSettings,
-}
-
-#[derive(Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct WorkspaceBuildSettings {
-    pub configuration: Option<Configuration>,
-    pub features: BTreeSet<String>,
-}
-
-#[tracing::instrument(name = "workspace.settings", level = "debug", skip_all)]
-pub fn workspace_settings(root: &Path) -> Result<WorkspaceSettings> {
-    let path = root.join(crate::discovery::WORKSPACE_CONFIG);
-    let source = read_source(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    let source = source.strip_prefix('\u{feff}').unwrap_or(&source);
-    if source.trim().is_empty() {
-        return Ok(WorkspaceSettings::default());
+pub(crate) fn read_settings<'a>(
+    files: impl IntoIterator<Item = &'a Path>,
+) -> Result<Vec<(&'a Path, Value)>> {
+    let mut worker = None;
+    let mut layers = Vec::new();
+    for path in files {
+        let source = read_source(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let source = source.strip_prefix('\u{feff}').unwrap_or(&source);
+        if source.trim().is_empty() {
+            continue;
+        }
+        let worker = match &worker {
+            Some(worker) => worker,
+            None => worker.insert(Worker::start()?),
+        };
+        let layer = worker.request(Evaluation {
+            path: path.into(),
+            source: source.into(),
+            context: None,
+            retain_prepared: false,
+        })?;
+        layers.push((path, layer));
     }
-    Worker::start()?.request(Evaluation {
-        path,
-        source: source.into(),
-        context: None,
-        retain_prepared: false,
-    })
+    Ok(layers)
 }
 
 static WORKER_TRACE: OnceLock<PathBuf> = OnceLock::new();
@@ -742,26 +738,11 @@ fn evaluate_workspace_settings(
     evaluator: &mut Evaluator,
     path: &Path,
     source: &str,
-) -> Result<WorkspaceSettings> {
+) -> Result<Value> {
     validate_tokens(path, &lex_named(source, &path.display().to_string())?)?;
-    let settings: WorkspaceSettings = serde_json::from_value(
-        evaluator
-            .eval_source(source, &crate::ninja::native_path(path.into()))?
-            .try_to_json()?,
-    )?;
-    if settings
-        .project
-        .as_ref()
-        .is_some_and(|path| path.as_os_str().is_empty())
-    {
-        return Err("project must be a path or registered project name".into());
-    }
-    for feature in &settings.build.features {
-        if feature.is_empty() || pkl_string(feature).is_err() {
-            return Err(format!("invalid build feature {feature:?}").into());
-        }
-    }
-    Ok(settings)
+    Ok(evaluator
+        .eval_source(source, &crate::ninja::native_path(path.into()))?
+        .try_to_json()?)
 }
 
 fn configured_evaluator() -> Evaluator {

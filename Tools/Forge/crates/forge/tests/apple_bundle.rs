@@ -168,7 +168,7 @@ fn signs_a_relocatable_app_and_reseals_changed_resources() -> Result<()> {
         Command::new(env!("CARGO_BIN_EXE_Forge"))
             .current_dir(workspace)
             .args(["build", "--target", "Probe"])
-            .args(identity.map(|id| format!("--mac-sign-identity={id}")))
+            .args(identity.map(|id| format!("--set=apple.sign_identity={id}")))
             .output()
     };
     let check = || -> Result<String> {

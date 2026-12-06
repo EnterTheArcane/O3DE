@@ -134,7 +134,24 @@ build {
 }
 ```
 
-Relative project paths resolve against the workspace root. A registered project name also works. `--project` and `--config` override the defaults. `--feature` adds to the configured features.
+Forge loads settings in this order. Later values override earlier values for the same key.
+
+1. The workspace's checked-in `.forgeconfig`
+2. The workspace's gitignored `.forgeconfig.user`
+3. An optional Pkl file passed as `--profile FILE`, relative to the current directory
+4. Repeatable `--set KEY=VALUE` arguments
+
+All three files use the same Pkl settings. This `.forgeconfig.user` selects Wayland for local Linux builds.
+
+```pkl
+linux {
+    window_manager = "wayland"
+}
+```
+
+Try another value for one build with `Forge build --set linux.window_manager=both` or `Forge build --set:linux.window-manager=both`. CLI keys accept hyphens or underscores. Use snake_case in Pkl files. Forge validates dotted keys and their values. A list assignment replaces the earlier list. Use a JSON array for a CLI list or `null` to clear an optional value.
+
+Relative project and Android SDK or NDK paths resolve against the workspace root. A registered project name also works. `--project` and `--config` take precedence over the corresponding settings. `--feature` adds to the configured features.
 
 ```pkl
 application = new Application {
@@ -189,7 +206,7 @@ On Linux, Forge searches `PATH` for the highest versioned `clang` with a compani
 
 Use `Forge build --platform Android --project AutomatedTesting --target AZ/AutomatedTesting.GameLauncher` to build the native Android A64 launcher and its Gem modules. Use `install --output <directory>` with the same platform, project, and target to stage the shared libraries, the module registry, and the NDK C++ runtime. Use the existing CMake Android project workflow for APK packaging.
 
-Android defaults to API 24 and uses the newest installed side-by-side NDK that supports the requested API. Forge looks for the SDK in `ANDROID_HOME` and the standard Android Studio install directory for the host. Set `ANDROID_NDK_HOME` for a standalone NDK, or pass `--android-sdk`, `--android-ndk`, or `--android-api` to override discovery and the API level.
+Android defaults to API 24 and uses the newest installed side-by-side NDK that supports the requested API. Forge looks for the SDK in `ANDROID_HOME` and the standard Android Studio install directory for the host. Set `ANDROID_NDK_HOME` for a standalone NDK. The Forge settings `android.sdk_directory`, `android.ndk_directory`, and `android.api` override discovery and the API level.
 
 An `Application` with `android_native_activity = true` links as a shared library for Android. Include the NativeActivity glue in the Android sources to provide `ANativeActivity_onCreate`.
 
@@ -404,7 +421,7 @@ apple_bundle = new AppleBundle {
 }
 ```
 
-Forge places `resources` and runtime data with `Resources/` destinations in `Contents/Resources`. It puts the generated Gem registry in `Contents/Resources/Registry` and embeds linked dylibs and Apple frameworks in `Contents/Frameworks`. Loose runtime executables go beside the main executable in `Contents/MacOS`. Bundled runtime dependencies build and install as sibling applications. Qt plugins go in `Contents/PlugIns` and translations in `Contents/Resources/translations`. Forge signs nested code before sealing the app and preserves versioned framework aliases in installed directories and archives. The default signature is ad hoc. Use `--mac-sign-identity "<identity>"` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
+Forge places `resources` and runtime data with `Resources/` destinations in `Contents/Resources`. It puts the generated Gem registry in `Contents/Resources/Registry` and embeds linked dylibs and Apple frameworks in `Contents/Frameworks`. Loose runtime executables go beside the main executable in `Contents/MacOS`. Bundled runtime dependencies build and install as sibling applications. Qt plugins go in `Contents/PlugIns` and translations in `Contents/Resources/translations`. Forge signs nested code before sealing the app and preserves versioned framework aliases in installed directories and archives. The default signature is ad hoc. Set `apple.sign_identity` for a timestamped Keychain signature. Set `entitlements` to an entitlements plist and `hardened_runtime = true` in the bundle declaration when required. Hardened apps that load embedded libraries normally need a common signing team.
 
 ## Tests
 
@@ -627,7 +644,7 @@ On Windows, `Forge build --arch a64 --target AZ/AzCore` cross-compiles the ARM64
 
 `Forge build --target AZ/AzFramework.NativeUI` builds AzFramework and NativeUI on Windows and Linux x64 and macOS arm64. The `AZ/AzFramework.Tests` and `AZ/AzFramework.NativeUI.Tests` suites build their `ProcessLaunchTest` fixture automatically. Run `Forge test --target AZ/AzNetworking.Tests` for the main networking suite or add `--suite sandbox` for the TCP tests.
 
-On Linux, `--linux-window-manager` selects `xcb` (the default), `wayland`, or `both`. Wayland builds require `wayland-scanner` on PATH and the `wayland-protocols` development package visible to `pkg-config`, along with Wayland client and cursor libraries and xkbcommon. In `both` builds, NativeUI selects Wayland when `wl_enable` is enabled and `WAYLAND_DISPLAY` is set to a nonempty value. Otherwise it selects XCB.
+On Linux, `linux.window_manager` selects `xcb` (the default), `wayland`, or `both`. Wayland builds require `wayland-scanner` on PATH and the `wayland-protocols` development package visible to `pkg-config`, along with Wayland client and cursor libraries and xkbcommon. In `both` builds, NativeUI selects Wayland when `wl_enable` is enabled and `WAYLAND_DISPLAY` is set to a nonempty value. Otherwise it selects XCB.
 
 The Windows AutomatedTesting CMake baseline at `7181a2633c77fffb63123c47752bef110b2bb01a` configured 699 targets per configuration and emitted 8,844 compilation database entries across debug, profile and release. Profile `AzCore.Tests` built and `AZ::AzCore.Tests.main::TEST_RUN` passed. These are CMake reference results.
 

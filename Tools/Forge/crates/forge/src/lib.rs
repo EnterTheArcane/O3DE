@@ -18,6 +18,7 @@ pub use forge_process as process;
 pub mod project;
 pub mod python;
 mod sdk;
+pub mod settings;
 pub mod spdx;
 pub mod testing;
 pub mod toolchain;

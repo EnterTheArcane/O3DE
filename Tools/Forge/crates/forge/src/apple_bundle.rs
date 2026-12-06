@@ -258,7 +258,7 @@ impl AppleBundle {
                 "internal-mac-sign-framework".into(),
                 path_text(&source)?.into(),
                 path_text(&framework)?.into(),
-                format!("--mac-sign-identity={identity}"),
+                format!("--apple-sign-identity={identity}"),
             ];
             if let Some(version) = version {
                 arguments.push(path_text(version)?.into());
@@ -284,7 +284,7 @@ impl AppleBundle {
             let mut arguments = vec![path_text(&input)?.into(), path_text(&output)?.into()];
             let (operation, program, implicit) = if sign {
                 arguments.insert(0, "internal-mac-sign".into());
-                arguments.push(format!("--mac-sign-identity={identity}"));
+                arguments.push(format!("--apple-sign-identity={identity}"));
                 if self.hardened_runtime {
                     arguments.push("--hardened-runtime".into());
                 }
@@ -314,7 +314,7 @@ impl AppleBundle {
             path_text(&raw)?.into(),
             path_text(&main)?.into(),
             "--bundle".into(),
-            format!("--mac-sign-identity={identity}"),
+            format!("--apple-sign-identity={identity}"),
         ];
         if self.hardened_runtime {
             arguments.push("--hardened-runtime".into());
