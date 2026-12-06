@@ -106,6 +106,7 @@ application = new Application {
     };
     let generated = run(&[
         "generate",
+        "--executor=ninja",
         "--jobs=5",
         "--compile-jobs=3",
         "--link-jobs=1",
@@ -125,6 +126,7 @@ application = new Application {
     assert!(commands.len() >= 3);
     for line in commands {
         for flag in [
+            "--executor=ninja",
             "--jobs=5",
             "--compile-jobs=3",
             "--link-jobs=1",

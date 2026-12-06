@@ -844,9 +844,10 @@ fn execute(cli: &Cli, command: &Commands) -> Result<ExitCode> {
         if let Some(jobs) = cli.jobs {
             arguments.push(format!("--jobs={jobs}"));
         }
-        if cli.executor == Executor::Native {
-            arguments.push("--executor=native".into());
-        }
+        arguments.push(format!(
+            "--executor={}",
+            cli.executor.to_possible_value().unwrap().get_name()
+        ));
         if let Some(program) = if launcher_is_path {
             compiler_launcher.as_deref()
         } else {
