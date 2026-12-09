@@ -9,9 +9,9 @@
 set(PAL_TRAIT_PHYSX_SUPPORTED TRUE)
 
 if(${CMAKE_SYSTEM_PROCESSOR} STREQUAL "x86_64")
-    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev1-linux-x64 TARGETS PhysX5 PACKAGE_HASH 90c063157b1b2eeac6b213ba558a494f4e7c8ef5f73663fceebf10bdb3e776cd)
+    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev2-linux-x64 TARGETS PhysX PACKAGE_HASH f1f47bf8a8b6260713fb38f07c90ad7204e626519d4c3c7316f0a3ed6ec11c14)
 elseif(${CMAKE_SYSTEM_PROCESSOR} STREQUAL "aarch64")
-    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev1-linux-aarch64 TARGETS PhysX5 PACKAGE_HASH d712744e5b8a3f74e00b154b08b9d6a8ba996ae21488312476bcb9c5b341cacc)
+    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev2-linux-a64 TARGETS PhysX PACKAGE_HASH dd22cf5dbff3a0c2a71639ccc63392cae874d362d5ade4b0ab879e4470d65527)
 else()
     message(FATAL_ERROR "Unsupported linux architecture ${CMAKE_SYSTEM_PROCESSOR}")
 endif()
