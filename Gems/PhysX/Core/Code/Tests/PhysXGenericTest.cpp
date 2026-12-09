@@ -6,6 +6,7 @@
  *
  */
 
+#include <AzCore/std/algorithm.h>
 #include <AzFramework/Physics/Common/PhysicsSceneQueries.h>
 #include <AzFramework/Physics/PhysicsSystem.h>
 #include <AzFramework/Physics/RigidBodyBus.h>
@@ -458,6 +459,9 @@ namespace PhysX
         material->SetRestitution(prevRestitution);
     }
 
+    static constexpr float BoxContactHeight = 0.5f;
+    static constexpr float BoxContactTolerance = 0.0001f;
+
     TEST_F(GenericPhysicsInterfaceTest, Materials_BoxWithCompliantContactModeDisabled_DoesNotPenetrateFloor)
     {
         AzPhysics::SceneHandle sceneHandle = CreateTestScene();
@@ -473,12 +477,12 @@ namespace PhysX
         {
             TestUtils::UpdateScene(sceneHandle, 1.0f / 60.0f, 1);
 
-            // At every moment the box should not penetrate the floor.
-            EXPECT_GE(box->GetPosition().GetZ(), 0.5f);
+            // Allow the same solver tolerance during contact as at rest.
+            EXPECT_GE(box->GetPosition().GetZ(), BoxContactHeight - BoxContactTolerance);
         }
 
         // The box should settle on the floor
-        EXPECT_THAT(box->GetPosition().GetZ(), ::testing::FloatNear(0.5f, 0.0001f));
+        EXPECT_THAT(box->GetPosition().GetZ(), ::testing::FloatNear(BoxContactHeight, BoxContactTolerance));
     }
 
     TEST_F(GenericPhysicsInterfaceTest, Materials_BoxWithCompliantContactModeEnabled_PenetratesFloor)
@@ -492,22 +496,18 @@ namespace PhysX
         materialConfiguration.m_compliantContactMode.m_enabled = true;
         box->GetShape(0)->SetMaterial(PhysX::Material::CreateMaterialWithRandomId(materialConfiguration.CreateMaterialAsset()));
 
-        bool penetratedFloor = false;
+        float lowestHeight = box->GetPosition().GetZ();
         for (AZ::u32 step = 0; step < 300; ++step)
         {
             TestUtils::UpdateScene(sceneHandle, 1.0f / 60.0f, 1);
-            if (box->GetPosition().GetZ() < 0.5f)
-            {
-                penetratedFloor = true;
-            }
+            lowestHeight = AZStd::min(lowestHeight, box->GetPosition().GetZ());
         }
 
-        // With compliant contacts enabled the box should have penetrated the floor and bounce
-        // back up like a spring.
-        EXPECT_TRUE(penetratedFloor);
+        // Compliant contact should allow penetration beyond the rigid contact tolerance.
+        EXPECT_LT(lowestHeight, BoxContactHeight - BoxContactTolerance);
 
         // The box should settle near to the floor
-        EXPECT_THAT(box->GetPosition().GetZ(), ::testing::FloatNear(0.5f, 0.0001f));
+        EXPECT_THAT(box->GetPosition().GetZ(), ::testing::FloatNear(BoxContactHeight, BoxContactTolerance));
     }
 
     TEST_F(GenericPhysicsInterfaceTest, Collider_ColliderTag_IsSetFromConfiguration)
