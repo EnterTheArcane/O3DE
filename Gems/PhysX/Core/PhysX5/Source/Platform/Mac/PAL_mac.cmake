@@ -12,4 +12,4 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
     message(FATAL_ERROR "PhysX 5.13 supports only macOS ARM64. Unsupported architecture: ${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
-ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev1-mac-arm64 TARGETS PhysX5 PACKAGE_HASH 4d7ab350bb6bd0f1cea29fc8ad94f759580a522341ffcc32b05f8060f704fe1a)
+ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev2-mac-a64 TARGETS PhysX PACKAGE_HASH 5315ee39991fe4f89a479910bd396d2c339589f5aacd0121d9a12194ef406647)
