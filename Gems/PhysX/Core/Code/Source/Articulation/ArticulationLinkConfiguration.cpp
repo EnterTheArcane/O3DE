@@ -26,9 +26,9 @@ namespace AZ
 
 namespace PhysX
 {
-    namespace
+    namespace Internal
     {
-        bool MotorVersionConverter(AZ::SerializeContext& context, AZ::SerializeContext::DataElementNode& element)
+        static bool MotorVersionConverter(AZ::SerializeContext& context, AZ::SerializeContext::DataElementNode& element)
         {
             const int index = element.FindElement(AZ_CRC_CE("ForceLimit"));
             if (element.GetVersion() <= 1)
@@ -216,7 +216,7 @@ namespace PhysX
                 return result;
             }
         };
-    }
+    } // namespace Internal
 
     AZ_CLASS_ALLOCATOR_IMPL(ArticulationSensorConfiguration, AZ::SystemAllocator);
     AZ_CLASS_ALLOCATOR_IMPL(ArticulationLinkConfiguration, AZ::SystemAllocator);
@@ -271,7 +271,7 @@ namespace PhysX
         if (auto* serializeContext = azrtti_cast<AZ::SerializeContext*>(context))
         {
             serializeContext->Class<ArticulationJointMotorProperties>()
-                ->Version(3, &MotorVersionConverter)
+                ->Version(3, &Internal::MotorVersionConverter)
                 ->Field("UseMotor", &ArticulationJointMotorProperties::m_useMotor)
                 ->Field("ForceLimitNewtons", &ArticulationJointMotorProperties::m_driveForceLimit)
                 ->Field("Stiffness", &ArticulationJointMotorProperties::m_driveStiffness)
@@ -309,7 +309,8 @@ namespace PhysX
         }
         else if (auto* jsonContext = azrtti_cast<AZ::JsonRegistrationContext*>(context))
         {
-            jsonContext->Serializer<JsonArticulationMotorSerializer>()->HandlesType<ArticulationJointMotorProperties>();
+            jsonContext->Serializer<Internal::JsonArticulationMotorSerializer>()
+                ->HandlesType<ArticulationJointMotorProperties>();
         }
     }
 
@@ -404,7 +405,8 @@ namespace PhysX
         }
         else if (auto* jsonContext = azrtti_cast<AZ::JsonRegistrationContext*>(context))
         {
-            jsonContext->Serializer<JsonArticulationLinkConfigurationSerializer>()->HandlesType<ArticulationLinkConfiguration>();
+            jsonContext->Serializer<Internal::JsonArticulationLinkConfigurationSerializer>()
+                ->HandlesType<ArticulationLinkConfiguration>();
         }
     }
 
