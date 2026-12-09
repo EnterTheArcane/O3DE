@@ -574,8 +574,6 @@ namespace PhysX
             }
         }
 
-        articulationLinkConfiguration.WarnLegacySettings(articulationLinkConfiguration.m_debugName, articulationLinkConfiguration.m_entityId);
-
         m_articulationLinksByEntityId.insert(EntityIdArticulationLinkPair{ articulationLinkConfiguration.m_entityId, thisPxLink });
 
         for (const auto& childLink : thisLinkData.m_childLinks)
