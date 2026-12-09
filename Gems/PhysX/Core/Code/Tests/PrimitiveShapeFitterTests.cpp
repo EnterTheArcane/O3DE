@@ -8,10 +8,9 @@
 
 #include <MathConversion.h>
 
-#include <AzTest/AzTest.h>
-
-#include <AzCore/std/sort.h>
 #include <AzCore/Component/ComponentApplication.h>
+#include <AzTest/AzTest.h>
+#include <AZTestShared/Math/MathTestHelpers.h>
 
 #include <Source/Pipeline/PrimitiveShapeFitter/AbstractShapeParameterization.h>
 #include <Source/Pipeline/PrimitiveShapeFitter/PrimitiveShapeFitter.h>
@@ -588,7 +587,7 @@ namespace PhysX::Pipeline
         // rotation about one of the axes.
 
         const AZ::Transform& expectedTransform = GetParam();
-        AZStd::vector<AZ::Vector3> expectedVertices = TransformVertices(MinimalVertices, expectedTransform);
+        const AZStd::vector<AZ::Vector3> expectedVertices = TransformVertices(MinimalVertices, expectedTransform);
 
         MeshAssetData::ShapeConfigurationPair pair = FitPrimitiveShape(
             "minimal",
@@ -625,24 +624,10 @@ namespace PhysX::Pipeline
         // The basis vectors of the returned transform could be reflections and/or rotations of the basis vectors of the
         // expected transform. Because of this, we instead check that the returned transform moves the eight vertices of
         // the cube close to the expected vertices.
-        AZStd::vector<AZ::Vector3> actualVertices = TransformVertices(MinimalVertices, actualTransform);
-
-        // Sanity check.
-        ASSERT_EQ(expectedVertices.size(), actualVertices.size());
-
-        // Sort both sets of vertices so that we can compare them element by element. We sort them by x-coordinate
-        // first, then y-coordinate and finally z-cooridnate.
-        auto comparator = [] (const AZ::Vector3& lhs, const AZ::Vector3& rhs) {
-            return lhs(0) < rhs(0) || (lhs(0) == rhs(0) && lhs(1) < rhs(1) || (lhs(1) == rhs(1) && lhs(2) < rhs(2)));
-        };
-
-        AZStd::sort(expectedVertices.begin(), expectedVertices.end(), comparator);
-        AZStd::sort(actualVertices.begin(), actualVertices.end(), comparator);
-
-        for (AZ::u32 i = 0; i < actualVertices.size(); ++i)
-        {
-            ExpectNear(expectedVertices[i], actualVertices[i], FitterTolerance);
-        }
+        const AZStd::vector<AZ::Vector3> actualVertices = TransformVertices(MinimalVertices, actualTransform);
+        EXPECT_THAT(
+            actualVertices,
+            ::testing::UnorderedPointwise(UnitTest::ContainerIsCloseTolerance(static_cast<float>(FitterTolerance)), expectedVertices));
     }
 
     INSTANTIATE_TEST_SUITE_P(
