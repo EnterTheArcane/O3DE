@@ -6,5 +6,5 @@
 #
 
 set(FILES
-    "${volk_SOURCE_DIR}/volk.c"
+    "${volk_generator}"
 )

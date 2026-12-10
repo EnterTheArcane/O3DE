@@ -16,9 +16,33 @@ o3de_fetch_content(volk
 )
 FetchContent_MakeAvailable(volk)
 
-file(
-    COPY "${volk_SOURCE_DIR}/volk.h"
-    DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/Include"
+ly_parse_third_party_dependencies(3rdParty::vulkan-headers)
+FetchContent_GetProperties(vulkan-headers SOURCE_DIR vulkan_headers_source_dir)
+set(vulkan_registry "${vulkan_headers_source_dir}/registry/vk.xml")
+
+set(volk_generation_dir "${CMAKE_CURRENT_BINARY_DIR}/Include")
+set(volk_source "${volk_generation_dir}/volk.c")
+set(volk_header "${volk_generation_dir}/volk.h")
+set(volk_stamp "${volk_generation_dir}/volk.stamp")
+set(volk_generator "${volk_SOURCE_DIR}/generate.py")
+set(volk_templates
+    "${volk_SOURCE_DIR}/volk.c"
+    "${volk_SOURCE_DIR}/volk.h"
+    "${volk_SOURCE_DIR}/CMakeLists.txt"
+)
+
+add_custom_command(
+    OUTPUT "${volk_stamp}" "${volk_source}" "${volk_header}"
+    BYPRODUCTS "${volk_generation_dir}/CMakeLists.txt"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${volk_generation_dir}"
+    COMMAND ${CMAKE_COMMAND} -E rm -f "${volk_stamp}"
+    COMMAND ${CMAKE_COMMAND} -E copy ${volk_templates} "${volk_generation_dir}"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${volk_generation_dir}"
+        ${LY_PYTHON_CMD} -X utf8 "${volk_generator}" "${vulkan_registry}"
+    COMMAND ${CMAKE_COMMAND} -E touch "${volk_stamp}"
+    DEPENDS "${volk_generator}" "${vulkan_registry}" ${volk_templates}
+    COMMENT "Generating volk sources"
+    VERBATIM
 )
 
 o3de_disable_warnings()
@@ -34,8 +58,10 @@ ly_add_target(
 )
 
 target_include_directories(volk SYSTEM
-    PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/Include"
+    PUBLIC "${volk_generation_dir}"
 )
+
+target_sources(volk PRIVATE "${volk_source}" "${volk_header}")
 
 ly_target_link_libraries(volk PUBLIC 3rdParty::vulkan-headers)
 
