@@ -9,7 +9,7 @@
 
 #include <Atom/RHI/DeviceRayTracingCompactionQueryPool.h>
 #include <Atom/RHI/Query.h>
-#include <vulkan/vulkan.h>
+#include <Atom/RHI.Loader/Vulkan.h>
 
 namespace AZ
 {

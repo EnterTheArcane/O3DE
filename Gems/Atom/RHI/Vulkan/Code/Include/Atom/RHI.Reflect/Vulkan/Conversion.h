@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <vulkan/vulkan.h>
+#include <Atom/RHI.Loader/Vulkan.h>
 #include <Atom/RHI.Reflect/Format.h>
 #include <Atom/RHI.Reflect/ClearValue.h>
 #include <Atom/RHI.Reflect/AttachmentEnums.h>

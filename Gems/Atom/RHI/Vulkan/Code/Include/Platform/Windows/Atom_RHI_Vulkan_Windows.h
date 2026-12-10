@@ -10,7 +10,7 @@
 #include <AzCore/base.h>
 #include <AzCore/PlatformIncl.h>
 #include <AzCore/std/algorithm.h>
-#include <vulkan/vulkan.h>
+#include <Atom/RHI.Loader/Vulkan.h>
 #include <limits.h>
 #include <RHI/Vulkan.h>
 

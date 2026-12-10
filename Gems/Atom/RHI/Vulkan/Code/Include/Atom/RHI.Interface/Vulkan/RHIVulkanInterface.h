@@ -13,7 +13,7 @@
 #include <Atom/RHI/DeviceImage.h>
 #include <Atom/RHI/PhysicalDevice.h>
 
-#include <vulkan/vulkan.h>
+#include <Atom/RHI.Loader/Vulkan.h>
 
 namespace AZ
 {
