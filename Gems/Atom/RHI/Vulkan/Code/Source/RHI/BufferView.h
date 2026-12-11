@@ -33,7 +33,7 @@ namespace AZ
             static RHI::Ptr<BufferView> Create();
 
             /// Only available if the underlaying buffer bind flags is ShaderRead or ShaderWrite
-            VkBufferView GetNativeTexelBufferView() const;
+            VkBufferView GetNative() const;
 
             /// Only valid for buffers with the RayTracingAccelerationStructure bind flag
             VkAccelerationStructureKHR GetNativeAccelerationStructure() const;

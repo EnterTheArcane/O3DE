@@ -29,9 +29,9 @@ namespace AZ
             }
 
             //! Returns the Vulkan's Buffer that the this view references.
-            const VkBuffer GetNativeBuffer() const
+            const VkBuffer GetNative() const
             {
-                return GetAllocation()->GetNativeBuffer();
+                return GetAllocation()->GetNative();
             }
 
             VkDeviceMemory GetNativeDeviceMemory() const

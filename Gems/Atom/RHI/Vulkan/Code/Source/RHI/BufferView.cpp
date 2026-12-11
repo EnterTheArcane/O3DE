@@ -21,7 +21,7 @@ namespace AZ
             return aznew BufferView();
         }
 
-        VkBufferView BufferView::GetNativeTexelBufferView() const
+        VkBufferView BufferView::GetNative() const
         {
             AZ_Assert(m_nativeBufferView != VK_NULL_HANDLE, "Vulkan buffer view is null");
             return m_nativeBufferView;
@@ -112,7 +112,7 @@ namespace AZ
             {
                 auto& device = static_cast<Device&>(GetDevice());
                 device.QueueForRelease(new ReleaseContainer<VkBufferView>(
-                    device.GetNativeDevice(), m_nativeBufferView, device.GetContext().DestroyBufferView));
+                    device.GetNative(), m_nativeBufferView, device.GetContext().DestroyBufferView));
                 m_nativeBufferView = VK_NULL_HANDLE;
             }
         }
@@ -150,13 +150,13 @@ namespace AZ
             createInfo.sType = VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO;
             createInfo.pNext = nullptr;
             createInfo.flags = 0;
-            createInfo.buffer = bufferMemoryView->GetNativeBuffer();
+            createInfo.buffer = bufferMemoryView->GetNative();
             createInfo.format = ConvertFormat(descriptor.m_elementFormat);
             createInfo.offset = bufferMemoryView->GetOffset() + descriptor.m_elementOffset * descriptor.m_elementSize;
             createInfo.range = descriptor.m_elementCount * descriptor.m_elementSize;
 
             const VkResult result =
-                device.GetContext().CreateBufferView(device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeBufferView);
+                device.GetContext().CreateBufferView(device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeBufferView);
             VK_RESULT_ASSERT(result);
 
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(result));

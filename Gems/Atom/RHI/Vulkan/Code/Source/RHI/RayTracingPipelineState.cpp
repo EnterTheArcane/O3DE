@@ -53,7 +53,7 @@ namespace AZ
                 moduleCreateInfo.codeSize = rayTracingFunction->GetByteCode(0).size();
                 moduleCreateInfo.pCode = reinterpret_cast<const uint32_t*>(rayTracingFunction->GetByteCode(0).data());
                 device.GetContext().CreateShaderModule(
-                    device.GetNativeDevice(), &moduleCreateInfo, VkSystemAllocator::Get(), &shaderModule);
+                    device.GetNative(), &moduleCreateInfo, VkSystemAllocator::Get(), &shaderModule);
 
                 SpecializationConstantData& specializationData = specializationDataVector[i];
                 specializationData.Init(shaderLibrary.m_descriptor);
@@ -188,7 +188,7 @@ namespace AZ
             }
 
             // store the pipeline layout
-            m_pipelineLayout = static_cast<const PipelineState*>(descriptor->m_pipelineState)->GetPipelineLayout()->GetNativePipelineLayout();
+            m_pipelineLayout = static_cast<const PipelineState*>(descriptor->m_pipelineState)->GetPipelineLayout()->GetNative();
 
             // create the ray tracing pipeline
             VkRayTracingPipelineCreateInfoKHR createInfo = {};
@@ -214,7 +214,7 @@ namespace AZ
             }
 
             [[maybe_unused]] VkResult result = device.GetContext().CreateRayTracingPipelinesKHR(
-                device.GetNativeDevice(), nullptr, nullptr, 1, &createInfo, VkSystemAllocator::Get(), &m_pipeline);
+                device.GetNative(), nullptr, nullptr, 1, &createInfo, VkSystemAllocator::Get(), &m_pipeline);
             AZ_Assert(result == VK_SUCCESS, "vkCreateRayTracingPipelinesKHR failed");
 
             // retrieve the shader handles
@@ -222,7 +222,7 @@ namespace AZ
             m_shaderHandleData.resize(groups.size()* shaderHandleSize);
 
             result = device.GetContext().GetRayTracingShaderGroupHandlesKHR(
-                device.GetNativeDevice(),
+                device.GetNative(),
                 m_pipeline,
                 0,
                 aznumeric_cast<uint32_t>(groups.size()),
@@ -259,11 +259,11 @@ namespace AZ
             Device& device = static_cast<Device&>(GetDevice());
 
             device.QueueForRelease(
-                new ReleaseContainer<VkPipeline>(device.GetNativeDevice(), m_pipeline, device.GetContext().DestroyPipeline));
+                new ReleaseContainer<VkPipeline>(device.GetNative(), m_pipeline, device.GetContext().DestroyPipeline));
 
             for (auto& shaderModule : m_shaderModules)
             {
-                device.GetContext().DestroyShaderModule(device.GetNativeDevice(), shaderModule, VkSystemAllocator::Get());
+                device.GetContext().DestroyShaderModule(device.GetNative(), shaderModule, VkSystemAllocator::Get());
             }
         }
     }

@@ -53,7 +53,7 @@ namespace AZ
             return m_pipelineLibrary;
         }
 
-        VkPipeline Pipeline::GetNativePipeline() const
+        VkPipeline Pipeline::GetNative() const
         {
             AZ_Assert(m_nativePipeline != VK_NULL_HANDLE, "Vulkan's native pipeline is null.");
             return m_nativePipeline;
@@ -89,7 +89,7 @@ namespace AZ
             if (m_nativePipeline != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroyPipeline(device.GetNativeDevice(), m_nativePipeline, VkSystemAllocator::Get());
+                device.GetContext().DestroyPipeline(device.GetNative(), m_nativePipeline, VkSystemAllocator::Get());
                 m_nativePipeline = VK_NULL_HANDLE;
             }
             m_specializationConstantData.Shutdown();
@@ -137,7 +137,7 @@ namespace AZ
             createInfo.pNext = nullptr;
             createInfo.flags = 0;
             createInfo.stage = stageBits;
-            createInfo.module = shaderModule->GetNativeShaderModule();
+            createInfo.module = shaderModule->GetNative();
             createInfo.pName = shaderModule->GetEntryFunctionName().c_str();
             createInfo.pSpecializationInfo = m_specializationConstantData.GetVkSpecializationInfo();
         }

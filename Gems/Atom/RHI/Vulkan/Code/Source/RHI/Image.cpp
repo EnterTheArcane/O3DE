@@ -33,7 +33,7 @@ namespace AZ
             // Get image memory requirements 
             VkMemoryRequirements memoryRequirements;
             const GladVulkanContext& vulkanContext = device.GetContext();
-            VkDevice vkDevice = device.GetNativeDevice();
+            VkDevice vkDevice = device.GetNative();
             vulkanContext.GetImageMemoryRequirements(vkDevice, vkImage, &memoryRequirements);
             
             // get sparse memory requirement count;
@@ -399,7 +399,7 @@ namespace AZ
             {
                 auto& device = static_cast<Device&>(GetDevice());
                 device.QueueForRelease(
-                    new ReleaseContainer<VkImage>(device.GetNativeDevice(), m_vkImage, device.GetContext().DestroyImage));
+                    new ReleaseContainer<VkImage>(device.GetNative(), m_vkImage, device.GetContext().DestroyImage));
                 // ensure memory is released
                 AZ_Assert(!m_memoryView.IsValid(), "Memory should be released before Invalidate() is called");
             }
@@ -414,7 +414,7 @@ namespace AZ
             m_sparseImageInfo.reset();
         }
 
-        VkImage Image::GetNativeImage() const
+        VkImage Image::GetNative() const
         {
             return m_vkImage;
         }
@@ -619,7 +619,7 @@ namespace AZ
         {
             // Get image memory requirements
             Device& device = static_cast<Device&>(GetDevice());
-            device.GetContext().GetImageMemoryRequirements(device.GetNativeDevice(), m_vkImage, &m_memoryRequirements);
+            device.GetContext().GetImageMemoryRequirements(device.GetNative(), m_vkImage, &m_memoryRequirements);
             SetName(GetName());
         }
 
@@ -790,7 +790,7 @@ namespace AZ
             createInfo.GetCreateInfo()->initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
             const VkResult vkResult =
-                device.GetContext().CreateImage(device.GetNativeDevice(), createInfo.GetCreateInfo(), VkSystemAllocator::Get(), &m_vkImage);
+                device.GetContext().CreateImage(device.GetNative(), createInfo.GetCreateInfo(), VkSystemAllocator::Get(), &m_vkImage);
 
             VK_RESULT_ASSERT(vkResult);
             RHI::ResultCode result = ConvertResult(vkResult);

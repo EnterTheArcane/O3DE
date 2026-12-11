@@ -40,7 +40,7 @@ namespace AZ
             static RHI::Ptr<CommandPool> Create();
             RHI::ResultCode Init(const Descriptor& descriptor);
             ~CommandPool() = default;
-            VkCommandPool GetNativeCommandPool() const;
+            VkCommandPool GetNative() const;
             RHI::Ptr<CommandList> AllocateCommandList(VkCommandBufferLevel level);
             const Descriptor& GetDescriptor() const;
 

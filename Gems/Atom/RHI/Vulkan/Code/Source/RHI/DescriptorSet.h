@@ -60,7 +60,7 @@ namespace AZ
             static RHI::Ptr<DescriptorSet> Create();
             VkResult Init(const Descriptor& descriptor);
             const Descriptor& GetDescriptor() const;
-            VkDescriptorSet GetNativeDescriptorSet() const;
+            VkDescriptorSet GetNative() const;
 
             void CommitUpdates();
 

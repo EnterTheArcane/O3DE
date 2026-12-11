@@ -32,7 +32,7 @@ namespace AZ
                 return m_accelerationStructure != VK_NULL_HANDLE;
             }
 
-            VkAccelerationStructureKHR GetNativeAccelerationStructure()
+            VkAccelerationStructureKHR GetNative()
             {
                 return m_accelerationStructure;
             }

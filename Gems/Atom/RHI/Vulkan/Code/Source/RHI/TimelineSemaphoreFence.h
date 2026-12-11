@@ -28,7 +28,7 @@ namespace AZ
             static RHI::Ptr<FenceBase> Create();
             ~TimelineSemaphoreFence() = default;
 
-            VkSemaphore GetNativeSemaphore() const;
+            VkSemaphore GetNative() const;
             uint64_t GetPendingValue() const;
 
         private:

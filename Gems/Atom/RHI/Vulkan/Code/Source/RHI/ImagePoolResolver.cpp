@@ -87,7 +87,7 @@ namespace AZ
                 barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
                 barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
                 barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                barrier.image = request.m_destinationImage->GetNativeImage();
+                barrier.image = request.m_destinationImage->GetNative();
                 barrier.subresourceRange.aspectMask = RHI::FilterBits(request.m_destinationImage->GetImageAspectFlags(), ConvertImageAspectFlags(imageAspectFlags));
                 barrier.subresourceRange.baseMipLevel = request.m_subresource.m_mipSlice;
                 barrier.subresourceRange.levelCount = 1;
@@ -177,7 +177,7 @@ namespace AZ
 
             auto predicateBarrier = [&image](const BarrierInfo& barrierInfo)
             {
-                return barrierInfo.m_barrier.image == image->GetNativeImage();
+                return barrierInfo.m_barrier.image == image->GetNative();
             };
 
             m_uploadPackets.erase(AZStd::remove_if(m_uploadPackets.begin(), m_uploadPackets.end(), predicatePacket), m_uploadPackets.end());
@@ -206,7 +206,7 @@ namespace AZ
                 }
 
                 m_device.GetContext().CmdPipelineBarrier(
-                    commandList.GetNativeCommandBuffer(),
+                    commandList.GetNative(),
                     barrierInfo.m_srcStageMask,
                     barrierInfo.m_dstStageMask,
                     VK_DEPENDENCY_BY_REGION_BIT,

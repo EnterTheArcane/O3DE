@@ -38,7 +38,7 @@ namespace AZ
 
             void SetRecycleValue(bool canRecycle);
             bool GetRecycleValue() const;
-            VkSemaphore GetNativeSemaphore() const;
+            VkSemaphore GetNative() const;
 
             virtual void SignalEvent();
             virtual void WaitEvent() const;

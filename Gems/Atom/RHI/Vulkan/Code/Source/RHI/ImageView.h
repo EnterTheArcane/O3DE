@@ -30,7 +30,7 @@ namespace AZ
             static RHI::Ptr<ImageView> Create();
             ~ImageView() = default;
 
-            VkImageView GetNativeImageView() const;
+            VkImageView GetNative() const;
             RHI::Format GetFormat() const;
             RHI::ImageAspectFlags GetAspectFlags() const;
             const RHI::ImageSubresourceRange& GetImageSubresourceRange() const;

@@ -45,7 +45,7 @@ namespace AZ
 
             PipelineLayout* GetPipelineLayout() const;
             PipelineLibrary* GetPipelineLibrary() const;
-            VkPipeline GetNativePipeline() const;
+            VkPipeline GetNative() const;
 
         protected:
             Pipeline() = default;

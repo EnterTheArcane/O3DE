@@ -87,7 +87,7 @@ namespace AZ
 
             static RHI::PhysicalDeviceList Enumerate();
             void Init(VkPhysicalDevice vkPhysicalDevice);
-            const VkPhysicalDevice& GetNativePhysicalDevice() const;
+            const VkPhysicalDevice& GetNative() const;
             const VkPhysicalDeviceMemoryProperties& GetMemoryProperties() const;
             bool IsFeatureSupported(DeviceFeature feature) const;
             bool IsOptionalDeviceExtensionSupported(OptionalDeviceExtension optionalDeviceExtension) const;

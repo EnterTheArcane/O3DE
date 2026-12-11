@@ -72,7 +72,7 @@ namespace AZ
             return result;
         }
 
-        VkFramebuffer Framebuffer::GetNativeFramebuffer() const
+        VkFramebuffer Framebuffer::GetNative() const
         {
             return m_nativeFramebuffer;
         }
@@ -172,7 +172,7 @@ namespace AZ
             uint32_t maxLayers = 1;
             for (size_t index = 0; index < imageViews.size(); ++index)
             {
-                imageViews[index] = m_attachments[index]->GetNativeImageView();
+                imageViews[index] = m_attachments[index]->GetNative();
                 if (m_attachments[index]->GetDescriptor().m_isArray)
                 {
                     maxLayers = AZStd::max(
@@ -186,7 +186,7 @@ namespace AZ
             VkFramebufferCreateInfo createInfo{};
             createInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
             createInfo.flags = 0;
-            createInfo.renderPass = m_renderPass->GetNativeRenderPass();
+            createInfo.renderPass = m_renderPass->GetNative();
             createInfo.attachmentCount = static_cast<uint32_t>(imageViews.size());
             createInfo.pAttachments = imageViews.data();
             createInfo.width = m_size.m_width;
@@ -195,7 +195,7 @@ namespace AZ
 
             auto& device = static_cast<Device&>(GetDevice());
             const VkResult result = device.GetContext().CreateFramebuffer(
-                device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeFramebuffer);
+                device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeFramebuffer);
 
             return ConvertResult(result);
         }
@@ -218,7 +218,7 @@ namespace AZ
             if (m_nativeFramebuffer != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroyFramebuffer(device.GetNativeDevice(), m_nativeFramebuffer, VkSystemAllocator::Get());
+                device.GetContext().DestroyFramebuffer(device.GetNative(), m_nativeFramebuffer, VkSystemAllocator::Get());
                 m_nativeFramebuffer = VK_NULL_HANDLE;
             }
         }

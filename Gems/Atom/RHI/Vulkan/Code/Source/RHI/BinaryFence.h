@@ -31,7 +31,7 @@ namespace AZ
             static RHI::Ptr<FenceBase> Create(Fence& fence);
             ~BinaryFence() = default;
 
-            VkFence GetNativeFence() const;
+            VkFence GetNative() const;
 
         private:
             BinaryFence(Fence& fence)

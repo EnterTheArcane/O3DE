@@ -37,7 +37,7 @@ namespace AZ
             // do nothing.
         }
 
-        VkDescriptorSetLayout DescriptorSetLayout::GetNativeDescriptorSetLayout() const
+        VkDescriptorSetLayout DescriptorSetLayout::GetNative() const
         {
             return m_nativeDescriptorSetLayout;
         }
@@ -124,7 +124,7 @@ namespace AZ
             {
                 auto& device = static_cast<Device&>(GetDevice());
                 device.GetContext().DestroyDescriptorSetLayout(
-                    device.GetNativeDevice(), m_nativeDescriptorSetLayout, VkSystemAllocator::Get());
+                    device.GetNative(), m_nativeDescriptorSetLayout, VkSystemAllocator::Get());
                 m_nativeDescriptorSetLayout = VK_NULL_HANDLE;
             }
             m_shaderResourceGroupLayout = nullptr;
@@ -155,7 +155,7 @@ namespace AZ
 
             auto& device = static_cast<Device&>(GetDevice());
             const VkResult result = device.GetContext().CreateDescriptorSetLayout(
-                device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeDescriptorSetLayout);
+                device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeDescriptorSetLayout);
 
             return ConvertResult(result);
         }
@@ -335,7 +335,7 @@ namespace AZ
                     Sampler::Descriptor samplerDesc;
                     samplerDesc.m_device = &device;
                     samplerDesc.m_samplerState = staticSamplerInput.m_samplerState;
-                    m_nativeSamplers[index] = device.AcquireSampler(samplerDesc)->GetNativeSampler();
+                    m_nativeSamplers[index] = device.AcquireSampler(samplerDesc)->GetNative();
 
                     auto [vbinding, _1, _2] = m_layoutBindingInfo.Add();
                     vbinding.binding = staticSamplerInput.m_registerId;

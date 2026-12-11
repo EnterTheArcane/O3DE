@@ -82,7 +82,7 @@ namespace AZ::Vulkan
             static_cast<Device&>(commandList.GetDevice())
                 .GetContext()
                 .CmdPipelineBarrier(
-                    commandList.GetNativeCommandBuffer(),
+                    commandList.GetNative(),
                     aznumeric_caster(collectedMemoryBarrier.srcStageMask),
                     aznumeric_caster(collectedMemoryBarrier.dstStageMask),
                     VK_DEPENDENCY_BY_REGION_BIT,

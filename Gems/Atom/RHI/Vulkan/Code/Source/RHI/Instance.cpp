@@ -277,7 +277,7 @@ namespace AZ
                 [](const RHI::Ptr<RHI::PhysicalDevice>& physicalDevice)
                 {
                     const PhysicalDevice* physical = static_cast<const PhysicalDevice*>(physicalDevice.get());
-                    return physical->GetNativePhysicalDevice();
+                    return physical->GetNative();
                 });
             // Filter by VkPhysicalDevice
             DeviceRequirementBus::Broadcast(&DeviceRequirementBus::Events::FilterSupportedDevices, supportedVkDevices);
@@ -287,7 +287,7 @@ namespace AZ
                 [&](const RHI::Ptr<RHI::PhysicalDevice>& physicalDevice)
                 {
                     const PhysicalDevice* physical = static_cast<const PhysicalDevice*>(physicalDevice.get());
-                    auto findIt = AZStd::find(supportedVkDevices.begin(), supportedVkDevices.end(), physical->GetNativePhysicalDevice());
+                    auto findIt = AZStd::find(supportedVkDevices.begin(), supportedVkDevices.end(), physical->GetNative());
                     return findIt == supportedVkDevices.end();
                 });
 

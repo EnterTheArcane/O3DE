@@ -573,7 +573,7 @@ namespace AZ
 
             Instance& instance = Instance::GetInstance();
             const VkResult vkResult = instance.GetContext().CreateDevice(
-                physicalDevice.GetNativePhysicalDevice(),
+                physicalDevice.GetNative(),
                 &deviceInfo,
                 VkSystemAllocator::Get(),
                 &m_nativeDevice);
@@ -581,8 +581,8 @@ namespace AZ
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(vkResult));
 
             LoaderContext::Descriptor loaderDescriptor;
-            loaderDescriptor.m_instance = instance.GetNativeInstance();
-            loaderDescriptor.m_physicalDevice = physicalDevice.GetNativePhysicalDevice();
+            loaderDescriptor.m_instance = instance.GetNative();
+            loaderDescriptor.m_physicalDevice = physicalDevice.GetNative();
             loaderDescriptor.m_device = m_nativeDevice;
             loaderDescriptor.m_loadedExtensions = instance.GetLoadedExtensions();
             loaderDescriptor.m_loadedLayers = instance.GetLoadedLayers();
@@ -689,7 +689,7 @@ namespace AZ
             return result;
         }
 
-        VkDevice Device::GetNativeDevice() const
+        VkDevice Device::GetNative() const
         {
             return m_nativeDevice;
         }
@@ -732,13 +732,13 @@ namespace AZ
                 ImageCreateInfo createInfo = BuildImageCreateInfo(descriptor);
                 VkImage vkImage = VK_NULL_HANDLE;
                 [[maybe_unused]] VkResult vkResult =
-                    GetContext().CreateImage(GetNativeDevice(), createInfo.GetCreateInfo(), VkSystemAllocator::Get(), &vkImage);
+                    GetContext().CreateImage(GetNative(), createInfo.GetCreateInfo(), VkSystemAllocator::Get(), &vkImage);
                 VK_RESULT_ASSERT(vkResult);
 
                 VkMemoryRequirements memoryRequirements = {};
-                GetContext().GetImageMemoryRequirements(GetNativeDevice(), vkImage, &memoryRequirements);
+                GetContext().GetImageMemoryRequirements(GetNative(), vkImage, &memoryRequirements);
                 auto it2 = cache.insert(hash, memoryRequirements);
-                GetContext().DestroyImage(GetNativeDevice(), vkImage, VkSystemAllocator::Get());
+                GetContext().DestroyImage(GetNative(), vkImage, VkSystemAllocator::Get());
                 return it2.first->second;
             }
         }
@@ -760,13 +760,13 @@ namespace AZ
                 BufferCreateInfo createInfo = BuildBufferCreateInfo(descriptor);
                 VkBuffer vkBuffer = VK_NULL_HANDLE;
                 [[maybe_unused]] VkResult vkResult =
-                    GetContext().CreateBuffer(GetNativeDevice(), createInfo.GetCreateInfo(), VkSystemAllocator::Get(), &vkBuffer);
+                    GetContext().CreateBuffer(GetNative(), createInfo.GetCreateInfo(), VkSystemAllocator::Get(), &vkBuffer);
                 VK_RESULT_ASSERT(vkResult);
 
                 VkMemoryRequirements memoryRequirements = {};
-                GetContext().GetBufferMemoryRequirements(GetNativeDevice(), vkBuffer, &memoryRequirements);
+                GetContext().GetBufferMemoryRequirements(GetNative(), vkBuffer, &memoryRequirements);
                 auto it2 = cache.insert(hash, memoryRequirements);
-                GetContext().DestroyBuffer(GetNativeDevice(), vkBuffer, VkSystemAllocator::Get());
+                GetContext().DestroyBuffer(GetNative(), vkBuffer, VkSystemAllocator::Get());
                 return it2.first->second;
             }
         }
@@ -1073,7 +1073,7 @@ namespace AZ
                 const RHI::ResultCode result = surface->Init(surfaceDescriptor);
                 if (result == RHI::ResultCode::Success)
                 {
-                    vkSurface = surface->GetNativeSurface();
+                    vkSurface = surface->GetNative();
                 }
             }
 
@@ -1085,7 +1085,7 @@ namespace AZ
             const auto& physicalDevice = static_cast<const PhysicalDevice&>(GetPhysicalDevice());
             uint32_t surfaceFormatCount = 0;
             [[maybe_unused]] VkResult vkResult = GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
-                physicalDevice.GetNativePhysicalDevice(), vkSurface, &surfaceFormatCount, nullptr);
+                physicalDevice.GetNative(), vkSurface, &surfaceFormatCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
             if (surfaceFormatCount == 0)
             {
@@ -1095,7 +1095,7 @@ namespace AZ
 
             AZStd::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
             vkResult = GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
-                physicalDevice.GetNativePhysicalDevice(), vkSurface, &surfaceFormatCount, surfaceFormats.data());
+                physicalDevice.GetNative(), vkSurface, &surfaceFormatCount, surfaceFormats.data());
             VK_RESULT_ASSERT(vkResult);
 
             bool colorSpaceExt = false;
@@ -1392,7 +1392,7 @@ namespace AZ
         {
             XRDeviceDescriptor* xrDeviceDescriptor = aznew XRDeviceDescriptor;
             xrDeviceDescriptor->m_inputData.m_xrVkDevice = m_nativeDevice;
-            xrDeviceDescriptor->m_inputData.m_xrVkPhysicalDevice = static_cast<const PhysicalDevice&>(GetPhysicalDevice()).GetNativePhysicalDevice();
+            xrDeviceDescriptor->m_inputData.m_xrVkPhysicalDevice = static_cast<const PhysicalDevice&>(GetPhysicalDevice()).GetNative();
             for (int i = 0; i < RHI::HardwareQueueClassCount; ++i)
             {
                 const auto& queueDescriptor =
@@ -1504,7 +1504,7 @@ namespace AZ
                     m_features.m_shadingRateTypeMask |= RHI::ShadingRateTypeFlags::PerDraw;
                 }
 
-                auto nativeDevice = physicalDevice.GetNativePhysicalDevice();
+                auto nativeDevice = physicalDevice.GetNative();
                 AZStd::vector<VkPhysicalDeviceFragmentShadingRateKHR> rates{};
                 uint32_t rateCount = 0;
                 GetContext().GetPhysicalDeviceFragmentShadingRatesKHR(nativeDevice, &rateCount, nullptr);
@@ -1566,7 +1566,7 @@ namespace AZ
                     semaphoreCreateInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
                     externalSemaphoreInfo.pNext = &semaphoreCreateInfo;
                     GetContext().GetPhysicalDeviceExternalSemaphoreProperties(
-                        physicalDevice.GetNativePhysicalDevice(), &externalSemaphoreInfo, &externalSemaphoreProperties);
+                        physicalDevice.GetNative(), &externalSemaphoreInfo, &externalSemaphoreProperties);
 
                     m_features.m_crossDeviceFences = RHI::CheckBitsAll<VkExternalSemaphoreFeatureFlags>(
                         externalSemaphoreProperties.externalSemaphoreFeatures,
@@ -1615,7 +1615,7 @@ namespace AZ
             Instance& instance = Instance::GetInstance();
 
             m_queueFamilyProperties.clear();
-            VkPhysicalDevice nativePhysicalDevice = physicalDevice.GetNativePhysicalDevice();
+            VkPhysicalDevice nativePhysicalDevice = physicalDevice.GetNative();
 
             uint32_t queueFamilyCount = 0;
             instance.GetContext().GetPhysicalDeviceQueueFamilyProperties(nativePhysicalDevice, &queueFamilyCount, nullptr);
@@ -1666,9 +1666,9 @@ namespace AZ
             auto& instance = Instance::GetInstance();
 
             VmaAllocatorCreateInfo allocatorInfo = {};
-            allocatorInfo.physicalDevice = physicalDevice.GetNativePhysicalDevice();
+            allocatorInfo.physicalDevice = physicalDevice.GetNative();
             allocatorInfo.device = m_nativeDevice;
-            allocatorInfo.instance = instance.GetNativeInstance();
+            allocatorInfo.instance = instance.GetNative();
             allocatorInfo.vulkanApiVersion = physicalDevice.GetVulkanVersion();
             allocatorInfo.pVulkanFunctions = &vulkanFunctions;
             allocatorInfo.pAllocationCallbacks = VkSystemAllocator::Get();
@@ -1879,7 +1879,7 @@ namespace AZ
 
             VkImageFormatProperties formatProps{};
             [[maybe_unused]] VkResult vkResult = GetContext().GetPhysicalDeviceImageFormatProperties(
-                physicalDevice.GetNativePhysicalDevice(),
+                physicalDevice.GetNative(),
                 vkCreateInfo.format,
                 vkCreateInfo.imageType,
                 vkCreateInfo.tiling,

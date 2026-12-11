@@ -41,7 +41,7 @@ namespace AZ
             RHI::ResultCode Init(const Descriptor& descriptor);
             ~Sampler() = default;
 
-            VkSampler GetNativeSampler() const;
+            VkSampler GetNative() const;
 
         private:
             Sampler() = default;

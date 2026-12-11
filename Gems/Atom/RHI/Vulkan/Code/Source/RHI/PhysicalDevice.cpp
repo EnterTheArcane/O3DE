@@ -31,7 +31,7 @@ namespace AZ
             auto& instance = Instance::GetInstance();
 
             uint32_t physicalDeviceCount = 0;
-            result = instance.GetContext().EnumeratePhysicalDevices(instance.GetNativeInstance(), &physicalDeviceCount, nullptr);
+            result = instance.GetContext().EnumeratePhysicalDevices(instance.GetNative(), &physicalDeviceCount, nullptr);
             VK_RESULT_ASSERT(result);
             if (physicalDeviceCount == 0)
             {
@@ -43,7 +43,7 @@ namespace AZ
             physicalDevices.resize(physicalDeviceCount);
 
             result =
-                instance.GetContext().EnumeratePhysicalDevices(instance.GetNativeInstance(), &physicalDeviceCount, physicalDevices.data());
+                instance.GetContext().EnumeratePhysicalDevices(instance.GetNative(), &physicalDeviceCount, physicalDevices.data());
             VK_RESULT_ASSERT(result);
 
             if (ConvertResult(result) != RHI::ResultCode::Success)
@@ -68,7 +68,7 @@ namespace AZ
             return physicalDeviceList;
         }
 
-        const VkPhysicalDevice& PhysicalDevice::GetNativePhysicalDevice() const
+        const VkPhysicalDevice& PhysicalDevice::GetNative() const
         {
             return m_vkPhysicalDevice;
         }
@@ -220,7 +220,7 @@ namespace AZ
             if (vkFormat != VK_FORMAT_UNDEFINED)
             {
                 auto& instance = Instance::GetInstance();
-                instance.GetContext().GetPhysicalDeviceFormatProperties(GetNativePhysicalDevice(), vkFormat, &formatProperties);
+                instance.GetContext().GetPhysicalDeviceFormatProperties(GetNative(), vkFormat, &formatProperties);
             }
             return formatProperties;
         }

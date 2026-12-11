@@ -44,7 +44,7 @@ namespace AZ
             static RHI::Ptr<SwapChain> Create();
             ~SwapChain() = default;
 
-            VkSwapchainKHR GetNativeSwapChain() const;
+            VkSwapchainKHR GetNative() const;
             const FrameContext& GetCurrentFrameContext() const;
             const WSISurface& GetSurface() const;
             const CommandQueue& GetPresentationQueue() const;

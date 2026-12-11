@@ -66,7 +66,7 @@ namespace AZ
             if (m_nativeDescriptorPool != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroyDescriptorPool(device.GetNativeDevice(), m_nativeDescriptorPool, VkSystemAllocator::Get());
+                device.GetContext().DestroyDescriptorPool(device.GetNative(), m_nativeDescriptorPool, VkSystemAllocator::Get());
                 m_nativeDescriptorPool = VK_NULL_HANDLE;
             }
             Base::Shutdown();
@@ -77,7 +77,7 @@ namespace AZ
             if (m_nativeDescriptorPool != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().ResetDescriptorPool(device.GetNativeDevice(), m_nativeDescriptorPool, 0);
+                device.GetContext().ResetDescriptorPool(device.GetNative(), m_nativeDescriptorPool, 0);
             }
         }
 
@@ -99,7 +99,7 @@ namespace AZ
 
             auto& device = static_cast<Device&>(GetDevice());
             const VkResult result = device.GetContext().CreateDescriptorPool(
-                device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeDescriptorPool);
+                device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeDescriptorPool);
             VK_RESULT_ASSERT(result);
 
             return ConvertResult(result);
@@ -115,7 +115,7 @@ namespace AZ
             return m_objects.size() + m_collector.GetObjectCount();
         }
 
-        VkDescriptorPool DescriptorPool::GetNativeDescriptorPool() const
+        VkDescriptorPool DescriptorPool::GetNative() const
         {
             return m_nativeDescriptorPool;
         }

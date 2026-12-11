@@ -67,7 +67,7 @@ namespace AZ
 
                 barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
                 barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                barrier.buffer = destBufferMemoryView->GetNativeBuffer();
+                barrier.buffer = destBufferMemoryView->GetNative();
                 barrier.offset = destBufferMemoryView->GetOffset() + packet.m_byteOffset;
                 barrier.size = packet.m_byteSize;
 
@@ -152,7 +152,7 @@ namespace AZ
             auto predicateBarriers = [&buffer](const BarrierInfo& barrierInfo)
             {
                 const BufferMemoryView* bufferView = buffer->GetBufferMemoryView();
-                if (barrierInfo.m_barrier.buffer != bufferView->GetNativeBuffer())
+                if (barrierInfo.m_barrier.buffer != bufferView->GetNative())
                 {
                     return false;
                 }
@@ -189,7 +189,7 @@ namespace AZ
                 }
 
                 m_device.GetContext().CmdPipelineBarrier(
-                    commandList.GetNativeCommandBuffer(),
+                    commandList.GetNative(),
                     barrierInfo.m_srcStageMask,
                     barrierInfo.m_dstStageMask,
                     0,

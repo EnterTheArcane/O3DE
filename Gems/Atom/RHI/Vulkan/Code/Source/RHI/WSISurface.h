@@ -37,8 +37,10 @@ namespace AZ
             virtual RHI::ResultCode Init(const Descriptor& descriptor);
             ~WSISurface();
 
+            VkSurfaceKHR GetNative() const;
+
             // WindowSurfaceRequestsBus::Handler overrides...
-            VkSurfaceKHR GetNativeSurface() const override;
+            VkSurfaceKHR GetNativeSurface() const override { return GetNative(); }
 
         protected:
             WSISurface() = default;

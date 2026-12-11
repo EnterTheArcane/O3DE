@@ -158,7 +158,7 @@ namespace AZ
             AZ_Assert(RHI::CheckBitsAll(GetDescriptor().m_bindFlags, RHI::BufferBindFlags::RayTracingAccelerationStructure),
                 "GetNativeAccelerationStructure() is only valid for buffers with the RayTracingAccelerationStructure bind flag");
 
-            return m_nativeAccelerationStructure->GetNativeAccelerationStructure();
+            return m_nativeAccelerationStructure->GetNative();
         }
 
         void Buffer::SetNativeAccelerationStructure(const RHI::Ptr<RayTracingAccelerationStructure>& accelerationStructure)
@@ -184,10 +184,10 @@ namespace AZ
             VkBufferDeviceAddressInfo addressInfo = {};
             addressInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
             addressInfo.pNext = nullptr;
-            addressInfo.buffer = GetBufferMemoryView()->GetNativeBuffer();
+            addressInfo.buffer = GetBufferMemoryView()->GetNative();
 
             auto& device = static_cast<Device&>(GetDevice());
-            return device.GetContext().GetBufferDeviceAddress(device.GetNativeDevice(), &addressInfo) + GetBufferMemoryView()->GetOffset();
+            return device.GetContext().GetBufferDeviceAddress(device.GetNative(), &addressInfo) + GetBufferMemoryView()->GetOffset();
         }
     }
 }

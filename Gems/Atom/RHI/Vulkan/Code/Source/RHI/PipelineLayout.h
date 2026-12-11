@@ -50,7 +50,7 @@ namespace AZ
             RHI::ResultCode Init(const Descriptor& descriptor);
             ~PipelineLayout() = default;
 
-            VkPipelineLayout GetNativePipelineLayout() const;
+            VkPipelineLayout GetNative() const;
 
             size_t GetDescriptorSetLayoutCount() const;
             RHI::Ptr<DescriptorSetLayout> GetDescriptorSetLayout(uint32_t index) const;

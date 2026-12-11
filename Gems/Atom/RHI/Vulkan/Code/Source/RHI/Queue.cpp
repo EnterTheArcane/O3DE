@@ -30,12 +30,12 @@ namespace AZ
             m_descriptor = descriptor;
 
             device.GetContext().GetDeviceQueue(
-                device.GetNativeDevice(), m_descriptor.m_familyIndex, descriptor.m_queueIndex, &m_nativeQueue);
+                device.GetNative(), m_descriptor.m_familyIndex, descriptor.m_queueIndex, &m_nativeQueue);
             SetName(GetName());
             return RHI::ResultCode::Success;
         }
 
-        VkQueue Queue::GetNativeQueue() const
+        VkQueue Queue::GetNative() const
         {
             return m_nativeQueue;
         }
@@ -66,13 +66,13 @@ namespace AZ
                 vkCommandBuffers.reserve(commandBuffers.size());
                 AZStd::transform(commandBuffers.begin(), commandBuffers.end(), AZStd::back_inserter(vkCommandBuffers), [&](const auto& item)
                 { 
-                    return item->GetNativeCommandBuffer(); 
+                    return item->GetNative();
                 });
                 bool hasTimelineSemaphore = false;
                 vkSignalSemaphores.reserve(semaphoresToSignal.size());
                 for (const auto& semaphore : semaphoresToSignal)
                 {
-                    vkSignalSemaphores.push_back(semaphore->GetNativeSemaphore());
+                    vkSignalSemaphores.push_back(semaphore->GetNative());
                     auto timelineSemaphore = azrtti_cast<TimelineSemaphore*>(semaphore.get());
                     if (timelineSemaphore)
                     {
@@ -89,7 +89,7 @@ namespace AZ
                 for (const auto& item : waitSemaphoresInfo)
                 {
                     vkWaitPipelineStages.push_back(item.first);
-                    vkWaitSemaphoreVector.push_back(item.second->GetNativeSemaphore());
+                    vkWaitSemaphoreVector.push_back(item.second->GetNative());
                     // Wait until the wait semaphores has been submitted for signaling.
                     item.second->WaitEvent();
                     auto timelineSemaphore = azrtti_cast<TimelineSemaphore*>(item.second.get());
@@ -119,7 +119,7 @@ namespace AZ
                     if (timelineSemaphoreFenceToSignal)
                     {
                         vkSignalSemaphoreValues.push_back(timelineSemaphoreFenceToSignal->GetPendingValue());
-                        vkSignalSemaphores.push_back(timelineSemaphoreFenceToSignal->GetNativeSemaphore());
+                        vkSignalSemaphores.push_back(timelineSemaphoreFenceToSignal->GetNative());
                     }
                     timelineSemaphoresSubmitInfos.signalSemaphoreValueCount = static_cast<uint32_t>(vkSignalSemaphoreValues.size());
                     timelineSemaphoresSubmitInfos.pSignalSemaphoreValues =
@@ -131,7 +131,7 @@ namespace AZ
                         AZ_Assert(timelineSemaphoreFence, "Queue: Only fences of type timeline semaphores can be waited for");
                         vkWaitSemaphoreValues.push_back(timelineSemaphoreFence->GetPendingValue());
                         vkWaitPipelineStages.push_back(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
-                        vkWaitSemaphoreVector.push_back(timelineSemaphoreFence->GetNativeSemaphore());
+                        vkWaitSemaphoreVector.push_back(timelineSemaphoreFence->GetNative());
                     }
                     timelineSemaphoresSubmitInfos.waitSemaphoreValueCount = static_cast<uint32_t>(vkWaitSemaphoreValues.size());
                     timelineSemaphoresSubmitInfos.pWaitSemaphoreValues =
@@ -153,7 +153,7 @@ namespace AZ
             if (fenceVulkanFence)
             {
                 fenceToSignal->Reset();
-                nativeFence = fenceVulkanFence->GetNativeFence();
+                nativeFence = fenceVulkanFence->GetNative();
             }
             const VkResult result = static_cast<Device&>(GetDevice())
                                         .GetContext()

@@ -60,7 +60,7 @@ namespace AZ
             // Unmap have to be called after Map is called for memory.
             void Unmap(size_t offset, RHI::HostMemoryAccess hostAccess);
 
-            const VkBuffer GetNativeBuffer();
+            const VkBuffer GetNative();
             const Descriptor& GetDescriptor() const;
             VkSharingMode GetSharingMode() const;
 

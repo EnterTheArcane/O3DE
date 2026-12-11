@@ -19,7 +19,7 @@ namespace AZ
             return aznew PipelineLibrary();
         }
 
-        VkPipelineCache PipelineLibrary::GetNativePipelineCache() const
+        VkPipelineCache PipelineLibrary::GetNative() const
         {
             return m_nativePipelineCache;
         }
@@ -43,7 +43,7 @@ namespace AZ
             }
 
             const VkResult result = device.GetContext().CreatePipelineCache(
-                device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativePipelineCache);
+                device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativePipelineCache);
             VK_RESULT_ASSERT(result);
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(result));
 
@@ -56,7 +56,7 @@ namespace AZ
             if (m_nativePipelineCache != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroyPipelineCache(device.GetNativeDevice(), m_nativePipelineCache, VkSystemAllocator::Get());
+                device.GetContext().DestroyPipelineCache(device.GetNative(), m_nativePipelineCache, VkSystemAllocator::Get());
                 m_nativePipelineCache = VK_NULL_HANDLE;
             }
         }
@@ -74,11 +74,11 @@ namespace AZ
             for (const RHI::DevicePipelineLibrary* libraryBase : libraries)
             {
                 const auto* library = static_cast<const PipelineLibrary*>(libraryBase);
-                pipelineCaches.emplace_back(library->GetNativePipelineCache());
+                pipelineCaches.emplace_back(library->GetNative());
             }
 
             const VkResult result = device.GetContext().MergePipelineCaches(
-                device.GetNativeDevice(), m_nativePipelineCache, static_cast<uint32_t>(pipelineCaches.size()), pipelineCaches.data());
+                device.GetNative(), m_nativePipelineCache, static_cast<uint32_t>(pipelineCaches.size()), pipelineCaches.data());
             VK_RESULT_ASSERT(result);
 
             return ConvertResult(result);
@@ -89,7 +89,7 @@ namespace AZ
             auto& device = static_cast<Device&>(GetDevice());
 
             size_t dataSize = 0;
-            VkResult result = device.GetContext().GetPipelineCacheData(device.GetNativeDevice(), m_nativePipelineCache, &dataSize, nullptr);
+            VkResult result = device.GetContext().GetPipelineCacheData(device.GetNative(), m_nativePipelineCache, &dataSize, nullptr);
             VK_RESULT_ASSERT(result);
             if (result != VK_SUCCESS)
             {
@@ -97,7 +97,7 @@ namespace AZ
             }
 
             AZStd::vector<uint8_t> data(dataSize);
-            result = device.GetContext().GetPipelineCacheData(device.GetNativeDevice(), m_nativePipelineCache, &dataSize, data.data());
+            result = device.GetContext().GetPipelineCacheData(device.GetNative(), m_nativePipelineCache, &dataSize, data.data());
             VK_RESULT_ASSERT(result);
 
             return RHI::PipelineLibraryData::Create(AZStd::move(data));

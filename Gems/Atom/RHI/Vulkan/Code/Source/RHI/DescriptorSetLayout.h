@@ -63,7 +63,7 @@ namespace AZ
             RHI::ResultCode Init(const Descriptor& descriptor);
             ~DescriptorSetLayout();
 
-            VkDescriptorSetLayout GetNativeDescriptorSetLayout() const;
+            VkDescriptorSetLayout GetNative() const;
             size_t GetDescriptorSetLayoutBindingsCount() const;
             VkDescriptorType GetDescriptorType(size_t index) const;
             uint32_t GetBindingIndex(uint32_t index) const;

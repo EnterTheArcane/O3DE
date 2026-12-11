@@ -22,7 +22,7 @@ namespace AZ
             return aznew ImageView();
         }
 
-        VkImageView ImageView::GetNativeImageView() const
+        VkImageView ImageView::GetNative() const
         {
             return m_vkImageView;
         }
@@ -74,7 +74,7 @@ namespace AZ
             }
 
             // this can happen when image has been invalidated/released right before re-compiling the image
-            if (image.GetNativeImage() == VK_NULL_HANDLE)
+            if (image.GetNative() == VK_NULL_HANDLE)
             {
                 return RHI::ResultCode::Fail;
             }
@@ -111,14 +111,14 @@ namespace AZ
             createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
             createInfo.pNext = nullptr;
             createInfo.flags = createFlags;
-            createInfo.image = image.GetNativeImage();
+            createInfo.image = image.GetNative();
             createInfo.viewType = imageViewType;
             createInfo.format = ConvertFormat(m_format);
             createInfo.components = ConvertComponentMapping(componentMapping);
             createInfo.subresourceRange = vkRange;
 
             const VkResult result =
-                device.GetContext().CreateImageView(device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_vkImageView);
+                device.GetContext().CreateImageView(device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_vkImageView);
             VK_RESULT_ASSERT(result);
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(result));
 
@@ -175,7 +175,7 @@ namespace AZ
             {
                 auto& device = static_cast<Device&>(GetDevice());
                 device.QueueForRelease(
-                    new ReleaseContainer<VkImageView>(device.GetNativeDevice(), m_vkImageView, device.GetContext().DestroyImageView));
+                    new ReleaseContainer<VkImageView>(device.GetNative(), m_vkImageView, device.GetContext().DestroyImageView));
                 m_vkImageView = VK_NULL_HANDLE;
             }
         }

@@ -42,7 +42,7 @@ namespace AZ
                 static_cast<Device&>(GetDevice())
                     .GetContext()
                     .CreateShaderModule(
-                        descriptor.m_device->GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeShaderModule);
+                        descriptor.m_device->GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeShaderModule);
             VK_RESULT_ASSERT(result);
 
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(result));
@@ -51,7 +51,7 @@ namespace AZ
             return RHI::ResultCode::Success;
         }
 
-        VkShaderModule ShaderModule::GetNativeShaderModule() const
+        VkShaderModule ShaderModule::GetNative() const
         {
             return m_nativeShaderModule;
         }
@@ -74,7 +74,7 @@ namespace AZ
             if (m_nativeShaderModule != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroyShaderModule(device.GetNativeDevice(), m_nativeShaderModule, VkSystemAllocator::Get());
+                device.GetContext().DestroyShaderModule(device.GetNative(), m_nativeShaderModule, VkSystemAllocator::Get());
                 m_nativeShaderModule = VK_NULL_HANDLE;
             }
 

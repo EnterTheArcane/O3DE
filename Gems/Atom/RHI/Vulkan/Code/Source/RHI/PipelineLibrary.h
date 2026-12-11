@@ -28,7 +28,7 @@ namespace AZ
 
             static RHI::Ptr<PipelineLibrary> Create();
 
-            VkPipelineCache GetNativePipelineCache() const;
+            VkPipelineCache GetNative() const;
 
         private:
             PipelineLibrary() = default;

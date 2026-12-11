@@ -68,7 +68,7 @@ namespace AZ
             return m_recyclable;
         }
 
-        VkSemaphore Semaphore::GetNativeSemaphore() const
+        VkSemaphore Semaphore::GetNative() const
         {
             return m_nativeSemaphore;
         }
@@ -86,7 +86,7 @@ namespace AZ
             if (m_nativeSemaphore != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroySemaphore(device.GetNativeDevice(), m_nativeSemaphore, VkSystemAllocator::Get());
+                device.GetContext().DestroySemaphore(device.GetNative(), m_nativeSemaphore, VkSystemAllocator::Get());
                 m_nativeSemaphore = VK_NULL_HANDLE;
             }
             Base::Shutdown();

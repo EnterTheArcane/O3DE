@@ -22,13 +22,13 @@ namespace AZ
         VkDevice GetDeviceNativeHandle(RHI::Device& device)
         {
             AZ_Assert(azrtti_cast<Device*>(&device), "%s can only be called with a Vulkan RHI object", __FUNCTION__);
-            return static_cast<Device&>(device).GetNativeDevice();
+            return static_cast<Device&>(device).GetNative();
         }
 
         VkPhysicalDevice GetPhysicalDeviceNativeHandle(const RHI::PhysicalDevice& device)
         {
             AZ_Assert(azrtti_cast<const PhysicalDevice*>(&device), "%s can only be called with a Vulkan RHI object", __FUNCTION__);
-            return static_cast<const PhysicalDevice&>(device).GetNativePhysicalDevice();
+            return static_cast<const PhysicalDevice&>(device).GetNative();
         }
 
         VkSemaphore GetFenceNativeHandle(RHI::DeviceFence& fence)
@@ -37,7 +37,7 @@ namespace AZ
             auto& vulkanFence = static_cast<Fence&>(fence);
             auto timelineSemaphoreFence = azrtti_cast<TimelineSemaphoreFence*>(&vulkanFence.GetFenceBase());
             AZ_Assert(timelineSemaphoreFence, "Cannot return a VkSemaphore from a binary fence");
-            return timelineSemaphoreFence->GetNativeSemaphore();
+            return timelineSemaphoreFence->GetNative();
         }
 
         uint64_t GetFencePendingValue(RHI::DeviceFence& fence)
@@ -52,7 +52,7 @@ namespace AZ
         VkBuffer GetNativeBuffer(RHI::DeviceBuffer& buffer)
         {
             AZ_Assert(azrtti_cast<Buffer*>(&buffer), "%s can only be called with a Vulkan RHI object", __FUNCTION__);
-            return static_cast<Buffer&>(buffer).GetBufferMemoryView()->GetNativeBuffer();
+            return static_cast<Buffer&>(buffer).GetBufferMemoryView()->GetNative();
         }
 
         VkDeviceMemory GetBufferMemory(RHI::DeviceBuffer& buffer)
@@ -101,7 +101,7 @@ namespace AZ
         VkImage GetNativeImage(RHI::DeviceImage& image)
         {
             AZ_Assert(azrtti_cast<Image*>(&image), "%s can only be called with a Vulkan RHI object", __FUNCTION__);
-            return static_cast<Image&>(image).GetNativeImage();
+            return static_cast<Image&>(image).GetNative();
         }
 
         VkDeviceMemory GetImageMemory(RHI::DeviceImage& image)

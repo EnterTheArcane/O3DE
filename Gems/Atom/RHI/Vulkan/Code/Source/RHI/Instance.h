@@ -43,7 +43,7 @@ namespace AZ
             bool Init(const Descriptor& descriptor);
             void Shutdown();
 
-            VkInstance GetNativeInstance()
+            VkInstance GetNative()
             {
                 return m_instance;
             }

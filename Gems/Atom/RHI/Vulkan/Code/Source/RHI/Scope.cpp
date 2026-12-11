@@ -101,7 +101,7 @@ namespace AZ
         bool Scope::Barrier::Overlaps(const ImageView& imageView, OverlapType overlapType) const
         {
             if (m_type != VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER ||
-                m_imageBarrier.image != static_cast<const Image&>(imageView.GetImage()).GetNativeImage())
+                m_imageBarrier.image != static_cast<const Image&>(imageView.GetImage()).GetNative())
             {
                 return false;
             }
@@ -117,7 +117,7 @@ namespace AZ
             const BufferMemoryView* bufferMemoryView = static_cast<const Buffer&>(bufferView.GetBuffer()).GetBufferMemoryView();
             const auto& buferViewDescriptor = bufferView.GetDescriptor();
             if (m_type != VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER ||
-                m_bufferBarrier.buffer != bufferMemoryView->GetNativeBuffer())
+                m_bufferBarrier.buffer != bufferMemoryView->GetNative())
             {
                 return false;
             }
@@ -308,7 +308,7 @@ namespace AZ
                             static_cast<Device&>(commandList.GetDevice())
                                 .GetContext()
                                 .CmdClearAttachments(
-                                    commandList.GetNativeCommandBuffer(),
+                                    commandList.GetNative(),
                                     aznumeric_caster(clearAttachments.size()),
                                     clearAttachments.data(),
                                     aznumeric_caster(clearRects.size()),
@@ -389,7 +389,7 @@ namespace AZ
                 static_cast<Device&>(commandList.GetDevice())
                     .GetContext()
                     .CmdPipelineBarrier(
-                        commandList.GetNativeCommandBuffer(),
+                        commandList.GetNative(),
                         barrier.m_srcStageMask,
                         barrier.m_dstStageMask,
                         barrier.m_dependencyFlags,
@@ -892,10 +892,10 @@ namespace AZ
                             static_cast<Device&>(commandList.GetDevice())
                                 .GetContext()
                                 .CmdResolveImage(
-                                    commandList.GetNativeCommandBuffer(),
-                                    srcImage.GetNativeImage(),
+                                    commandList.GetNative(),
+                                    srcImage.GetNative(),
                                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                    dstImage.GetNativeImage(),
+                                    dstImage.GetNative(),
                                     GetImageAttachmentLayout(*resolveAttachment),
                                     1,
                                     &region);

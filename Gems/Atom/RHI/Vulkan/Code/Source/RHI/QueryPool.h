@@ -30,7 +30,7 @@ namespace AZ
             ~QueryPool() = default;
             static RHI::Ptr<QueryPool> Create();
 
-            VkQueryPool GetNativeQueryPool() const;
+            VkQueryPool GetNative() const;
 
             void ResetQueries(CommandList& commandList, const RHI::Interval& interval);
 

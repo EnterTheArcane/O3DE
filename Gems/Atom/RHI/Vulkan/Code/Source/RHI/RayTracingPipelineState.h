@@ -24,7 +24,7 @@ namespace AZ
 
             static RHI::Ptr<RayTracingPipelineState> Create();
 
-            const VkPipeline& GetNativePipeline() const { return m_pipeline; }
+            const VkPipeline& GetNative() const { return m_pipeline; }
             const VkPipelineLayout& GetNativePipelineLayout() const { return m_pipelineLayout; }
 
             typedef AZStd::map<AZStd::string_view, uint8_t*> ShaderHandleMap;

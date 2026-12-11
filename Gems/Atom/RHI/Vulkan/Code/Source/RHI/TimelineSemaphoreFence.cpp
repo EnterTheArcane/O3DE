@@ -21,7 +21,7 @@ namespace AZ
             return aznew TimelineSemaphoreFence();
         }
 
-        VkSemaphore TimelineSemaphoreFence::GetNativeSemaphore() const
+        VkSemaphore TimelineSemaphoreFence::GetNative() const
         {
             return m_nativeSemaphore;
         }
@@ -77,7 +77,7 @@ namespace AZ
             createInfo.flags = 0;
 
             const VkResult result =
-                device.GetContext().CreateSemaphore(device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeSemaphore);
+                device.GetContext().CreateSemaphore(device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeSemaphore);
             VK_RESULT_ASSERT(result);
 
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(result));
@@ -111,7 +111,7 @@ namespace AZ
                 originalDevice.GetDeviceIndex());
 
             auto result =
-                ImportCrossDeviceSemaphore(originalDevice, originalTimelineSemaphoreFence->GetNativeSemaphore(), device, m_nativeSemaphore);
+                ImportCrossDeviceSemaphore(originalDevice, originalTimelineSemaphoreFence->GetNative(), device, m_nativeSemaphore);
             AZ_Assert(result == RHI::ResultCode::Success, "Importing semaphore failed");
             return result;
         }
@@ -121,7 +121,7 @@ namespace AZ
             if (m_nativeSemaphore != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroySemaphore(device.GetNativeDevice(), m_nativeSemaphore, VkSystemAllocator::Get());
+                device.GetContext().DestroySemaphore(device.GetNative(), m_nativeSemaphore, VkSystemAllocator::Get());
                 m_nativeSemaphore = VK_NULL_HANDLE;
             }
         }
@@ -135,7 +135,7 @@ namespace AZ
             signalInfo.value = GetPendingValue();
 
             auto& device = static_cast<Device&>(GetDevice());
-            device.GetContext().SignalSemaphore(device.GetNativeDevice(), &signalInfo);
+            device.GetContext().SignalSemaphore(device.GetNative(), &signalInfo);
             SignalEvent();
         }
 
@@ -155,7 +155,7 @@ namespace AZ
             waitInfo.pValues = &pendingValue;
 
             auto& device = static_cast<Device&>(GetDevice());
-            device.GetContext().WaitSemaphores(device.GetNativeDevice(), &waitInfo, AZStd::numeric_limits<uint64_t>::max());
+            device.GetContext().WaitSemaphores(device.GetNative(), &waitInfo, AZStd::numeric_limits<uint64_t>::max());
         }
 
         void TimelineSemaphoreFence::ResetInternal()
@@ -174,7 +174,7 @@ namespace AZ
             {
                 auto& device = static_cast<Device&>(GetDevice());
                 uint64_t completedValue = 0;
-                device.GetContext().GetSemaphoreCounterValue(device.GetNativeDevice(), m_nativeSemaphore, &completedValue);
+                device.GetContext().GetSemaphoreCounterValue(device.GetNative(), m_nativeSemaphore, &completedValue);
                 return (m_pendingValue <= completedValue) ? RHI::FenceState::Signaled : RHI::FenceState::Reset;
             }
         }

@@ -26,7 +26,7 @@ namespace AZ
             return m_descriptor;
         }
 
-        VkDescriptorSet DescriptorSet::GetNativeDescriptorSet() const
+        VkDescriptorSet DescriptorSet::GetNative() const
         {
             return m_nativeDescriptorSet;
         }
@@ -69,12 +69,12 @@ namespace AZ
                         else
                         {
                             auto& device = static_cast<Device&>(GetDevice());
-                            vkBufferView = device.GetNullDescriptorManager().GetTexelBufferView().GetNativeTexelBufferView();
+                            vkBufferView = device.GetNullDescriptorManager().GetTexelBufferView().GetNative();
                         }
                     }
                     else
                     {
-                        vkBufferView = static_cast<const BufferView&>(*bufferView.get()).GetNativeTexelBufferView();
+                        vkBufferView = static_cast<const BufferView&>(*bufferView.get()).GetNative();
                     }
 
                     data.m_texelBufferViews[i] = vkBufferView;
@@ -100,14 +100,14 @@ namespace AZ
                         {
                             auto& device = static_cast<Device&>(GetDevice());
                             const BufferMemoryView* bufferMemoryView = static_cast<const Buffer&>(device.GetNullDescriptorManager().GetBuffer()).GetBufferMemoryView();
-                            bufferInfo.buffer = bufferMemoryView->GetNativeBuffer();
+                            bufferInfo.buffer = bufferMemoryView->GetNative();
                         }
                     }
                     else
                     {
                         auto& bufferViewDescriptor = bufferView->GetDescriptor();
                         const BufferMemoryView* bufferMemoryView = static_cast<const Buffer&>(bufferView->GetBuffer()).GetBufferMemoryView();
-                        bufferInfo.buffer = bufferMemoryView->GetNativeBuffer();
+                        bufferInfo.buffer = bufferMemoryView->GetNative();
                         bufferInfo.offset =
                             bufferMemoryView->GetOffset() + bufferViewDescriptor.m_elementOffset * bufferViewDescriptor.m_elementSize;
                         bufferInfo.range = bufferViewDescriptor.m_elementCount * bufferViewDescriptor.m_elementSize;
@@ -153,7 +153,7 @@ namespace AZ
                 }
                 else
                 {
-                    imageInfo.imageView = imageView->GetNativeImageView();
+                    imageInfo.imageView = imageView->GetNative();
                     if (layout.GetDescriptorType(layoutIndex) == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
                     {
                         imageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -183,7 +183,7 @@ namespace AZ
                 Sampler::Descriptor samplerDesc;
                 samplerDesc.m_device = &device;
                 samplerDesc.m_samplerState = samplerState;
-                imageInfo.sampler = device.AcquireSampler(samplerDesc)->GetNativeSampler();
+                imageInfo.sampler = device.AcquireSampler(samplerDesc)->GetNative();
                 data.m_imageViewsInfo.push_back(imageInfo);
             }
         }
@@ -202,7 +202,7 @@ namespace AZ
             data.m_layoutIndex = layout.GetLayoutIndexFromGroupIndex(0, DescriptorSetLayout::ResourceType::ConstantData);
 
             VkDescriptorBufferInfo bufferInfo;
-            bufferInfo.buffer = memoryView->GetNativeBuffer();
+            bufferInfo.buffer = memoryView->GetNative();
             bufferInfo.offset = memoryView->GetOffset();
             bufferInfo.range = rawData.size();
             data.m_bufferViewsInfo.push_back(bufferInfo);
@@ -225,15 +225,15 @@ namespace AZ
             // since we do not know the number of views in the unbounded array
             if (!descriptor.m_descriptorSetLayout->GetHasUnboundedArray())
             {
-                VkDescriptorSetLayout nativeLayout = descriptor.m_descriptorSetLayout->GetNativeDescriptorSetLayout();
+                VkDescriptorSetLayout nativeLayout = descriptor.m_descriptorSetLayout->GetNative();
                 VkDescriptorSetAllocateInfo allocInfo{};
                 allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-                allocInfo.descriptorPool = descriptor.m_descriptorPool->GetNativeDescriptorPool();
+                allocInfo.descriptorPool = descriptor.m_descriptorPool->GetNative();
                 allocInfo.descriptorSetCount = 1;
                 allocInfo.pSetLayouts = &nativeLayout;
 
                 VkResult result = descriptor.m_device->GetContext().AllocateDescriptorSets(
-                    descriptor.m_device->GetNativeDevice(), &allocInfo, &m_nativeDescriptorSet);
+                    descriptor.m_device->GetNative(), &allocInfo, &m_nativeDescriptorSet);
                 if (result == VK_ERROR_FRAGMENTED_POOL)
                 {
                     // fragmented pool will be re-created subsequently in DescriptorSetAllocator, so warning only
@@ -293,7 +293,7 @@ namespace AZ
                 AZ_Assert(m_descriptor.m_descriptorPool, "Descriptor pool is null.");
                 auto& device = static_cast<Device&>(GetDevice());
                 [[maybe_unused]] VkResult result = device.GetContext().FreeDescriptorSets(
-                    device.GetNativeDevice(), m_descriptor.m_descriptorPool->GetNativeDescriptorPool(), 1, &m_nativeDescriptorSet);
+                    device.GetNative(), m_descriptor.m_descriptorPool->GetNative(), 1, &m_nativeDescriptorSet);
                 VK_RESULT_ASSERT(result);
                 m_nativeDescriptorSet = VK_NULL_HANDLE;
             }
@@ -421,7 +421,7 @@ namespace AZ
             {
                 auto& device = static_cast<Device&>(GetDevice());
                 device.GetContext().UpdateDescriptorSets(
-                    device.GetNativeDevice(), static_cast<uint32_t>(writeDescSetDescs.size()), writeDescSetDescs.span().data(), 0, nullptr);
+                    device.GetNative(), static_cast<uint32_t>(writeDescSetDescs.size()), writeDescSetDescs.span().data(), 0, nullptr);
             }
 
             m_updateData.clear();
@@ -464,8 +464,8 @@ namespace AZ
                         {
 
                             [[maybe_unused]] VkResult vkResult = m_descriptor.m_device->GetContext().FreeDescriptorSets(
-                                m_descriptor.m_device->GetNativeDevice(),
-                                m_descriptor.m_descriptorPool->GetNativeDescriptorPool(),
+                                m_descriptor.m_device->GetNative(),
+                                m_descriptor.m_descriptorPool->GetNative(),
                                 1,
                                 &m_nativeDescriptorSet);
                             VK_RESULT_ASSERT(vkResult);
@@ -484,15 +484,15 @@ namespace AZ
                 variableDescriptorCounts.descriptorSetCount = 1;
                 variableDescriptorCounts.pDescriptorCounts = &unboundedArraySize;
 
-                VkDescriptorSetLayout nativeLayout = m_descriptor.m_descriptorSetLayout->GetNativeDescriptorSetLayout();
+                VkDescriptorSetLayout nativeLayout = m_descriptor.m_descriptorSetLayout->GetNative();
                 VkDescriptorSetAllocateInfo allocInfo{};
                 allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
                 allocInfo.pNext = &variableDescriptorCounts;
-                allocInfo.descriptorPool = m_descriptor.m_descriptorPool->GetNativeDescriptorPool();
+                allocInfo.descriptorPool = m_descriptor.m_descriptorPool->GetNative();
                 allocInfo.descriptorSetCount = 1;
                 allocInfo.pSetLayouts = &nativeLayout;
                 [[maybe_unused]] VkResult vkResult = m_descriptor.m_device->GetContext().AllocateDescriptorSets(
-                    m_descriptor.m_device->GetNativeDevice(), &allocInfo, &m_nativeDescriptorSet);
+                    m_descriptor.m_device->GetNative(), &allocInfo, &m_nativeDescriptorSet);
                 VK_RESULT_ASSERT(vkResult);
 
                 m_currentUnboundedArrayAllocation = unboundedArraySize;

@@ -109,7 +109,7 @@ namespace AZ
             static StringList GetRequiredLayers();
             static StringList GetRequiredExtensions();
 
-            VkDevice GetNativeDevice() const;
+            VkDevice GetNative() const;
 
             const GladVulkanContext& GetContext() const;
 

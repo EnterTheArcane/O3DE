@@ -280,14 +280,14 @@ namespace AZ
                 // Transition to the proper layout. Images can only be created with VK_IMAGE_LAYOUT_UNDEFINED or
                 // VK_IMAGE_LAYOUT_PREINITIALIZED.
                 barrier.newLayout = desc.m_layout;
-                barrier.image = desc.m_image->GetNativeImage();
+                barrier.image = desc.m_image->GetNative();
                 layoutTransitions.push_back(barrier);
             }
 
             auto commandList = device.AcquireCommandList(RHI::HardwareQueueClass::Graphics);
             commandList->BeginCommandBuffer();
             device.GetContext().CmdPipelineBarrier(
-                commandList->GetNativeCommandBuffer(),
+                commandList->GetNative(),
                 VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                 VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                 VK_DEPENDENCY_BY_REGION_BIT,
@@ -419,7 +419,7 @@ namespace AZ
                 m_imageNullDescriptors.size());
 
             return VkDescriptorImageInfo{ VK_NULL_HANDLE,
-                                          m_imageNullDescriptors[index].m_imageView->GetNativeImageView(),
+                                          m_imageNullDescriptors[index].m_imageView->GetNative(),
                                           m_imageNullDescriptors[index].m_layout};
         }
 

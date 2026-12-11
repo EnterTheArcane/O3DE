@@ -45,7 +45,7 @@ namespace AZ
             return aznew SwapChain();
         }
 
-        VkSwapchainKHR SwapChain::GetNativeSwapChain() const
+        VkSwapchainKHR SwapChain::GetNative() const
         {
             return m_nativeSwapChain;
         }
@@ -256,7 +256,7 @@ namespace AZ
             auto presentCommand = [this, imageIndex, presentSemaphore = m_currentFrameContext.m_presentableSemaphore, &device](void* queue)
             {
                 Queue* vulkanQueue = static_cast<Queue*>(queue);
-                VkSemaphore waitSemaphore = presentSemaphore->GetNativeSemaphore();
+                VkSemaphore waitSemaphore = presentSemaphore->GetNative();
                 if (m_swapChainBarrier.m_isValid)
                 {
                     // The presentation and graphic queue belong to different families so
@@ -264,7 +264,7 @@ namespace AZ
                     auto commandList = device.AcquireCommandList(vulkanQueue->GetId().m_familyIndex);
                     commandList->BeginCommandBuffer();
                     device.GetContext().CmdPipelineBarrier(
-                        commandList->GetNativeCommandBuffer(),
+                        commandList->GetNative(),
                         m_swapChainBarrier.m_srcPipelineStages,
                         m_swapChainBarrier.m_dstPipelineStages,
                         VK_DEPENDENCY_BY_REGION_BIT,
@@ -288,7 +288,7 @@ namespace AZ
                         nullptr);
 
                     // The presentation engine must wait until the ownership transfer has completed.
-                    waitSemaphore = transferSemaphore->GetNativeSemaphore();
+                    waitSemaphore = transferSemaphore->GetNative();
                     transferSemaphore->SignalEvent();
                     // This will not deallocate immediately. It has a collect latency.
                     device.GetSwapChainSemaphoreAllocator().DeAllocate(transferSemaphore);
@@ -305,7 +305,7 @@ namespace AZ
                 info.pImageIndices = &imageIndex;
                 info.pResults = nullptr;
 
-                const VkResult result = device.GetContext().QueuePresentKHR(vulkanQueue->GetNativeQueue(), &info);
+                const VkResult result = device.GetContext().QueuePresentKHR(vulkanQueue->GetNative(), &info);
 
                 // Vulkan's definition of the two types of errors.
                 // VK_ERROR_OUT_OF_DATE_KHR: "A surface has changed in such a way that it is no longer compatible with the swapchain,
@@ -414,7 +414,7 @@ namespace AZ
             hdrMetadata.maxFrameAverageLightLevel = maxFrameAverageLightLevel;
 
             AZ_Assert(device.GetContext().SetHdrMetadataEXT != nullptr, "Calling SetHDRMetaData when HDR isn't supported.");
-            device.GetContext().SetHdrMetadataEXT(device.GetNativeDevice(), 1, &m_nativeSwapChain, &hdrMetadata);
+            device.GetContext().SetHdrMetadataEXT(device.GetNative(), 1, &m_nativeSwapChain, &hdrMetadata);
         }
 
         RHI::ResultCode SwapChain::BuildSurface(const RHI::SwapChainDescriptor& descriptor)
@@ -444,14 +444,14 @@ namespace AZ
             const auto& physicalDevice = static_cast<const PhysicalDevice&>(device.GetPhysicalDevice());
             uint32_t surfaceFormatCount = 0;
             [[maybe_unused]] VkResult vkResult = device.GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
-                physicalDevice.GetNativePhysicalDevice(), m_surface->GetNativeSurface(), &surfaceFormatCount, nullptr);
+                physicalDevice.GetNative(), m_surface->GetNative(), &surfaceFormatCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
 
             AZ_Assert(surfaceFormatCount > 0, "Surface support no format.");
             AZStd::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
 
             vkResult = device.GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
-                    physicalDevice.GetNativePhysicalDevice(), m_surface->GetNativeSurface(), &surfaceFormatCount, surfaceFormats.data());
+                    physicalDevice.GetNative(), m_surface->GetNative(), &surfaceFormatCount, surfaceFormats.data());
             VK_RESULT_ASSERT(vkResult);
 
             const VkFormat format = ConvertFormat(rhiFormat);
@@ -499,14 +499,14 @@ namespace AZ
 
             uint32_t modeCount = 0;
             [[maybe_unused]] VkResult vkResult = device.GetContext().GetPhysicalDeviceSurfacePresentModesKHR(
-                physicalDevice.GetNativePhysicalDevice(), m_surface->GetNativeSurface(), &modeCount, nullptr);
+                physicalDevice.GetNative(), m_surface->GetNative(), &modeCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
             // VK_PRESENT_MODE_FIFO_KHR has to be supported.
             // https://www.khronos.org/registry/vulkan/specs/1.1-extensions/man/html/VkPresentModeKHR.html
             AZ_Assert(modeCount > 0, "no available present mode.");
             AZStd::vector<VkPresentModeKHR> supportedModes(modeCount);
             vkResult = device.GetContext().GetPhysicalDeviceSurfacePresentModesKHR(
-                physicalDevice.GetNativePhysicalDevice(), m_surface->GetNativeSurface(), &modeCount, supportedModes.data());
+                physicalDevice.GetNative(), m_surface->GetNative(), &modeCount, supportedModes.data());
             VK_RESULT_ASSERT(vkResult);
 
             for (VkPresentModeKHR preferredMode : preferredModes)
@@ -531,7 +531,7 @@ namespace AZ
 
             VkSurfaceCapabilitiesKHR surfaceCapabilities;
             [[maybe_unused]] VkResult vkResult = device.GetContext().GetPhysicalDeviceSurfaceCapabilitiesKHR(
-                physicalDevice.GetNativePhysicalDevice(), m_surface->GetNativeSurface(), &surfaceCapabilities);
+                physicalDevice.GetNative(), m_surface->GetNative(), &surfaceCapabilities);
             VK_RESULT_ASSERT(vkResult);
 
             return surfaceCapabilities;
@@ -600,7 +600,7 @@ namespace AZ
             createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
             createInfo.pNext = nullptr;
             createInfo.flags = 0; // [GFX TODO][ATOM-512] find appropriate flags
-            createInfo.surface = m_surface->GetNativeSurface();
+            createInfo.surface = m_surface->GetNative();
             // When acquiring an image the number of images that the application has currently acquired (but not yet presented)
             // need to be less than or equal to the difference between the number of images in swapchain and the value of VkSurfaceCapabilitiesKHR::minImageCount
             createInfo.minImageCount = AZStd::max(dimensions.m_imageCount, simultaneousAcquiredImages + m_surfaceCapabilities.minImageCount);
@@ -621,7 +621,7 @@ namespace AZ
             createInfo.oldSwapchain = m_nativeSwapChain;
 
             const VkResult result =
-                device.GetContext().CreateSwapchainKHR(device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativeSwapChain);
+                device.GetContext().CreateSwapchainKHR(device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativeSwapChain);
             VK_RESULT_ASSERT(result);
 
             if(hdrEnabled)
@@ -643,10 +643,10 @@ namespace AZ
             auto& semaphoreAllocator = device.GetSwapChainSemaphoreAllocator();
             Semaphore* imageAvailableSemaphore = semaphoreAllocator.Allocate();
             VkResult vkResult = device.GetContext().AcquireNextImageKHR(
-                device.GetNativeDevice(),
+                device.GetNative(),
                 m_nativeSwapChain,
                 UINT64_MAX,
-                imageAvailableSemaphore->GetNativeSemaphore(),
+                imageAvailableSemaphore->GetNative(),
                 VK_NULL_HANDLE,
                 acquiredImageIndex);
 
@@ -680,7 +680,7 @@ namespace AZ
                 device.GetCommandQueueContext().GetCommandQueue(RHI::HardwareQueueClass::Graphics).WaitForIdle();
                 if (swapchain != VK_NULL_HANDLE)
                 {
-                    device.GetContext().DestroySwapchainKHR(device.GetNativeDevice(), swapchain, VkSystemAllocator::Get());
+                    device.GetContext().DestroySwapchainKHR(device.GetNative(), swapchain, VkSystemAllocator::Get());
                 }
             };
 
@@ -736,7 +736,7 @@ namespace AZ
 
             m_dimensions.m_imageCount = 0;
             VkResult vkResult =
-                device.GetContext().GetSwapchainImagesKHR(device.GetNativeDevice(), m_nativeSwapChain, &m_dimensions.m_imageCount, nullptr);
+                device.GetContext().GetSwapchainImagesKHR(device.GetNative(), m_nativeSwapChain, &m_dimensions.m_imageCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(vkResult));
 
@@ -745,7 +745,7 @@ namespace AZ
             // Retrieve the native images of the swapchain so they are
             // available when we init the images in InitImageInternal
             vkResult = device.GetContext().GetSwapchainImagesKHR(
-                device.GetNativeDevice(), m_nativeSwapChain, &m_dimensions.m_imageCount, m_swapchainNativeImages.data());
+                device.GetNative(), m_nativeSwapChain, &m_dimensions.m_imageCount, m_swapchainNativeImages.data());
             VK_RESULT_ASSERT(vkResult);
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(vkResult));
             AZLOG_DEBUG("Obtained presentable images.\n");

@@ -53,12 +53,12 @@ namespace AZ
             VkComputePipelineCreateInfo createInfo = {};
             createInfo.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
             createInfo.stage = BuildPipelineShaderStageCreateInfo(*computeDescriptor);
-            createInfo.layout = pipelineLayout.GetNativePipelineLayout();
+            createInfo.layout = pipelineLayout.GetNative();
             createInfo.basePipelineHandle = VK_NULL_HANDLE;
             createInfo.basePipelineIndex = -1;
 
             VkResult result = descriptor.m_device->GetContext().CreateComputePipelines(
-                descriptor.m_device->GetNativeDevice(), VK_NULL_HANDLE, 1, &createInfo, VkSystemAllocator::Get(), &GetNativePipelineRef());
+                descriptor.m_device->GetNative(), VK_NULL_HANDLE, 1, &createInfo, VkSystemAllocator::Get(), &GetNativePipelineRef());
 
             return ConvertResult(result);
         }

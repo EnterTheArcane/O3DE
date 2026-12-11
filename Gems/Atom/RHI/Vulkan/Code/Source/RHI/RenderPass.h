@@ -110,7 +110,7 @@ namespace AZ
 
             RHI::ResultCode Init(const Descriptor& descriptor);
 
-            VkRenderPass GetNativeRenderPass() const;
+            VkRenderPass GetNative() const;
             const Descriptor& GetDescriptor() const;
             uint32_t GetAttachmentCount() const;
 

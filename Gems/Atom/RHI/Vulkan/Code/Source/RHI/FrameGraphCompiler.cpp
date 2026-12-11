@@ -252,7 +252,7 @@ namespace AZ
                     QueueId dstQueueId = swapChain->GetPresentationQueue().GetId();
                     VkImageMemoryBarrier imageBarrier = {};
                     imageBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-                    imageBarrier.image = image.GetNativeImage();
+                    imageBarrier.image = image.GetNative();
                     imageBarrier.srcQueueFamilyIndex = srcQueueId.m_familyIndex;
                     imageBarrier.dstQueueFamilyIndex = dstQueueId.m_familyIndex;
                     imageBarrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -322,7 +322,7 @@ namespace AZ
 
                 VkBufferMemoryBarrier bufferBarrier = {};
                 bufferBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-                bufferBarrier.buffer = buffer.GetBufferMemoryView()->GetNativeBuffer();
+                bufferBarrier.buffer = buffer.GetBufferMemoryView()->GetNative();
                 bufferBarrier.offset = buffer.GetBufferMemoryView()->GetOffset() + range.m_byteOffset;
                 bufferBarrier.size = range.m_byteSize;
                 bufferBarrier.srcAccessMask = srcAccessFlags;
@@ -362,7 +362,7 @@ namespace AZ
 
             VkImageMemoryBarrier imageBarrier = {};
             imageBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-            imageBarrier.image = image.GetNativeImage();
+            imageBarrier.image = image.GetNative();
             imageBarrier.newLayout = newLayout;
             imageBarrier.srcQueueFamilyIndex = sameFamily ? VK_QUEUE_FAMILY_IGNORED : srcQueueId.m_familyIndex;
             imageBarrier.dstQueueFamilyIndex = sameFamily ? VK_QUEUE_FAMILY_IGNORED : dstQueueId.m_familyIndex;

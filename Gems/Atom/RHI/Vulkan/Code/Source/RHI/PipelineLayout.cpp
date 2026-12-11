@@ -197,7 +197,7 @@ namespace AZ
             if (m_nativePipelineLayout != VK_NULL_HANDLE)
             {
                 auto& device = static_cast<Device&>(GetDevice());
-                device.GetContext().DestroyPipelineLayout(device.GetNativeDevice(), m_nativePipelineLayout, VkSystemAllocator::Get());
+                device.GetContext().DestroyPipelineLayout(device.GetNative(), m_nativePipelineLayout, VkSystemAllocator::Get());
                 m_nativePipelineLayout = VK_NULL_HANDLE;
             }
             m_layoutDescriptor = nullptr;
@@ -205,7 +205,7 @@ namespace AZ
             Base::Shutdown();
         }
 
-        VkPipelineLayout PipelineLayout::GetNativePipelineLayout() const
+        VkPipelineLayout PipelineLayout::GetNative() const
         {
             return m_nativePipelineLayout;
         }
@@ -243,7 +243,7 @@ namespace AZ
             AZStd::vector<VkDescriptorSetLayout> nativeDescriptorSetLayout(m_descriptorSetLayouts.size());
             for (uint32_t index = 0; index < m_descriptorSetLayouts.size(); ++index)
             {
-                nativeDescriptorSetLayout[index] = m_descriptorSetLayouts[index]->GetNativeDescriptorSetLayout();
+                nativeDescriptorSetLayout[index] = m_descriptorSetLayouts[index]->GetNative();
             }
 
             BuildPushConstantRanges();
@@ -259,7 +259,7 @@ namespace AZ
 
             auto& device = static_cast<Device&>(GetDevice());
             const VkResult result = device.GetContext().CreatePipelineLayout(
-                device.GetNativeDevice(), &createInfo, VkSystemAllocator::Get(), &m_nativePipelineLayout);
+                device.GetNative(), &createInfo, VkSystemAllocator::Get(), &m_nativePipelineLayout);
 
             return ConvertResult(result);
         }

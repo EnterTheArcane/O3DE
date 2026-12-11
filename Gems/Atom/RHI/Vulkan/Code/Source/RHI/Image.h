@@ -129,7 +129,7 @@ namespace AZ
             
             void Invalidate();
 
-            VkImage GetNativeImage() const;
+            VkImage GetNative() const;
 
             bool IsOwnerOfNativeImage() const;
             bool IsSparse() const;

@@ -59,7 +59,7 @@ namespace AZ
                 AZStd::vector<VkSemaphore> semaphoresToSignal(request.m_semaphoresToSignal.size());
                 for (size_t index = 0; index < request.m_semaphoresToSignal.size(); ++index)
                 {
-                    semaphoresToSignal[index] = request.m_semaphoresToSignal[index]->GetNativeSemaphore();
+                    semaphoresToSignal[index] = request.m_semaphoresToSignal[index]->GetNative();
                 }
 
                 Fence* fenceToSignal = nullptr;

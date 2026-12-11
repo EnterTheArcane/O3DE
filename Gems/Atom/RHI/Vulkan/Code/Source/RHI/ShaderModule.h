@@ -39,7 +39,7 @@ namespace AZ
             RHI::ResultCode Init(const Descriptor& descriptor);
             ~ShaderModule() = default;
 
-            VkShaderModule GetNativeShaderModule() const;
+            VkShaderModule GetNative() const;
             const AZStd::string& GetEntryFunctionName() const;
 
         private:

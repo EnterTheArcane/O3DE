@@ -42,7 +42,7 @@ namespace AZ
                 barrier.newLayout = barrierInfo.m_newLayout;
                 barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
                 barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                barrier.image = image.GetNativeImage();
+                barrier.image = image.GetNative();
                 barrier.subresourceRange.aspectMask = image.GetImageAspectFlags();
                 barrier.subresourceRange.baseMipLevel = barrierInfo.m_baseMipmap;
                 barrier.subresourceRange.levelCount = barrierInfo.m_levelCount;
@@ -54,7 +54,7 @@ namespace AZ
             for (auto it = barriers.begin(); it != barriers.end(); ++it)
             {
                 device.GetContext().CmdPipelineBarrier(
-                    commandList.GetNativeCommandBuffer(),
+                    commandList.GetNative(),
                     VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                     it->first,
                     VK_DEPENDENCY_BY_REGION_BIT,

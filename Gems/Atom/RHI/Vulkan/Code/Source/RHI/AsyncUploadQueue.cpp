@@ -467,7 +467,7 @@ namespace AZ
             CommandQueue::Command command = [=, &device](void* queue)
             {            
                 Queue* vulkanQueue = static_cast<Queue*>(queue);
-                device.GetContext().QueueBindSparse(vulkanQueue->GetNativeQueue(), 1, &bindInfoCache, VK_NULL_HANDLE);
+                device.GetContext().QueueBindSparse(vulkanQueue->GetNative(), 1, &bindInfoCache, VK_NULL_HANDLE);
             };
             
             m_queue->QueueCommand(AZStd::move(command));
@@ -548,14 +548,14 @@ namespace AZ
             barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
             barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.buffer = memoryView->GetNativeBuffer();
+            barrier.buffer = memoryView->GetNative();
             barrier.offset = memoryView->GetOffset() + offset;
             barrier.size = size;
 
             auto& device = static_cast<Device&>(GetDevice());
 
             device.GetContext().CmdPipelineBarrier(
-                m_commandList->GetNativeCommandBuffer(),
+                m_commandList->GetNative(),
                 VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                 VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_DEPENDENCY_BY_REGION_BIT,
@@ -582,7 +582,7 @@ namespace AZ
             barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
             barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.image = image.GetNativeImage();
+            barrier.image = image.GetNative();
             barrier.subresourceRange.aspectMask = image.GetImageAspectFlags();
             barrier.subresourceRange.baseMipLevel = afterMip;
             barrier.subresourceRange.levelCount = beforeMip - afterMip;
@@ -592,7 +592,7 @@ namespace AZ
             auto& device = static_cast<Device&>(GetDevice());
 
             device.GetContext().CmdPipelineBarrier(
-                m_commandList->GetNativeCommandBuffer(),
+                m_commandList->GetNative(),
                 VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                 VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_DEPENDENCY_BY_REGION_BIT,
@@ -619,14 +619,14 @@ namespace AZ
             barrier.dstAccessMask = 0;
             barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.dstQueueFamilyIndex =  VK_QUEUE_FAMILY_IGNORED;
-            barrier.buffer = memoryView->GetNativeBuffer();
+            barrier.buffer = memoryView->GetNative();
             barrier.offset = memoryView->GetOffset() + offset;
             barrier.size = size;
 
             auto& device = static_cast<Device&>(GetDevice());
 
             device.GetContext().CmdPipelineBarrier(
-                m_commandList->GetNativeCommandBuffer(),
+                m_commandList->GetNative(),
                 VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                 VK_DEPENDENCY_BY_REGION_BIT,
@@ -657,7 +657,7 @@ namespace AZ
             barrier.newLayout = layout;
             barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.image = image.GetNativeImage();
+            barrier.image = image.GetNative();
             barrier.subresourceRange.aspectMask = image.GetImageAspectFlags();
             barrier.subresourceRange.baseMipLevel = afterMip;
             barrier.subresourceRange.levelCount = beforeMip - afterMip;
@@ -667,7 +667,7 @@ namespace AZ
             auto& device = static_cast<Device&>(GetDevice());
 
             device.GetContext().CmdPipelineBarrier(
-                commandList.GetNativeCommandBuffer(),
+                commandList.GetNative(),
                 VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                 VK_DEPENDENCY_BY_REGION_BIT,

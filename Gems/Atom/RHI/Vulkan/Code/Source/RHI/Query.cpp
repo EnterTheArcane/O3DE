@@ -28,8 +28,8 @@ namespace AZ
             static_cast<Device&>(GetDevice())
                 .GetContext()
                 .CmdBeginQuery(
-                    commandList.GetNativeCommandBuffer(),
-                    queryPool->GetNativeQueryPool(),
+                    commandList.GetNative(),
+                    queryPool->GetNative(),
                     GetHandle().GetIndex(),
                     ConvertQueryControlFlags(flags));
 
@@ -42,7 +42,7 @@ namespace AZ
             auto& commandList = static_cast<CommandList&>(commandListBase);
             static_cast<Device&>(GetDevice())
                 .GetContext()
-                .CmdEndQuery(commandList.GetNativeCommandBuffer(), queryPool->GetNativeQueryPool(), GetHandle().GetIndex());
+                .CmdEndQuery(commandList.GetNative(), queryPool->GetNative(), GetHandle().GetIndex());
 
             return RHI::ResultCode::Success;
         }
@@ -55,9 +55,9 @@ namespace AZ
             static_cast<Device&>(GetDevice())
                 .GetContext()
                 .CmdWriteTimestamp(
-                    commandList.GetNativeCommandBuffer(),
+                    commandList.GetNative(),
                     VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                    queryPool->GetNativeQueryPool(),
+                    queryPool->GetNative(),
                     GetHandle().GetIndex());
             return RHI::ResultCode::Success;
         }

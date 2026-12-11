@@ -35,12 +35,12 @@ namespace AZ
             {
                 WindowSurfaceRequestsBus::Handler::BusDisconnect(m_descriptor.m_windowHandle);
                 Instance& instance = Instance::GetInstance();
-                instance.GetContext().DestroySurfaceKHR(instance.GetNativeInstance(), m_nativeSurface, VkSystemAllocator::Get());
+                instance.GetContext().DestroySurfaceKHR(instance.GetNative(), m_nativeSurface, VkSystemAllocator::Get());
                 m_nativeSurface = VK_NULL_HANDLE;
             }
         }
 
-        VkSurfaceKHR WSISurface::GetNativeSurface() const
+        VkSurfaceKHR WSISurface::GetNative() const
         {
             return m_nativeSurface;
         }

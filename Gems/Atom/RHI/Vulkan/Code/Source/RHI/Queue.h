@@ -53,7 +53,7 @@ namespace AZ
             ~Queue() = default;
 
             /// Get Vulkan's native VkQueue.
-            VkQueue GetNativeQueue() const;
+            VkQueue GetNative() const;
 
             /// Submit commandBuffers to this queue.
             RHI::ResultCode SubmitCommandBuffers(

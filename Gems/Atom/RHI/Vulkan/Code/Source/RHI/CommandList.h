@@ -73,7 +73,7 @@ namespace AZ
 
             ~CommandList() = default;
 
-            VkCommandBuffer GetNativeCommandBuffer() const;
+            VkCommandBuffer GetNative() const;
 
             ///////////////////////////////////////////////////////////////////
             // RHI::CommandList
@@ -241,7 +241,7 @@ namespace AZ
             auto pipelineLayout = pipelineState->GetPipelineLayout();
             if (item.m_rootConstantSize && pipelineLayout->GetPushContantsSize() > 0)
             {
-                CommitShaderResourcePushConstants(pipelineLayout->GetNativePipelineLayout(), item.m_rootConstantSize, item.m_rootConstants);
+                CommitShaderResourcePushConstants(pipelineLayout->GetNative(), item.m_rootConstantSize, item.m_rootConstants);
             }
 
             m_state.m_bindingsByPipe[static_cast<uint32_t>(pipelineType)].m_dirtyShaderResourceGroupFlags.reset();

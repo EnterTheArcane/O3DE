@@ -74,7 +74,7 @@ namespace AZ
             m_isUpdating = false;
         }
 
-        VkCommandBuffer CommandList::GetNativeCommandBuffer() const
+        VkCommandBuffer CommandList::GetNative() const
         {
             return m_nativeCommandBuffer;
         }
@@ -120,8 +120,8 @@ namespace AZ
 
                 context.CmdCopyBuffer(
                     m_nativeCommandBuffer,
-                    sourceBufferMemoryView->GetNativeBuffer(),
-                    destinationBufferMemoryView->GetNativeBuffer(),
+                    sourceBufferMemoryView->GetNative(),
+                    destinationBufferMemoryView->GetNative(),
                     1,
                     &copy);
                 break;
@@ -159,8 +159,8 @@ namespace AZ
 
                 context.CmdCopyBufferToImage(
                     m_nativeCommandBuffer,
-                    sourceBufferMemoryView->GetNativeBuffer(),
-                    destinationImage->GetNativeImage(),
+                    sourceBufferMemoryView->GetNative(),
+                    destinationImage->GetNative(),
                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                     1,
                     &copy);
@@ -193,9 +193,9 @@ namespace AZ
 
                 context.CmdCopyImage(
                     m_nativeCommandBuffer,
-                    sourceImage->GetNativeImage(),
+                    sourceImage->GetNative(),
                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                    destinationImage->GetNativeImage(),
+                    destinationImage->GetNative(),
                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                     1,
                     &copy);
@@ -242,9 +242,9 @@ namespace AZ
                 //     --instead, current layout is VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL.
                 context.CmdCopyImageToBuffer(
                     m_nativeCommandBuffer,
-                    sourceImage->GetNativeImage(),
+                    sourceImage->GetNative(),
                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                    destinationBufferMemoryView->GetNativeBuffer(),
+                    destinationBufferMemoryView->GetNative(),
                     1,
                     &copy);
                 break;
@@ -257,10 +257,10 @@ namespace AZ
 
                 context.CmdCopyQueryPoolResults(
                     m_nativeCommandBuffer,
-                    sourceQueryPool->GetNativeQueryPool(),
+                    sourceQueryPool->GetNative(),
                     descriptor.m_firstQuery.GetIndex(),
                     descriptor.m_queryCount,
-                    destinationBufferMemoryView->GetNativeBuffer(),
+                    destinationBufferMemoryView->GetNative(),
                     destinationBufferMemoryView->GetOffset() + descriptor.m_destinationOffset,
                     descriptor.m_destinationStride,
                     VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
@@ -363,7 +363,7 @@ namespace AZ
                 }
 
                 const auto* indirectBufferMemoryView = static_cast<const Buffer*>(indirect.m_indirectBufferView->GetBuffer())->GetBufferMemoryView();
-                VkBuffer vkIndirectBuffer = indirectBufferMemoryView->GetNativeBuffer();
+                VkBuffer vkIndirectBuffer = indirectBufferMemoryView->GetNative();
                 // Check if we need to support the count buffer version of the function.
                 if (m_supportsDrawIndirectCount && indirect.m_countBuffer)
                 {
@@ -372,7 +372,7 @@ namespace AZ
                         m_nativeCommandBuffer,
                         vkIndirectBuffer,
                         indirectBufferMemoryView->GetOffset() + indirect.m_indirectBufferView->GetByteOffset() + indirect.m_indirectBufferByteOffset,
-                        counterBufferMemoryView->GetNativeBuffer(),
+                        counterBufferMemoryView->GetNative(),
                         counterBufferMemoryView->GetOffset() + indirect.m_countBufferByteOffset,
                         indirect.m_maxSequenceCount,
                         indirect.m_indirectBufferView->GetByteStride());
@@ -435,7 +435,7 @@ namespace AZ
                 AZ_Assert(arguments.m_countBuffer == nullptr, "Count buffer is not supported for indirect dispatch on this platform.");
                 const auto* indirectBufferMemoryView = static_cast<const Buffer*>(arguments.m_indirectBufferView->GetBuffer())->GetBufferMemoryView();
                 context.CmdDispatchIndirect(
-                    m_nativeCommandBuffer, indirectBufferMemoryView->GetNativeBuffer(),
+                    m_nativeCommandBuffer, indirectBufferMemoryView->GetNative(),
                     indirectBufferMemoryView->GetOffset() + arguments.m_indirectBufferView->GetByteOffset() +
                         arguments.m_indirectBufferByteOffset);
                 break;
@@ -543,7 +543,7 @@ namespace AZ
             const RayTracingPipelineState* rayTracingPipelineState =
                 static_cast<const RayTracingPipelineState*>(dispatchRaysItem.m_rayTracingPipelineState);
             context.CmdBindPipeline(
-                m_nativeCommandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, rayTracingPipelineState->GetNativePipeline());
+                m_nativeCommandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, rayTracingPipelineState->GetNative());
 
             // bind Srgs
             AZStd::vector<VkDescriptorSet> descriptorSets;
@@ -604,7 +604,7 @@ namespace AZ
                 }
                 else
                 {
-                    descriptorSets.push_back(shaderResourceGroup->GetCompiledData().GetNativeDescriptorSet());
+                    descriptorSets.push_back(shaderResourceGroup->GetCompiledData().GetNative());
                 }
             }
 
@@ -629,9 +629,9 @@ namespace AZ
             VkBufferDeviceAddressInfo addressInfo = {};
             addressInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
             addressInfo.pNext = nullptr;
-            addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_rayGenerationTable.get())->GetBufferMemoryView()->GetNativeBuffer();
+            addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_rayGenerationTable.get())->GetBufferMemoryView()->GetNative();
             VkDeviceAddress rayGenerationTableAddress =
-                context.GetBufferDeviceAddress(m_descriptor.m_device->GetNativeDevice(), &addressInfo);
+                context.GetBufferDeviceAddress(m_descriptor.m_device->GetNative(), &addressInfo);
 
             VkStridedDeviceAddressRegionKHR rayGenerationTable = {};
             rayGenerationTable.deviceAddress = rayGenerationTableAddress;
@@ -642,8 +642,8 @@ namespace AZ
             VkDeviceAddress missTableAddress = 0;
             if (shaderTableBuffers.m_missTable)
             {
-                addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_missTable.get())->GetBufferMemoryView()->GetNativeBuffer();
-                missTableAddress = context.GetBufferDeviceAddress(m_descriptor.m_device->GetNativeDevice(), &addressInfo);
+                addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_missTable.get())->GetBufferMemoryView()->GetNative();
+                missTableAddress = context.GetBufferDeviceAddress(m_descriptor.m_device->GetNative(), &addressInfo);
             }
 
             VkStridedDeviceAddressRegionKHR missTable = {};
@@ -655,8 +655,8 @@ namespace AZ
             VkDeviceAddress callableTableAddress = 0;
             if (shaderTableBuffers.m_callableTable)
             {
-                addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_callableTable.get())->GetBufferMemoryView()->GetNativeBuffer();
-                callableTableAddress = context.GetBufferDeviceAddress(m_descriptor.m_device->GetNativeDevice(), &addressInfo);
+                addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_callableTable.get())->GetBufferMemoryView()->GetNative();
+                callableTableAddress = context.GetBufferDeviceAddress(m_descriptor.m_device->GetNative(), &addressInfo);
             }
 
             VkStridedDeviceAddressRegionKHR callableTable = {};
@@ -665,8 +665,8 @@ namespace AZ
             callableTable.size = shaderTableBuffers.m_callableTableSize;
 
             // hit group table
-            addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_hitGroupTable.get())->GetBufferMemoryView()->GetNativeBuffer();
-            VkDeviceAddress hitGroupTableAddress = context.GetBufferDeviceAddress(m_descriptor.m_device->GetNativeDevice(), &addressInfo);
+            addressInfo.buffer = static_cast<Buffer*>(shaderTableBuffers.m_hitGroupTable.get())->GetBufferMemoryView()->GetNative();
+            VkDeviceAddress hitGroupTableAddress = context.GetBufferDeviceAddress(m_descriptor.m_device->GetNative(), &addressInfo);
 
             VkStridedDeviceAddressRegionKHR hitGroupTable = {};
             hitGroupTable.deviceAddress = hitGroupTableAddress;
@@ -695,9 +695,9 @@ namespace AZ
                     AZ_Assert(arguments.m_countBuffer == nullptr, "Count buffer is not supported for indirect dispatch on this platform.");
                     const auto* indirectBufferMemoryView =
                         static_cast<const Buffer*>(arguments.m_indirectBufferView->GetBuffer())->GetBufferMemoryView();
-                    addressInfo.buffer = indirectBufferMemoryView->GetNativeBuffer();
+                    addressInfo.buffer = indirectBufferMemoryView->GetNative();
                     VkDeviceAddress indirectDeviceAddress =
-                        context.GetBufferDeviceAddress(m_descriptor.m_device->GetNativeDevice(), &addressInfo) +
+                        context.GetBufferDeviceAddress(m_descriptor.m_device->GetNative(), &addressInfo) +
                         indirectBufferMemoryView->GetOffset() + arguments.m_indirectBufferView->GetByteOffset() +
                         arguments.m_indirectBufferByteOffset;
                     context.CmdTraceRaysIndirectKHR(
@@ -722,7 +722,7 @@ namespace AZ
 
             VkConditionalRenderingBeginInfoEXT beginInfo = {};
             beginInfo.sType = VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT;
-            beginInfo.buffer = bufferMemoryView->GetNativeBuffer();
+            beginInfo.buffer = bufferMemoryView->GetNative();
             beginInfo.offset = bufferMemoryView->GetOffset() + offset;
             beginInfo.flags = operation == RHI::PredicationOp::NotEqualZero ? VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT : 0;
 
@@ -764,10 +764,10 @@ namespace AZ
                 AZ_Assert(inheritance, "Null inheritance info");
                 const RenderPass* renderPass = inheritance->m_frameBuffer ? inheritance->m_frameBuffer->GetRenderPass() : nullptr;
                 inheritanceInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO;
-                inheritanceInfo.renderPass = renderPass ? renderPass->GetNativeRenderPass() : VK_NULL_HANDLE;
+                inheritanceInfo.renderPass = renderPass ? renderPass->GetNative() : VK_NULL_HANDLE;
                 inheritanceInfo.subpass = inheritance->m_subpass;
                 inheritanceInfo.framebuffer =
-                    inheritance->m_frameBuffer ? inheritance->m_frameBuffer->GetNativeFramebuffer() : VK_NULL_HANDLE;
+                    inheritance->m_frameBuffer ? inheritance->m_frameBuffer->GetNative() : VK_NULL_HANDLE;
                 beginInfo.pInheritanceInfo = &inheritanceInfo;
                 beginInfo.flags |= renderPass ? VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT : 0;
                 m_state.m_framebuffer = inheritance->m_frameBuffer;
@@ -807,8 +807,8 @@ namespace AZ
             VkRenderPassBeginInfo info{};
             info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
             info.pNext = nullptr;
-            info.renderPass = renderpass->GetNativeRenderPass();
-            info.framebuffer = beginInfo.m_frameBuffer->GetNativeFramebuffer();
+            info.renderPass = renderpass->GetNative();
+            info.framebuffer = beginInfo.m_frameBuffer->GetNative();
             info.renderArea.offset.x = 0;
             info.renderArea.offset.y = 0;
             info.renderArea.extent.width = beginInfo.m_frameBuffer->GetSize().m_width;
@@ -878,13 +878,13 @@ namespace AZ
             VkCommandBufferAllocateInfo allocInfo;
             allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
             allocInfo.pNext = nullptr;
-            allocInfo.commandPool = m_descriptor.m_commandPool->GetNativeCommandPool();
+            allocInfo.commandPool = m_descriptor.m_commandPool->GetNative();
             allocInfo.level = m_descriptor.m_level;;
             allocInfo.commandBufferCount = 1;
 
             VkResult vkResult = static_cast<Device&>(GetDevice())
                                     .GetContext()
-                                    .AllocateCommandBuffers(m_descriptor.m_device->GetNativeDevice(), &allocInfo, &m_nativeCommandBuffer);
+                                    .AllocateCommandBuffers(m_descriptor.m_device->GetNative(), &allocInfo, &m_nativeCommandBuffer);
             VK_RESULT_ASSERT(vkResult);
             return ConvertResult(vkResult);
         }
@@ -899,7 +899,7 @@ namespace AZ
             AZStd::for_each(commands.begin(), commands.end(), [&commandBuffers](const RHI::Ptr<CommandList>& cmdList)
             {
                 AZ_Assert(cmdList->m_descriptor.m_level == VK_COMMAND_BUFFER_LEVEL_SECONDARY, "Trying to execute a primary command list");
-                commandBuffers.push_back(cmdList->GetNativeCommandBuffer());
+                commandBuffers.push_back(cmdList->GetNative());
             });
 
             static_cast<Device&>(GetDevice())
@@ -965,7 +965,7 @@ namespace AZ
                     if (streamIter[i].GetBuffer())
                     {
                         const auto* bufferMemoryView = static_cast<const Buffer*>(streamIter[i].GetBuffer())->GetBufferMemoryView();
-                        nativeBuffers.push_back(bufferMemoryView->GetNativeBuffer());
+                        nativeBuffers.push_back(bufferMemoryView->GetNative());
                         offsets.push_back(bufferMemoryView->GetOffset() + streamIter[i].GetByteOffset());
                     }
                     else
@@ -994,7 +994,7 @@ namespace AZ
                     .GetContext()
                     .CmdBindIndexBuffer(
                         m_nativeCommandBuffer,
-                        indexBufferMemoryView->GetNativeBuffer(),
+                        indexBufferMemoryView->GetNative(),
                         indexBufferMemoryView->GetOffset() + indexBufferView.GetByteOffset(),
                         ConvertIndexBufferFormat(indexBufferView.GetIndexFormat()));
             }
@@ -1029,7 +1029,7 @@ namespace AZ
                 Pipeline* pipeline = pipelineState->GetPipeline();
                 static_cast<Device&>(GetDevice())
                     .GetContext()
-                    .CmdBindPipeline(m_nativeCommandBuffer, GetPipelineBindPoint(*pipelineState), pipeline->GetNativePipeline());
+                    .CmdBindPipeline(m_nativeCommandBuffer, GetPipelineBindPoint(*pipelineState), pipeline->GetNative());
 
                 // Dirty all shader resource groups so they can be validate with the new pipeline.
                 bindings.m_dirtyShaderResourceGroupFlags.set();
@@ -1176,7 +1176,7 @@ namespace AZ
                 else
                 {
                     auto& compiledData = shaderResourceGroup->GetCompiledData();
-                    vkDescriptorSet = compiledData.GetNativeDescriptorSet();
+                    vkDescriptorSet = compiledData.GetNative();
                 }
 
                 if (bindings.m_descriptorSets[index] != vkDescriptorSet)
@@ -1200,7 +1200,7 @@ namespace AZ
                 static_cast<Device&>(GetDevice())
                     .GetContext()
                     .CmdBindDescriptorSets(
-                        m_nativeCommandBuffer, GetPipelineBindPoint(pipelineState), pipelineLayout.GetNativePipelineLayout(),
+                        m_nativeCommandBuffer, GetPipelineBindPoint(pipelineState), pipelineLayout.GetNative(),
                         interval.m_min, interval.m_max - interval.m_min + 1, bindings.m_descriptorSets.data() + interval.m_min, 0, nullptr);
             }
         }
@@ -1270,7 +1270,7 @@ namespace AZ
 
             // submit the command to build the BLAS
             const VkAccelerationStructureBuildRangeInfoKHR* rangeInfos = blasBuffers.m_rangeInfos.data();
-            context.CmdBuildAccelerationStructuresKHR(GetNativeCommandBuffer(), 1, &blasBuffers.m_buildInfo, &rangeInfos);
+            context.CmdBuildAccelerationStructuresKHR(GetNative(), 1, &blasBuffers.m_buildInfo, &rangeInfos);
         }
 
         void CommandList::UpdateBottomLevelAccelerationStructure([[maybe_unused]] const RHI::DeviceRayTracingBlas& rayTracingBlas)
@@ -1281,20 +1281,20 @@ namespace AZ
             // Set the build mode to update the acceleration structure
             VkAccelerationStructureBuildGeometryInfoKHR tempBuildInfo = blasBuffers.m_buildInfo;
             tempBuildInfo.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR;
-            tempBuildInfo.srcAccelerationStructure = blasBuffers.m_accelerationStructure->GetNativeAccelerationStructure();
+            tempBuildInfo.srcAccelerationStructure = blasBuffers.m_accelerationStructure->GetNative();
 
             const auto& context = dynamic_cast<Device&>(GetDevice()).GetContext();
 
             // submit the command to build the BLAS
             const VkAccelerationStructureBuildRangeInfoKHR* rangeInfos = blasBuffers.m_rangeInfos.data();
-            context.CmdBuildAccelerationStructuresKHR(GetNativeCommandBuffer(), 1, &tempBuildInfo, &rangeInfos);
+            context.CmdBuildAccelerationStructuresKHR(GetNative(), 1, &tempBuildInfo, &rangeInfos);
         }
 
         void CommandList::BuildClusterAccelerationStructures(const RHI::DeviceRayTracingClusterBlas& rayTracingClusterBlas)
         {
             const auto& clusterBuffers = static_cast<const RayTracingClusterBlas&>(rayTracingClusterBlas).GetBuffers();
             const auto& context = static_cast<Device&>(GetDevice()).GetContext();
-            context.CmdBuildClusterAccelerationStructureIndirectNV(GetNativeCommandBuffer(), &clusterBuffers.m_buildClasCommandInfo);
+            context.CmdBuildClusterAccelerationStructureIndirectNV(GetNative(), &clusterBuffers.m_buildClasCommandInfo);
         }
 
         void CommandList::BuildClusterBottomLevelAccelerationStructures(
@@ -1313,7 +1313,7 @@ namespace AZ
                 // We need to have a barrier on VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR to ensure that the CLAS objects are built
                 // prior to building the cluster BLAS
                 context.CmdPipelineBarrier(
-                    GetNativeCommandBuffer(),
+                    GetNative(),
                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                     0,
@@ -1329,7 +1329,7 @@ namespace AZ
             {
                 const auto& clusterBuffers = static_cast<const RayTracingClusterBlas*>(clusterBlas)->GetBuffers();
                 context.CmdBuildClusterAccelerationStructureIndirectNV(
-                    GetNativeCommandBuffer(), &clusterBuffers.m_buildClusterBlasCommandInfo);
+                    GetNative(), &clusterBuffers.m_buildClusterBlasCommandInfo);
             }
         }
 
@@ -1354,7 +1354,7 @@ namespace AZ
             memoryBarrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
             memoryBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
             context.CmdPipelineBarrier(
-                GetNativeCommandBuffer(),
+                GetNative(),
                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 0,
@@ -1370,15 +1370,15 @@ namespace AZ
                 auto vulkanRayTracingBlas = static_cast<const RayTracingBlas*>(blas);
                 auto vulkanCompactionQuery = static_cast<RayTracingCompactionQuery*>(compactionQuery);
                 auto vulkanCompactionQueryPool = static_cast<RayTracingCompactionQueryPool*>(compactionQuery->GetPool());
-                auto acc = vulkanRayTracingBlas->GetBuffers().m_accelerationStructure->GetNativeAccelerationStructure();
+                auto acc = vulkanRayTracingBlas->GetBuffers().m_accelerationStructure->GetNative();
 
                 vulkanCompactionQuery->Allocate();
                 context.CmdWriteAccelerationStructuresPropertiesKHR(
-                    GetNativeCommandBuffer(),
+                    GetNative(),
                     1,
                     &acc,
                     VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR,
-                    vulkanCompactionQueryPool->GetNativeQueryPool(),
+                    vulkanCompactionQueryPool->GetNative(),
                     vulkanCompactionQuery->GetIndexInPool());
             }
         }
@@ -1392,12 +1392,12 @@ namespace AZ
             VkCopyAccelerationStructureInfoKHR copyInfo;
             copyInfo.sType = VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR;
             copyInfo.pNext = nullptr;
-            copyInfo.src = vulkanSourceBlas.GetBuffers().m_accelerationStructure->GetNativeAccelerationStructure();
-            copyInfo.dst = vulkanCompactBlas.GetBuffers().m_accelerationStructure->GetNativeAccelerationStructure();
+            copyInfo.src = vulkanSourceBlas.GetBuffers().m_accelerationStructure->GetNative();
+            copyInfo.dst = vulkanCompactBlas.GetBuffers().m_accelerationStructure->GetNative();
             copyInfo.mode = VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR;
 
             const auto& context = static_cast<Device&>(GetDevice()).GetContext();
-            context.CmdCopyAccelerationStructureKHR(GetNativeCommandBuffer(), &copyInfo);
+            context.CmdCopyAccelerationStructureKHR(GetNative(), &copyInfo);
         }
 
         void CommandList::BuildTopLevelAccelerationStructure(
@@ -1418,7 +1418,7 @@ namespace AZ
                 // we need to have a barrier on VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR to ensure that the BLAS objects
                 // are built prior to building the TLAS
                 context.CmdPipelineBarrier(
-                    GetNativeCommandBuffer(),
+                    GetNative(),
                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                     0,
@@ -1436,12 +1436,12 @@ namespace AZ
             // submit the command to build the TLAS
             const VkAccelerationStructureBuildRangeInfoKHR& offsetInfo = tlasBuffers.m_offsetInfo;
             const VkAccelerationStructureBuildRangeInfoKHR* pOffsetInfo = &offsetInfo;
-            context.CmdBuildAccelerationStructuresKHR(GetNativeCommandBuffer(), 1, &tlasBuffers.m_buildInfo, &pOffsetInfo);
+            context.CmdBuildAccelerationStructuresKHR(GetNative(), 1, &tlasBuffers.m_buildInfo, &pOffsetInfo);
 
             // we need a pipeline barrier on VK_ACCESS_ACCELERATION_STRUCTURE (both read and write) in case we are building
             // multiple TLAS objects in a command list
             context.CmdPipelineBarrier(
-                GetNativeCommandBuffer(),
+                GetNative(),
                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 0,
@@ -1486,12 +1486,12 @@ namespace AZ
             case RHI::ClearValueType::Vector4Float:
             case RHI::ClearValueType::Vector4Uint:
                 context.CmdClearColorImage(
-                    m_nativeCommandBuffer, image.GetNativeImage(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &vkClearValue.color, 1, &range);
+                    m_nativeCommandBuffer, image.GetNative(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &vkClearValue.color, 1, &range);
                 break;
             case RHI::ClearValueType::DepthStencil:
                 context.CmdClearDepthStencilImage(
                     m_nativeCommandBuffer,
-                    image.GetNativeImage(),
+                    image.GetNative(),
                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                     &vkClearValue.depthStencil,
                     1,
@@ -1543,7 +1543,7 @@ namespace AZ
                 .GetContext()
                 .CmdFillBuffer(
                     m_nativeCommandBuffer,
-                    buffer.GetBufferMemoryView()->GetNativeBuffer(),
+                    buffer.GetBufferMemoryView()->GetNative(),
                     buffer.GetBufferMemoryView()->GetOffset() +
                         static_cast<size_t>(bufferViewDesc.m_elementOffset) * bufferViewDesc.m_elementSize,
                     static_cast<size_t>(bufferViewDesc.m_elementCount) * bufferViewDesc.m_elementSize,

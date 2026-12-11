@@ -163,7 +163,7 @@ namespace AZ
         {
             auto const& lhsBufferMemoryView = static_cast<const Buffer&>(lhs.GetBuffer()).GetBufferMemoryView();
             auto const& rhsBufferMemoryView = static_cast<const Buffer&>(rhs.GetBuffer()).GetBufferMemoryView();
-            if (lhsBufferMemoryView->GetNativeBuffer() != rhsBufferMemoryView->GetNativeBuffer())
+            if (lhsBufferMemoryView->GetNative() != rhsBufferMemoryView->GetNative())
             {
                 return false;
             }
@@ -181,7 +181,7 @@ namespace AZ
         {
             auto const& lhsImage = static_cast<const Image&>(lhs.GetImage());
             auto const& rhsImage = static_cast<const Image&>(rhs.GetImage());
-            if (lhsImage.GetNativeImage() != rhsImage.GetNativeImage())
+            if (lhsImage.GetNative() != rhsImage.GetNative())
             {
                 return false;
             }
@@ -195,8 +195,8 @@ namespace AZ
         {
             auto const& lhsImageView = static_cast<const ImageView&>(lhs);
             auto const& rhsImageView = static_cast<const ImageView&>(rhs);
-            if (static_cast<const Image&>(lhsImageView.GetImage()).GetNativeImage() !=
-                static_cast<const Image&>(rhsImageView.GetImage()).GetNativeImage())
+            if (static_cast<const Image&>(lhsImageView.GetImage()).GetNative() !=
+                static_cast<const Image&>(rhsImageView.GetImage()).GetNative())
             {
                 return false;
             }
@@ -455,7 +455,7 @@ namespace AZ
                     info.objectType = objectType;
                     info.objectHandle = objectHandle;
                     info.pObjectName = name;
-                    [[maybe_unused]] VkResult vkResult = device.GetContext().SetDebugUtilsObjectNameEXT(device.GetNativeDevice(), &info);
+                    [[maybe_unused]] VkResult vkResult = device.GetContext().SetDebugUtilsObjectNameEXT(device.GetNative(), &info);
                     VK_RESULT_ASSERT(vkResult);
                 }
 #endif

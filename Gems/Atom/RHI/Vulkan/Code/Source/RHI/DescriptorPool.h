@@ -62,7 +62,7 @@ namespace AZ
             AllocResult Allocate(const DescriptorSetLayout& descriptorSetLayout);
             void DeAllocate(RHI::Ptr<ObjectType> object);
             const Descriptor& GetDescriptor() const;
-            VkDescriptorPool GetNativeDescriptorPool() const;
+            VkDescriptorPool GetNative() const;
 
             // Return the total number of objects in the pool. This include the pool objects +
             // the ones queued for deletion.

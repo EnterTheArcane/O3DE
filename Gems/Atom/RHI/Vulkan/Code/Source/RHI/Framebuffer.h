@@ -45,7 +45,7 @@ namespace AZ
             RHI::ResultCode Init(const Descriptor& descriptor);
             ~Framebuffer() = default;
 
-            VkFramebuffer GetNativeFramebuffer() const;
+            VkFramebuffer GetNative() const;
             const RenderPass* GetRenderPass() const;
 
             const RHI::Size& GetSize() const;

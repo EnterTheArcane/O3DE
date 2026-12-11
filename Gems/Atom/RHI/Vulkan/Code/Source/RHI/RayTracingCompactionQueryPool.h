@@ -61,7 +61,7 @@ namespace AZ
 
             uint64_t GetResult(int index);
 
-            VkQueryPool GetNativeQueryPool();
+            VkQueryPool GetNative();
             void ResetFreedQueries(CommandList* commandList);
 
         private:

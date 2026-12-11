@@ -98,16 +98,16 @@ namespace AZ
             createInfo.pDepthStencilState = &m_pipelineDepthStencilStateCreateInfo;
             createInfo.pColorBlendState = &m_pipelineColorBlendStateCreateInfo;
             createInfo.pDynamicState = &m_pipelineDynamicStateCreateInfo;
-            createInfo.layout = pipelineLayout.GetNativePipelineLayout();
-            createInfo.renderPass = m_renderPass->GetNativeRenderPass();
+            createInfo.layout = pipelineLayout.GetNative();
+            createInfo.renderPass = m_renderPass->GetNative();
             createInfo.subpass = drawDescriptor.m_renderAttachmentConfiguration.m_subpassIndex;
             createInfo.basePipelineHandle = VK_NULL_HANDLE;
             createInfo.basePipelineIndex = -1;
 
-            const VkPipelineCache pipelineCache = descriptor.m_pipelineLibrary ? descriptor.m_pipelineLibrary->GetNativePipelineCache() : VK_NULL_HANDLE;
+            const VkPipelineCache pipelineCache = descriptor.m_pipelineLibrary ? descriptor.m_pipelineLibrary->GetNative() : VK_NULL_HANDLE;
 
             const VkResult vkResult = descriptor.m_device->GetContext().CreateGraphicsPipelines(
-                descriptor.m_device->GetNativeDevice(), pipelineCache, 1, &createInfo, VkSystemAllocator::Get(), &GetNativePipelineRef());
+                descriptor.m_device->GetNative(), pipelineCache, 1, &createInfo, VkSystemAllocator::Get(), &GetNativePipelineRef());
 
             return ConvertResult(vkResult);
         }

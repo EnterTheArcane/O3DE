@@ -90,7 +90,7 @@ namespace AZ::Vulkan
             layoutInfo.pBindings = bindings;
 
             VkResult result = m_device->GetContext().CreateDescriptorSetLayout(
-                m_device->GetNativeDevice(), &layoutInfo, VkSystemAllocator::Get(), &m_descriptorSetLayout);
+                m_device->GetNative(), &layoutInfo, VkSystemAllocator::Get(), &m_descriptorSetLayout);
             if (result != VK_SUCCESS)
             {
                 VK_RESULT_ASSERT(result);
@@ -99,11 +99,11 @@ namespace AZ::Vulkan
 
             VkDescriptorSetAllocateInfo allocInfo{};
             allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-            allocInfo.descriptorPool = m_pool->GetNativeDescriptorPool();
+            allocInfo.descriptorPool = m_pool->GetNative();
             allocInfo.descriptorSetCount = 1;
             allocInfo.pSetLayouts = &m_descriptorSetLayout;
 
-            result = m_device->GetContext().AllocateDescriptorSets(m_device->GetNativeDevice(), &allocInfo, &m_set);
+            result = m_device->GetContext().AllocateDescriptorSets(m_device->GetNative(), &allocInfo, &m_set);
             if (result != VK_SUCCESS)
             {
                 VK_RESULT_ASSERT(result);
@@ -126,8 +126,8 @@ namespace AZ::Vulkan
 
     void BindlessDescriptorPool::Shutdown()
     {
-        m_device->GetContext().FreeDescriptorSets(m_device->GetNativeDevice(), m_pool->GetNativeDescriptorPool(), 1, &m_set);
-        m_device->GetContext().DestroyDescriptorSetLayout(m_device->GetNativeDevice(), m_descriptorSetLayout, VkSystemAllocator::Get());
+        m_device->GetContext().FreeDescriptorSets(m_device->GetNative(), m_pool->GetNative(), 1, &m_set);
+        m_device->GetContext().DestroyDescriptorSetLayout(m_device->GetNative(), m_descriptorSetLayout, VkSystemAllocator::Get());
 
         m_pool.reset();
     }
@@ -164,9 +164,9 @@ namespace AZ::Vulkan
             ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
             : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
-        imageInfo.imageView = view->GetNativeImageView();
+        imageInfo.imageView = view->GetNative();
         write.pImageInfo = &imageInfo;
-        m_device->GetContext().UpdateDescriptorSets(m_device->GetNativeDevice(), 1, &write, 0, nullptr);
+        m_device->GetContext().UpdateDescriptorSets(m_device->GetNative(), 1, &write, 0, nullptr);
         return heapIndex;
     }
 
@@ -189,9 +189,9 @@ namespace AZ::Vulkan
             ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
             : VK_IMAGE_LAYOUT_GENERAL;
 
-        imageInfo.imageView = view->GetNativeImageView();
+        imageInfo.imageView = view->GetNative();
         write.pImageInfo = &imageInfo;
-        m_device->GetContext().UpdateDescriptorSets(m_device->GetNativeDevice(), 1, &write, 0, nullptr);
+        m_device->GetContext().UpdateDescriptorSets(m_device->GetNative(), 1, &write, 0, nullptr);
 
         return heapIndex;
     }
@@ -213,11 +213,11 @@ namespace AZ::Vulkan
         const Vulkan::BufferMemoryView& bufferMemoryView = *static_cast<const Vulkan::Buffer&>(view->GetBuffer()).GetBufferMemoryView();
         VkWriteDescriptorSet write = PrepareWrite(heapIndex, m_bindlessSrgDesc.m_roBufferIndex, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
         VkDescriptorBufferInfo bufferInfo{};
-        bufferInfo.buffer = bufferMemoryView.GetNativeBuffer();
+        bufferInfo.buffer = bufferMemoryView.GetNative();
         bufferInfo.offset = bufferMemoryView.GetOffset() + viewDesc.m_elementSize * viewDesc.m_elementOffset;
         bufferInfo.range = viewDesc.m_elementSize * viewDesc.m_elementCount;
         write.pBufferInfo = &bufferInfo;
-        m_device->GetContext().UpdateDescriptorSets(m_device->GetNativeDevice(), 1, &write, 0, nullptr);
+        m_device->GetContext().UpdateDescriptorSets(m_device->GetNative(), 1, &write, 0, nullptr);
 
         return heapIndex;
     }
@@ -239,11 +239,11 @@ namespace AZ::Vulkan
         const Vulkan::BufferMemoryView& bufferMemoryView = *static_cast<const Vulkan::Buffer&>(view->GetBuffer()).GetBufferMemoryView();
         VkWriteDescriptorSet write = PrepareWrite(heapIndex, m_bindlessSrgDesc.m_rwBufferIndex, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
         VkDescriptorBufferInfo bufferInfo{};
-        bufferInfo.buffer = bufferMemoryView.GetNativeBuffer();
+        bufferInfo.buffer = bufferMemoryView.GetNative();
         bufferInfo.offset = bufferMemoryView.GetOffset() + viewDesc.m_elementSize * viewDesc.m_elementOffset;
         bufferInfo.range = viewDesc.m_elementSize * viewDesc.m_elementCount;
         write.pBufferInfo = &bufferInfo;
-        m_device->GetContext().UpdateDescriptorSets(m_device->GetNativeDevice(), 1, &write, 0, nullptr);
+        m_device->GetContext().UpdateDescriptorSets(m_device->GetNative(), 1, &write, 0, nullptr);
         
         return heapIndex;
     }
@@ -264,10 +264,10 @@ namespace AZ::Vulkan
         VkWriteDescriptorSet write = PrepareWrite(heapIndex, m_bindlessSrgDesc.m_roTextureCubeIndex, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE);
         VkDescriptorImageInfo imageInfo{};
         imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        imageInfo.imageView = view->GetNativeImageView();
+        imageInfo.imageView = view->GetNative();
 
         write.pImageInfo = &imageInfo;
-        m_device->GetContext().UpdateDescriptorSets(m_device->GetNativeDevice(), 1, &write, 0, nullptr);
+        m_device->GetContext().UpdateDescriptorSets(m_device->GetNative(), 1, &write, 0, nullptr);
         return heapIndex;
     }
 

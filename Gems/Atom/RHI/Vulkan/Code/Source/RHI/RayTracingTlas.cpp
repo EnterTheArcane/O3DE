@@ -101,9 +101,9 @@ namespace AZ
                         VkAccelerationStructureDeviceAddressInfoKHR addressInfo = {};
                         addressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
                         addressInfo.pNext = nullptr;
-                        addressInfo.accelerationStructure = blas->GetBuffers().m_accelerationStructure->GetNativeAccelerationStructure();
+                        addressInfo.accelerationStructure = blas->GetBuffers().m_accelerationStructure->GetNative();
                         mappedData[i].accelerationStructureReference =
-                            device.GetContext().GetAccelerationStructureDeviceAddressKHR(device.GetNativeDevice(), &addressInfo);
+                            device.GetContext().GetAccelerationStructureDeviceAddressKHR(device.GetNative(), &addressInfo);
                         
                         blasBuffers.emplace_back(blas->GetBuffers().m_blasBuffer);
                     }
@@ -122,8 +122,8 @@ namespace AZ
                 VkBufferDeviceAddressInfo addressInfo = {};
                 addressInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
                 addressInfo.pNext = nullptr;
-                addressInfo.buffer = tlasInstancesMemoryView->GetNativeBuffer();
-                tlasInstancesGpuAddress = device.GetContext().GetBufferDeviceAddress(device.GetNativeDevice(), &addressInfo);
+                addressInfo.buffer = tlasInstancesMemoryView->GetNative();
+                tlasInstancesGpuAddress = device.GetContext().GetBufferDeviceAddress(device.GetNative(), &addressInfo);
             }
             else
             {
@@ -132,8 +132,8 @@ namespace AZ
                 VkBufferDeviceAddressInfo addressInfo = {};
                 addressInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
                 addressInfo.pNext = nullptr;
-                addressInfo.buffer = static_cast<Buffer*>(descriptor->m_instancesBuffer.get())->GetBufferMemoryView()->GetNativeBuffer();
-                tlasInstancesGpuAddress = device.GetContext().GetBufferDeviceAddress(device.GetNativeDevice(), &addressInfo);
+                addressInfo.buffer = static_cast<Buffer*>(descriptor->m_instancesBuffer.get())->GetBufferMemoryView()->GetNative();
+                tlasInstancesGpuAddress = device.GetContext().GetBufferDeviceAddress(device.GetNative(), &addressInfo);
                 buffers.m_instanceCount = descriptor->m_numInstancesInBuffer;
             }
             
@@ -158,7 +158,7 @@ namespace AZ
             buildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
 
             device.GetContext().GetAccelerationStructureBuildSizesKHR(
-                device.GetNativeDevice(),
+                device.GetNative(),
                 VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
                 &buffers.m_buildInfo,
                 &buffers.m_instanceCount,
@@ -205,20 +205,20 @@ namespace AZ
             createInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
             createInfo.size = buildSizesInfo.accelerationStructureSize;
             createInfo.offset = 0;
-            createInfo.buffer = tlasMemoryView->GetNativeBuffer();
+            createInfo.buffer = tlasMemoryView->GetNative();
 
             buffers.m_accelerationStructure = RayTracingAccelerationStructure::Create();
             buffers.m_accelerationStructure->Init(device, createInfo);
             buffers.m_accelerationStructure->SetBlasBuffers(std::move(blasBuffers));
 
-            buffers.m_buildInfo.dstAccelerationStructure = buffers.m_accelerationStructure->GetNativeAccelerationStructure();
+            buffers.m_buildInfo.dstAccelerationStructure = buffers.m_accelerationStructure->GetNative();
 
             VkBufferDeviceAddressInfo addressInfo = {};
             addressInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
             addressInfo.pNext = nullptr;
-            addressInfo.buffer = scratchMemoryView->GetNativeBuffer();
+            addressInfo.buffer = scratchMemoryView->GetNative();
             buffers.m_buildInfo.scratchData.deviceAddress =
-                device.GetContext().GetBufferDeviceAddress(device.GetNativeDevice(), &addressInfo);
+                device.GetContext().GetBufferDeviceAddress(device.GetNative(), &addressInfo);
 
             buffers.m_offsetInfo = {};
             buffers.m_offsetInfo.primitiveCount = buffers.m_instanceCount;
