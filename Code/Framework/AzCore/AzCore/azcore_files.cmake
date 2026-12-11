@@ -316,6 +316,8 @@ set(FILES
     Math/Guid.h
     Math/Hemisphere.h
     Math/Hemisphere.inl
+    Math/Internal/ExactDeterminant.cpp
+    Math/Internal/ExactDeterminant.h
     Math/Internal/MathTypes.h
     Math/Internal/SimdMathVec1_neon.inl
     Math/Internal/SimdMathVec1_scalar.inl
@@ -340,6 +342,7 @@ set(FILES
     Math/IntersectPoint.h
     Math/IntersectSegment.inl
     Math/IntersectSegment.cpp
+    Math/IntersectSegmentTriangle.cpp
     Math/IntersectSegment.h
     Math/LineSegment.cpp
     Math/LineSegment.h
@@ -360,6 +363,7 @@ set(FILES
     Math/Matrix3x3.h
     Math/Matrix3x3.inl
     Math/Matrix3x4.cpp
+    Math/Matrix3x4Inverse.cpp
     Math/Matrix3x4.h
     Math/Matrix3x4.inl
     Math/Matrix4x4.cpp

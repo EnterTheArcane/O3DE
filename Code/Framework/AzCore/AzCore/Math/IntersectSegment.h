@@ -11,6 +11,7 @@
 #include <AzCore/Math/Obb.h>
 #include <AzCore/Math/Plane.h>
 #include <AzCore/Math/Vector3.h>
+#include <AzCore/std/containers/array.h>
 
 namespace AZ
 {
@@ -40,7 +41,7 @@ namespace AZ
         //!   SegmentTriangleHitTester hitTester(rayStart, rayEnd);
         //!   for (auto& tri : triangles)
         //!      if (hitTester.IntersectSegmentTriangle(tri.a, tri.b, tri.c, outNormal, outT))
-        //!         hitPoint = rayStart + (rayEnd - rayStart) * outT;
+        //!         hitPoint = hitTester.GetIntersectionPoint(outT);
         class AZCORE_API SegmentTriangleHitTester
         {
         public:
@@ -78,34 +79,20 @@ namespace AZ
                 return Intersect<oneSided>(a, b, c, normal, t);
             }
 
-
             //! Gets the segment intersection point for a given Time of intersection 't'.
             //! @param t Time of intersection along the segment [0.0 (p), 1.0 (q)].
             //! @return The point on the segment where the intersection occurred.
-            AZ::Vector3 GetIntersectionPoint(float t) const
-            {
-                return m_p + (m_pq * t);
-            }
+            AZ::Vector3 GetIntersectionPoint(float t) const;
 
         private:
             template<bool oneSided>
             bool Intersect(const AZ::Vector3& a, const AZ::Vector3& b, const AZ::Vector3& c, AZ::Vector3& normal, float& t) const;
 
-            AZ::Vector3 m_p;    //! Segment start point
-            AZ::Vector3 m_pq;   //! Segment direction and length
+            AZ::Vector3 m_p; //! Segment start point
+            AZ::Vector3 m_q; //! Segment end point
 
-            // This algorithm "rotates" the segment and triangle into a coordinate space where the largest component of the segment
-            // is on the Z axis, while preserving a counter-clockwise winding. The following values are used to remap the XYZ dimensions
-            // for this rotation.
-            int m_kx; //! Which XYZ axis is "renamed" to the X dimension for the algorithm.
-            int m_ky; //! Which XYZ axis is "renamed" to the Y dimension for the algorithm.
-            int m_kz; //! Which XYZ axis is "renamed" to the Z dimension for the algorithm.
-
-            // The segment and triangle are converted to a coordinate space where the segment is a unit ray of (0, 0, 1).
-            // The following values are used to transform the triangles through translation, shear, and scale.
-            float m_sx; //! Shear constant to use with the renamed X dimension
-            float m_sy; //! Shear constant to use with the renamed Y dimension
-            float m_sz; //! Shear constant to use with the renamed Z dimension
+            AZStd::array<double, 3> m_direction;
+            double m_edgeScale; //!< Direction L1 norm times the determinant sign tolerance.
         };
 
         //! Given a segment pq and a triangle abc (CCW), returns whether the segment intersects the

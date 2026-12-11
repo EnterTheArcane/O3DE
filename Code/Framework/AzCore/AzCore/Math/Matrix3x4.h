@@ -290,6 +290,7 @@ namespace AZ
 
         //! Gets the inverse of the transformation represented by the matrix.
         //! This function works for any matrix, even if they have scaling or skew.
+        //! If the determinant is close to zero, logs a warning and returns a translation-only matrix with the negated translation.
         //! If the 3x3 part of the matrix is orthogonal then \ref GetInverseFast is much faster.
         [[nodiscard]] Matrix3x4 GetInverseFull() const;
 
@@ -298,6 +299,10 @@ namespace AZ
         //! It returns nullopt when determinant is close to zero.
         //! If the 3x3 part of the matrix is orthogonal then \ref GetInverseFast is much faster.
         [[nodiscard]] AZStd::optional<Matrix3x4> TryToInverseFull() const;
+
+        //! Returns the inverse transpose of the linear part for transforming normals, with zero translation.
+        //! Uses the same determinant cutoff as TryToInverseFull, including for nonuniform scale and shear.
+        [[nodiscard]] AZStd::optional<Matrix3x4> TryGetNormalMatrix() const;
 
         //! Inverts the transformation represented by the matrix.
         //! This function works for any matrix, even if they have scaling or skew.
@@ -377,6 +382,8 @@ namespace AZ
         Simd::Vec4::FloatType* GetSimdValues();
 
     private:
+        template<bool ForNormals>
+        bool ComputeInverse(Matrix3x4& result) const;
 
         Vector4 m_rows[RowCount];
     };

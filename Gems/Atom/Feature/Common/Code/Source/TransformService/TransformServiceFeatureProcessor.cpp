@@ -224,8 +224,8 @@ namespace AZ
                 matrix3x4.StoreToRowMajorFloat12(m_objectToWorldTransforms.at(id.GetIndex()).m_transform);
 
                 // Inverse transpose to take the non-uniform scale out of the transform for usage with normals.
-                const auto inverse = matrix3x4.TryToInverseFull();
-                if (!inverse.has_value())
+                auto normalMatrix = matrix3x4.TryGetNormalMatrix();
+                if (!normalMatrix.has_value())
                 {
                     [[maybe_unused]] const AZStd::string_view printableName = debugName.empty() ? AZStd::string_view("<unnamed>") : debugName;
                     AZ_Warning(
@@ -238,10 +238,9 @@ namespace AZ
                         nonUniformScale.GetX(),
                         nonUniformScale.GetY(),
                         nonUniformScale.GetZ());
+                    normalMatrix = AZ::Matrix3x4::CreateIdentity();
                 }
-                // Shaders use only the 3x3 part, so fall back to identity normals when the transform is singular.
-                const auto inverseTranspose = inverse.has_value() ? inverse->GetTranspose3x3() : AZ::Matrix3x4::CreateIdentity();
-                inverseTranspose.StoreToRowMajorFloat12(m_objectToWorldInverseTransposeTransforms.at(id.GetIndex()).m_transform);
+                normalMatrix->StoreToRowMajorFloat12(m_objectToWorldInverseTransposeTransforms.at(id.GetIndex()).m_transform);
                 m_deviceBufferNeedsUpdate = true;
             }
         }

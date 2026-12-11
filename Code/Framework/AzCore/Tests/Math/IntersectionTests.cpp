@@ -14,8 +14,10 @@
 #include <AzCore/Math/Geometry3DUtils.h>
 #include <AzCore/UnitTest/TestTypes.h>
 #include <AZTestShared/Math/MathTestHelpers.h>
-#include <random>
 #include <Tests/Math/IntersectionTestHelpers.h>
+
+#include <cmath>
+#include <random>
 
 using namespace AZ;
 
@@ -278,6 +280,149 @@ namespace UnitTest
         }
 
     };
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, SegmentThroughSharedEdgeHitsBothTriangles)
+    {
+        const AZ::Intersect::SegmentTriangleHitTester hitTester(AZ::Vector3(0.0f, 0.0f, 1.0f), AZ::Vector3(0.0f, 0.0f, -1.0f));
+        const AZ::Vector3 edgeA(1.2f, 1.2f, 0.0f);
+        const AZ::Vector3 edgeB(-1.2f, -1.2f, 0.0f);
+        AZ::Vector3 normal;
+        float hitFraction = 0.0f;
+
+        ASSERT_TRUE(hitTester.IntersectSegmentTriangle(edgeA, edgeB, AZ::Vector3(1.0f, -1.0f, 0.0f), normal, hitFraction));
+        EXPECT_FLOAT_EQ(hitFraction, 0.5f);
+        ASSERT_TRUE(hitTester.IntersectSegmentTriangle(edgeB, edgeA, AZ::Vector3(-1.0f, 1.0f, 0.0f), normal, hitFraction));
+        EXPECT_FLOAT_EQ(hitFraction, 0.5f);
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, SegmentEndOnTriangleIsInclusive)
+    {
+        const AZ::Vector3 start(0.25f, 0.25f, -0.3f);
+        const AZ::Vector3 end(0.25f, 0.25f, 1.0f);
+        const AZ::Vector3 a(0.0f, 0.0f, 1.0f);
+        const AZ::Vector3 b(0.0f, 1.0f, 1.0f);
+        const AZ::Vector3 c(1.0f, 0.0f, 1.0f);
+        AZ::Vector3 normal;
+        float hitFraction = -1.0f;
+
+        const AZ::Intersect::SegmentTriangleHitTester hitTester(start, end);
+        ASSERT_TRUE(hitTester.IntersectSegmentTriangleCCW(a, b, c, normal, hitFraction));
+        EXPECT_FLOAT_EQ(hitFraction, 1.0f);
+        EXPECT_EQ(hitTester.GetIntersectionPoint(hitFraction), end);
+
+        const AZ::Vector3 shortenedEnd(end.GetX(), end.GetY(), std::nextafter(end.GetZ(), start.GetZ()));
+        EXPECT_FALSE(AZ::Intersect::IntersectSegmentTriangleCCW(start, shortenedEnd, a, b, c, normal, hitFraction));
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, SegmentEndpointsAreInclusiveOnObliqueTriangle)
+    {
+        const AZ::Vector3 start(29.0f, 27.0f, -120.0f);
+        const AZ::Vector3 end(-17.0f, -23.0f, -48.0f);
+        const AZ::Vector3 a(-19.0f, -25.0f, -46.0f);
+        const AZ::Vector3 b(-13.0f, -25.0f, -28.0f);
+        const AZ::Vector3 c(-19.0f, -19.0f, -70.0f);
+        AZ::Vector3 normal;
+        float hitFraction = -1.0f;
+
+        ASSERT_TRUE(AZ::Intersect::IntersectSegmentTriangle(start, end, a, b, c, normal, hitFraction));
+        EXPECT_FLOAT_EQ(hitFraction, 1.0f);
+        ASSERT_TRUE(AZ::Intersect::IntersectSegmentTriangle(end, start, a, b, c, normal, hitFraction));
+        EXPECT_FLOAT_EQ(hitFraction, 0.0f);
+
+        const AZ::Vector3 shortenedEnd(end.GetX(), end.GetY(), std::nextafter(end.GetZ(), start.GetZ()));
+        EXPECT_FALSE(AZ::Intersect::IntersectSegmentTriangle(start, shortenedEnd, a, b, c, normal, hitFraction));
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, ObliqueSegmentHitsVertexInBothDirections)
+    {
+        const Vector3 a = Vector3::CreateZero();
+        const Vector3 b = Vector3::CreateAxisX();
+        const Vector3 c = Vector3::CreateAxisY();
+        const Vector3 start(-1.0f, -1.0f, -3.0f);
+        Vector3 normal;
+        float t = -1.0f;
+
+        ASSERT_TRUE(Intersect::IntersectSegmentTriangle(start, a, a, b, c, normal, t));
+        EXPECT_EQ(t, 1.0f);
+        EXPECT_EQ(normal, -Vector3::CreateAxisZ());
+        EXPECT_FALSE(Intersect::IntersectSegmentTriangleCCW(start, a, a, b, c, normal, t));
+        ASSERT_TRUE(Intersect::IntersectSegmentTriangleCCW(a, start, a, b, c, normal, t));
+        EXPECT_EQ(t, 0.0f);
+        EXPECT_EQ(normal, Vector3::CreateAxisZ());
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, ThinTriangleWithWidelySeparatedCoordinatesRetainsItsBoundary)
+    {
+        // Subtracting a from b and c rounds away their unit separation even in double.
+        const Vector3 a(0x1p80f, 0x1p80f, 0.0f);
+        const Vector3 b = Vector3::CreateZero();
+        const Vector3 c = Vector3::CreateAxisY();
+        Vector3 normal;
+        float t = -1.0f;
+
+        const auto intersect = [&](float y)
+        {
+            return Intersect::IntersectSegmentTriangleCCW(Vector3(0.25f, y, 1.0f), Vector3(0.25f, y, -1.0f), a, c, b, normal, t);
+        };
+        ASSERT_TRUE(intersect(0.25f));
+        EXPECT_EQ(t, 0.5f);
+        EXPECT_EQ(normal, Vector3::CreateAxisZ());
+        EXPECT_FALSE(intersect(std::nextafter(0.25f, 0.0f)));
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, NormalWithNearlyCancellingProducts)
+    {
+        const Intersect::SegmentTriangleHitTester tester(
+            Vector3(1.1738795f, 8.52089652e-05f, 0.000147225903f),
+            Vector3(1.61115898e-09f, 0.00154131965f, 323.453796f));
+        Vector3 normal;
+        float t;
+        ASSERT_TRUE(tester.IntersectSegmentTriangle(
+            Vector3(0.0124227274f, 34925228.0f, -75961352.0f),
+            Vector3(1679.448f, 7.09518833e-11f, 38.3711014f),
+            Vector3(-2947729.75f, -1.36517819e-09f, -1.06947437e-06f), normal, t));
+        // Rounded from the normalized exact cross product.
+        EXPECT_EQ(normal, Vector3(0x1.6cb6dap-18f, -0x1.d12fc8p-1f, -0x1.abc36cp-2f));
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, HitFractionWithMixedCoordinateScales)
+    {
+        const Intersect::SegmentTriangleHitTester tester(
+            Vector3(9069.00586f, 2.1678721e-09f, -4.96849907e-07f),
+            Vector3(-508292800.0f, 9.96380768e-05f, -0.0139215095f));
+        Vector3 normal;
+        float t;
+        ASSERT_TRUE(tester.IntersectSegmentTriangle(
+            Vector3(-1.28535665e+10f, -20622.7266f, -40496.3594f),
+            Vector3(3.187616e-10f, -2.41395437e-08f, 432458.594f),
+            Vector3(4.18394475e-09f, 4.71752827e-07f, -3289.83301f), normal, t));
+        // Rounded from the ratio of the two exact plane offsets.
+        EXPECT_EQ(t, 0x1.2b5846p-16f);
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, HitPositionWithNearlyCancellingWeights)
+    {
+        const Intersect::SegmentTriangleHitTester tester(Vector3(0.0f, -72781.3516f, 0.0f), Vector3(0.0f, 5.70145382e+09f, 0.0f));
+        EXPECT_EQ(tester.GetIntersectionPoint(0x1.ac5492p-17f).GetY(), -0x1.2bf792p-12f);
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, HitPositionPreservesTinyStartWeightCorrection)
+    {
+        const Intersect::SegmentTriangleHitTester tester(Vector3(1.0f, 0.0f, 0.0f), Vector3(-0x1p60f, 0.0f, 0.0f));
+        EXPECT_EQ(tester.GetIntersectionPoint(0x1p-60f).GetX(), -0x1p-60f);
+    }
+
+    TEST_F(MATH_IntersectSegmentTriangleTest, HitPositionPreservesConstantCoordinatesAndExtremeEndpoints)
+    {
+        const float large = AZStd::numeric_limits<float>::max();
+        const Vector3 start(15.0f, large, 1.0f);
+        const Vector3 end(15.0f, -large, -2.0f);
+        const Intersect::SegmentTriangleHitTester tester(start, end);
+        EXPECT_EQ(tester.GetIntersectionPoint(1.0f / 3.0f).GetX(), 15.0f);
+        EXPECT_EQ(tester.GetIntersectionPoint(0.5f).GetY(), 0.0f);
+        EXPECT_EQ(tester.GetIntersectionPoint(0.0f), start);
+        EXPECT_EQ(tester.GetIntersectionPoint(1.0f), end);
+    }
 
     TEST_F(MATH_IntersectSegmentTriangleTest, SegmentThroughSphereCenterHasCorrectIntersectionCount)
     {

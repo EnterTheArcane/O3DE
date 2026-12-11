@@ -417,69 +417,6 @@ namespace AZ
         return result;
     }
 
-    Matrix3x4 Matrix3x4::GetInverseFull() const
-    {
-        if (const auto inverse = TryToInverseFull(); inverse.has_value())
-        {
-            return *inverse;
-        }
-
-        AZ_Warning("Matrix3x4", false, "GetInverseFull could not calculate inverse as determinant was zero");
-        // Same fallback as before: identity 3x3 part with the translation inverted.
-        return CreateTranslation(-GetTranslation());
-    }
-
-    AZStd::optional<Matrix3x4> Matrix3x4::TryToInverseFull() const
-    {
-        // Round both products before subtracting so equal products cancel even on targets with FMA.
-        const auto differenceOfProducts = [](float a, float b, float c, float d)
-        {
-            const float lhs = a * b;
-            const float rhs = c * d;
-            return lhs - rhs;
-        };
-
-        Matrix3x4 result;
-
-        // compute the first row of the matrix of cofactors
-        result.SetRow(0,
-            differenceOfProducts(GetElement(1, 1), GetElement(2, 2), GetElement(1, 2), GetElement(2, 1)),
-            differenceOfProducts(GetElement(2, 1), GetElement(0, 2), GetElement(2, 2), GetElement(0, 1)),
-            differenceOfProducts(GetElement(0, 1), GetElement(1, 2), GetElement(0, 2), GetElement(1, 1)),
-            0.0f
-        );
-
-        // calculate the determinant
-        const float determinant = result.m_rows[0].Dot3(GetColumn(0));
-
-        // For a uniform scale s the determinant is s^3, so this threshold allows uniform scales down to about 0.0001.
-        constexpr float MinUniformScale = 0.0001f;
-        constexpr float MinDeterminant = MinUniformScale * MinUniformScale * MinUniformScale;
-        if (!AZ::IsClose(determinant, 0.0f, MinDeterminant))
-        {
-            float determinantInv = 1.0f / determinant;
-            result.m_rows[0] *= determinantInv;
-            result.SetRow(1,
-                determinantInv * differenceOfProducts(GetElement(1, 2), GetElement(2, 0), GetElement(1, 0), GetElement(2, 2)),
-                determinantInv * differenceOfProducts(GetElement(2, 2), GetElement(0, 0), GetElement(2, 0), GetElement(0, 2)),
-                determinantInv * differenceOfProducts(GetElement(0, 2), GetElement(1, 0), GetElement(0, 0), GetElement(1, 2)),
-                0.0f
-            );
-            result.SetRow(2,
-                determinantInv * differenceOfProducts(GetElement(1, 0), GetElement(2, 1), GetElement(1, 1), GetElement(2, 0)),
-                determinantInv * differenceOfProducts(GetElement(2, 0), GetElement(0, 1), GetElement(2, 1), GetElement(0, 0)),
-                determinantInv * differenceOfProducts(GetElement(0, 0), GetElement(1, 1), GetElement(0, 1), GetElement(1, 0)),
-                0.0f);
-            const Vector3& translation = GetTranslation();
-            result.SetElement(0, 3, -result.m_rows[0].Dot3(translation));
-            result.SetElement(1, 3, -result.m_rows[1].Dot3(translation));
-            result.SetElement(2, 3, -result.m_rows[2].Dot3(translation));
-            return result;
-        }
-        return AZStd::nullopt;
-    }
-
-
     bool Matrix3x4::IsOrthogonal(float tolerance) const
     {
         const Vector3 row0 = m_rows[0].GetAsVector3();

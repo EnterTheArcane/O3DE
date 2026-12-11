@@ -13,7 +13,11 @@
 #include <AZTestShared/Math/MathTestHelpers.h>
 #include <AZTestShared/Utils/Utils.h>
 #include <AzCore/Math/Vector4.h>
+#include <AzCore/std/bit.h>
 #include "MathTestData.h"
+
+#include <cfenv>
+#include <cmath>
 
 namespace UnitTest
 {
@@ -799,6 +803,125 @@ namespace UnitTest
     {
         const AZ::Matrix3x4 matrix = AZ::Matrix3x4::CreateFromValue(1.4f);
         EXPECT_FALSE(matrix.TryToInverseFull().has_value());
+    }
+
+    TEST(MATH_Matrix3x4, TryToInverseFullRejectsLinearlyDependentRows)
+    {
+        const AZ::Vector4 row0(-1824.0f, -4215.0f, -4763.0f, 0.0f);
+        const AZ::Vector4 row1(2857.0f, 4769.0f, -478.0f, 0.0f);
+
+        // Exercise two exact linear combinations for the third row.
+        EXPECT_FALSE(AZ::Matrix3x4::CreateFromRows(row0, row1, row0 + row1).TryToInverseFull().has_value());
+        EXPECT_FALSE(AZ::Matrix3x4::CreateFromRows(row0, row1, row0 * 2.0f + row1 * 3.0f).TryToInverseFull().has_value());
+    }
+
+    TEST(MATH_Matrix3x4, TryToInverseFullRejectsDependentRowsAfterTripleProductCancellation)
+    {
+        const AZ::Vector4 a = AZ::Vector4(332216.0f, -196033.0f, -284451.0f, 0.0f) / 4096.0f;
+        const AZ::Vector4 b = AZ::Vector4(1170.0f, 494577.0f, -453177.0f, 0.0f) / 4096.0f;
+        EXPECT_FALSE(AZ::Matrix3x4::CreateFromRows(a, b, a + b).TryToInverseFull().has_value());
+    }
+
+    TEST(MATH_Matrix3x4, FullInverseRoundsRationalEntriesAndTranslation)
+    {
+        const auto matrix = AZ::Matrix3x4::CreateFromRows(
+            AZ::Vector4(2, 1, -1, 7), AZ::Vector4(1, 3, 2, -4), AZ::Vector4(-1, 2, 5, 3));
+        // The determinant is ten. All expected values are the exact inverse rounded to float.
+        const auto expected = AZ::Matrix3x4::CreateFromRows(
+            AZ::Vector4(1.1f, -0.7f, 0.5f, -12), AZ::Vector4(-0.7f, 0.9f, -0.5f, 10), AZ::Vector4(0.5f, -0.5f, 0.5f, -7));
+        const auto inverse = matrix.TryToInverseFull();
+        ASSERT_TRUE(inverse.has_value());
+        EXPECT_EQ(*inverse, expected);
+        EXPECT_EQ(matrix.GetInverseFull(), expected);
+    }
+
+    TEST(MATH_Matrix3x4, FullInversePreservesSubnormalTranslation)
+    {
+        const float tiny = AZStd::bit_cast<float>(AZ::u32{1});
+        const auto inverse = AZ::Matrix3x4::CreateTranslation(AZ::Vector3(tiny, 0.0f, 0.0f)).TryToInverseFull();
+        ASSERT_TRUE(inverse.has_value());
+        EXPECT_EQ(AZStd::bit_cast<AZ::u32>(inverse->GetTranslation().GetX()), 0x80000001u);
+    }
+
+#if defined(FE_UPWARD)
+    TEST(MATH_Matrix3x4, FullInverseRestoresCallerRounding)
+    {
+        const auto matrix = AZ::Matrix3x4::CreateScale(AZ::Vector3(25.0f, 1.0f, 1.0f));
+        const int savedRounding = std::fegetround();
+        ASSERT_NE(savedRounding, -1);
+        if (std::fesetround(FE_UPWARD) != 0)
+        {
+            GTEST_SKIP() << "The runtime has a fixed rounding mode";
+        }
+        const auto inverse = matrix.TryToInverseFull();
+        const int callerRounding = std::fegetround();
+        ASSERT_EQ(std::fesetround(savedRounding), 0);
+        ASSERT_TRUE(inverse.has_value());
+        EXPECT_EQ(callerRounding, FE_UPWARD);
+        EXPECT_EQ(AZStd::bit_cast<AZ::u32>(inverse->GetElement(0, 0)), 0x3d23d70au);
+    }
+#endif
+
+    TEST(MATH_Matrix3x4, NormalMatrixHandlesShearAndIgnoresTranslation)
+    {
+        auto matrix = AZ::Matrix3x4::CreateFromRows(
+            AZ::Vector4(2, 1, 0, 7), AZ::Vector4(0, -4, 2, -4), AZ::Vector4(0, 0, 8, 3));
+        const auto expected = AZ::Matrix3x4::CreateFromRows(
+            AZ::Vector4(0.5f, 0, 0, 0), AZ::Vector4(0.125f, -0.25f, 0, 0), AZ::Vector4(-0.03125f, 0.0625f, 0.125f, 0));
+        const auto normalMatrix = matrix.TryGetNormalMatrix();
+        ASSERT_TRUE(normalMatrix.has_value());
+        EXPECT_EQ(*normalMatrix, expected);
+        matrix.SetColumn(2, matrix.GetColumn(1));
+        EXPECT_FALSE(matrix.TryGetNormalMatrix().has_value());
+    }
+
+    TEST(MATH_Matrix3x4, TryToInverseFullPreservesUnitDeterminantAfterTripleProductCancellation)
+    {
+        // The determinant is exactly one. The first cofactor gives a reference inverse entry directly.
+        const AZ::Matrix3x4 matrix = AZ::Matrix3x4::CreateFromRows(
+            AZ::Vector4(-284761.0f, 6840335.0f, -2605667.0f, -284761.0f),
+            AZ::Vector4(19814.0f, -476087.0f, 25150.0f, 19814.0f),
+            AZ::Vector4(-11821.0f, 283956.0f, -108190.0f, -11821.0f));
+        const auto inverse = matrix.TryToInverseFull();
+        ASSERT_TRUE(inverse.has_value());
+        EXPECT_EQ(inverse->GetElement(0, 0), static_cast<float>(44366359130.0));
+        // Translation equals the first column, so its inverse image is exactly minus the X basis vector.
+        EXPECT_EQ(inverse->GetTranslation(), -AZ::Vector3::CreateAxisX());
+    }
+
+    TEST(MATH_Matrix3x4, TryToInverseFullDistinguishesExactDeterminantsAtCutoff)
+    {
+        constexpr float minScale = 0.0001f;
+        constexpr float cutoff = minScale * minScale * minScale;
+        const AZ::Vector4 row1(-1.0f, 1.0f, 0.0f, 0.0f);
+        const AZ::Vector4 row2(0.0f, 0.0f, 1.0f, 0.0f);
+        const auto invert = [&](float x, float y)
+        {
+            return AZ::Matrix3x4::CreateFromRows(AZ::Vector4(x, y, 0.0f, 0.0f), row1, row2).TryToInverseFull();
+        };
+
+        // The exact determinant is x + y. Its rounded double can equal the cutoff on either side.
+        constexpr float delta = 0x1p-110f;
+        for (float sign : { -1.0f, 1.0f })
+        {
+            EXPECT_FALSE(invert(sign * cutoff, -sign * delta).has_value());
+            EXPECT_FALSE(invert(sign * cutoff, 0.0f).has_value());
+            EXPECT_TRUE(invert(sign * cutoff, sign * delta).has_value());
+            EXPECT_TRUE(invert(sign * std::nextafter(cutoff, 1.0f), 0.0f).has_value());
+        }
+    }
+
+    TEST(MATH_Matrix3x4, TryToInverseFullPreservesSmallDifferenceBetweenCofactorProducts)
+    {
+        const AZ::Matrix3x4 matrix = AZ::Matrix3x4::CreateFromRows(
+            AZ::Vector4(1.0f, 0.0f, 0.0f, 0.0f),
+            AZ::Vector4(0.0f, 9999.0f, 10000.0f, 0.0f),
+            AZ::Vector4(0.0f, 10000.0f, 10001.0f, 0.0f));
+        const AZStd::optional<AZ::Matrix3x4> inverse = matrix.TryToInverseFull();
+        ASSERT_TRUE(inverse.has_value());
+        EXPECT_THAT(inverse->GetRow(0), IsClose(AZ::Vector4(1.0f, 0.0f, 0.0f, 0.0f)));
+        EXPECT_THAT(inverse->GetRow(1), IsClose(AZ::Vector4(0.0f, -10001.0f, 10000.0f, 0.0f)));
+        EXPECT_THAT(inverse->GetRow(2), IsClose(AZ::Vector4(0.0f, 10000.0f, -9999.0f, 0.0f)));
     }
 
     using Matrix3x4InvertFastFixture = ::testing::TestWithParam<AZ::Matrix3x4>;
