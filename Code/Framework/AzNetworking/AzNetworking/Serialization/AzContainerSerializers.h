@@ -14,6 +14,8 @@
 #include <AzCore/std/containers/array.h>
 #include <AzCore/std/containers/fixed_unordered_map.h>
 #include <AzCore/std/containers/map.h>
+#include <AzCore/std/ranges/iota_view.h>
+#include <AzCore/std/ranges/zip_view.h>
 #include <AzCore/std/string/string.h>
 #include <AzCore/Math/Vector2.h>
 #include <AzCore/Math/Vector3.h>
@@ -69,10 +71,9 @@ namespace AzNetworking
                 return true;
             }
 
-            uint32_t i = 0;
-            for (auto it = container.begin(); it != container.end(); ++it, ++i)
+            for (auto [element, i] : AZStd::views::zip(container, AZStd::views::iota(0u)))
             {
-                success &= serializer.Serialize(*it, GenerateIndexLabel<max>(i).c_str());
+                success &= serializer.Serialize(element, GenerateIndexLabel<max>(i).c_str());
             }
             return success;
         }
@@ -84,14 +85,13 @@ namespace AzNetworking
     {
         static bool Serialize(ISerializer& serializer, AZStd::array<TYPE, Size>& container)
         {
-            constexpr uint32_t max = static_cast<uint32_t>(Size);
-            static_assert(Size <= max, "Array size must be less than max.\n");
+            static_assert(Size <= std::numeric_limits<uint32_t>::max(), "Array size must fit in uint32_t.");
             bool success = true;
 
-            int i = 0;
+            AZStd::size_t i = 0;
             for (auto &elem : container)
             {
-                success &= serializer.Serialize(elem, GenerateIndexLabel<max>(i++).c_str());
+                success &= serializer.Serialize(elem, GenerateIndexLabel<Size>(i++).c_str());
             }
             return success;
         }
@@ -135,10 +135,9 @@ namespace AzNetworking
                 return true;
             }
 
-            uint32_t i = 0;
-            for (auto it = container.begin(); it != container.end(); ++it, ++i)
+            for (auto [element, i] : AZStd::views::zip(container, AZStd::views::iota(0u)))
             {
-                success &= serializer.Serialize(*it, GenerateIndexLabel<max>(i).c_str());
+                success &= serializer.Serialize(element, GenerateIndexLabel<max>(i).c_str());
             }
             return success;
         }
@@ -182,10 +181,9 @@ namespace AzNetworking
                 return true;
             }
 
-            uint32_t i = 0;
-            for (auto it = container.begin(); it != container.end(); ++it, ++i)
+            for (auto [element, i] : AZStd::views::zip(container, AZStd::views::iota(0u)))
             {
-                success &= serializer.Serialize(*it, GenerateIndexLabel<max>(i).c_str());
+                success &= serializer.Serialize(element, GenerateIndexLabel<max>(i).c_str());
             }
             return success;
         }
@@ -227,10 +225,9 @@ namespace AzNetworking
                 return true;
             }
 
-            uint32_t i = 0;
-            for (auto it = container.begin(); it != container.end(); ++it, ++i)
+            for (auto [element, i] : AZStd::views::zip(container, AZStd::views::iota(0u)))
             {
-                success &= serializer.Serialize(*it, GenerateIndexLabel<max>(i).c_str());
+                success &= serializer.Serialize(element, GenerateIndexLabel<max>(i).c_str());
             }
             return success;
         }
