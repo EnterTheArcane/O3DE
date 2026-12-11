@@ -160,7 +160,7 @@ namespace AZStd
 
         AZ_FORCE_INLINE reference operator*() const { return m_node->m_value;  }
         AZ_FORCE_INLINE pointer operator->() const  { return &(m_node->m_value); }
-        inline this_type& operator++()
+        AZ_FORCE_INLINE this_type& operator++()
         {
             if (m_node->m_right != nullptr)
             {
