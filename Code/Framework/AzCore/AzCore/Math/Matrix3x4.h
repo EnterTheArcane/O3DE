@@ -383,7 +383,7 @@ namespace AZ
 
     private:
         template<bool ForNormals>
-        bool ComputeInverse(Matrix3x4& result) const;
+        AZStd::optional<Matrix3x4> ComputeInverse() const;
 
         Vector4 m_rows[RowCount];
     };

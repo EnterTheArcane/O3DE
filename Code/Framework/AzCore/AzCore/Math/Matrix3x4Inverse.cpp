@@ -13,125 +13,99 @@
 
 namespace AZ
 {
-    // A double can represent the exact product of two finite floats.
-    static double DifferenceOfProducts(double a, double b, double c, double d)
-    {
-        return a * b - c * d;
-    }
-
+    // Two float factors multiply exactly in double.
     static AZStd::array<double, 3> CofactorRow(const Vector3& a, const Vector3& b)
     {
-        return {
-            DifferenceOfProducts(a.GetY(), b.GetZ(), a.GetZ(), b.GetY()),
-            DifferenceOfProducts(a.GetZ(), b.GetX(), a.GetX(), b.GetZ()),
-            DifferenceOfProducts(a.GetX(), b.GetY(), a.GetY(), b.GetX()),
-        };
+        const double x = a.GetX();
+        const double y = a.GetY();
+        const double z = a.GetZ();
+        return { y * b.GetZ() - z * b.GetY(), z * b.GetX() - x * b.GetZ(), x * b.GetY() - y * b.GetX() };
+    }
+
+    // Dot a column with an adjugate row. Recompute from the original columns only when
+    // cancellation could change the result or put it on the wrong side of the cutoff.
+    static double FilteredDeterminant(
+        const Vector3& a, const Vector3& b, const Vector3& c, const AZStd::array<double, 3>& row, double cutoff = 0.0)
+    {
+        const double x = a.GetX() * row[0];
+        const double y = a.GetY() * row[1];
+        const double z = a.GetZ() * row[2];
+        const double value = x + y + z;
+        const double magnitude = AZStd::abs(x) + AZStd::abs(y) + AZStd::abs(z);
+        if (AZStd::abs(value) < Internal::DeterminantFloatTolerance * magnitude + cutoff) [[unlikely]]
+        {
+            if (magnitude == 0.0)
+            {
+                return 0.0;
+            }
+            return Internal::ExactDeterminant(a, b, c, cutoff);
+        }
+        return value;
+    }
+
+    static Vector4 ScaleRow(const AZStd::array<double, 3>& row, double scale, double offset = 0.0)
+    {
+        return Vector4(
+            static_cast<float>(row[0] * scale),
+            static_cast<float>(row[1] * scale),
+            static_cast<float>(row[2] * scale),
+            static_cast<float>(offset * scale));
     }
 
     template<bool ForNormals>
-    bool Matrix3x4::ComputeInverse(Matrix3x4& result) const
+    AZStd::optional<Matrix3x4> Matrix3x4::ComputeInverse() const
     {
-        const Vector3 basis[] = { GetBasisX(), GetBasisY(), GetBasisZ() };
-        Vector3 translation = Vector3::CreateZero();
-        if constexpr (!ForNormals)
+        Vector3 x, y, z, translation;
+        GetBasisAndTranslation(&x, &y, &z, &translation);
+        if constexpr (ForNormals)
         {
-            translation = GetTranslation();
+            translation = Vector3::CreateZero();
         }
-        [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(basis[0], basis[1], basis[2], translation);
-        const AZStd::array<double, 3> adjugate[] = {
-            CofactorRow(basis[1], basis[2]),
-            CofactorRow(basis[2], basis[0]),
-            CofactorRow(basis[0], basis[1])
-        };
+        [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(x, y, z, translation);
 
-        // Dot a column with an adjugate row. The absolute terms bound the error when the sum cancels.
-        const auto columnDeterminant = [&](const Vector3& column, int rowIndex, double cutoff = 0.0)
-        {
-            const auto& row = adjugate[rowIndex];
-            const double x = column.GetX() * row[0];
-            const double y = column.GetY() * row[1];
-            const double z = column.GetZ() * row[2];
-            const double value = x + y + z;
-            const double magnitude = AZStd::abs(x) + AZStd::abs(y) + AZStd::abs(z);
-            if (AZStd::abs(value) < Internal::DeterminantFloatTolerance * magnitude + cutoff) [[unlikely]]
-            {
-                if (magnitude == 0.0)
-                {
-                    return 0.0;
-                }
-                return Internal::ExactDeterminant(
-                    column,
-                    basis[(rowIndex + 1) % 3],
-                    basis[(rowIndex + 2) % 3],
-                    cutoff);
-            }
-            return value;
-        };
-
-        // Preserve the original float cutoff. A uniform scale s has determinant s^3.
+        // Preserve the float cutoff. A uniform scale s has determinant s^3.
         constexpr float MinUniformScale = 0.0001f;
-        constexpr float MinDeterminantMagnitude = MinUniformScale * MinUniformScale * MinUniformScale;
-        const double determinant = columnDeterminant(basis[0], 0, MinDeterminantMagnitude);
+        constexpr float MinDeterminant = MinUniformScale * MinUniformScale * MinUniformScale;
+        const auto row0 = CofactorRow(y, z);
+        const auto row1 = CofactorRow(z, x);
+        const auto row2 = CofactorRow(x, y);
+        const double determinant = FilteredDeterminant(x, y, z, row0, MinDeterminant);
         if (determinant == 0.0)
         {
-            return false;
+            return AZStd::nullopt;
         }
 
-        const double reciprocalDeterminant = 1.0 / determinant;
-        for (int i = 0; i < 3; ++i)
+        const double reciprocal = 1.0 / determinant;
+        if constexpr (ForNormals)
         {
-            if constexpr (ForNormals)
-            {
-                // Normals use the inverse transpose of the linear part, with no translation.
-                result.SetRow(i,
-                    static_cast<float>(adjugate[0][i] * reciprocalDeterminant),
-                    static_cast<float>(adjugate[1][i] * reciprocalDeterminant),
-                    static_cast<float>(adjugate[2][i] * reciprocalDeterminant),
-                    0.0f);
-            }
-            else
-            {
-                const auto& row = adjugate[i];
-                const double offset = columnDeterminant(translation, i);
-                result.SetRow(i,
-                    static_cast<float>(row[0] * reciprocalDeterminant),
-                    static_cast<float>(row[1] * reciprocalDeterminant),
-                    static_cast<float>(row[2] * reciprocalDeterminant),
-                    static_cast<float>(-offset * reciprocalDeterminant));
-            }
+            return CreateFromRows(ScaleRow(row0, reciprocal), ScaleRow(row1, reciprocal), ScaleRow(row2, reciprocal)).GetTranspose();
         }
-        return true;
-    }
 
-    Matrix3x4 Matrix3x4::GetInverseFull() const
-    {
-        Matrix3x4 inverse;
-        if (!ComputeInverse<false>(inverse))
-        {
-            AZ_Warning("Matrix3x4", false, "GetInverseFull could not calculate inverse as determinant was zero");
-            [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(GetTranslation());
-            inverse = CreateTranslation(-GetTranslation());
-        }
-        return inverse;
+        // Cramer's rule gives the translation without rounding the inverse rows to float first.
+        return CreateFromRows(
+            ScaleRow(row0, reciprocal, -FilteredDeterminant(translation, y, z, row0)),
+            ScaleRow(row1, reciprocal, -FilteredDeterminant(translation, z, x, row1)),
+            ScaleRow(row2, reciprocal, -FilteredDeterminant(translation, x, y, row2)));
     }
 
     AZStd::optional<Matrix3x4> Matrix3x4::TryToInverseFull() const
     {
-        AZStd::optional<Matrix3x4> inverse(AZStd::in_place);
-        if (!ComputeInverse<false>(*inverse))
-        {
-            inverse.reset();
-        }
-        return inverse;
+        return ComputeInverse<false>();
     }
 
     AZStd::optional<Matrix3x4> Matrix3x4::TryGetNormalMatrix() const
     {
-        AZStd::optional<Matrix3x4> normalMatrix(AZStd::in_place);
-        if (!ComputeInverse<true>(*normalMatrix))
+        return ComputeInverse<true>();
+    }
+
+    Matrix3x4 Matrix3x4::GetInverseFull() const
+    {
+        if (const auto inverse = TryToInverseFull(); inverse.has_value())
         {
-            normalMatrix.reset();
+            return *inverse;
         }
-        return normalMatrix;
+        AZ_Warning("Matrix3x4", false, "GetInverseFull could not calculate inverse as determinant was zero");
+        [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(GetTranslation());
+        return CreateTranslation(-GetTranslation());
     }
 }

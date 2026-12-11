@@ -11,8 +11,6 @@
 
 #include <AzCore/std/math.h>
 
-#include <cmath>
-
 namespace AZ
 {
     namespace
@@ -47,6 +45,14 @@ namespace AZ
             return AZStd::abs(v[0]) + AZStd::abs(v[1]) + AZStd::abs(v[2]);
         }
 
+        double PlaneErrorBound(const Double3& magnitude, const Double3& offset)
+        {
+            const double bound = magnitude[0] * AZStd::abs(offset[0]) +
+                magnitude[1] * AZStd::abs(offset[1]) +
+                magnitude[2] * AZStd::abs(offset[2]);
+            return Internal::DeterminantFloatTolerance * bound;
+        }
+
         double FilteredOrientation(
             const Vector3& a,
             const Vector3& b,
@@ -74,15 +80,16 @@ namespace AZ
 
     Vector3 Intersect::SegmentTriangleHitTester::GetIntersectionPoint(float t) const
     {
-        [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(Vector4::CreateFromVector3AndFloat(m_p, t), m_q);
-        const double startWeight = 1.0 - static_cast<double>(t);
-        // Recover the low bits of 1-t. On a long segment they can determine the entire result near the start.
-        const double weightError = (1.0 - startWeight) - t;
-        const auto interpolate = [=](double start, double end)
+        [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(Vector4(m_p, t), m_q);
+
+        // Both float products are exact in double. For t in [0, 1], FastTwoSum recovers
+        // the part of start - start*t that would be lost if end*t cancels the high bits.
+        const auto interpolate = [t](double start, double end)
         {
-            // end*t is an exact float-by-float product in double.
-            const double position = std::fma(start, startWeight, end * t);
-            return static_cast<float>(std::fma(start, weightError, position));
+            const double product = start * t;
+            const double weightedStart = start - product;
+            const double error = (start - weightedStart) - product;
+            return static_cast<float>((weightedStart + end * t) + error);
         };
         return Vector3(interpolate(m_p.GetX(), m_q.GetX()), interpolate(m_p.GetY(), m_q.GetY()), interpolate(m_p.GetZ(), m_q.GetZ()));
     }
@@ -96,6 +103,7 @@ namespace AZ
         float& t) const
     {
         [[maybe_unused]] const Internal::ScopedDeterminantRounding rounding(m_p, m_q, a, b, c);
+
         // The line through pq intersects the triangle when the three oriented edge volumes have the same sign.
         // The product of the three vector 1-norms bounds the sum of absolute determinant terms.
         const Double3 pa = Difference(a, m_p);
@@ -133,18 +141,18 @@ namespace AZ
             magnitude[i] = AZStd::abs(lhs) + AZStd::abs(rhs);
             if (AZStd::abs(faceNormal[i]) < normalTolerance * magnitude[i])
             {
-                faceNormal[i] = Internal::ExactNormalComponent(a, b, c, i);
+                // Replacing the i-th coordinate with one gives the signed area on the other two axes.
+                Vector3 u = a, v = b, w = c;
+                u.SetElement(i, 1.0f);
+                v.SetElement(i, 1.0f);
+                w.SetElement(i, 1.0f);
+                faceNormal[i] = Internal::ExactDeterminant(u, v, w);
             }
         }
-        const auto planeOffset = [&](const Vector3& point)
-        {
-            const Double3 offset = Difference(point, a);
-            const double distance = Dot(faceNormal, offset);
-            const double bound = magnitude[0] * AZStd::abs(offset[0]) + magnitude[1] * AZStd::abs(offset[1]) + magnitude[2] * AZStd::abs(offset[2]);
-            return FilteredOrientation(a, b, c, point, distance, Internal::DeterminantFloatTolerance * bound);
-        };
-        const double startOffset = planeOffset(m_p);
-        const double endOffset = planeOffset(m_q);
+
+        const Double3 qa = Difference(a, m_q);
+        const double startOffset = FilteredOrientation(a, b, c, m_p, -Dot(faceNormal, pa), PlaneErrorBound(magnitude, pa));
+        const double endOffset = FilteredOrientation(a, b, c, m_q, -Dot(faceNormal, qa), PlaneErrorBound(magnitude, qa));
         if (startOffset == endOffset || startOffset * endOffset > 0.0)
         {
             return false;

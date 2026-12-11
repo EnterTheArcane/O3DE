@@ -104,21 +104,11 @@ namespace AZ::Internal
         if (cutoff > 0.0)
         {
             // Compare in the expansion before rounding two neighboring determinants to the same double.
-            if (value < 0.0)
+            const double sign = std::copysign(1.0, value);
+            result.Add(-sign * cutoff);
+            if (sign * result.Value() <= 0.0)
             {
-                result.Add(cutoff);
-                if (result.Value() >= 0.0)
-                {
-                    return 0.0;
-                }
-            }
-            else
-            {
-                result.Add(-cutoff);
-                if (result.Value() <= 0.0)
-                {
-                    return 0.0;
-                }
+                return 0.0;
             }
         }
         return value;
@@ -145,20 +135,6 @@ namespace AZ::Internal
         result.AddDeterminant(a, d, c);
         result.AddDeterminant(a, b, d);
         result.AddDeterminant(a, c, b);
-        return result.Value();
-    }
-
-    double ExactNormalComponent(const Vector3& a, const Vector3& b, const Vector3& c, int axis)
-    {
-        const int j = (axis + 1) % 3;
-        const int k = (axis + 2) % 3;
-        Expansion result;
-        result.Add(static_cast<double>(a.GetElement(j)) * b.GetElement(k));
-        result.Add(static_cast<double>(b.GetElement(j)) * c.GetElement(k));
-        result.Add(static_cast<double>(c.GetElement(j)) * a.GetElement(k));
-        result.Add(-static_cast<double>(a.GetElement(k)) * b.GetElement(j));
-        result.Add(-static_cast<double>(b.GetElement(k)) * c.GetElement(j));
-        result.Add(-static_cast<double>(c.GetElement(k)) * a.GetElement(j));
         return result.Value();
     }
 }

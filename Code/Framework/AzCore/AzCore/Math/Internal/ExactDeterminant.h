@@ -23,32 +23,43 @@ namespace AZ::Internal
     class ScopedDeterminantRounding
     {
     public:
-        template<class First, class... Rest>
-        explicit ScopedDeterminantRounding([[maybe_unused]] const First& first, [[maybe_unused]] const Rest&... rest)
+        template<class... Inputs>
+        explicit ScopedDeterminantRounding([[maybe_unused]] const Inputs&... inputs)
         {
 #if AZ_TRAIT_USE_PLATFORM_SIMD_SSE || defined(__aarch64__)
             const Control control = ReadControl();
-            if ((control & ModeMask) != 0) [[unlikely]]
+            if ((control & ModeMask) == 0) [[likely]]
             {
-                if ((control & NonFlushMask) == 0)
-                {
-                    using V = Simd::Vec4;
-                    auto minimum = V::Splat(ExponentMask);
-                    auto maximum = V::ZeroInt();
-                    AccumulateExponents(first, minimum, maximum);
-                    (AccumulateExponents(rest, minimum, maximum), ...);
-                    const auto span = V::Sub(maximum, minimum);
-                    const auto tooSmall = V::CmpLt(minimum, V::Splat(AZStd::bit_cast<int32_t>(0x1p-20f)));
-                    const auto tooLarge = V::CmpGt(maximum, V::Splat(AZStd::bit_cast<int32_t>(0x1p30f)));
-                    const auto tooWide = V::CmpGt(span, V::Splat(15 << 23));
-                    if (V::CmpAllEq(V::Or(tooWide, V::Or(tooSmall, tooLarge)), V::ZeroInt()))
-                    {
-                        return;
-                    }
-                }
-                m_saved = control;
-                WriteControl(control & ~ModeMask);
+                return;
             }
+            if ((control & NonFlushMask) == 0)
+            {
+                // With a 15-exponent spread per axis, each coordinate is a signed grid integer of at most
+                // 39 magnitude bits times an axis scale. A translated determinant uses fewer than 124 bits
+                // on the product grid, so a nonzero hit fraction stays normal. Exponents in [-20, 30] also
+                // keep nonzero cofactor ratios, unit normal components, and interpolated positions normal.
+                // Use the original bits so denormals-are-zero cannot disguise a subnormal input.
+                using V = Simd::Vec4;
+                const auto exponentMask = V::Splat(0x7f800000);
+                auto minimum = exponentMask;
+                auto maximum = V::ZeroInt();
+                for (const Vector4& value : { Vector4(inputs)... })
+                {
+                    const auto bits = V::And(V::CastToInt(value.GetSimdValue()), V::Splat(0x7fffffff));
+                    const auto exponent = V::And(bits, exponentMask);
+                    minimum = V::Min(minimum, V::Select(exponentMask, exponent, V::CmpEq(bits, V::ZeroInt())));
+                    maximum = V::Max(maximum, exponent);
+                }
+                const auto tooSmall = V::CmpLt(minimum, V::Splat(AZStd::bit_cast<int32_t>(0x1p-20f)));
+                const auto tooLarge = V::CmpGt(maximum, V::Splat(AZStd::bit_cast<int32_t>(0x1p30f)));
+                const auto tooWide = V::CmpGt(V::Sub(maximum, minimum), V::Splat(15 << 23));
+                if (V::CmpAllEq(V::Or(tooWide, V::Or(tooSmall, tooLarge)), V::ZeroInt()))
+                {
+                    return;
+                }
+            }
+            m_saved = control;
+            WriteControl(control & ~ModeMask);
 #endif
         }
 
@@ -66,27 +77,6 @@ namespace AZ::Internal
         }
 
     private:
-        static constexpr int32_t ExponentMask = 0x7f800000;
-
-        // With a 15-exponent spread per axis, each coordinate is a signed grid integer of at most
-        // 39 magnitude bits times an axis scale. A translated determinant uses fewer than 124 bits
-        // on the product grid, so a nonzero hit fraction stays normal. Exponents in [-20, 30] also
-        // keep nonzero cofactor ratios, unit normal components, and interpolated positions normal.
-        // Use the original bits so denormals-are-zero cannot disguise a subnormal input.
-        static void AccumulateExponents(const Vector4& value, Simd::Vec4::Int32Type& minimum, Simd::Vec4::Int32Type& maximum)
-        {
-            using V = Simd::Vec4;
-            const auto bits = V::And(V::CastToInt(value.GetSimdValue()), V::Splat(0x7fffffff));
-            const auto exponent = V::And(bits, V::Splat(ExponentMask));
-            minimum = V::Min(minimum, V::Select(V::Splat(ExponentMask), exponent, V::CmpEq(bits, V::ZeroInt())));
-            maximum = V::Max(maximum, exponent);
-        }
-
-        static void AccumulateExponents(const Vector3& value, Simd::Vec4::Int32Type& minimum, Simd::Vec4::Int32Type& maximum)
-        {
-            AccumulateExponents(Vector4::CreateFromVector3(value), minimum, maximum);
-        }
-
 #if AZ_TRAIT_USE_PLATFORM_SIMD_SSE
         // MXCSR combines exception flags, rounding, flush-to-zero, and denormals-are-zero.
         static constexpr unsigned NonFlushMask = _MM_ROUND_MASK;
@@ -120,23 +110,8 @@ namespace AZ::Internal
     inline constexpr double DeterminantFloatTolerance = 0x1p-25;
 
     // Return zero when the exact magnitude is at or below the supplied cutoff.
-    double ExactDeterminant(
-        const Vector3& a,
-        const Vector3& b,
-        const Vector3& c,
-        double cutoff = 0.0);
+    double ExactDeterminant(const Vector3& a, const Vector3& b, const Vector3& c, double cutoff = 0.0);
 
     // Refine a double estimate of det(b-a, c-a, d-a) when its sign or float precision is uncertain.
-    double RefineOrientation(
-        const Vector3& a,
-        const Vector3& b,
-        const Vector3& c,
-        const Vector3& d,
-        double estimate);
-
-    double ExactNormalComponent(
-        const Vector3& a,
-        const Vector3& b,
-        const Vector3& c,
-        int axis);
+    double RefineOrientation(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d, double estimate);
 }
