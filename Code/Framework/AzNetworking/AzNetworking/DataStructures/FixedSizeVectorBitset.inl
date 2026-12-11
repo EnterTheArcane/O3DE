@@ -198,10 +198,16 @@ namespace AzNetworking
         // count that isn't a multiple of 8 leaves filled with whatever the stream sent
         const AZStd::size_t fullElementCount = GetSize() / BitsetType::ElementTypeBits;
         const AZStd::size_t usedBitsInLastElement = GetSize() % BitsetType::ElementTypeBits;
-        for (AZStd::size_t i = fullElementCount; i < BitsetType::ElementCount; ++i)
+        AZStd::size_t firstUnusedElement = fullElementCount;
+        if (usedBitsInLastElement != 0)
         {
-            const ElementType keepMask = static_cast<ElementType>((i == fullElementCount) ? (ElementType(1) << usedBitsInLastElement) - 1 : 0);
-            m_bitset.GetContainer()[i] &= keepMask;
+            const ElementType keepMask = static_cast<ElementType>((ElementType(1) << usedBitsInLastElement) - 1);
+            m_bitset.GetContainer()[fullElementCount] &= keepMask;
+            ++firstUnusedElement;
+        }
+        for (AZStd::size_t i = firstUnusedElement; i < BitsetType::ElementCount; ++i)
+        {
+            m_bitset.GetContainer()[i] = 0;
         }
     }
 }
