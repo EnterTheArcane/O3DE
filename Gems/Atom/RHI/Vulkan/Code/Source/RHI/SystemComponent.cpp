@@ -92,7 +92,7 @@ namespace AZ
             RHI::FactoryManagerBus::BroadcastResult(validationMode, &RHI::FactoryManagerRequest::DetermineValidationMode);
             descriptor.m_validationMode = validationMode;
 
-            if (Instance::GetInstance().Init(descriptor))
+            if (Instance::Get().Init(descriptor))
             {
                 RHI::FactoryManagerBus::Broadcast(&RHI::FactoryManagerRequest::RegisterFactory, this);
             }
@@ -106,7 +106,7 @@ namespace AZ
         {
             RHI::FactoryManagerBus::Broadcast(&RHI::FactoryManagerRequest::UnregisterFactory, this);
 
-            Instance::GetInstance().Shutdown();
+            Instance::Get().Shutdown();
             Instance::Reset();
         }
 
@@ -133,7 +133,7 @@ namespace AZ
 
         RHI::PhysicalDeviceList SystemComponent::EnumeratePhysicalDevices()
         {
-            return Instance::GetInstance().GetSupportedDevices();
+            return Instance::Get().GetSupportedDevices();
         }
 
         RHI::Ptr<RHI::DeviceBuffer> SystemComponent::CreateBuffer()

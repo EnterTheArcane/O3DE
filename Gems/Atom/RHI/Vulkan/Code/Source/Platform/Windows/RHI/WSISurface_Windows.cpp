@@ -17,7 +17,7 @@ namespace AZ
     {
         RHI::ResultCode WSISurface::BuildNativeSurface()
         {
-            Instance& instance = Instance::GetInstance();
+            Instance& instance = Instance::Get();
             const HINSTANCE hinstance = GetModuleHandle(nullptr);
 
             VkWin32SurfaceCreateInfoKHR createInfo{};

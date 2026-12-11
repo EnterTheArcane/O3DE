@@ -27,7 +27,7 @@ namespace AZ
         static constexpr const char* s_vulkanInstanceKey = "VulkanInstance";
         static const RawStringList s_emptyRawList = {};
 
-        Instance& Instance::GetInstance()
+        Instance& Instance::Get()
         {
             if (!s_vulkanInstance)
             {

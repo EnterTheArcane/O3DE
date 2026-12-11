@@ -410,7 +410,7 @@ namespace AZ
 
             RawStringList GetValidationLayers()
             {
-                if (Instance::GetInstance().GetValidationMode() != RHI::ValidationMode::Disabled)
+                if (Instance::Get().GetValidationMode() != RHI::ValidationMode::Disabled)
                 {
                     return
                     {
@@ -422,7 +422,7 @@ namespace AZ
 
             RawStringList GetValidationExtensions()
             {
-                if (Instance::GetInstance().GetValidationMode() != RHI::ValidationMode::Disabled)
+                if (Instance::Get().GetValidationMode() != RHI::ValidationMode::Disabled)
                 {
                     return
                     {

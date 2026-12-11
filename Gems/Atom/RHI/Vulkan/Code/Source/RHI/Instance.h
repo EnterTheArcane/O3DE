@@ -37,7 +37,7 @@ namespace AZ
                 AZ::RHI::ValidationMode m_validationMode = RHI::ValidationMode::Disabled;
             };
 
-            static Instance& GetInstance();
+            static Instance& Get();
             static void Reset();
             ~Instance();
             bool Init(const Descriptor& descriptor);

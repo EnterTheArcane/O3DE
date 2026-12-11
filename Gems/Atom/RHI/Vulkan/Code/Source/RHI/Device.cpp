@@ -571,7 +571,7 @@ namespace AZ
             deviceInfo.ppEnabledExtensionNames = requiredExtensions.data();
             deviceInfo.pEnabledFeatures = &m_enabledDeviceFeatures;
 
-            Instance& instance = Instance::GetInstance();
+            Instance& instance = Instance::Get();
             const VkResult vkResult = instance.GetContext().CreateDevice(
                 physicalDevice.GetNative(),
                 &deviceInfo,
@@ -1101,7 +1101,7 @@ namespace AZ
             bool colorSpaceExt = false;
             if (r_hdrOutput)
             {
-                for (const char* loaded_extension : Instance::GetInstance().GetLoadedExtensions())
+                for (const char* loaded_extension : Instance::Get().GetLoadedExtensions())
                 {
                     if (strcmp(loaded_extension, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0)
                     {
@@ -1612,7 +1612,7 @@ namespace AZ
 
         void Device::BuildDeviceQueueInfo(const PhysicalDevice& physicalDevice)
         {
-            Instance& instance = Instance::GetInstance();
+            Instance& instance = Instance::Get();
 
             m_queueFamilyProperties.clear();
             VkPhysicalDevice nativePhysicalDevice = physicalDevice.GetNative();
@@ -1663,7 +1663,7 @@ namespace AZ
             vulkanFunctions.vkGetInstanceProcAddr = context.GetInstanceProcAddr;
             vulkanFunctions.vkGetDeviceProcAddr = context.GetDeviceProcAddr;
 
-            auto& instance = Instance::GetInstance();
+            auto& instance = Instance::Get();
 
             VmaAllocatorCreateInfo allocatorInfo = {};
             allocatorInfo.physicalDevice = physicalDevice.GetNative();

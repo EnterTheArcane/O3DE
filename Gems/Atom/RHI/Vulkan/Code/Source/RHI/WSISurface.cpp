@@ -34,7 +34,7 @@ namespace AZ
             if (m_nativeSurface != VK_NULL_HANDLE)
             {
                 WindowSurfaceRequestsBus::Handler::BusDisconnect(m_descriptor.m_windowHandle);
-                Instance& instance = Instance::GetInstance();
+                Instance& instance = Instance::Get();
                 instance.GetContext().DestroySurfaceKHR(instance.GetNative(), m_nativeSurface, VkSystemAllocator::Get());
                 m_nativeSurface = VK_NULL_HANDLE;
             }

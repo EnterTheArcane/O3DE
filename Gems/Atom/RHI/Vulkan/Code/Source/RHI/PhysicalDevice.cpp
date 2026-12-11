@@ -28,7 +28,7 @@ namespace AZ
             RHI::PhysicalDeviceList physicalDeviceList;
             VkResult result = VK_SUCCESS;
 
-            auto& instance = Instance::GetInstance();
+            auto& instance = Instance::Get();
 
             uint32_t physicalDeviceCount = 0;
             result = instance.GetContext().EnumeratePhysicalDevices(instance.GetNative(), &physicalDeviceCount, nullptr);
@@ -219,7 +219,7 @@ namespace AZ
             VkFormat vkFormat = ConvertFormat(format, raiseAsserts);
             if (vkFormat != VK_FORMAT_UNDEFINED)
             {
-                auto& instance = Instance::GetInstance();
+                auto& instance = Instance::Get();
                 instance.GetContext().GetPhysicalDeviceFormatProperties(GetNative(), vkFormat, &formatProperties);
             }
             return formatProperties;
@@ -227,7 +227,7 @@ namespace AZ
 
         StringList PhysicalDevice::GetDeviceLayerNames() const
         {
-            auto& instance = Instance::GetInstance();
+            auto& instance = Instance::Get();
             StringList layerNames;
             uint32_t layerPropertyCount = 0;
             VkResult result = instance.GetContext().EnumerateDeviceLayerProperties(m_vkPhysicalDevice, &layerPropertyCount, nullptr);
@@ -256,7 +256,7 @@ namespace AZ
         {
             StringList extensionNames;
             uint32_t extPropertyCount = 0;
-            auto& instance = Instance::GetInstance();
+            auto& instance = Instance::Get();
             VkResult result =
                 instance.GetContext().EnumerateDeviceExtensionProperties(m_vkPhysicalDevice, layerName, &extPropertyCount, nullptr);
             if (IsError(result) || extPropertyCount == 0)
@@ -445,13 +445,13 @@ namespace AZ
         void PhysicalDevice::Init(VkPhysicalDevice vkPhysicalDevice)
         {
             m_vkPhysicalDevice = vkPhysicalDevice;
-            const auto& context = Instance::GetInstance().GetContext();
+            const auto& context = Instance::Get().GetContext();
 
             // getting the device properties preliminarily to get the Vulkan version
             context.GetPhysicalDeviceProperties(vkPhysicalDevice, &m_deviceProperties);
             // We need to consider the application's vulkan version, since we cannot use a higher version than that, even though
             // the physical device might support a higher one.
-            m_vulkanVersion = AZStd::min(Instance::GetInstance().GetVkAppInfo().apiVersion, m_deviceProperties.apiVersion);
+            m_vulkanVersion = AZStd::min(Instance::Get().GetVkAppInfo().apiVersion, m_deviceProperties.apiVersion);
 
             EnableSupportedOptionalExtensions();
 

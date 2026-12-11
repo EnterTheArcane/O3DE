@@ -25,7 +25,7 @@ namespace AZ
     {
         RHI::ResultCode WSISurface::BuildNativeSurface()
         {
-            Instance& instance = Instance::GetInstance();
+            Instance& instance = Instance::Get();
 
 #if PAL_TRAIT_LINUX_WINDOW_MANAGER_WAYLAND
             if (auto displayProvider = AzFramework::WaylandDisplayProviderInterface::Get())

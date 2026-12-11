@@ -18,7 +18,7 @@ namespace AZ
     {
         RHI::ResultCode WSISurface::BuildNativeSurface()
         {
-            Instance& instance = Instance::GetInstance();
+            Instance& instance = Instance::Get();
 
             VkAndroidSurfaceCreateInfoKHR createInfo{};
             createInfo.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
