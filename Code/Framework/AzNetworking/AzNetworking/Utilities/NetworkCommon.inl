@@ -29,16 +29,31 @@ namespace AzNetworking
     inline constexpr auto GenerateIndexLabel(AZStd::size_t value)
     {
         constexpr AZStd::size_t NumHexDigits = AZ::RequiredBytesForValue<MAX_VALUE>() * 2;
-        constexpr char NibbleTable[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
-
-        AZStd::fixed_string<NumHexDigits + 1> result;
-        result.resize_no_construct(NumHexDigits + 1);
-        for (AZStd::size_t i = 0; i < NumHexDigits; ++i)
+        if constexpr (NumHexDigits == 8)
         {
-            result[NumHexDigits - i - 1] = NibbleTable[value & 0x0F];
-            value >>= 4;
+            // Build the 32-bit index label without a fixed_string bounds check for each digit.
+            constexpr const char* HexDigits = "0123456789ABCDEF";
+            char digits[NumHexDigits + 1]{};
+            for (AZStd::size_t i = 0; i < NumHexDigits; ++i)
+            {
+                digits[NumHexDigits - i - 1] = HexDigits[value & 0x0F];
+                value >>= 4;
+            }
+            return AZStd::fixed_string<NumHexDigits + 1>(digits, sizeof(digits));
         }
-        result[NumHexDigits] = '\0'; // Guarantee null termination
-        return result;
+        else
+        {
+            constexpr char NibbleTable[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
+
+            AZStd::fixed_string<NumHexDigits + 1> result;
+            result.resize_no_construct(NumHexDigits + 1);
+            for (AZStd::size_t i = 0; i < NumHexDigits; ++i)
+            {
+                result[NumHexDigits - i - 1] = NibbleTable[value & 0x0F];
+                value >>= 4;
+            }
+            result[NumHexDigits] = '\0'; // Guarantee null termination
+            return result;
+        }
     }
 }
