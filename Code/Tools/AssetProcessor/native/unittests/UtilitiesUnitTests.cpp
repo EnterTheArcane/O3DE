@@ -8,7 +8,7 @@
 
 #include <AzCore/PlatformIncl.h>
 #include <AzCore/Component/Entity.h>
-#include <AzCore/Jobs/Job.h>
+#include <AzCore/std/parallel/thread.h>
 #include <AzTest/AzTest.h>
 #include <AzToolsFramework/AssetDatabase/AssetDatabaseConnection.h>
 
@@ -546,45 +546,6 @@ TEST_F(UtilitiesUnitTests, GetFileHashFromStream_SmallFileForced_ReturnsExpected
     EXPECT_EQ(result, AZ::u64(17241709254077376921ul));
 }
 
-// This tests a race condition where one process was writing to a file and the Asset Processor started hashing that file
-// in a rare edge case, the end of file check used within the FileIOStream was reporting an incorrect end of file.
-// This job runs in a separate thread at the same time the hashing is run, and replicates this edge case.
-class FileWriteThrashTestJob : public AZ::Job
-{
-public:
-    AZ_CLASS_ALLOCATOR(FileWriteThrashTestJob, AZ::ThreadPoolAllocator);
-
-    FileWriteThrashTestJob(bool deleteWhenDone, AZ::JobContext* jobContext, AZ::IO::HandleType fileHandle, AZStd::string_view bufferToWrite)
-        : Job(deleteWhenDone, jobContext),
-        m_fileHandle(fileHandle),
-        m_bufferToWrite(bufferToWrite)
-    {
-        for (; m_initialWriteCount >= 0; --m_initialWriteCount)
-        {
-            AZ::IO::FileIOBase::GetInstance()->Write(m_fileHandle, m_bufferToWrite.c_str(), m_bufferToWrite.length());
-        }
-    }
-
-    void Process() override
-    {
-        for (; m_writeLoopCount >= 0; --m_writeLoopCount)
-        {
-            AZ::IO::FileIOBase::GetInstance()->Write(m_fileHandle, m_bufferToWrite.c_str(), m_bufferToWrite.length());
-
-            // Writing this unsigned int triggers the race condition more often.
-            unsigned int uintToWrite = 10;
-            AZ::IO::FileIOBase::GetInstance()->Write(m_fileHandle, &uintToWrite, sizeof(uintToWrite));
-            AZStd::this_thread::sleep_for(AZStd::chrono::milliseconds(1));
-        }
-        AZ::IO::FileIOBase::GetInstance()->Close(m_fileHandle);
-    }
-
-    AZStd::string m_bufferToWrite;
-    AZ::IO::HandleType m_fileHandle;
-    int m_writeLoopCount = 1023 * 10; // Write enough times to trigger the race condition, a bit more than 10 seconds.
-    int m_initialWriteCount = 1021 * 10; // Start with a larger file to make sure the hash operation won't finish immediately.
-};
-
 // This is a regression test for a bug found with this repro:
 //  In the editor, export a level, the asset processor shuts down.
 // This occured because the asset processor's file hashing picked up the temporary navigation mesh file
@@ -594,41 +555,34 @@ public:
 // AZ::IO::FileIOStream would sometimes incorrectly report that it did not hit the end of the file.
 // The hash function was updated to use a more accurate check. Instead of always requesting to read the buffer size,
 // it requests to read either the buffer size, or the remaining length of the file.
-// This test replicates that behavior by starting a job on another thread that writes to a file,
+// This test replicates that behavior by starting a thread that writes to a file,
 // and at the same time it runs the file hashing process. With the fix reverted, this test fails.
 // This test purposely does not force a failure state to verify the assert would occur because
 // it's a race condition, and this test should not fail due to timing issues on different machines.
-class MockTraceMessageBusHandler
-    : public AZ::Debug::TraceMessageBus::Handler
-{
-public:
-    bool OnPreAssert(const char* /*fileName*/, int /*line*/, const char* /*func*/, const char* /*message*/) override
-    {
-        m_assertTriggered = true;
-        return true;
-    }
-    bool m_assertTriggered = false;
-};
-
 TEST_F(UtilitiesUnitTests, GetFileHashFromStream_LargeFileForcedAnotherThreadWritesToFile_ReturnsExpectedHash)
 {
-    MockTraceMessageBusHandler traceMessageBusHandler;
-    traceMessageBusHandler.BusConnect();
+    const int initialAssertCount = m_errorAbsorber->m_numAssertsAbsorbed;
     QDir dir(m_assetDatabaseRequestsHandler->GetAssetRootDir().c_str());
     QString fileName(dir.filePath("test.txt"));
-    CreateDummyFile(fileName);
-
-    // Use a small buffer to frequently write a lot of data into the file, to help force the race condition.
-    char buffer[10];
-    memset(buffer, 'a', AZ_ARRAY_SIZE(buffer));
+    auto* fileIO = AZ::IO::FileIOBase::GetInstance();
     AZ::IO::HandleType writeHandle;
-    // Using a file handle and not a file stream because the navigation mesh system used this same interface for writing the file.
-    AZ::IO::FileIOBase::GetInstance()->Open(fileName.toUtf8(), AZ::IO::OpenMode::ModeWrite | AZ::IO::OpenMode::ModeBinary, writeHandle);
+    ASSERT_TRUE(fileIO->Open(fileName.toUtf8(), AZ::IO::OpenMode::ModeWrite | AZ::IO::OpenMode::ModeBinary, writeHandle));
 
-    // The job will close the stream
-    FileWriteThrashTestJob* job = aznew FileWriteThrashTestJob(true, nullptr, writeHandle, AZStd::string_view(buffer, AZ_ARRAY_SIZE(buffer)));
-    job->m_writeLoopCount = 100; // compensate for artificial hashing delay below, keeping this test duration similar to others
-    job->Start();
+    // Seed the file so hashing takes multiple reads while the writer appends small chunks.
+    const AZStd::string initialData(100 * 1024, 'a');
+    EXPECT_TRUE(fileIO->Write(writeHandle, initialData.data(), initialData.size()));
+    AZStd::thread writer([fileIO, writeHandle]
+    {
+        constexpr AZStd::string_view chunk = "aaaaaaaaaa";
+        constexpr unsigned int value = 10;
+        for (int i = 0; i < 100; ++i)
+        {
+            fileIO->Write(writeHandle, chunk.data(), chunk.size());
+            fileIO->Write(writeHandle, &value, sizeof(value));
+            AZStd::this_thread::sleep_for(AZStd::chrono::milliseconds(1));
+        }
+        fileIO->Close(writeHandle);
+    });
 
     // Use an artificial delay on hashing to ensure the race condition actually occurs.
     AZ::u64 result =
@@ -636,7 +590,7 @@ TEST_F(UtilitiesUnitTests, GetFileHashFromStream_LargeFileForcedAnotherThreadWri
     // This test will result in different hash results on different machines, because writing to the stream
     // and reading from the stream to generate the hash happen at different speeds in different setups.
     // Just make sure it returns some result here.
+    writer.join();
     EXPECT_NE(result, 0);
-    EXPECT_FALSE(traceMessageBusHandler.m_assertTriggered);
-    traceMessageBusHandler.BusDisconnect();
+    m_errorAbsorber->ExpectAsserts(initialAssertCount);
 }
