@@ -21,6 +21,8 @@ namespace AZ
 
     namespace Vulkan
     {
+        class Instance;
+
         enum class DeviceFeature : uint32_t
         {
             Compatible2dArrayTexture = 0,
@@ -85,8 +87,8 @@ namespace AZ
             PhysicalDevice() = default;
             ~PhysicalDevice() = default;
 
-            static RHI::PhysicalDeviceList Enumerate();
-            void Init(VkPhysicalDevice vkPhysicalDevice);
+            void Init(const Instance& instance, VkPhysicalDevice vkPhysicalDevice);
+            const Instance& GetInstance() const;
             const VkPhysicalDevice& GetNative() const;
             const VkPhysicalDeviceMemoryProperties& GetMemoryProperties() const;
             bool IsFeatureSupported(DeviceFeature feature) const;
@@ -124,17 +126,15 @@ namespace AZ
             StringList GetDeviceLayerNames() const;
             StringList GetDeviceExtensionNames(const char* layerName = nullptr) const;
             bool IsFormatSupported(RHI::Format format, VkImageTiling tiling, VkFormatFeatureFlags features) const;
-            void LoadSupportedFeatures(const GladVulkanContext& context);
+            void LoadSupportedFeatures(const RawStringList& enabledExtensions);
             //! Filter optional extensions based on what the physics device support.
             RawStringList GetEnabledOptionalExtensions();
             //! Returns the supported vulkan version of the physical device.
             uint32_t GetVulkanVersion() const;
             //! Query the set of available time domains for timestamp calibration
-            AZStd::vector<VkTimeDomainEXT> GetCalibratedTimeDomains(const GladVulkanContext& context) const;
+            AZStd::vector<VkTimeDomainEXT> GetCalibratedTimeDomains() const;
 
         private:
-            
-
             ///////////////////////////////////////////////////////////////////
             // RHI::PhysicalDevice
             void Shutdown() override;
@@ -142,6 +142,7 @@ namespace AZ
 
             void EnableSupportedOptionalExtensions();
 
+            const Instance* m_instance = nullptr;
             VkPhysicalDevice m_vkPhysicalDevice = VK_NULL_HANDLE;
             VkPhysicalDeviceMemoryProperties m_memoryProperty{};
 

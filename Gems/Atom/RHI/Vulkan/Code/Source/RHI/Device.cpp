@@ -78,12 +78,6 @@ namespace AZ
 
         RHI::ResultCode Device::InitInternal(RHI::PhysicalDevice& physicalDeviceBase)
         {
-            m_loaderContext = LoaderContext::Create();
-            if (!m_loaderContext)
-            {
-                return RHI::ResultCode::Fail;
-            }
-
             auto& physicalDevice = static_cast<Vulkan::PhysicalDevice&>(physicalDeviceBase);
             StringList requiredLayerStrings = GetRequiredLayers();
             StringList requiredExtensionStrings = GetRequiredExtensions();
@@ -571,8 +565,8 @@ namespace AZ
             deviceInfo.ppEnabledExtensionNames = requiredExtensions.data();
             deviceInfo.pEnabledFeatures = &m_enabledDeviceFeatures;
 
-            Instance& instance = Instance::Get();
-            const VkResult vkResult = instance.GetContext().CreateDevice(
+            const Instance& instance = physicalDevice.GetInstance();
+            const VkResult vkResult = instance.GetDispatch().CreateDevice(
                 physicalDevice.GetNative(),
                 &deviceInfo,
                 VkSystemAllocator::Get(),
@@ -580,17 +574,7 @@ namespace AZ
             VK_RESULT_ASSERT(vkResult);
             RETURN_RESULT_IF_UNSUCCESSFUL(ConvertResult(vkResult));
 
-            LoaderContext::Descriptor loaderDescriptor;
-            loaderDescriptor.m_instance = instance.GetNative();
-            loaderDescriptor.m_physicalDevice = physicalDevice.GetNative();
-            loaderDescriptor.m_device = m_nativeDevice;
-            loaderDescriptor.m_loadedExtensions = instance.GetLoadedExtensions();
-            loaderDescriptor.m_loadedLayers = instance.GetLoadedLayers();
-            if (!m_loaderContext->Init(loaderDescriptor))
-            {
-                AZ_Warning("Vulkan", false, "Could not initialize function loader.");
-                return RHI::ResultCode::Fail;
-            }
+            m_dispatch.Load(m_nativeDevice, instance.GetDispatch().GetDeviceProcAddr);
 
             if (physicalDevice.IsOptionalDeviceExtensionSupported(OptionalDeviceExtension::CalibratedTimestamps))
             {
@@ -598,7 +582,7 @@ namespace AZ
             }
 
             //Load device features now that we have loaded all extension info
-            physicalDevice.LoadSupportedFeatures(GetContext());
+            physicalDevice.LoadSupportedFeatures(requiredExtensions);
 
             if (!physicalDevice.IsOptionalDeviceExtensionSupported(OptionalDeviceExtension::FragmentShadingRate))
             {
@@ -694,9 +678,9 @@ namespace AZ
             return m_nativeDevice;
         }
 
-        const GladVulkanContext& Device::GetContext() const
+        const Instance& Device::GetInstance() const
         {
-            return m_loaderContext->GetContext();
+            return static_cast<const PhysicalDevice&>(GetPhysicalDevice()).GetInstance();
         }
 
         uint32_t Device::FindMemoryTypeIndex(VkMemoryPropertyFlags memoryPropertyFlags, uint32_t memoryTypeBits) const
@@ -948,11 +932,7 @@ namespace AZ
                 m_nativeDevice = VK_NULL_HANDLE;
             }
 
-            if (m_loaderContext)
-            {
-                m_loaderContext->Shutdown();
-                m_loaderContext = nullptr;
-            }
+            m_dispatch = {};
         }
 
         RHI::ResultCode Device::BeginFrameInternal()
@@ -1084,7 +1064,7 @@ namespace AZ
 
             const auto& physicalDevice = static_cast<const PhysicalDevice&>(GetPhysicalDevice());
             uint32_t surfaceFormatCount = 0;
-            [[maybe_unused]] VkResult vkResult = GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
+            [[maybe_unused]] VkResult vkResult = GetInstance().GetDispatch().GetPhysicalDeviceSurfaceFormatsKHR(
                 physicalDevice.GetNative(), vkSurface, &surfaceFormatCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
             if (surfaceFormatCount == 0)
@@ -1094,14 +1074,14 @@ namespace AZ
             }
 
             AZStd::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
-            vkResult = GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
+            vkResult = GetInstance().GetDispatch().GetPhysicalDeviceSurfaceFormatsKHR(
                 physicalDevice.GetNative(), vkSurface, &surfaceFormatCount, surfaceFormats.data());
             VK_RESULT_ASSERT(vkResult);
 
             bool colorSpaceExt = false;
             if (r_hdrOutput)
             {
-                for (const char* loaded_extension : Instance::Get().GetLoadedExtensions())
+                for (const char* loaded_extension : GetInstance().GetLoadedExtensions())
                 {
                     if (strcmp(loaded_extension, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0)
                     {
@@ -1117,7 +1097,7 @@ namespace AZ
                 // Don't expose formats for HDR output when the extension is missing
                 // This can happen on Linux with Wayland.
                 if (surfaceFormat.format == VK_FORMAT_A2R10G10B10_UNORM_PACK32 &&
-                    (m_loaderContext->GetContext().SetHdrMetadataEXT == nullptr || colorSpaceExt == false))
+                    (GetDispatch().SetHdrMetadataEXT == nullptr || colorSpaceExt == false))
                 {
                     continue;
                 }
@@ -1240,9 +1220,7 @@ namespace AZ
 
         void Device::InitializeTimeDomains()
         {
-            auto timeDomains{
-                static_cast<const PhysicalDevice&>(GetPhysicalDevice()).GetCalibratedTimeDomains(m_loaderContext->GetContext())
-            };
+            auto timeDomains = static_cast<const PhysicalDevice&>(GetPhysicalDevice()).GetCalibratedTimeDomains();
 
             bool deviceTimeDomainFound{ false };
 
@@ -1507,7 +1485,7 @@ namespace AZ
                 auto nativeDevice = physicalDevice.GetNative();
                 AZStd::vector<VkPhysicalDeviceFragmentShadingRateKHR> rates{};
                 uint32_t rateCount = 0;
-                GetContext().GetPhysicalDeviceFragmentShadingRatesKHR(nativeDevice, &rateCount, nullptr);
+                GetInstance().GetDispatch().GetPhysicalDeviceFragmentShadingRatesKHR(nativeDevice, &rateCount, nullptr);
                 if (rateCount > 0)
                 {
                     rates.resize(rateCount);
@@ -1516,7 +1494,7 @@ namespace AZ
                         // As per spec, the sType member of each shading rate array entry must be set
                         fragment_shading_rate.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_KHR;
                     }
-                    GetContext().GetPhysicalDeviceFragmentShadingRatesKHR(nativeDevice, &rateCount, rates.data());
+                    GetInstance().GetDispatch().GetPhysicalDeviceFragmentShadingRatesKHR(nativeDevice, &rateCount, rates.data());
                     for (const auto& vkRate : rates)
                     {
                         m_features.m_shadingRateMask |= static_cast<RHI::ShadingRateFlags>(
@@ -1565,7 +1543,7 @@ namespace AZ
                     semaphoreCreateInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
                     semaphoreCreateInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
                     externalSemaphoreInfo.pNext = &semaphoreCreateInfo;
-                    GetContext().GetPhysicalDeviceExternalSemaphoreProperties(
+                    GetInstance().GetDispatch().GetPhysicalDeviceExternalSemaphoreProperties(
                         physicalDevice.GetNative(), &externalSemaphoreInfo, &externalSemaphoreProperties);
 
                     m_features.m_crossDeviceFences = RHI::CheckBitsAll<VkExternalSemaphoreFeatureFlags>(
@@ -1612,17 +1590,17 @@ namespace AZ
 
         void Device::BuildDeviceQueueInfo(const PhysicalDevice& physicalDevice)
         {
-            Instance& instance = Instance::Get();
+            const Instance& instance = physicalDevice.GetInstance();
 
             m_queueFamilyProperties.clear();
             VkPhysicalDevice nativePhysicalDevice = physicalDevice.GetNative();
 
             uint32_t queueFamilyCount = 0;
-            instance.GetContext().GetPhysicalDeviceQueueFamilyProperties(nativePhysicalDevice, &queueFamilyCount, nullptr);
+            instance.GetDispatch().GetPhysicalDeviceQueueFamilyProperties(nativePhysicalDevice, &queueFamilyCount, nullptr);
             AZ_Assert(queueFamilyCount, "No queue families were found for physical device %s", physicalDevice.GetName().GetCStr());
 
             m_queueFamilyProperties.resize(queueFamilyCount);
-            instance.GetContext().GetPhysicalDeviceQueueFamilyProperties(
+            instance.GetDispatch().GetPhysicalDeviceQueueFamilyProperties(
                 nativePhysicalDevice, &queueFamilyCount, m_queueFamilyProperties.data());
         }
 
@@ -1657,13 +1635,10 @@ namespace AZ
         {
             auto& physicalDevice = static_cast<Vulkan::PhysicalDevice&>(physicalDeviceBase);
 
-            auto& context = GetContext();
-            // VMA loads the functions it needs through Glad's Vulkan entry points.
+            const Instance& instance = GetInstance();
             VmaVulkanFunctions vulkanFunctions = {};
-            vulkanFunctions.vkGetInstanceProcAddr = context.GetInstanceProcAddr;
-            vulkanFunctions.vkGetDeviceProcAddr = context.GetDeviceProcAddr;
-
-            auto& instance = Instance::Get();
+            vulkanFunctions.vkGetInstanceProcAddr = instance.GetGlobalDispatch().GetInstanceProcAddr;
+            vulkanFunctions.vkGetDeviceProcAddr = instance.GetDispatch().GetDeviceProcAddr;
 
             VmaAllocatorCreateInfo allocatorInfo = {};
             allocatorInfo.physicalDevice = physicalDevice.GetNative();
@@ -1684,12 +1659,14 @@ namespace AZ
                 allocatorInfo.pTypeExternalMemoryHandleTypes = externalTypes.data();
             }
 
-            if (GetContext().GetBufferMemoryRequirements2 && GetContext().GetImageMemoryRequirements2)
+            if (allocatorInfo.vulkanApiVersion >= VK_API_VERSION_1_1 &&
+                GetDispatch().GetBufferMemoryRequirements2 && GetDispatch().GetImageMemoryRequirements2)
             {
                 allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_KHR_DEDICATED_ALLOCATION_BIT;
             }
 
-            if (GetContext().BindBufferMemory2 && GetContext().BindImageMemory2)
+            if (allocatorInfo.vulkanApiVersion >= VK_API_VERSION_1_1 &&
+                GetDispatch().BindBufferMemory2 && GetDispatch().BindImageMemory2)
             {
                 allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_KHR_BIND_MEMORY2_BIT;
             }
@@ -1878,7 +1855,7 @@ namespace AZ
             vkCreateInfo.usage = CalculateImageUsageFlags(descriptor);
 
             VkImageFormatProperties formatProps{};
-            [[maybe_unused]] VkResult vkResult = GetContext().GetPhysicalDeviceImageFormatProperties(
+            [[maybe_unused]] VkResult vkResult = GetInstance().GetDispatch().GetPhysicalDeviceImageFormatProperties(
                 physicalDevice.GetNative(),
                 vkCreateInfo.format,
                 vkCreateInfo.imageType,

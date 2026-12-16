@@ -6,11 +6,8 @@
  *
  */
 
-#define GLAD_VULKAN_IMPLEMENTATION
-#include <vulkan/vulkan.h>
-
 #include <Atom/RHI.Loader/LoaderContext.h>
-#include <AzCore/StringFunc/StringFunc.h>
+#include <AzCore/Module/DynamicModuleHandle.h>
 
 namespace AZ
 {
@@ -18,132 +15,59 @@ namespace AZ
     {
         AZStd::unique_ptr<LoaderContext> LoaderContext::Create()
         {
-            AZStd::unique_ptr<LoaderContext> loader(aznew LoaderContext());
-            if (!loader->Preload())
+#if defined(AZ_PLATFORM_WINDOWS)
+            constexpr const char* libraryNames[] = { "vulkan-1.dll", "vulkan.dll" };
+#elif defined(AZ_PLATFORM_MAC) || defined(AZ_PLATFORM_IOS)
+            constexpr const char* libraryNames[] = { "libvulkan.1.dylib" };
+#else
+            constexpr const char* libraryNames[] = { "libvulkan.so.1", "libvulkan.so" };
+#endif
+
+            for (const char* name : libraryNames)
             {
-                return nullptr;
-            }
-            return loader;
-        }
-
-        LoaderContext::~LoaderContext()
-        {
-            Shutdown();
-        }
-
-        bool LoaderContext::Init(const LoaderContext::Descriptor& descriptor)
-        {
-            VkInstance instance = descriptor.m_instance;
-            int result = gladLoaderLoadVulkanContext(&m_context, instance, descriptor.m_physicalDevice, descriptor.m_device);
-            if (instance != VK_NULL_HANDLE)
-            {
-                LoadLayerExtensions(descriptor);
-            }
-            FilterAvailableExtensions(descriptor.m_device);
-            return result != 0;
-        }
-
-        void LoaderContext::Shutdown()
-        {
-            gladLoaderUnloadVulkanContext(&m_context);
-        }
-
-        bool LoaderContext::Preload()
-        {
-            // Load functions from the dynamic library until we have a Vulkan instance or device.
-            int result = gladLoaderLoadVulkanContext(&m_context, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE);
-            FilterAvailableExtensions();
-            return result != 0;
-        }
-
-        void LoaderContext::LoadLayerExtensions(const LoaderContext::Descriptor& descriptor)
-        {
-            // GLAD doesn't support loading extensions from layers yet, only from the driver.
-            // On some platforms (e.g. Android) the EXT_debug_utils extension (we use it for receiving validation messages) is provided by
-            // the validation layer instead of the driver. Because of this we manually load the function pointers for the EXT_debug_utils
-            // extension (after checking that the extension was loaded by the Vulkan instance).
-            VkInstance vkInstance = descriptor.m_instance;
-            // Check if the EXT_debug_utils function pointers were already loaded from the driver.
-            if (!VK_INSTANCE_EXTENSION_SUPPORTED(m_context, EXT_debug_utils))
-            {
-                // Check if the EXT_debug_utils extension was loaded when creating the VkInstance
-                const AZStd::vector<const char*>& loadedExtensions = descriptor.m_loadedExtensions;
-                auto findExtensionIter = AZStd::find_if(
-                    loadedExtensions.begin(),
-                    loadedExtensions.end(),
-                    [](const auto& extension)
-                    {
-                        return AZ::StringFunc::Equal(extension, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-                    });
-
-                if (findExtensionIter != loadedExtensions.end())
+                auto library = DynamicModuleHandle::Create(name, false);
+                if (!library || !library->Load())
                 {
-                    // EXT_debug_utils extension is loaded, so now we look for the layer that is providing the extension (since it was not
-                    // provided by the driver).
-                    const AZStd::vector<const char*>& loadedLayers = descriptor.m_loadedLayers;
-                    auto findLayerIter = AZStd::find_if(
-                        loadedLayers.begin(),
-                        loadedLayers.end(),
-                        [&](const auto& layer)
-                        {
-                            auto instanceExtensions = GetInstanceExtensionNames(layer);
-                            return AZStd::find(instanceExtensions.begin(), instanceExtensions.end(), *findExtensionIter) !=
-                                instanceExtensions.end();
-                        });
+                    continue;
+                }
 
-                    if (findLayerIter != loadedLayers.end())
-                    {
-                        // Extension is loaded and provided by a layer that is also loaded.
-                        // We load the function pointers for the EXT_debug_utils extension manually.
-                        m_context.EXT_debug_utils = 1;
+                const auto getInstanceProcAddr = library->GetFunction<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+                if (!getInstanceProcAddr)
+                {
+                    continue;
+                }
 
-                        if (vkInstance != VK_NULL_HANDLE)
-                        {
-                            m_context.CreateDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
-                                m_context.GetInstanceProcAddr(vkInstance, "vkCreateDebugUtilsMessengerEXT"));
-                            m_context.DestroyDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
-                                m_context.GetInstanceProcAddr(vkInstance, "vkDestroyDebugUtilsMessengerEXT"));
-                            m_context.SubmitDebugUtilsMessageEXT = reinterpret_cast<PFN_vkSubmitDebugUtilsMessageEXT>(
-                                m_context.GetInstanceProcAddr(vkInstance, "vkSubmitDebugUtilsMessageEXT"));
-                        }
-
-                        VkDevice device = descriptor.m_device;
-                        if (device != VK_NULL_HANDLE)
-                        {
-                            m_context.CmdBeginDebugUtilsLabelEXT = reinterpret_cast<PFN_vkCmdBeginDebugUtilsLabelEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkCmdBeginDebugUtilsLabelEXT"));
-                            m_context.CmdEndDebugUtilsLabelEXT = reinterpret_cast<PFN_vkCmdEndDebugUtilsLabelEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkCmdEndDebugUtilsLabelEXT"));
-                            m_context.CmdInsertDebugUtilsLabelEXT = reinterpret_cast<PFN_vkCmdInsertDebugUtilsLabelEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkCmdInsertDebugUtilsLabelEXT"));
-                            m_context.QueueBeginDebugUtilsLabelEXT = reinterpret_cast<PFN_vkQueueBeginDebugUtilsLabelEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkQueueBeginDebugUtilsLabelEXT"));
-                            m_context.QueueEndDebugUtilsLabelEXT = reinterpret_cast<PFN_vkQueueEndDebugUtilsLabelEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkQueueEndDebugUtilsLabelEXT"));
-                            m_context.QueueInsertDebugUtilsLabelEXT = reinterpret_cast<PFN_vkQueueInsertDebugUtilsLabelEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkQueueInsertDebugUtilsLabelEXT"));
-                            m_context.SetDebugUtilsObjectNameEXT = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkSetDebugUtilsObjectNameEXT"));
-                            m_context.SetDebugUtilsObjectTagEXT = reinterpret_cast<PFN_vkSetDebugUtilsObjectTagEXT>(
-                                m_context.GetDeviceProcAddr(device, "vkSetDebugUtilsObjectTagEXT"));
-                        }
-                    }
+                GlobalDispatch dispatch;
+                dispatch.Load(getInstanceProcAddr);
+                if (dispatch.CreateInstance && dispatch.EnumerateInstanceLayerProperties && dispatch.EnumerateInstanceExtensionProperties)
+                {
+                    return AZStd::unique_ptr<LoaderContext>(aznew LoaderContext(AZStd::move(library), dispatch));
                 }
             }
+
+            return nullptr;
         }
+
+        LoaderContext::LoaderContext(AZStd::unique_ptr<DynamicModuleHandle> library, const GlobalDispatch& dispatch)
+            : m_library(AZStd::move(library))
+            , m_dispatch(dispatch)
+        {
+        }
+
+        LoaderContext::~LoaderContext() = default;
 
         AZStd::vector<AZStd::string> LoaderContext::GetInstanceLayerNames() const
         {
             AZStd::vector<AZStd::string> layerNames;
             uint32_t layerPropertyCount = 0;
-            VkResult result = m_context.EnumerateInstanceLayerProperties(&layerPropertyCount, nullptr);
+            VkResult result = m_dispatch.EnumerateInstanceLayerProperties(&layerPropertyCount, nullptr);
             if (result != VK_SUCCESS || layerPropertyCount == 0)
             {
                 return layerNames;
             }
 
             AZStd::vector<VkLayerProperties> layerProperties(layerPropertyCount);
-            result = m_context.EnumerateInstanceLayerProperties(&layerPropertyCount, layerProperties.data());
+            result = m_dispatch.EnumerateInstanceLayerProperties(&layerPropertyCount, layerProperties.data());
             if (result != VK_SUCCESS)
             {
                 return layerNames;
@@ -162,7 +86,7 @@ namespace AZ
         {
             AZStd::vector<AZStd::string> extensionNames;
             uint32_t extPropertyCount = 0;
-            VkResult result = m_context.EnumerateInstanceExtensionProperties(layerName, &extPropertyCount, nullptr);
+            VkResult result = m_dispatch.EnumerateInstanceExtensionProperties(layerName, &extPropertyCount, nullptr);
             if (result != VK_SUCCESS || extPropertyCount == 0)
             {
                 return extensionNames;
@@ -171,7 +95,7 @@ namespace AZ
             AZStd::vector<VkExtensionProperties> extProperties;
             extProperties.resize(extPropertyCount);
 
-            result = m_context.EnumerateInstanceExtensionProperties(layerName, &extPropertyCount, extProperties.data());
+            result = m_dispatch.EnumerateInstanceExtensionProperties(layerName, &extPropertyCount, extProperties.data());
             if (result != VK_SUCCESS)
             {
                 return extensionNames;
@@ -184,28 +108,6 @@ namespace AZ
             }
 
             return extensionNames;
-        }
-
-        GladVulkanContext& LoaderContext::GetContext()
-        {
-            return m_context;
-        }
-
-        const GladVulkanContext& LoaderContext::GetContext() const
-        {
-            return m_context;
-        }
-
-        void LoaderContext::FilterAvailableExtensions(const VkDevice device)
-        {
-            // In some cases (like when running with the GPU profiler on Quest2) the extension is reported as available
-            // but the function pointers do not load. Disable the extension if that's the case.
-            if (device != VK_NULL_HANDLE &&
-                m_context.EXT_debug_utils &&
-                !m_context.CmdBeginDebugUtilsLabelEXT)
-            {
-                m_context.EXT_debug_utils = 0;
-            }
         }
 
     } // namespace Vulkan

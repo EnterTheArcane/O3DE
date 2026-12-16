@@ -1,0 +1,32 @@
+/*
+ * Copyright (c) Contributors to the Open 3D Engine Project.
+ * For complete copyright and license terms please see the LICENSE at the root of this distribution.
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ *
+ */
+
+#pragma once
+
+#include <Atom/RHI.Loader/Vulkan.h>
+
+namespace AZ::Vulkan
+{
+{% for table in tables %}
+    struct {{ table.scope.value }}
+    {
+        void Load({{ table.parameters }});
+
+        {% for guard, commands in table.guarded_commands() %}
+#if {{ guard }}
+            {% for command in commands %}
+        PFN_{{ command.symbol }} {{ command.member }} = nullptr;
+            {% endfor %}
+#endif
+        {% endfor %}
+    };
+    {% if not loop.last %}
+
+    {% endif %}
+{% endfor %}
+} // namespace AZ::Vulkan

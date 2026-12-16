@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <Atom/RHI.Loader/LoaderContext.h>
+#include <Atom/RHI.Loader/Dispatch.h>
 #include <Atom/RHI.Reflect/BufferDescriptor.h>
 #include <Atom/RHI/Device.h>
 #include <Atom/RHI/MemoryStatisticsBuilder.h>
@@ -111,7 +111,9 @@ namespace AZ
 
             VkDevice GetNative() const;
 
-            const GladVulkanContext& GetContext() const;
+            const DeviceDispatch& GetContext() const { return GetDispatch(); }
+            const DeviceDispatch& GetDispatch() const { return m_dispatch; }
+            const Instance& GetInstance() const;
 
             uint32_t FindMemoryTypeIndex(VkMemoryPropertyFlags memoryPropertyFlags, uint32_t memoryTypeBits) const;
 
@@ -240,7 +242,7 @@ namespace AZ
             VkPhysicalDeviceFeatures m_enabledDeviceFeatures{};
             VkPipelineStageFlags m_supportedPipelineStageFlagsMask = std::numeric_limits<VkPipelineStageFlags>::max();
 
-            AZStd::unique_ptr<LoaderContext> m_loaderContext;
+            DeviceDispatch m_dispatch;
 
             AZStd::vector<VkQueueFamilyProperties> m_queueFamilyProperties;
             RHI::Ptr<AsyncUploadQueue> m_asyncUploadQueue;

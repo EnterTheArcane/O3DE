@@ -21,6 +21,7 @@
 #include <AzCore/Console/ILogger.h>
 #include <Atom/RHI.Reflect/Vulkan/Conversion.h>
 #include <RHI/Device.h>
+#include <RHI/Instance.h>
 #include <RHI/Image.h>
 #include <RHI/ImagePool.h>
 #include <RHI/GraphicsPipeline.h>
@@ -443,14 +444,14 @@ namespace AZ
             auto& device = static_cast<Device&>(GetDevice());
             const auto& physicalDevice = static_cast<const PhysicalDevice&>(device.GetPhysicalDevice());
             uint32_t surfaceFormatCount = 0;
-            [[maybe_unused]] VkResult vkResult = device.GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
+            [[maybe_unused]] VkResult vkResult = device.GetInstance().GetDispatch().GetPhysicalDeviceSurfaceFormatsKHR(
                 physicalDevice.GetNative(), m_surface->GetNative(), &surfaceFormatCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
 
             AZ_Assert(surfaceFormatCount > 0, "Surface support no format.");
             AZStd::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
 
-            vkResult = device.GetContext().GetPhysicalDeviceSurfaceFormatsKHR(
+            vkResult = device.GetInstance().GetDispatch().GetPhysicalDeviceSurfaceFormatsKHR(
                     physicalDevice.GetNative(), m_surface->GetNative(), &surfaceFormatCount, surfaceFormats.data());
             VK_RESULT_ASSERT(vkResult);
 
@@ -498,14 +499,14 @@ namespace AZ
             const auto& physicalDevice = static_cast<const PhysicalDevice&>(device.GetPhysicalDevice());
 
             uint32_t modeCount = 0;
-            [[maybe_unused]] VkResult vkResult = device.GetContext().GetPhysicalDeviceSurfacePresentModesKHR(
+            [[maybe_unused]] VkResult vkResult = device.GetInstance().GetDispatch().GetPhysicalDeviceSurfacePresentModesKHR(
                 physicalDevice.GetNative(), m_surface->GetNative(), &modeCount, nullptr);
             VK_RESULT_ASSERT(vkResult);
             // VK_PRESENT_MODE_FIFO_KHR has to be supported.
             // https://www.khronos.org/registry/vulkan/specs/1.1-extensions/man/html/VkPresentModeKHR.html
             AZ_Assert(modeCount > 0, "no available present mode.");
             AZStd::vector<VkPresentModeKHR> supportedModes(modeCount);
-            vkResult = device.GetContext().GetPhysicalDeviceSurfacePresentModesKHR(
+            vkResult = device.GetInstance().GetDispatch().GetPhysicalDeviceSurfacePresentModesKHR(
                 physicalDevice.GetNative(), m_surface->GetNative(), &modeCount, supportedModes.data());
             VK_RESULT_ASSERT(vkResult);
 
@@ -530,7 +531,7 @@ namespace AZ
             const auto& physicalDevice = static_cast<const PhysicalDevice&>(device.GetPhysicalDevice());
 
             VkSurfaceCapabilitiesKHR surfaceCapabilities;
-            [[maybe_unused]] VkResult vkResult = device.GetContext().GetPhysicalDeviceSurfaceCapabilitiesKHR(
+            [[maybe_unused]] VkResult vkResult = device.GetInstance().GetDispatch().GetPhysicalDeviceSurfaceCapabilitiesKHR(
                 physicalDevice.GetNative(), m_surface->GetNative(), &surfaceCapabilities);
             VK_RESULT_ASSERT(vkResult);
 

@@ -19,6 +19,7 @@
 #include <RHI/Conversion.h>
 #include <RHI/DescriptorSet.h>
 #include <RHI/Device.h>
+#include <RHI/Instance.h>
 #include <RHI/Fence.h>
 #include <RHI/Framebuffer.h>
 #include <RHI/GraphicsPipeline.h>
@@ -914,12 +915,12 @@ namespace AZ
 
         void CommandList::BeginDebugLabel(const char* label, const AZ::Color color)
         {
-            Debug::BeginCmdDebugLabel(m_descriptor.m_device->GetContext(), m_nativeCommandBuffer, label, color);
+            Debug::BeginCmdDebugLabel(m_descriptor.m_device->GetInstance().GetDispatch(), m_nativeCommandBuffer, label, color);
         }
 
         void CommandList::EndDebugLabel()
         {
-            Debug::EndCmdDebugLabel(m_descriptor.m_device->GetContext(), m_nativeCommandBuffer);
+            Debug::EndCmdDebugLabel(m_descriptor.m_device->GetInstance().GetDispatch(), m_nativeCommandBuffer);
         }
 
         RHI::CommandListValidator& CommandList::GetValidator()

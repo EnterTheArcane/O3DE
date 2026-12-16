@@ -359,9 +359,9 @@ namespace AZ
                 return VK_FALSE;
             }
 
-            void InitDebugMessages(const GladVulkanContext& context, VkInstance instance, DebugMessageTypeFlag messageTypeMask)
+            void InitDebugMessages(const InstanceDispatch& dispatch, VkInstance instance, DebugMessageTypeFlag messageTypeMask)
             {
-                if (VK_INSTANCE_EXTENSION_SUPPORTED(context, EXT_debug_utils))
+                if (dispatch.CreateDebugUtilsMessengerEXT && dispatch.DestroyDebugUtilsMessengerEXT)
                 {
                     VkDebugUtilsMessengerCreateInfoEXT createInfo{};
                     createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
@@ -394,17 +394,18 @@ namespace AZ
                     }
 
                     [[maybe_unused]] VkResult result =
-                        context.CreateDebugUtilsMessengerEXT(instance, &createInfo, VkSystemAllocator::Get(), &s_messageCallback);
+                        dispatch.CreateDebugUtilsMessengerEXT(instance, &createInfo, VkSystemAllocator::Get(), &s_messageCallback);
 
                     AZ_Error("Vulkan", !result, "Failed to initialize the debug messaging system");
                 }
             }
 
-            void ShutdownDebugMessages(const GladVulkanContext& context, VkInstance instance)
+            void ShutdownDebugMessages(const InstanceDispatch& dispatch, VkInstance instance)
             {
                 if (s_messageCallback != VK_NULL_HANDLE)
                 {
-                    context.DestroyDebugUtilsMessengerEXT(instance, s_messageCallback, VkSystemAllocator::Get());
+                    dispatch.DestroyDebugUtilsMessengerEXT(instance, s_messageCallback, VkSystemAllocator::Get());
+                    s_messageCallback = VK_NULL_HANDLE;
                 }
             }
 
@@ -448,65 +449,66 @@ namespace AZ
             {
 #if defined(AZ_VULKAN_USE_DEBUG_LABELS)
                 AZ_Assert(objectHandle != reinterpret_cast<uint64_t>(VK_NULL_HANDLE), "objectHandle is null.");
-                if (VK_DEVICE_EXTENSION_SUPPORTED(device.GetContext(), EXT_debug_utils))
+                const auto& dispatch = device.GetInstance().GetDispatch();
+                if (dispatch.SetDebugUtilsObjectNameEXT)
                 {
                     VkDebugUtilsObjectNameInfoEXT info{};
                     info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
                     info.objectType = objectType;
                     info.objectHandle = objectHandle;
                     info.pObjectName = name;
-                    [[maybe_unused]] VkResult vkResult = device.GetContext().SetDebugUtilsObjectNameEXT(device.GetNative(), &info);
+                    [[maybe_unused]] VkResult vkResult = dispatch.SetDebugUtilsObjectNameEXT(device.GetNative(), &info);
                     VK_RESULT_ASSERT(vkResult);
                 }
 #endif
             }
 
             void BeginCmdDebugLabel(
-                [[maybe_unused]] const GladVulkanContext& context,
+                [[maybe_unused]] const InstanceDispatch& dispatch,
                 [[maybe_unused]] VkCommandBuffer commandBuffer,
                 [[maybe_unused]] const char* label,
                 [[maybe_unused]] const AZ::Color color)
             {
 #if defined(AZ_VULKAN_USE_DEBUG_LABELS)
-                if (VK_DEVICE_EXTENSION_SUPPORTED(context, EXT_debug_utils))
+                if (dispatch.CmdBeginDebugUtilsLabelEXT && dispatch.CmdEndDebugUtilsLabelEXT)
                 {
                     VkDebugUtilsLabelEXT info = CreateVkDebugUtilLabel(label, color);
-                    context.CmdBeginDebugUtilsLabelEXT(commandBuffer, &info);
+                    dispatch.CmdBeginDebugUtilsLabelEXT(commandBuffer, &info);
                 }
 #endif
             }
 
-            void EndCmdDebugLabel([[maybe_unused]] const GladVulkanContext& context, [[maybe_unused]] VkCommandBuffer commandBuffer)
+            void EndCmdDebugLabel([[maybe_unused]] const InstanceDispatch& dispatch, [[maybe_unused]] VkCommandBuffer commandBuffer)
             {
 #if defined(AZ_VULKAN_USE_DEBUG_LABELS)
-                if (VK_DEVICE_EXTENSION_SUPPORTED(context, EXT_debug_utils))
+                if (dispatch.CmdBeginDebugUtilsLabelEXT && dispatch.CmdEndDebugUtilsLabelEXT)
                 {
-                    context.CmdEndDebugUtilsLabelEXT(commandBuffer);
+                    dispatch.CmdEndDebugUtilsLabelEXT(commandBuffer);
                 }
 #endif
             }
 
             void BeginQueueDebugLabel(
-                [[maybe_unused]] const GladVulkanContext& context,
+                [[maybe_unused]] const InstanceDispatch& dispatch,
                 [[maybe_unused]] VkQueue queue,
                 [[maybe_unused]] const char* label,
                 [[maybe_unused]] const AZ::Color color)
             {
 #if defined(AZ_VULKAN_USE_DEBUG_LABELS)
-                if (VK_DEVICE_EXTENSION_SUPPORTED(context, EXT_debug_utils))
+                if (dispatch.QueueBeginDebugUtilsLabelEXT && dispatch.QueueEndDebugUtilsLabelEXT)
                 {
                     VkDebugUtilsLabelEXT info = CreateVkDebugUtilLabel(label, color);
-                    context.QueueBeginDebugUtilsLabelEXT(queue, &info);
+                    dispatch.QueueBeginDebugUtilsLabelEXT(queue, &info);
                 }
 #endif
             }
 
-            void EndQueueDebugLabel([[maybe_unused]] const GladVulkanContext& context, [[maybe_unused]] VkQueue queue)
+            void EndQueueDebugLabel([[maybe_unused]] const InstanceDispatch& dispatch, [[maybe_unused]] VkQueue queue)
             {
 #if defined(AZ_VULKAN_USE_DEBUG_LABELS)
-                if (VK_DEVICE_EXTENSION_SUPPORTED(context, EXT_debug_utils))
+                if (dispatch.QueueBeginDebugUtilsLabelEXT && dispatch.QueueEndDebugUtilsLabelEXT)
                 {
-                    context.QueueEndDebugUtilsLabelEXT(queue);
+                    dispatch.QueueEndDebugUtilsLabelEXT(queue);
                 }
 #endif
             }

@@ -32,19 +32,19 @@ namespace AZ
         {
             // Get image memory requirements 
             VkMemoryRequirements memoryRequirements;
-            const GladVulkanContext& vulkanContext = device.GetContext();
+            const DeviceDispatch& dispatch = device.GetDispatch();
             VkDevice vkDevice = device.GetNative();
-            vulkanContext.GetImageMemoryRequirements(vkDevice, vkImage, &memoryRequirements);
+            dispatch.GetImageMemoryRequirements(vkDevice, vkImage, &memoryRequirements);
             
             // get sparse memory requirement count;
             uint32_t sparseMemoryReqsCount = 0;
-            vulkanContext.GetImageSparseMemoryRequirements(vkDevice, vkImage, &sparseMemoryReqsCount, nullptr);
+            dispatch.GetImageSparseMemoryRequirements(vkDevice, vkImage, &sparseMemoryReqsCount, nullptr);
             AZ_Assert(sparseMemoryReqsCount, "Sparse memory requirements count shouldn't be 0");
 
             // Get actual requirements
             AZStd::vector<VkSparseImageMemoryRequirements> sparseImageMemoryRequirements;
             sparseImageMemoryRequirements.resize(sparseMemoryReqsCount);
-            vulkanContext.GetImageSparseMemoryRequirements(vkDevice, vkImage, &sparseMemoryReqsCount, sparseImageMemoryRequirements.data());
+            dispatch.GetImageSparseMemoryRequirements(vkDevice, vkImage, &sparseMemoryReqsCount, sparseImageMemoryRequirements.data());
 
             bool validSparseImage = false;
             for (const VkSparseImageMemoryRequirements& requirements : sparseImageMemoryRequirements)

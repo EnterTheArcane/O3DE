@@ -23,49 +23,10 @@ namespace AZ
         [[maybe_unused]] static constexpr uint32_t VendorID_AMD = 0x1002;
         [[maybe_unused]] static constexpr uint32_t VendorID_Intel = 0x8086;
 
-        RHI::PhysicalDeviceList PhysicalDevice::Enumerate()
+        const Instance& PhysicalDevice::GetInstance() const
         {
-            RHI::PhysicalDeviceList physicalDeviceList;
-            VkResult result = VK_SUCCESS;
-
-            auto& instance = Instance::Get();
-
-            uint32_t physicalDeviceCount = 0;
-            result = instance.GetContext().EnumeratePhysicalDevices(instance.GetNative(), &physicalDeviceCount, nullptr);
-            VK_RESULT_ASSERT(result);
-            if (physicalDeviceCount == 0)
-            {
-                AZ_Error("Vulkan", false, "No Vulkan compatible physical devices were found!");
-                return physicalDeviceList;
-            }
-
-            AZStd::vector<VkPhysicalDevice> physicalDevices;
-            physicalDevices.resize(physicalDeviceCount);
-
-            result =
-                instance.GetContext().EnumeratePhysicalDevices(instance.GetNative(), &physicalDeviceCount, physicalDevices.data());
-            VK_RESULT_ASSERT(result);
-
-            if (ConvertResult(result) != RHI::ResultCode::Success)
-            {
-                AZ_Error("Vulkan", false, GetResultString(result));
-                return physicalDeviceList;
-            }
-
-            if (physicalDevices.empty())
-            {
-                AZ_Error("Vulkan", false, "No suitable Vulkan devices were found!");
-            }
-
-            physicalDeviceList.reserve(physicalDevices.size());
-            for (const VkPhysicalDevice& device : physicalDevices)
-            {
-                RHI::Ptr<PhysicalDevice> physicalDevice = aznew PhysicalDevice;
-                physicalDevice->Init(device);
-                physicalDeviceList.emplace_back(physicalDevice);
-            }
-
-            return physicalDeviceList;
+            AZ_Assert(m_instance, "Physical device is missing its parent Vulkan instance");
+            return *m_instance;
         }
 
         const VkPhysicalDevice& PhysicalDevice::GetNative() const
@@ -219,25 +180,24 @@ namespace AZ
             VkFormat vkFormat = ConvertFormat(format, raiseAsserts);
             if (vkFormat != VK_FORMAT_UNDEFINED)
             {
-                auto& instance = Instance::Get();
-                instance.GetContext().GetPhysicalDeviceFormatProperties(GetNative(), vkFormat, &formatProperties);
+                GetInstance().GetDispatch().GetPhysicalDeviceFormatProperties(GetNative(), vkFormat, &formatProperties);
             }
             return formatProperties;
         }
 
         StringList PhysicalDevice::GetDeviceLayerNames() const
         {
-            auto& instance = Instance::Get();
+            const auto& dispatch = GetInstance().GetDispatch();
             StringList layerNames;
             uint32_t layerPropertyCount = 0;
-            VkResult result = instance.GetContext().EnumerateDeviceLayerProperties(m_vkPhysicalDevice, &layerPropertyCount, nullptr);
+            VkResult result = dispatch.EnumerateDeviceLayerProperties(m_vkPhysicalDevice, &layerPropertyCount, nullptr);
             if (IsError(result) || layerPropertyCount == 0)
             {
                 return layerNames;
             }
 
             AZStd::vector<VkLayerProperties> layerProperties(layerPropertyCount);
-            result = instance.GetContext().EnumerateDeviceLayerProperties(m_vkPhysicalDevice, &layerPropertyCount, layerProperties.data());
+            result = dispatch.EnumerateDeviceLayerProperties(m_vkPhysicalDevice, &layerPropertyCount, layerProperties.data());
             if (IsError(result))
             {
                 return layerNames;
@@ -256,9 +216,8 @@ namespace AZ
         {
             StringList extensionNames;
             uint32_t extPropertyCount = 0;
-            auto& instance = Instance::Get();
             VkResult result =
-                instance.GetContext().EnumerateDeviceExtensionProperties(m_vkPhysicalDevice, layerName, &extPropertyCount, nullptr);
+                GetInstance().GetDispatch().EnumerateDeviceExtensionProperties(m_vkPhysicalDevice, layerName, &extPropertyCount, nullptr);
             if (IsError(result) || extPropertyCount == 0)
             {
                 return extensionNames;
@@ -267,7 +226,7 @@ namespace AZ
             AZStd::vector<VkExtensionProperties> extProperties;
             extProperties.resize(extPropertyCount);
 
-            result = instance.GetContext().EnumerateDeviceExtensionProperties(
+            result = GetInstance().GetDispatch().EnumerateDeviceExtensionProperties(
                 m_vkPhysicalDevice, layerName, &extPropertyCount, extProperties.data());
             if (IsError(result))
             {
@@ -297,7 +256,9 @@ namespace AZ
             }
         }
 
-        void PhysicalDevice::LoadSupportedFeatures(const GladVulkanContext& context)
+#define VK_DEVICE_EXTENSION_SUPPORTED(enabledExtensions, extension) (AZStd::find((enabledExtensions).begin(), (enabledExtensions).end(), AZStd::string_view{ "VK_" #extension }) != (enabledExtensions).end())
+
+        void PhysicalDevice::LoadSupportedFeatures(const RawStringList& context)
         {
             uint32_t majorVersion = VK_VERSION_MAJOR(GetVulkanVersion());
             uint32_t minorVersion = VK_VERSION_MINOR(GetVulkanVersion());
@@ -344,6 +305,8 @@ namespace AZ
                 static_cast<size_t>(DeviceFeature::StoreNoneOp),
                 VK_DEVICE_EXTENSION_SUPPORTED(context, EXT_load_store_op_none) || (majorVersion >= 1 && minorVersion >= 3));
         }
+
+#undef VK_DEVICE_EXTENSION_SUPPORTED
 
         // The order must match the enum OptionalDeviceExtensions
         static constexpr AZStd::array<const char*, AZStd::to_underlying(OptionalDeviceExtension::Count)> OptionalDeviceExtensionNames{
@@ -417,21 +380,27 @@ namespace AZ
             }
         }
 
-        AZStd::vector<VkTimeDomainEXT> PhysicalDevice::GetCalibratedTimeDomains(const GladVulkanContext& context) const
+        AZStd::vector<VkTimeDomainEXT> PhysicalDevice::GetCalibratedTimeDomains() const
         {
+            const auto& dispatch = GetInstance().GetDispatch();
             AZStd::vector<VkTimeDomainEXT> time_domains;
+
+            if (!dispatch.GetPhysicalDeviceCalibrateableTimeDomainsEXT)
+            {
+                return time_domains;
+            }
 
             // Initialize time domain count:
             auto time_domain_count{ 0u };
             // Update time domain count:
-            auto result = context.GetPhysicalDeviceCalibrateableTimeDomainsEXT(m_vkPhysicalDevice, &time_domain_count, nullptr);
+            auto result = dispatch.GetPhysicalDeviceCalibrateableTimeDomainsEXT(m_vkPhysicalDevice, &time_domain_count, nullptr);
 
             if (result == VK_SUCCESS)
             {
                 // Resize time domains vector:
                 time_domains.resize(time_domain_count);
                 // Update time_domain vector:
-                result = context.GetPhysicalDeviceCalibrateableTimeDomainsEXT(m_vkPhysicalDevice, &time_domain_count, time_domains.data());
+                result = dispatch.GetPhysicalDeviceCalibrateableTimeDomainsEXT(m_vkPhysicalDevice, &time_domain_count, time_domains.data());
             }
 
             return time_domains;
@@ -442,20 +411,22 @@ namespace AZ
             return m_vulkanVersion;
         }
 
-        void PhysicalDevice::Init(VkPhysicalDevice vkPhysicalDevice)
+        void PhysicalDevice::Init(const Instance& instance, VkPhysicalDevice vkPhysicalDevice)
         {
+            m_instance = &instance;
             m_vkPhysicalDevice = vkPhysicalDevice;
-            const auto& context = Instance::Get().GetContext();
+            const auto& dispatch = instance.GetDispatch();
 
             // getting the device properties preliminarily to get the Vulkan version
-            context.GetPhysicalDeviceProperties(vkPhysicalDevice, &m_deviceProperties);
+            dispatch.GetPhysicalDeviceProperties(vkPhysicalDevice, &m_deviceProperties);
             // We need to consider the application's vulkan version, since we cannot use a higher version than that, even though
             // the physical device might support a higher one.
-            m_vulkanVersion = AZStd::min(Instance::Get().GetVkAppInfo().apiVersion, m_deviceProperties.apiVersion);
+            m_vulkanVersion = AZStd::min(instance.GetVkAppInfo().apiVersion, m_deviceProperties.apiVersion);
 
             EnableSupportedOptionalExtensions();
 
-            if (VK_INSTANCE_EXTENSION_SUPPORTED(context, KHR_get_physical_device_properties2))
+            if (instance.IsExtensionEnabled(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME) &&
+                dispatch.GetPhysicalDeviceFeatures2KHR && dispatch.GetPhysicalDeviceProperties2KHR)
             {
                 uint32_t majorVersion = VK_VERSION_MAJOR(m_vulkanVersion);
                 uint32_t minorVersion = VK_VERSION_MINOR(m_vulkanVersion);
@@ -606,17 +577,17 @@ namespace AZ
                 }
 
                 deviceFeaturesAppender.finish();
-                context.GetPhysicalDeviceFeatures2KHR(vkPhysicalDevice, &deviceFeatures2);
+                dispatch.GetPhysicalDeviceFeatures2KHR(vkPhysicalDevice, &deviceFeatures2);
                 m_deviceFeatures = deviceFeatures2.features;
 
                 devicePropsAppender.finish();
-                context.GetPhysicalDeviceProperties2KHR(vkPhysicalDevice, &deviceProps2);
+                dispatch.GetPhysicalDeviceProperties2KHR(vkPhysicalDevice, &deviceProps2);
                 m_deviceProperties = deviceProps2.properties;
             }
             else
             {
-                context.GetPhysicalDeviceFeatures(vkPhysicalDevice, &m_deviceFeatures);
-                context.GetPhysicalDeviceProperties(vkPhysicalDevice, &m_deviceProperties);
+                dispatch.GetPhysicalDeviceFeatures(vkPhysicalDevice, &m_deviceFeatures);
+                dispatch.GetPhysicalDeviceProperties(vkPhysicalDevice, &m_deviceProperties);
             }
 
             m_descriptor.m_description = m_deviceProperties.deviceName;
@@ -644,7 +615,7 @@ namespace AZ
             m_descriptor.m_deviceId = m_deviceProperties.deviceID;
             m_descriptor.m_driverVersion = m_deviceProperties.driverVersion;
 
-            context.GetPhysicalDeviceMemoryProperties(vkPhysicalDevice, &m_memoryProperty);
+            dispatch.GetPhysicalDeviceMemoryProperties(vkPhysicalDevice, &m_memoryProperty);
 
             AZStd::set<uint32_t> heapIndicesDevice;
             AZStd::set<uint32_t> heapIndicesHost;
@@ -692,6 +663,7 @@ namespace AZ
         void PhysicalDevice::Shutdown()
         {
             m_vkPhysicalDevice = VK_NULL_HANDLE;
+            m_instance = nullptr;
         }
 
         bool PhysicalDevice::IsFeatureSupported(DeviceFeature feature) const

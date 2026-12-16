@@ -43,13 +43,21 @@ namespace AZ
             bool Init(const Descriptor& descriptor);
             void Shutdown();
 
-            VkInstance GetNative()
+            VkInstance GetNative() const
             {
                 return m_instance;
             }
-            GladVulkanContext& GetContext()
+            const InstanceDispatch& GetContext() const
             {
-                return m_loaderContext->GetContext();
+                return GetDispatch();
+            }
+            const InstanceDispatch& GetDispatch() const
+            {
+                return m_dispatch;
+            }
+            const GlobalDispatch& GetGlobalDispatch() const
+            {
+                return m_loaderContext->GetGlobalDispatch();
             }
             const Descriptor& GetDescriptor() const;
             RHI::PhysicalDeviceList GetSupportedDevices() const;
@@ -59,18 +67,22 @@ namespace AZ
             const RawStringList& GetLoadedLayers() const;
             //! Retuns the list of instance extensions loaded by the Vulkan instance.
             const RawStringList& GetLoadedExtensions() const;
+            bool IsExtensionEnabled(AZStd::string_view extension) const;
 
             //! Returns the App Info used for creting the instance.
             const VkApplicationInfo& GetVkAppInfo() const;
 
         private:
+            RHI::PhysicalDeviceList EnumeratePhysicalDevices() const;
             RHI::PhysicalDeviceList EnumerateSupportedDevices(uint32_t minVersion) const;
             void ShutdownNativeInstance();
             void CreateDebugMessenger();
 
             Descriptor m_descriptor;
             VkInstance m_instance = VK_NULL_HANDLE;
+            const VkAllocationCallbacks* m_allocationCallbacks = nullptr;
             AZStd::unique_ptr<LoaderContext> m_loaderContext;
+            InstanceDispatch m_dispatch;
             RHI::PhysicalDeviceList m_supportedDevices;
             VkInstanceCreateInfo m_instanceCreateInfo = {};
             VkApplicationInfo m_appInfo = {};

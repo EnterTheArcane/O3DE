@@ -13,6 +13,7 @@
 #include <AzCore/std/iterator.h>
 #include <RHI/BinaryFence.h>
 #include <RHI/Device.h>
+#include <RHI/Instance.h>
 #include <RHI/Fence.h>
 #include <RHI/Queue.h>
 #include <RHI/Semaphore.h>
@@ -209,12 +210,12 @@ namespace AZ
         void Queue::BeginDebugLabel(const char* label, const AZ::Color color)
         {
             Debug::BeginQueueDebugLabel(
-                static_cast<Device&>(m_descriptor.m_commandQueue->GetDevice()).GetContext(), m_nativeQueue, label, color);
+                static_cast<const Device&>(GetDevice()).GetInstance().GetDispatch(), m_nativeQueue, label, color);
         }
 
         void Queue::EndDebugLabel()
         {
-            Debug::EndQueueDebugLabel(static_cast<Device&>(m_descriptor.m_commandQueue->GetDevice()).GetContext(), m_nativeQueue);
+            Debug::EndQueueDebugLabel(static_cast<const Device&>(GetDevice()).GetInstance().GetDispatch(), m_nativeQueue);
         }
 
         void Queue::SetNameInternal(const AZStd::string_view& name)

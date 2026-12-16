@@ -6,6 +6,7 @@
  *
  */
 #include <Atom/RHI.Reflect/VkAllocator.h>
+#include <Atom/RHI.Reflect/Vulkan/Conversion.h>
 #include <Atom/RHI.Reflect/Vulkan/VulkanBus.h>
 #include <Atom/RHI.Reflect/Vulkan/XRVkDescriptors.h>
 #include <Atom/RHI/RHIBus.h>
@@ -85,11 +86,12 @@ namespace AZ
 
             uint32_t appApiVersion = VK_API_VERSION_1_0;
             m_instanceVersion = VK_API_VERSION_1_0;
+            const GlobalDispatch& globalDispatch = GetGlobalDispatch();
             // vkEnumerateInstanceVersion is a Vulkan 1.1 function
             // so if it's not available we assume Vulkan 1.0
-            if (GetContext().EnumerateInstanceVersion)
+            if (globalDispatch.EnumerateInstanceVersion)
             {
-                if (GetContext().EnumerateInstanceVersion(&m_instanceVersion) != VK_SUCCESS)
+                if (globalDispatch.EnumerateInstanceVersion(&m_instanceVersion) != VK_SUCCESS)
                 {
                     AZ_Warning("Vulkan", false, "Failed to get instance version.");
                     return false;
@@ -172,7 +174,8 @@ namespace AZ
             m_instanceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(m_descriptor.m_requiredExtensions.size());
             m_instanceCreateInfo.ppEnabledExtensionNames = m_descriptor.m_requiredExtensions.data();
 
-            VkResult result = GetContext().CreateInstance( &m_instanceCreateInfo, VkSystemAllocator::Get(), &m_instance);
+            m_allocationCallbacks = VkSystemAllocator::Get();
+            VkResult result = globalDispatch.CreateInstance(&m_instanceCreateInfo, m_allocationCallbacks, &m_instance);
 
             if (validation != RHI::ValidationMode::Disabled &&
                 (result == VK_ERROR_LAYER_NOT_PRESENT || result == VK_ERROR_EXTENSION_NOT_PRESENT))
@@ -191,7 +194,8 @@ namespace AZ
                 m_instanceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(m_descriptor.m_requiredExtensions.size());
                 m_instanceCreateInfo.ppEnabledExtensionNames = m_descriptor.m_requiredExtensions.data();
 
-                result = GetContext().CreateInstance(&m_instanceCreateInfo, nullptr, &m_instance);
+                m_allocationCallbacks = nullptr;
+                result = globalDispatch.CreateInstance(&m_instanceCreateInfo, m_allocationCallbacks, &m_instance);
             }
 
             if (result != VK_SUCCESS)
@@ -199,18 +203,8 @@ namespace AZ
                 AZ_Warning("Vulkan", false, R"(Failed to create Vulkan instance. Error = "%s")", GetResultString(result));
                 return false;
             }
+            m_dispatch.Load(m_instance, globalDispatch.GetInstanceProcAddr);
             InstanceNotificationBus::Broadcast(&InstanceNotificationBus::Events::OnInstanceCreated, m_instance);
-
-            // Now that we have created the instance, load the function pointers for it.
-            LoaderContext::Descriptor loaderDescriptor;
-            loaderDescriptor.m_instance = m_instance;
-            loaderDescriptor.m_loadedExtensions = GetLoadedExtensions();
-            loaderDescriptor.m_loadedLayers = GetLoadedLayers();
-            if (!m_loaderContext->Init(loaderDescriptor))
-            {
-                AZ_Warning("Vulkan", false, "Failed to load function pointers for instance");
-                return false;
-            }
 
             CreateDebugMessenger();
 
@@ -223,11 +217,8 @@ namespace AZ
         void Instance::Shutdown() 
         {
             ShutdownNativeInstance();
-            if (m_loaderContext)
-            {
-                m_loaderContext->Shutdown();
-                m_loaderContext = nullptr;
-            }
+            m_dispatch = {};
+            m_loaderContext.reset();
         }
 
         void Instance::ShutdownNativeInstance()
@@ -236,13 +227,12 @@ namespace AZ
             {
                 if (GetValidationMode() != RHI::ValidationMode::Disabled)
                 {
-                    Debug::ShutdownDebugMessages(GetContext(), m_instance);
+                    Debug::ShutdownDebugMessages(GetDispatch(), m_instance);
                 }
                 m_supportedDevices.clear();
                 InstanceNotificationBus::Broadcast(&InstanceNotificationBus::Events::OnInstanceDestroyed);
 
-                //Using use nullptr for VkAllocationCallbacks*. Please see comments above related to Instance creation
-                GetContext().DestroyInstance(m_instance, VkSystemAllocator::Get());
+                GetDispatch().DestroyInstance(m_instance, m_allocationCallbacks);
                 m_instance = VK_NULL_HANDLE;
             }
         }
@@ -262,10 +252,48 @@ namespace AZ
             return m_descriptor.m_validationMode;
         }
 
+        RHI::PhysicalDeviceList Instance::EnumeratePhysicalDevices() const
+        {
+            RHI::PhysicalDeviceList physicalDevices;
+            const InstanceDispatch& dispatch = GetDispatch();
+
+            uint32_t physicalDeviceCount = 0;
+            VkResult result = dispatch.EnumeratePhysicalDevices(GetNative(), &physicalDeviceCount, nullptr);
+            VK_RESULT_ASSERT(result);
+            if (physicalDeviceCount == 0)
+            {
+                AZ_Error("Vulkan", false, "No Vulkan compatible physical devices were found!");
+                return physicalDevices;
+            }
+
+            AZStd::vector<VkPhysicalDevice> nativePhysicalDevices(physicalDeviceCount);
+            result = dispatch.EnumeratePhysicalDevices(GetNative(), &physicalDeviceCount, nativePhysicalDevices.data());
+            VK_RESULT_ASSERT(result);
+            if (ConvertResult(result) != RHI::ResultCode::Success)
+            {
+                AZ_Error("Vulkan", false, GetResultString(result));
+                return physicalDevices;
+            }
+
+            if (nativePhysicalDevices.empty())
+            {
+                AZ_Error("Vulkan", false, "No suitable Vulkan devices were found!");
+            }
+
+            physicalDevices.reserve(nativePhysicalDevices.size());
+            for (VkPhysicalDevice nativePhysicalDevice : nativePhysicalDevices)
+            {
+                RHI::Ptr<PhysicalDevice> physicalDevice = aznew PhysicalDevice();
+                physicalDevice->Init(*this, nativePhysicalDevice);
+                physicalDevices.emplace_back(physicalDevice);
+            }
+
+            return physicalDevices;
+        }
+
         RHI::PhysicalDeviceList Instance::EnumerateSupportedDevices(uint32_t minVersion) const
         {
-            // First get all available devices
-            RHI::PhysicalDeviceList supportedDevices = PhysicalDevice::Enumerate();
+            RHI::PhysicalDeviceList supportedDevices = EnumeratePhysicalDevices();
             // Filter the ones that are not supported according to the Ebus function
             AZStd::vector<VkPhysicalDevice> supportedVkDevices;
             supportedVkDevices.reserve(supportedDevices.size());
@@ -346,7 +374,7 @@ namespace AZ
         void Instance::CreateDebugMessenger()
         {
             auto validationMode = GetValidationMode();
-            if (validationMode != RHI::ValidationMode::Disabled)
+            if (validationMode != RHI::ValidationMode::Disabled && IsExtensionEnabled(VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
             {
                 auto messagesTypeMask =
                     Debug::DebugMessageTypeFlag::Error | Debug::DebugMessageTypeFlag::Warning | Debug::DebugMessageTypeFlag::Performance;
@@ -355,7 +383,7 @@ namespace AZ
                     messagesTypeMask |= Debug::DebugMessageTypeFlag::Debug | Debug::DebugMessageTypeFlag::Info;
                 }
 
-                Debug::InitDebugMessages(GetContext(), m_instance, messagesTypeMask);
+                Debug::InitDebugMessages(GetDispatch(), m_instance, messagesTypeMask);
             }
         }
 
@@ -377,6 +405,13 @@ namespace AZ
 
             return m_descriptor.m_requiredExtensions;
         }
+
+        bool Instance::IsExtensionEnabled(AZStd::string_view extension) const
+        {
+            const auto& extensions = GetLoadedExtensions();
+            return AZStd::find(extensions.begin(), extensions.end(), extension) != extensions.end();
+        }
+
         const VkApplicationInfo& Instance::GetVkAppInfo() const
         {
             return m_appInfo;

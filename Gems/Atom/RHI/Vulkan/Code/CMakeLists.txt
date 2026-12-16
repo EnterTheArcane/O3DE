@@ -30,24 +30,64 @@ if(ANDROID_USE_OCULUS_OPENXR)
     set(DISABLE_TIMELINE_SEMAPHORES_DEFINE "DISABLE_TIMELINE_SEMAPHORES") # Disables Timeline Semaphores even if the device claims to support them. 
 endif()
 
+ly_parse_third_party_dependencies(3rdParty::vulkan-headers)
+FetchContent_GetProperties(vulkan-headers SOURCE_DIR vulkan_headers_source_dir)
+set(vulkan_registry "${vulkan_headers_source_dir}/registry/vk.xml")
+set(dispatch_source_dir "${CMAKE_CURRENT_SOURCE_DIR}/Source/RHI.Loader")
+set(dispatch_generator "${dispatch_source_dir}/generate_dispatch.py")
+set(dispatch_include_dir "${CMAKE_CURRENT_BINARY_DIR}/Include")
+set(dispatch_header "${dispatch_include_dir}/Atom/RHI.Loader/Dispatch.h")
+set(dispatch_source "${CMAKE_CURRENT_BINARY_DIR}/Dispatch.cpp")
+
+add_custom_command(
+    OUTPUT "${dispatch_header}" "${dispatch_source}"
+    COMMAND ${LY_PYTHON_CMD} "${dispatch_generator}" "${vulkan_registry}" "${dispatch_header}" "${dispatch_source}"
+    DEPENDS
+        "${dispatch_generator}"
+        "${vulkan_registry}"
+        "${dispatch_source_dir}/Dispatch.h.jinja"
+        "${dispatch_source_dir}/Dispatch.cpp.jinja"
+    COMMENT "Generating Atom Vulkan dispatch tables"
+    VERBATIM
+)
+
+set(vulkan_platform_definitions)
+if(PAL_PLATFORM_NAME STREQUAL "Windows")
+    list(APPEND vulkan_platform_definitions VK_USE_PLATFORM_WIN32_KHR)
+elseif(PAL_PLATFORM_NAME STREQUAL "Android")
+    list(APPEND vulkan_platform_definitions VK_USE_PLATFORM_ANDROID_KHR)
+elseif(PAL_PLATFORM_NAME STREQUAL "Mac")
+    list(APPEND vulkan_platform_definitions VK_USE_PLATFORM_MACOS_MVK)
+elseif(PAL_PLATFORM_NAME STREQUAL "Linux")
+    if(PAL_TRAIT_LINUX_WINDOW_MANAGER_XCB)
+        list(APPEND vulkan_platform_definitions VK_USE_PLATFORM_XCB_KHR)
+    endif()
+    if(PAL_TRAIT_LINUX_WINDOW_MANAGER_WAYLAND)
+        list(APPEND vulkan_platform_definitions VK_USE_PLATFORM_WAYLAND_KHR)
+    endif()
+endif()
+
 ly_add_target(
-    NAME ${gem_name}.Glad.Static STATIC
+    NAME ${gem_name}.Loader.Static STATIC
     NAMESPACE Gem
     FILES_CMAKE
-        atom_rhi_vulkan_glad_files.cmake
-        ${pal_include_dir}/platform_glad_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
-        ${pal_source_dir}/platform_glad_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
+        atom_rhi_vulkan_loader_files.cmake
     INCLUDE_DIRECTORIES
         PUBLIC
             Include
-            Include/Atom/RHI.Loader/Glad
             ${pal_include_dir}
-    BUILD_DEPENDENCIES
-        PRIVATE
-            AZ::AzCore
+            "${dispatch_include_dir}"
+    COMPILE_DEFINITIONS
         PUBLIC
-            3rdParty::glad_vulkan
+            VK_NO_PROTOTYPES
+            ${vulkan_platform_definitions}
+    BUILD_DEPENDENCIES
+        PUBLIC
+            AZ::AzCore
+            3rdParty::vulkan-headers
 )
+
+target_sources(${gem_name}.Loader.Static PRIVATE "${dispatch_header}" "${dispatch_source}")
 
 ly_add_target(
     NAME ${gem_name}.Reflect STATIC
@@ -67,7 +107,7 @@ ly_add_target(
             AZ::AzCore
             AZ::AzFramework
             Gem::Atom_RHI.Reflect
-            Gem::${gem_name}.Glad.Static
+            Gem::${gem_name}.Loader.Static
 )
 
 if(PAL_TRAIT_BUILD_HOST_TOOLS)
@@ -148,7 +188,7 @@ ly_add_target(
             AZ::AzFramework.NativeUI
             Gem::Atom_RHI.Reflect
             Gem::${gem_name}.Reflect
-            Gem::${gem_name}.Glad.Static
+            Gem::${gem_name}.Loader.Static
             3rdParty::vulkan-memory-allocator
             ${AFTERMATH_BUILD_DEPENDENCY}
     COMPILE_DEFINITIONS 
