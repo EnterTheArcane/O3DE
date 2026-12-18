@@ -14,6 +14,7 @@
 #include <Converters/PixelOperation.h>
 #include <AzCore/std/string/conversions.h>
 #include <AzCore/std/algorithm.h>
+#include <AzCore/std/limits.h>
 
 #include <AzCore/IO/SystemFile.h>
 #include <AzCore/IO/GenericStreams.h>
@@ -104,9 +105,9 @@ namespace ImageProcessingAtom
         AZ_Assert( (width > 0) && (height > 0) && (depth > 0), "image width, height and depth need to be larger than 0. width: %u, height: %u, depth: %u", width, height, depth);
 
         //clean up mipmaps
-        for (AZ::u32 mip = 0; mip < AZ::u32(m_mips.size()); ++mip)
+        for (MipLevel* mip : m_mips)
         {
-            delete m_mips[mip];
+            delete mip;
         }
 
         m_pixelFormat = pixelFormat;
@@ -130,9 +131,9 @@ namespace ImageProcessingAtom
         {
             MipLevel* const pEntry = aznew MipLevel;
 
-            AZ::u32 localWidth = AZStd::max(width >> mip, 1u);
-            AZ::u32 localHeight = AZStd::max(height >> mip, 1u);
-            AZ::u32 localDepth = AZStd::max(depth >> mip, 1u);
+            const AZ::u32 localWidth = AZStd::max(width >> mip, 1u);
+            const AZ::u32 localHeight = AZStd::max(height >> mip, 1u);
+            const AZ::u32 localDepth = AZStd::max(depth >> mip, 1u);
 
             pEntry->m_width = localWidth;
             pEntry->m_height = localHeight;
@@ -141,12 +142,12 @@ namespace ImageProcessingAtom
             if (pFmt->bCompressed)
             {
                 const AZ::u32 blocksInRow = (pEntry->m_width + (pFmt->blockWidth - 1)) / pFmt->blockWidth;
-                pEntry->m_pitch = (blocksInRow * pFmt->bitsPerBlock) / 8;
+                pEntry->m_pitch = blocksInRow * (pFmt->bitsPerBlock / 8);
                 pEntry->m_rowCount = (localHeight + (pFmt->blockHeight - 1)) / pFmt->blockHeight;
             }
             else
             {
-                pEntry->m_pitch = (pEntry->m_width * pFmt->bitsPerBlock) / 8;
+                pEntry->m_pitch = pEntry->m_width * (pFmt->bitsPerBlock / 8);
                 pEntry->m_rowCount = localHeight;
             }
 
@@ -185,13 +186,12 @@ namespace ImageProcessingAtom
         return false;
     }
 
-    uint32_t CImageObject::GetTextureMemory() const
+    size_t CImageObject::GetTextureMemory() const
     {
-        int totalSize = 0;
-        for (int mip = 0; mip < m_mips.size(); mip++)
+        size_t totalSize = 0;
+        for (const MipLevel* mip : m_mips)
         {
-            totalSize += CPixelFormats::GetInstance().EvaluateImageDataSize(m_pixelFormat,
-                m_mips[mip]->m_width, m_mips[mip]->m_height) * m_mips[mip]->m_depth;
+            totalSize += mip->GetSize();
         }
 
         return totalSize;
@@ -262,8 +262,12 @@ namespace ImageProcessingAtom
     IImageObject* CImageObject::Clone(uint32_t maxMipCount) const
     {
         IImageObject* outImage = AllocateImage(maxMipCount);
-        AZ::u32 mips = outImage->GetMipCount();
+        if (!outImage)
+        {
+            return nullptr;
+        }
 
+        const AZ::u32 mips = outImage->GetMipCount();
         for (AZ::u32 mip = 0; mip < mips; ++mip)
         {
             AZ::u8* dstMem;
@@ -272,6 +276,7 @@ namespace ImageProcessingAtom
 
             memcpy(dstMem, m_mips[mip]->m_pData, GetMipBufSize(mip));
         }
+
         return outImage;
     }
 
@@ -311,9 +316,11 @@ namespace ImageProcessingAtom
         AZ::u32 height = GetHeight(0);
         AZ::u32 depth = GetDepth(0);
 
-        if (!CPixelFormats::GetInstance().IsImageSizeValid(pixelFormat, width, height, false))
+        // A loaded block-compressed image can have a partial edge block.
+        // Its existing layout is safe to copy.
+        if (pixelFormat != m_pixelFormat && !CPixelFormats::GetInstance().IsImageSizeValid(pixelFormat, width, height, false))
         {
-            AZ_Assert(false, "Cann't allocate image with format: %d", pixelFormat);
+            AZ_Assert(false, "Can't allocate image with format %d", pixelFormat);
             return nullptr;
         }
 
@@ -559,7 +566,7 @@ namespace ImageProcessingAtom
         depth = m_mips[0]->m_depth;
     }
 
-    AZ::u32 CImageObject::GetMipDataSize(const AZ::u32 mip) const
+    size_t CImageObject::GetMipDataSize(const AZ::u32 mip) const
     {
         AZ_Assert(mip < m_mips.size(), "mip %d doesn't exist", mip);
 
@@ -574,7 +581,7 @@ namespace ImageProcessingAtom
         pitch = m_mips[mip]->m_pitch;
     }
 
-    AZ::u32 CImageObject::GetMipBufSize(AZ::u32 mip) const
+    size_t CImageObject::GetMipBufSize(const AZ::u32 mip) const
     {
         AZ_Assert(mip < (AZ::u32)m_mips.size() && m_mips[mip], "requested mip doesn't exist");
 
@@ -582,7 +589,7 @@ namespace ImageProcessingAtom
     }
 
 
-    void CImageObject::SetMipData(AZ::u32 mip, AZ::u8* mipBuf, AZ::u32 bufSize, AZ::u32 pitch)
+    void CImageObject::SetMipData(const AZ::u32 mip, AZ::u8* mipBuf, const size_t bufSize, const AZ::u32 pitch)
     {
         if (mip >= m_mips.size())
         {
@@ -595,10 +602,18 @@ namespace ImageProcessingAtom
             m_mips[mip]->m_depth = depth;
         }
 
+        if (pitch == 0
+            || bufSize % (static_cast<size_t>(pitch) * depth) != 0
+            || bufSize / pitch / depth > AZStd::numeric_limits<AZ::u32>::max())
+        {
+            AZ_Error("Image Processing", false, "Invalid mip buffer size or pitch");
+            return;
+        }
+
         m_mips[mip]->m_pData = mipBuf;
         m_mips[mip]->m_pitch = pitch;
-        m_mips[mip]->m_rowCount = bufSize / pitch / depth;
-        AZ_Assert(bufSize == m_mips[mip]->m_rowCount * pitch * depth, "Bad pitch size");
+        m_mips[mip]->m_rowCount = static_cast<AZ::u32>(bufSize / pitch / depth);
+        AZ_Assert(bufSize == m_mips[mip]->GetSize(), "Bad pitch size");
     }
 
     // ARGB

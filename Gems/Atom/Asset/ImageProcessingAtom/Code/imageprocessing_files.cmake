@@ -41,6 +41,8 @@ set(FILES
     Source/Processing/ImageConvertJob.cpp
     Source/Processing/ImageConvertJob.h
     Source/Processing/ImageFlags.h
+    Source/Processing/ImageLoader.cpp
+    Source/Processing/ImageLoader.h
     Source/Processing/ImageObjectImpl.cpp
     Source/Processing/ImageObjectImpl.h
     Source/Processing/ImagePreview.cpp
@@ -55,13 +57,6 @@ set(FILES
     Source/Previewer/ImagePreviewer.ui
     Source/Previewer/ImagePreviewerFactory.cpp
     Source/Previewer/ImagePreviewerFactory.h
-    Source/ImageLoader/DdsLoader.cpp
-    Source/ImageLoader/ImageLoaders.cpp
-    Source/ImageLoader/ImageLoaders.h
-    Source/ImageLoader/QtImageLoader.cpp
-    Source/ImageLoader/TIFFLoader.cpp
-    Source/ImageLoader/ExrLoader.cpp
-    Source/ImageLoader/TgaLoader.cpp
     Source/Editor/EditorCommon.h
     Source/Editor/EditorCommon.cpp
     Source/Editor/ImagePopup.cpp

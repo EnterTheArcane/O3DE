@@ -22,6 +22,7 @@
 
 #include <AzCore/Asset/AssetManager.h>
 #include <AzCore/Serialization/Json/JsonUtils.h>
+#include <AzCore/std/limits.h>
 
 #include <AzToolsFramework/API/EditorAssetSystemAPI.h>
 
@@ -87,6 +88,13 @@ namespace ImageProcessingAtom
 
     bool ImageAssetProducer::BuildImageAssets()
     {
+        // StreamingImageAsset stores the total payload size as a uint32_t.
+        if (m_imageObject->GetTextureMemory() > AZStd::numeric_limits<AZ::u32>::max())
+        {
+            AZ_Error("Image Processing", false, "Image exceeds the streaming image size limit.");
+            return false;
+        }
+
         Data::AssetId imageAssetId(m_sourceAssetId.m_guid, m_subId);
 
         AssetBuilderSDK::JobProduct product;
@@ -128,7 +136,7 @@ namespace ImageProcessingAtom
         // Build mip chain assets.
         // Start from smallest mips so the mip chain asset for the lowest resolutions may contain more high level mips
         uint32_t lastMip = imageDesc.m_mipLevels;
-        uint32_t totalSize = 0;
+        size_t totalSize = 0;
         AZStd::vector<Data::Asset<RPI::ImageMipChainAsset>> mipChains;
         uint32_t subid = m_subId + 1;
         bool saveProduct = false; // used to skip exporting the tail mip chain to job product
@@ -190,7 +198,7 @@ namespace ImageProcessingAtom
         }
 
         // Add mip chains to the builder from mip level 0 to highest
-        for (auto it = mipChains.rbegin(); it != mipChains.rend(); it++)
+        for (auto it = mipChains.rbegin(); it != mipChains.rend(); ++it)
         {
             builder.AddMipChainAsset(*it->GetAs<RPI::ImageMipChainAsset>());
 
@@ -280,8 +288,13 @@ namespace ImageProcessingAtom
             const auto mipSize = (m_imageObject->GetDepth(0) == 1)
                 ? RHI::Size(m_imageObject->GetWidth(mip), m_imageObject->GetHeight(mip) / arraySize, 1)
                 : RHI::Size(m_imageObject->GetWidth(mip), m_imageObject->GetHeight(mip), m_imageObject->GetDepth(mip));
-            RHI::DeviceImageSubresourceLayout layout = RHI::GetImageSubresourceLayout(mipSize, format);
-            const auto mipSizeInBytes = layout.m_bytesPerImage * mipSize.m_depth;
+            const size_t mipSizeInBytes = m_imageObject->GetMipBufSize(mip) / arraySize;
+            const RHI::DeviceImageSubresourceLayout layout = RHI::GetImageSubresourceLayout(mipSize, format);
+            if (static_cast<size_t>(layout.m_bytesPerImage) * mipSize.m_depth != mipSizeInBytes)
+            {
+                AZ_Error("Image Processing", false, "Unexpected RHI layout for mip %u", mip);
+                return false;
+            }
             builder.BeginMip(layout);
 
             for (uint32_t arrayIndex = 0; arrayIndex < arraySize; ++arrayIndex)

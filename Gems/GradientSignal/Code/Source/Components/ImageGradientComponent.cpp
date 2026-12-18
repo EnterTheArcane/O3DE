@@ -7,7 +7,6 @@
  */
 
 #include <GradientSignal/Components/ImageGradientComponent.h>
-#include <Atom/ImageProcessing/ImageProcessingDefines.h>
 #include <Atom/RPI.Public/RPIUtils.h>
 #include <AzCore/Asset/AssetManager.h>
 #include <AzCore/Asset/AssetSerializer.h>
@@ -16,6 +15,8 @@
 #include <AzCore/RTTI/BehaviorContext.h>
 #include <AzCore/Serialization/EditContext.h>
 #include <AzCore/Serialization/SerializeContext.h>
+#include <AzCore/std/containers/array.h>
+#include <AzCore/std/string/string_view.h>
 #include <GradientSignal/Ebuses/GradientTransformRequestBus.h>
 #include <LmbrCentral/Dependency/DependencyMonitor.h>
 
@@ -76,25 +77,22 @@ namespace GradientSignal
             AZ::ScopedContextPath subPath(context, "assetHint");
             result.Combine(ContinueLoading(&assetHint, azrtti_typeid<AZStd::string>(), it->value, context));
 
-            if (assetHint.ends_with(".gradimage"))
+            constexpr AZStd::string_view legacySuffix = ".gradimage";
+            if (assetHint.ends_with(legacySuffix))
             {
-                // We don't know what image format the original source was, so we need to loop through
-                // all the supported image extensions to check if they have a valid corresponding
-                // streaming image asset
-                for (auto& supportedImageExtension : ImageProcessingAtom::s_SupportedImageExtensions)
+                // Version 1 omitted the source extension. Preserve the original lookup order when several products match.
+                static constexpr auto legacyImageExtensions = AZStd::to_array<AZStd::string_view>({
+                    ".tif", ".tiff", ".png", ".bmp", ".jpg", ".jpeg", ".tga", ".gif", ".dds", ".exr", ".pgm",
+                });
+
+                const size_t baseLength = assetHint.size() - legacySuffix.size();
+                for (AZStd::string_view extension : legacyImageExtensions)
                 {
-                    AZStd::string imageExtension(supportedImageExtension);
+                    assetHint.resize(baseLength);
+                    assetHint += extension;
+                    assetHint += ".streamingimage";
 
-                    // The image extensions are stored with a wildcard (e.g. *.png) so we need to strip that off first
-                    AZ::StringFunc::Replace(imageExtension, "*", "");
-
-                    // Form potential streaming image path (e.g. my_test_image.png.streamingimage)
-                    AZStd::string potentialStreamingImagePath(assetHint);
-                    AZ::StringFunc::Replace(potentialStreamingImagePath, ".gradimage", "");
-                    potentialStreamingImagePath += imageExtension + ".streamingimage";
-
-                    // Check if there is a valid streaming image asset for this path
-                    AZ::Data::AssetCatalogRequestBus::BroadcastResult(fixedAssetId, &AZ::Data::AssetCatalogRequestBus::Events::GetAssetIdByPath, potentialStreamingImagePath.c_str(), azrtti_typeid<AZ::Data::Asset<AZ::RPI::StreamingImageAsset>>(), false);
+                    AZ::Data::AssetCatalogRequestBus::BroadcastResult(fixedAssetId, &AZ::Data::AssetCatalogRequestBus::Events::GetAssetIdByPath, assetHint.c_str(), azrtti_typeid<AZ::Data::Asset<AZ::RPI::StreamingImageAsset>>(), false);
                     if (fixedAssetId.IsValid())
                     {
                         break;

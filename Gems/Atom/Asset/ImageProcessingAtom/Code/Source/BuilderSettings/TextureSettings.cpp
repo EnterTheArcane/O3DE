@@ -16,7 +16,7 @@
 #include <AzCore/Serialization/Utils.h>
 
 #include <BuilderSettings/BuilderSettingManager.h>
-#include <ImageLoader/ImageLoaders.h>
+#include <Processing/ImageLoader.h>
 #include <Editor/EditorCommon.h>
 
 

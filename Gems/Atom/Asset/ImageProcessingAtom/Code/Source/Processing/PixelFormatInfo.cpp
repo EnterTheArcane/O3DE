@@ -389,7 +389,7 @@ namespace ImageProcessingAtom
         }
     }
 
-    uint32 CPixelFormats::EvaluateImageDataSize(EPixelFormat format, uint32 imageWidth, uint32 imageHeight)
+    size_t CPixelFormats::EvaluateImageDataSize(const EPixelFormat format, const uint32 imageWidth, const uint32 imageHeight)
     {
         const PixelFormatInfo* const pFormatInfo = GetPixelFormatInfo(format);
         AZ_Assert(pFormatInfo != nullptr, "IsImageSizeValid: unsupport pixel format %d", format);
@@ -402,7 +402,7 @@ namespace ImageProcessingAtom
 
         // get number of blocks and multiply with bits per block. Divided by 8 to get
         // final byte size
-        return (AZ::DivideAndRoundUp(imageWidth, pFormatInfo->blockWidth) *
+        return (static_cast<size_t>(AZ::DivideAndRoundUp(imageWidth, pFormatInfo->blockWidth)) *
                 AZ::DivideAndRoundUp(imageHeight, pFormatInfo->blockHeight) *
                 pFormatInfo->bitsPerBlock) / 8;
     }

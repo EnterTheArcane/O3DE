@@ -9,12 +9,12 @@
 #include <ImageProcessing_Traits_Platform.h>
 #include <Editor/EditorCommon.h>
 #include <Processing/ImageToProcess.h>
-#include <ImageLoader/ImageLoaders.h>
 #include <BuilderSettings/TextureSettings.h>
 #include <BuilderSettings/PresetSettings.h>
 #include <Atom/ImageProcessing/PixelFormats.h>
 #include <Converters/Cubemap.h>
 #include <Processing/ImageConvert.h>
+#include <Processing/ImageLoader.h>
 #include <AzCore/std/string/conversions.h>
 
 #include <AzFramework/StringFunc/StringFunc.h>

@@ -161,22 +161,20 @@ namespace ImageProcessingAtomEditor
         }
     }
 
-    void TexturePreviewWidget::RefreshUI(bool fullRefresh)
+    void TexturePreviewWidget::RefreshUI(const bool fullRefresh)
     {
         m_ui->mipLevelLabel->setText(QString("Mipmap Level: %1").arg(QString::number(m_currentMipIndex)));
         m_ui->previewCheckBox->setCheckState(m_previewTiled ? Qt::CheckState::Checked : Qt::CheckState::Unchecked);
 
-        bool hasNextMip = m_currentMipIndex < (int)m_mipCount - 1;
-        m_ui->nextMipBtn->setVisible(hasNextMip);
-
-        bool hasPrevMip = m_currentMipIndex > 0;
-        m_ui->prevMipBtn->setVisible(hasPrevMip);
+        const int mipCount = aznumeric_cast<int>(m_resolutionInfos.size());
+        m_ui->nextMipBtn->setVisible(m_currentMipIndex < mipCount - 1);
+        m_ui->prevMipBtn->setVisible(m_currentMipIndex > 0);
 
         RefreshWarning();
 
-        if (m_currentMipIndex < m_resolutionInfos.size())
+        if (m_currentMipIndex >= 0 && m_currentMipIndex < mipCount)
         {
-            auto it = AZStd::next(m_resolutionInfos.begin(), m_currentMipIndex);
+            const auto it = AZStd::next(m_resolutionInfos.begin(), m_currentMipIndex);
             QString finalResolution;
             if (it->arrayCount > 1)
             {
@@ -189,12 +187,11 @@ namespace ImageProcessingAtomEditor
             m_ui->imageSizeLabel->setText(finalResolution);
             
             CPixelFormats& pixelFormats = CPixelFormats::GetInstance();
-            const PresetSettings* preset = BuilderSettingManager::Instance()->GetPreset(m_textureSetting->GetMultiplatformTextureSetting().m_preset);
-            if (preset)
+            if (const PresetSettings* preset = BuilderSettingManager::Instance()->GetPreset(m_textureSetting->GetMultiplatformTextureSetting().m_preset))
             {
-                float size = static_cast<float>(pixelFormats.EvaluateImageDataSize(preset->m_pixelFormat, it->width, it->height));
-                AZStd::string fileSizeString = EditorHelper::GetFileSizeString(static_cast<AZ::u32>(size));
-                QString finalFileSize = QString("Size: %1").arg(fileSizeString.c_str());
+                const size_t size = pixelFormats.EvaluateImageDataSize(preset->m_pixelFormat, it->width, it->height);
+                const AZStd::string fileSizeString = EditorHelper::GetFileSizeString(size);
+                const QString finalFileSize = QString("Size: %1").arg(fileSizeString.c_str());
                 m_ui->fileSizeLabel->setText(finalFileSize);
             }
 

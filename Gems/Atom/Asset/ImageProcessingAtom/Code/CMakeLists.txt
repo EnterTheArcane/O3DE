@@ -34,7 +34,6 @@ foreach(enabled_platform ${LY_PAL_TOOLS_ENABLED})
 endforeach()
 
 o3de_pal_dir(pal_source_dir ${CMAKE_CURRENT_LIST_DIR}/Source/Platform/${PAL_PLATFORM_NAME} "${gem_restricted_path}" "${gem_path}" "${gem_parent_relative_path}")
-set(common_source_dir ${CMAKE_CURRENT_LIST_DIR}/Source/Platform/Common)
 
 ly_add_target(
     NAME ${gem_name}.Editor.Static STATIC
@@ -48,7 +47,6 @@ ly_add_target(
         ${pal_source_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}_files.cmake
     PLATFORM_INCLUDE_FILES
         ${pal_source_dir}/platform_${PAL_PLATFORM_NAME_LOWERCASE}.cmake
-        ${common_source_dir}/${PAL_TRAIT_COMPILER_ID}/imageprocessingatom_editor_static_${PAL_TRAIT_COMPILER_ID_LOWERCASE}.cmake
         ${platform_tools_files}
     INCLUDE_DIRECTORIES
         PUBLIC
@@ -65,9 +63,7 @@ ly_add_target(
             3rdParty::Qt::Gui
             3rdParty::astc-encoder
             3rdParty::squish-ccr
-            3rdParty::TIFF
             3rdParty::ISPCTexComp
-            3rdParty::OpenEXR
             AZ::AzFramework
             AZ::AzToolsFramework
             AZ::AzQtComponents
@@ -75,8 +71,12 @@ ly_add_target(
             Gem::Atom_RPI.Public
             Gem::Atom_RHI.Reflect
             Gem::Atom_Utils.Static
-
+        PRIVATE
+            3rdParty::OpenImageIO
 )
+
+o3de_enable_exceptions(${gem_name}.Editor.Static)
+
 ly_add_source_properties(
     SOURCES
         Source/Processing/ImageConvert.cpp
@@ -124,9 +124,13 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
                 Tests
         BUILD_DEPENDENCIES
             PRIVATE
+                3rdParty::OpenImageIO
                 AZ::AzTest
                 Gem::${gem_name}.Editor.Static
     )
+
+    o3de_enable_exceptions(${gem_name}.Editor.Tests)
+
     ly_add_googletest(
         NAME Gem::${gem_name}.Editor.Tests
         LABELS REQUIRES_tiaf

@@ -10,8 +10,6 @@
 #include <AzTest/AzTest.h>
 #include <AzTest/Utils.h>
 
-#include <AzQtComponents/Utilities/QtPluginPaths.h>
-
 #include <AzCore/AzCore_Traits_Platform.h>
 
 #include <AzCore/Asset/AssetManager.h>
@@ -20,6 +18,7 @@
 #include <AzCore/Jobs/JobContext.h>
 #include <AzCore/Jobs/JobFunction.h>
 #include <AzCore/Jobs/JobManager.h>
+#include <AzCore/StringFunc/StringFunc.h>
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/Memory/PoolAllocator.h>
 #include <AzCore/Name/NameDictionary.h>
@@ -44,7 +43,7 @@
 #include <Processing/ImageAssetProducer.h>
 #include <Processing/ImageFlags.h>
 #include <Processing/Utils.h>
-#include <ImageLoader/ImageLoaders.h>
+#include <Processing/ImageLoader.h>
 
 #include <Compressors/Compressor.h>
 
@@ -66,10 +65,7 @@
 #include <QDirIterator>
 #include <QIODevice>
 
-#include <OpenEXR/ImfChannelList.h>
-#include <OpenEXR/ImfFrameBuffer.h>
-#include <OpenEXR/ImfHeader.h>
-#include <OpenEXR/ImfOutputFile.h>
+#include <OpenImageIO/imageio.h>
 
 #include <array>
 #include <initializer_list>
@@ -97,33 +93,31 @@ namespace UnitTest
             float m_value;
         };
 
-        void WriteExr(const char* path, std::initializer_list<ExrChannel> channels)
+        void WriteExr(const char* path, const std::initializer_list<ExrChannel> channels)
         {
             constexpr int width = 2;
             constexpr int height = 2;
             constexpr size_t pixelCount = width * height;
 
-            Imf::Header header(width, height);
+            OIIO::ImageSpec spec(width, height, aznumeric_cast<int>(channels.size()), OIIO::TypeDesc::FLOAT);
+            spec.channelnames.clear();
+            AZStd::vector<float> pixels;
             for (const ExrChannel& channel : channels)
             {
-                header.channels().insert(channel.m_name, Imf::Channel(Imf::FLOAT));
+                spec.channelnames.emplace_back(channel.m_name);
             }
-
-            Imf::OutputFile output(path, header);
-            AZStd::vector<float> pixels(pixelCount * channels.size());
-            Imf::FrameBuffer frameBuffer;
-            size_t channelIndex = 0;
-            for (const ExrChannel& channel : channels)
+            for (size_t pixel = 0; pixel < pixelCount; ++pixel)
             {
-                float* channelPixels = pixels.data() + pixelCount * channelIndex++;
-                AZStd::fill_n(channelPixels, pixelCount, channel.m_value);
-                frameBuffer.insert(
-                    channel.m_name,
-                    Imf::Slice(Imf::FLOAT, reinterpret_cast<char*>(channelPixels), sizeof(float), sizeof(float) * width));
+                for (const ExrChannel& channel : channels)
+                {
+                    pixels.push_back(channel.m_value);
+                }
             }
-
-            output.setFrameBuffer(frameBuffer);
-            output.writePixels(height);
+            auto output = OIIO::ImageOutput::create(path);
+            ASSERT_TRUE(output);
+            ASSERT_TRUE(output->open(path, spec));
+            ASSERT_TRUE(output->write_image(spec.format, pixels.data()));
+            ASSERT_TRUE(output->close());
         }
     }
 
@@ -241,9 +235,6 @@ namespace UnitTest
             {
                 AZ::IO::FileIOBase::SetInstance(aznew AZ::IO::LocalFileIO());
             }
-
-            //load qt plug-ins for some image file formats support
-            AzQtComponents::PrepareQtPaths();
 
             using FixedValueString = AZ::SettingsRegistryInterface::FixedValueString;
             AZ::SettingsRegistryImpl localRegistry;
@@ -377,11 +368,12 @@ namespace UnitTest
         }
 
         //helper function to save an image object to a file through QtImage
-        void SaveImageToFile([[maybe_unused]] const IImageObjectPtr imageObject, [[maybe_unused]] const AZStd::string imageName, [[maybe_unused]] AZ::u32 maxMipCnt = 100)
+        void SaveImageToFile(
+            [[maybe_unused]] const IImageObjectPtr& imageObject,
+            [[maybe_unused]] const AZStd::string& imageName,
+            [[maybe_unused]] AZ::u32 maxMipCnt = 100)
         {
-    #ifndef DEBUG_OUTPUT_IMAGES
-            return;
-    #else
+#ifdef DEBUG_OUTPUT_IMAGES
             if (imageObject == nullptr)
             {
                 return;
@@ -412,11 +404,11 @@ namespace UnitTest
                 finalImage->GetImagePointer(mip, imageBuf, pitch);
                 uint32 width = finalImage->GetWidth(mip);
                 uint32 height = finalImage->GetHeight(mip);
-                uint32 originalSize = imageObject->GetMipBufSize(mip);
+                size_t originalSize = imageObject->GetMipBufSize(mip);
 
                 //generate file name
                 char filePath[2048];
-                azsprintf(filePath, "%s%s_%s_mip%d_%dx%d_%d.png", m_outputFolder.data(), imageName.c_str()
+                azsprintf(filePath, "%s%s_%s_mip%u_%ux%u_%zu.png", m_outputFolder.data(), imageName.c_str()
                     , CPixelFormats::GetInstance().GetPixelFormatInfo(originPixelFormat)->szName
                     , mip, width, height, originalSize);
 
@@ -426,59 +418,44 @@ namespace UnitTest
     #endif
         }
 
-        static bool GetComparisonResult(IImageObjectPtr image1, IImageObjectPtr image2, QString& output)
+        static bool GetComparisonResult(const IImageObjectPtr& image1, const IImageObjectPtr& image2, QString& output)
         {
-            bool isImageLoaded = true;
-            bool isDifferent = false;
-
             if (image1 == nullptr)
             {
-                isImageLoaded = false;
                 output += ",Image 1 does not exist. ";
             }
 
             if (image2 == nullptr)
             {
-                isImageLoaded = false;
                 output += ",Image 2 does not exist. ";
             }
 
-            if (!isImageLoaded)
+            if (!image1 || !image2)
             {
-                return (!image1 && !image2) ? false : true;
+                return image1 != image2;
             }
 
             // Mip
-            int mip1 = image1->GetMipCount();
-            int mip2 = image2->GetMipCount();
-            int mipDiff = abs(mip1 - mip2);
-
-            isDifferent |= mipDiff != 0;
+            const int mip1 = image1->GetMipCount();
+            const int mip2 = image2->GetMipCount();
+            const int mipDiff = abs(mip1 - mip2);
 
             // Format
-            EPixelFormat format1 = image1->GetPixelFormat();
-            EPixelFormat format2 = image2->GetPixelFormat();
-
-            isDifferent |= (format1 != format2);
+            const EPixelFormat format1 = image1->GetPixelFormat();
+            const EPixelFormat format2 = image2->GetPixelFormat();
 
             // Flag
-            AZ::u32 flag1 = image1->GetImageFlags();
-            AZ::u32 flag2 = image2->GetImageFlags();
-
-            isDifferent |= (flag1 != flag2);
+            const AZ::u32 flag1 = image1->GetImageFlags();
+            const AZ::u32 flag2 = image2->GetImageFlags();
 
             // Size
-            int memSize1 = image1->GetTextureMemory();
-            int memSize2 = image2->GetTextureMemory();
-            int memDiff = abs(memSize1 - memSize2);
-
-            isDifferent |= memDiff != 0;
+            const size_t memSize1 = image1->GetTextureMemory();
+            const size_t memSize2 = image2->GetTextureMemory();
+            const size_t memDiff = AZStd::max(memSize1, memSize2) - AZStd::min(memSize1, memSize2);
 
             // Error
-            float error = GetErrorBetweenImages(image1, image2);
-
-            static float EPSILON = 0.000001f;
-            isDifferent |= abs(error) >= EPSILON;
+            const float error = GetErrorBetweenImages(image1, image2);
+            constexpr float epsilon = 0.000001f;
 
             output += QString(",%1/%2,%3,%4/%5,%6/%7,").arg(QString::number(mip1, 'f', 1), QString::number(mip2, 'f', 1), QString::number(mipDiff),
                 QString(ImageProcessingAtomEditor::EditorHelper::s_PixelFormatString[format1]),
@@ -490,8 +467,7 @@ namespace UnitTest
                 QString(ImageProcessingAtomEditor::EditorHelper::GetFileSizeString(memDiff).c_str()),
                 QString::number(error, 'f', 8));
 
-
-            return isDifferent;
+            return mipDiff != 0 || format1 != format2 || flag1 != flag2 || memDiff != 0 || abs(error) >= epsilon;
         }
 
     };
@@ -631,6 +607,10 @@ namespace UnitTest
         img = IImageObjectPtr(LoadImageFromFile(m_imagFileNameMap[Image_32X32_16bit_F_Tif]));
         ASSERT_TRUE(img != nullptr);
         ASSERT_TRUE(img->GetPixelFormat() == ePixelFormat_R16G16B16A16F);
+        AZ::u8* halfPixels = nullptr;
+        AZ::u32 halfPitch = 0;
+        img->GetImagePointer(0, halfPixels, halfPitch);
+        EXPECT_EQ(reinterpret_cast<const AZ::u16*>(halfPixels)[3], 1);
 
         //32bits float tif
         img = IImageObjectPtr(LoadImageFromFile(m_imagFileNameMap[Image_32X32_32bit_F_Tif]));
@@ -642,6 +622,10 @@ namespace UnitTest
         ASSERT_TRUE(img != nullptr);
         ASSERT_TRUE(img->GetPixelFormat() == ePixelFormat_A8);
         ASSERT_TRUE(img->GetMipCount() == 7);
+        EXPECT_TRUE(img->HasImageFlags(EIF_Volumetexture));
+        EXPECT_EQ(img->GetDepth(0), 64);
+        EXPECT_EQ(img->GetDepth(6), 1);
+        EXPECT_EQ(img->GetMipBufSize(0), 64 * 64 * 64);
         img = IImageObjectPtr(LoadImageFromFile(m_imagFileNameMap[Image_BGRA_64x64_Mip7_Dds]));
         ASSERT_TRUE(img != nullptr);
         ASSERT_TRUE(img->GetPixelFormat() == ePixelFormat_B8G8R8A8);
@@ -656,6 +640,452 @@ namespace UnitTest
         // Exr file
         img = IImageObjectPtr(LoadImageFromFile(m_imagFileNameMap[Image_workshop_iblskyboxcm_exr]));
         ASSERT_TRUE(img != nullptr);
+    }
+
+    TEST_F(ImageProcessingTest, ConvertPixelFormatReturnsExactFormatAndPreservesSource)
+    {
+        AZStd::unique_ptr<IImageObject> source(IImageObject::CreateImage(4, 4, 2, ePixelFormat_R8));
+        source->ClearColor(1.f, 1.f, 1.f, 1.f);
+        auto copy = source->ConvertPixelFormat(ePixelFormat_R8);
+        ASSERT_TRUE(copy);
+        EXPECT_NE(copy.get(), source.get());
+        EXPECT_TRUE(source->CompareImage(copy));
+        EXPECT_FALSE(source->ConvertPixelFormat(ePixelFormat_Unknown));
+        EXPECT_FALSE(source->ConvertPixelFormat(ePixelFormat_R32));
+
+        auto rgba = source->ConvertPixelFormat(ePixelFormat_R8G8B8A8);
+        ASSERT_TRUE(rgba);
+        EXPECT_EQ(source->GetPixelFormat(), ePixelFormat_R8);
+        source.reset();
+        EXPECT_EQ(ConvertImageForPreview(rgba), rgba);
+        EXPECT_EQ(rgba->GetPixelFormat(), ePixelFormat_R8G8B8A8);
+        ASSERT_EQ(rgba->GetMipCount(), 2);
+        for (AZ::u32 mip = 0; mip < rgba->GetMipCount(); ++mip)
+        {
+            AZ::u8* pixels = nullptr;
+            AZ::u32 pitch = 0;
+            rgba->GetImagePointer(mip, pixels, pitch);
+            EXPECT_EQ(pitch, rgba->GetWidth(mip) * 4);
+            for (size_t i = 0; i < rgba->GetMipBufSize(mip); ++i)
+            {
+                EXPECT_EQ(pixels[i], 255);
+            }
+        }
+    }
+
+    TEST_F(ImageProcessingTest, ConvertPixelFormatPreservesFloatSourceWhenCompressingNormals)
+    {
+        const IImageObjectPtr source(IImageObject::CreateImage(4, 4, 1, ePixelFormat_R32G32B32A32F));
+        source->ClearColor(0.25f, 0.5f, 1.f, 1.f);
+        const IImageObjectPtr original(source->Clone());
+
+        auto compressed = source->ConvertPixelFormat(ePixelFormat_BC5s);
+        ASSERT_TRUE(compressed);
+        EXPECT_EQ(compressed->GetPixelFormat(), ePixelFormat_BC5s);
+        EXPECT_TRUE(source->CompareImage(original));
+    }
+
+    TEST_F(ImageProcessingTest, DdsPreservesCompressedCubemapFacesAndMips)
+    {
+        const AZ::Test::ScopedAutoTempDirectory directory;
+        const auto path = directory.Resolve("cube.dds");
+        const IImageObjectPtr source(IImageObject::CreateImage(16, 16 * 6, 3, ePixelFormat_BC1));
+        source->AddImageFlags(EIF_Cubemap | EIF_SRGBRead);
+        for (AZ::u32 mip = 0; mip < 3; ++mip)
+        {
+            AZ::u8* data = nullptr;
+            AZ::u32 pitch = 0;
+            source->GetImagePointer(mip, data, pitch);
+            const size_t faceSize = source->GetMipBufSize(mip) / 6;
+            for (int face = 0; face < 6; ++face)
+            {
+                memset(data + face * faceSize, face + mip * 6, faceSize);
+            }
+        }
+        ASSERT_TRUE(ImageProcessingAtom::Utils::SaveImageToDdsFile(source, path.Native()));
+        IImageObjectPtr image(LoadImageFromFile(path.Native()));
+        ASSERT_TRUE(image);
+        EXPECT_EQ(image->GetPixelFormat(), ePixelFormat_BC1);
+        EXPECT_TRUE(image->HasImageFlags(EIF_Cubemap));
+        EXPECT_TRUE(image->HasImageFlags(EIF_SRGBRead));
+        ASSERT_EQ(image->GetMipCount(), 3);
+        for (AZ::u32 mip = 0; mip < 3; ++mip)
+        {
+            AZ::u8* expected = nullptr;
+            AZ::u8* actual = nullptr;
+            AZ::u32 pitch = 0;
+            source->GetImagePointer(mip, expected, pitch);
+            image->GetImagePointer(mip, actual, pitch);
+            ASSERT_EQ(image->GetMipBufSize(mip), source->GetMipBufSize(mip));
+            EXPECT_EQ(memcmp(expected, actual, source->GetMipBufSize(mip)), 0);
+        }
+    }
+
+    TEST_F(ImageProcessingTest, DdsCubemapAdvancesPastSubBlockMipsBetweenFaces)
+    {
+        // The file contains 8x8, 4x4, 2x2 and 1x1 levels per face. Atom retains the first two.
+        const IImageObjectPtr image(LoadImageFromFile((m_testFileFolder / "full_cube_bc1.dds").Native()));
+        ASSERT_TRUE(image);
+        ASSERT_TRUE(image->HasImageFlags(EIF_Cubemap));
+        ASSERT_EQ(image->GetMipCount(), 2);
+        for (AZ::u32 mip = 0; mip < image->GetMipCount(); ++mip)
+        {
+            AZ::u8* data = nullptr;
+            AZ::u32 pitch = 0;
+            image->GetImagePointer(mip, data, pitch);
+            const size_t faceBytes = image->GetMipBufSize(mip) / 6;
+            for (size_t face = 0; face < 6; ++face)
+            {
+                EXPECT_EQ(data[face * faceBytes], 1 + face + 6 * mip);
+            }
+        }
+    }
+
+    TEST_F(ImageProcessingTest, PartialBc1BlocksPreserveLogicalDimensionsAndCropPadding)
+    {
+        const IImageObjectPtr source(LoadImageFromFile((m_testFileFolder / "partial_bc1.dds").Native()));
+        ASSERT_TRUE(source);
+        const auto copy = source->ConvertPixelFormat(ePixelFormat_BC1);
+        ASSERT_TRUE(copy);
+        EXPECT_TRUE(source->CompareImage(copy));
+        const auto image = source->ConvertPixelFormat(ePixelFormat_R8G8B8A8);
+        ASSERT_TRUE(image);
+        ASSERT_EQ(image->GetWidth(0), 6);
+        ASSERT_EQ(image->GetHeight(0), 3);
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        image->GetImagePointer(0, data, pitch);
+        // Four red pixels and two green pixels per row. The unused texels in the second block are blue.
+        for (size_t y = 0; y < 3; ++y)
+        {
+            for (size_t x = 0; x < 6; ++x)
+            {
+                const AZ::u8* pixel = data + y * pitch + x * 4;
+                EXPECT_EQ(pixel[0], 255 * (x < 4));
+                EXPECT_EQ(pixel[1], 255 * (x >= 4));
+                EXPECT_EQ(pixel[2], 0);
+            }
+        }
+    }
+
+    TEST_F(ImageProcessingTest, ImageSizeIncludesAllBytesAtFourGiB)
+    {
+        auto& formats = CPixelFormats::GetInstance();
+        EXPECT_EQ(formats.EvaluateImageDataSize(ePixelFormat_R8G8B8A8, 16384, 16384), 1ull << 30);
+        EXPECT_EQ(formats.EvaluateImageDataSize(ePixelFormat_R32G32B32A32F, 16384, 16383), (1ull << 32) - 262144);
+        EXPECT_EQ(formats.EvaluateImageDataSize(ePixelFormat_R32G32B32A32F, 16384, 16384), 1ull << 32);
+        EXPECT_EQ(formats.EvaluateImageDataSize(ePixelFormat_R32G32B32A32F, 16384, 16385), (1ull << 32) + 262144);
+
+        // Exercise the allocation size calculation without allocating a 4 GiB buffer.
+        const IImageObjectPtr image(IImageObject::CreateImage(1, 1, 1, ePixelFormat_R32G32B32A32F));
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        image->GetImagePointer(0, data, pitch);
+        image->SetMipData(0, data, 1ull << 32, 16384 * 16);
+        EXPECT_EQ(image->GetMipBufSize(0), 1ull << 32);
+        EXPECT_EQ(image->GetTextureMemory(), 1ull << 32);
+        image->SetMipData(0, data, pitch, pitch);
+    }
+
+    TEST_F(ImageProcessingTest, RegisteredExtensionsHaveReaders)
+    {
+        for (AZStd::string_view pattern : s_SupportedImageExtensions)
+        {
+            const AZStd::string extension(pattern.substr(2));
+            EXPECT_TRUE(IsExtensionSupported(extension.c_str())) << extension.c_str();
+            if (!AZ::StringFunc::Equal(pattern, "*.dds"))
+            {
+                EXPECT_TRUE(OIIO::ImageInput::create(extension.c_str())) << extension.c_str();
+            }
+        }
+        EXPECT_TRUE(IsExtensionSupported("JxL"));
+        EXPECT_TRUE(IsExtensionSupported("cur"));
+        EXPECT_FALSE(IsExtensionSupported("raw"));
+        EXPECT_FALSE(IsExtensionSupported("env"));
+        EXPECT_FALSE(IsExtensionSupported("vdb"));
+        EXPECT_FALSE(IsExtensionSupported(""));
+        EXPECT_FALSE(IsExtensionSupported(nullptr));
+    }
+
+    TEST_F(ImageProcessingTest, TransparentPngRetainsColorChannels)
+    {
+        IImageObjectPtr image(LoadImageFromFile(m_imagFileNameMap[Image_32X32_halfRedHalfTransparentGreen_png]));
+        ASSERT_TRUE(image);
+        ASSERT_EQ(image->GetPixelFormat(), ePixelFormat_R8G8B8A8);
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        image->GetImagePointer(0, data, pitch);
+        ASSERT_EQ(image->GetPixelCount(0), 1024);
+        constexpr AZ::u8 green[] = { 0, 255, 0, 0 };
+        constexpr AZ::u8 red[] = { 255, 0, 0, 255 };
+        size_t transparentGreen = 0;
+        for (size_t i = 0; i < image->GetPixelCount(0); ++i, data += 4)
+        {
+            if (memcmp(data, green, sizeof(green)) == 0)
+            {
+                ++transparentGreen;
+            }
+            else
+            {
+                ASSERT_EQ(memcmp(data, red, sizeof(red)), 0) << i;
+            }
+        }
+        EXPECT_EQ(transparentGreen, 512);
+    }
+
+    TEST_F(ImageProcessingTest, LegacyTextureChannelsPreserveStoredValues)
+    {
+        auto check = [this](const char* name, const EPixelFormat format, const auto& expected)
+        {
+            SCOPED_TRACE(name);
+            IImageObjectPtr image(LoadImageFromFile((m_testFileFolder / name).Native()));
+            ASSERT_TRUE(image);
+            ASSERT_EQ(image->GetPixelFormat(), format);
+            ASSERT_EQ(image->GetMipBufSize(0), sizeof(expected));
+            AZ::u8* data = nullptr;
+            AZ::u32 pitch = 0;
+            image->GetImagePointer(0, data, pitch);
+            EXPECT_EQ(memcmp(data, expected, sizeof(expected)), 0);
+        };
+
+        // Raw and RLE indices into a 32-bit TGA palette.
+        constexpr AZ::u8 palette[] = { 10, 20, 30, 0, 40, 50, 60, 255 };
+        check("palette1.tga", ePixelFormat_R8G8B8A8, palette);
+        check("palette9.tga", ePixelFormat_R8G8B8A8, palette);
+
+        constexpr AZ::u8 rgb[] = { 10, 20, 30, 40, 50, 60 };
+        constexpr AZ::u8 rgba[] = { 10, 20, 30, 0, 40, 50, 60, 128 };
+        check("rgb24.dds", ePixelFormat_R8G8B8, rgb);
+        check("rgba32.dds", ePixelFormat_R8G8B8A8, rgba);
+        check("alpha_mask.bmp", ePixelFormat_R8G8B8A8, rgba);
+        constexpr AZ::u8 opaque[] = { 10, 20, 30, 255, 40, 50, 60, 255 };
+        check("reserved_byte.bmp", ePixelFormat_R8G8B8A8, opaque);
+
+        // Both RLE files end with an end-of-line followed by end-of-bitmap.
+        constexpr AZ::u8 redGreen[] = { 255, 0, 0, 255, 0, 255, 0, 255 };
+        check("indexed_rle4.bmp", ePixelFormat_R8G8B8A8, redGreen);
+        check("indexed_rle8.bmp", ePixelFormat_R8G8B8A8, redGreen);
+        constexpr AZ::u8 greenRed[] = { 0, 255, 0, 255, 255, 0, 0, 255 };
+        check("partial.gif", ePixelFormat_R8G8B8A8, greenRed);
+
+        constexpr AZ::u8 keyed[] = { 0, 0, 0, 0, 50, 50, 50, 255 };
+        constexpr AZ::u8 explicitAlpha[] = { 101, 101, 101, 0, 50, 50, 50, 255 };
+        check("gray_key.png", ePixelFormat_R8G8B8A8, keyed);
+        check("gray_alpha.png", ePixelFormat_R8G8B8A8, explicitAlpha);
+
+        constexpr AZ::u8 inks8[] = { 245, 235, 0, 255, 225, 215, 0, 255 };
+        constexpr AZ::u16 inks16[] = { 65525, 65515, 0, 65535, 65505, 65495, 0, 65535 };
+        constexpr AZ::u8 cmyk[] = { 10, 20, 30, 40, 11, 21, 31, 41 };
+        constexpr AZ::u8 whiteZero8[] = { 0, 17 };
+        constexpr AZ::u16 whiteZero16[] = { 0, 17 };
+        constexpr AZ::u16 signed16[] = { 65535, 0, 1 };
+        check("two_inks8.tif", ePixelFormat_R8G8B8X8, inks8);
+        check("two_inks16.tif", ePixelFormat_R16G16B16A16, inks16);
+        check("cmyk.tif", ePixelFormat_R8G8B8A8, cmyk);
+        check("white_zero8.tif", ePixelFormat_R8, whiteZero8);
+        check("white_zero16.tif", ePixelFormat_R16, whiteZero16);
+        check("signed16.tif", ePixelFormat_R16, signed16);
+
+        // Two bands (10, 5) and (20, 25), with Z scale 2 and a scaled range of [10, 50].
+        constexpr float elevations[] = { 0.25f, 10.f, 0.f, 1.f, 0.75f, 50.f, 0.f, 1.f };
+        check("elevation_multiband.tif", ePixelFormat_R32G32B32A32F, elevations);
+    }
+
+    TEST_F(ImageProcessingTest, GrayscaleSourcesRetainSixteenBitPrecision)
+    {
+        const AZ::Test::ScopedAutoTempDirectory directory;
+        for (const char* name : { "height.png", "height.pgm", "height.tif" })
+        {
+            SCOPED_TRACE(name);
+            const auto path = directory.Resolve(name);
+            OIIO::ImageSpec spec(17, 17, 1, OIIO::TypeDesc::UINT16);
+            if (AZ::StringFunc::Equal(name, "height.tif"))
+            {
+                spec.tile_width = 16;
+                spec.tile_height = 16;
+            }
+            AZStd::vector<AZ::u16> pixels(17 * 17, 0x1234);
+            pixels.back() = 0xabcd;
+            auto output = OIIO::ImageOutput::create(path.c_str());
+            ASSERT_TRUE(output);
+            ASSERT_TRUE(output->open(path.c_str(), spec));
+            ASSERT_TRUE(output->write_image(spec.format, pixels.data()));
+            ASSERT_TRUE(output->close());
+
+            IImageObjectPtr image(LoadImageFromFile(path.Native()));
+            ASSERT_TRUE(image);
+            ASSERT_EQ(image->GetPixelFormat(), ePixelFormat_R16);
+            AZ::u8* data = nullptr;
+            AZ::u32 pitch = 0;
+            image->GetImagePointer(0, data, pitch);
+            EXPECT_EQ(memcmp(data, pixels.data(), pixels.size() * sizeof(AZ::u16)), 0);
+        }
+    }
+
+    TEST_F(ImageProcessingTest, PngPresetSelectionUsesFullPrecisionAlpha)
+    {
+        auto* settings = BuilderSettingManager::Instance();
+        ASSERT_TRUE(settings->LoadConfigFromFolder(m_defaultSettingFolder.Native()).IsSuccess());
+        const AZ::Test::ScopedAutoTempDirectory directory;
+        const auto path = directory.Resolve("alpha.png");
+        auto check = [&](AZ::u16 alpha, EAlphaContent expectedAlpha, const char* preset)
+        {
+            SCOPED_TRACE(alpha);
+            const AZ::u16 pixel[] = { 0, 0, 0, alpha };
+            OIIO::ImageSpec spec(1, 1, 4, OIIO::TypeDesc::UINT16);
+            auto output = OIIO::ImageOutput::create(path.c_str());
+            ASSERT_TRUE(output);
+            ASSERT_TRUE(output->open(path.c_str(), spec));
+            ASSERT_TRUE(output->write_image(spec.format, pixel));
+            ASSERT_TRUE(output->close());
+
+            const IImageObjectPtr source(LoadImageFromFile(path.Native()));
+            ASSERT_TRUE(source);
+            EXPECT_EQ(source->GetPixelFormat(), ePixelFormat_R16G16B16A16);
+            EXPECT_EQ(source->GetAlphaContent(), expectedAlpha);
+            EXPECT_EQ(settings->GetSuggestedPreset(path.Native()), PresetName(preset));
+        };
+        // Both samples round to 255 at 8 bits, but only the second is fully opaque.
+        check(65534, EAlphaContent::eAlphaContent_Greyscale, "AlbedoWithGenericAlpha");
+        check(65535, EAlphaContent::eAlphaContent_OnlyWhite, "Albedo");
+    }
+
+    TEST_F(ImageProcessingTest, GrayscaleGradientBuildsPreserveSourcePrecision)
+    {
+        ASSERT_TRUE(BuilderSettingManager::Instance()->LoadConfigFromFolder(m_defaultSettingFolder.Native()).IsSuccess());
+        const AZ::Test::ScopedAutoTempDirectory directory;
+        constexpr int size = 256;
+        AZStd::vector<AZ::u16> samples(size * size);
+        for (size_t i = 0; i < samples.size(); ++i)
+        {
+            samples[i] = static_cast<AZ::u16>(i);
+        }
+
+        auto check = [&](const char* name, OIIO::TypeDesc type, const void* pixels, EPixelFormat expectedFormat)
+        {
+            SCOPED_TRACE(name);
+            const auto path = directory.Resolve(name);
+            OIIO::ImageSpec spec(size, size, 1, type);
+            auto output = OIIO::ImageOutput::create(path.c_str());
+            ASSERT_TRUE(output);
+            ASSERT_TRUE(output->open(path.c_str(), spec));
+            ASSERT_TRUE(output->write_image(type, pixels));
+            ASSERT_TRUE(output->close());
+
+            AZStd::vector<AssetBuilderSDK::JobProduct> products;
+            AZStd::unique_ptr<ImageConvertProcess> process(
+                CreateImageConvertProcess(path.Native(), m_outputFolder.Native(), "pc", products, m_context.get()));
+            ASSERT_TRUE(process);
+            process->ProcessAll();
+            ASSERT_TRUE(process->IsSucceed());
+            const auto image = process->GetOutputImage();
+            ASSERT_TRUE(image);
+            ASSERT_EQ(image->GetPixelFormat(), expectedFormat);
+            if (expectedFormat == ePixelFormat_R16)
+            {
+                // Check every value in the top mip. An R16 output alone can hide an intermediate 8-bit conversion.
+                AZ::u8* data = nullptr;
+                AZ::u32 pitch = 0;
+                image->GetImagePointer(0, data, pitch);
+                ASSERT_EQ(image->GetMipBufSize(0), samples.size() * sizeof(AZ::u16));
+                EXPECT_EQ(memcmp(data, samples.data(), image->GetMipBufSize(0)), 0);
+            }
+        };
+        for (const char* name : { "ramp_gsi.png", "ramp_gsi.pgm", "ramp_gsi16.png", "ramp_gsi16.pgm" })
+        {
+            check(name, OIIO::TypeDesc::UINT16, samples.data(), ePixelFormat_R16);
+        }
+
+        // Existing 8-bit gradients still expose all four selectable channels.
+        const AZStd::vector<AZ::u8> gray(size * size, 101);
+        check("gray_gsi.png", OIIO::TypeDesc::UINT8, gray.data(), ePixelFormat_R8G8B8A8);
+    }
+
+    TEST_F(ImageProcessingTest, RadianceHdrPreservesValuesAboveOne)
+    {
+        AZ::Test::ScopedAutoTempDirectory directory;
+        const auto path = directory.Resolve("radiance.HDR");
+        OIIO::ImageSpec spec(2, 1, 3, OIIO::TypeDesc::FLOAT);
+        constexpr float pixels[] = { 0.25f, 0.5f, 1.0f, 4.0f, 2.0f, 0.5f };
+        auto output = OIIO::ImageOutput::create(path.c_str());
+        ASSERT_TRUE(output);
+        ASSERT_TRUE(output->open(path.c_str(), spec));
+        ASSERT_TRUE(output->write_image(spec.format, pixels));
+        ASSERT_TRUE(output->close());
+
+        IImageObjectPtr image(LoadImageFromFile(path.Native()));
+        ASSERT_TRUE(image);
+        ASSERT_EQ(image->GetPixelFormat(), ePixelFormat_R32G32B32A32F);
+        ASSERT_EQ(image->GetPixelCount(0), 2);
+        EXPECT_TRUE(image->HasImageFlags(EIF_HDR));
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        image->GetImagePointer(0, data, pitch);
+        const auto* values = reinterpret_cast<const float*>(data);
+        EXPECT_NEAR(values[4], 4.0f, 0.02f);
+        EXPECT_NEAR(values[5], 2.0f, 0.02f);
+        EXPECT_NEAR(values[6], 0.5f, 0.02f);
+        EXPECT_FLOAT_EQ(values[7], 1.0f);
+    }
+
+    TEST_F(ImageProcessingTest, TiledExrUsesDataWindowAndOpaqueAlpha)
+    {
+        AZ::Test::ScopedAutoTempDirectory directory;
+        const auto path = directory.Resolve("offset.exr");
+        OIIO::ImageSpec spec(3, 2, 3, OIIO::TypeDesc::FLOAT);
+        spec.tile_width = spec.tile_height = 2;
+        spec.x = -5;
+        spec.y = 7;
+        AZStd::vector<float> pixels(18, 2.5f);
+        pixels.back() = -0.5f;
+        auto output = OIIO::ImageOutput::create(path.c_str());
+        ASSERT_TRUE(output);
+        ASSERT_TRUE(output->open(path.c_str(), spec));
+        ASSERT_TRUE(output->write_image(spec.format, pixels.data()));
+        ASSERT_TRUE(output->close());
+
+        IImageObjectPtr image(LoadImageFromFile(path.Native()));
+        ASSERT_TRUE(image);
+        ASSERT_EQ(image->GetPixelFormat(), ePixelFormat_R32G32B32A32F);
+        EXPECT_TRUE(image->HasImageFlags(EIF_HDR));
+        ASSERT_EQ(image->GetPixelCount(0), 6);
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        image->GetImagePointer(0, data, pitch);
+        const auto* pixel = reinterpret_cast<const float*>(data + pitch) + 8;
+        EXPECT_FLOAT_EQ(pixel[0], 2.5f);
+        EXPECT_FLOAT_EQ(pixel[2], -0.5f);
+        EXPECT_FLOAT_EQ(pixel[3], 1.0f);
+    }
+
+    TEST_F(ImageProcessingTest, GeoTiffHeightsAreNormalized)
+    {
+        const auto path = m_testFileFolder / "elevation.tif";
+        IImageObjectPtr image(LoadImageFromFile(path.Native()));
+        ASSERT_TRUE(image);
+        ASSERT_EQ(image->GetPixelFormat(), ePixelFormat_R32F);
+        ASSERT_EQ(image->GetPixelCount(0), 4);
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        image->GetImagePointer(0, data, pitch);
+        const auto* values = reinterpret_cast<const float*>(data);
+        EXPECT_FLOAT_EQ(values[0], 0.0f);
+        EXPECT_FLOAT_EQ(values[1], 0.25f);
+        EXPECT_FLOAT_EQ(values[2], 1.0f);
+        EXPECT_FLOAT_EQ(values[3], 0.0f);
+    }
+
+    TEST_F(ImageProcessingTest, EmptyInputFailsWithoutReturningAnImage)
+    {
+        const AZ::Test::ScopedAutoTempDirectory directory;
+        const auto path = directory.Resolve("empty.png");
+        AZ::IO::SystemFile file;
+        ASSERT_TRUE(file.Open(path.c_str(), AZ::IO::SystemFile::SF_OPEN_CREATE | AZ::IO::SystemFile::SF_OPEN_WRITE_ONLY));
+        file.Close();
+        AZ_TEST_START_TRACE_SUPPRESSION;
+        IImageObjectPtr image(LoadImageFromFile(path.Native()));
+        AZ_TEST_STOP_TRACE_SUPPRESSION(1);
+        EXPECT_FALSE(image);
     }
 
     TEST_F(ImageProcessingTest, ExrLoader_LoadsSingleAndPartialRgbaChannelLayouts)
@@ -1001,7 +1431,7 @@ namespace UnitTest
                     uint8_t* pixels{};
                     uint32_t pitch{};
                     source->GetImagePointer(mip, pixels, pitch);
-                    for (uint32_t offset = 0; offset < source->GetMipBufSize(mip); offset += 4)
+                    for (size_t offset = 0; offset < source->GetMipBufSize(mip); offset += 4)
                     {
                         pixels[offset] = static_cast<uint8_t>(17 + 31 * mip);
                         pixels[offset + 1] = 92;
@@ -1054,7 +1484,7 @@ namespace UnitTest
                     uint8_t* pixels{};
                     uint32_t pitch{};
                     decoded->GetImagePointer(mip, pixels, pitch);
-                    for (uint32_t offset = 0; offset < decoded->GetMipBufSize(mip); offset += 4)
+                    for (size_t offset = 0; offset < decoded->GetMipBufSize(mip); offset += 4)
                     {
                         EXPECT_NEAR(pixels[offset], 17 + 31 * mip, 1);
                         EXPECT_NEAR(pixels[offset + 1], 92, 1);
@@ -1129,11 +1559,11 @@ namespace UnitTest
             }
             const auto pixelOperation = CreatePixelOperation(format);
             ASSERT_TRUE(pixelOperation);
-            const uint32_t stride = source->GetMipBufSize(0) / (size * size);
+            const size_t stride = source->GetMipBufSize(0) / (size * size);
             uint8_t* pixels{};
             uint32_t pitch{};
             source->GetImagePointer(0, pixels, pitch);
-            for (uint32_t offset = 0; offset < source->GetMipBufSize(0); offset += stride)
+            for (size_t offset = 0; offset < source->GetMipBufSize(0); offset += stride)
             {
                 pixelOperation->SetRGBA(pixels + offset, expected.GetR(), expected.GetG(), expected.GetB(), expected.GetA());
             }
@@ -1146,7 +1576,7 @@ namespace UnitTest
             auto decoded = compressor->DecompressImage(compressed, format);
             ASSERT_TRUE(decoded);
             decoded->GetImagePointer(0, pixels, pitch);
-            for (uint32_t offset = 0; offset < decoded->GetMipBufSize(0); offset += stride)
+            for (size_t offset = 0; offset < decoded->GetMipBufSize(0); offset += stride)
             {
                 float r{}, g{}, b{}, a{};
                 pixelOperation->GetRGBA(pixels + offset, r, g, b, a);
@@ -1398,32 +1828,23 @@ namespace UnitTest
         auto outcome = BuilderSettingManager::Instance()->LoadConfigFromFolder(m_defaultSettingFolder.Native());
         ASSERT_TRUE(outcome.IsSuccess());
 
-        AZStd::string inputFile;
         AZStd::vector<AssetBuilderSDK::JobProduct> outProducts;
+        AZStd::unique_ptr<ImageConvertProcess> process(
+            CreateImageConvertProcess(m_imagFileNameMap[Image_workshop_iblskyboxcm_exr], m_outputFolder.Native(), "pc", outProducts, m_context.get()));
+        ASSERT_TRUE(process);
+        process->ProcessAll();
+        ASSERT_TRUE(process->IsSucceed());
 
-        inputFile = m_imagFileNameMap[Image_workshop_iblskyboxcm_exr];
-        ImageConvertProcess* process = CreateImageConvertProcess(inputFile, m_outputFolder.Native(), "pc", outProducts, m_context.get());
+        auto specularImage = process->GetOutputIBLSpecularCubemap();
+        auto diffuseImage = process->GetOutputIBLDiffuseCubemap();
+        ASSERT_TRUE(process->GetOutputImage());
+        ASSERT_TRUE(specularImage);
+        ASSERT_TRUE(diffuseImage);
 
-        if (process != nullptr)
-        {
-            process->ProcessAll();
-
-            //get process result
-            ASSERT_TRUE(process->IsSucceed());
-
-            auto specularImage = process->GetOutputIBLSpecularCubemap();
-            auto diffuseImage = process->GetOutputIBLDiffuseCubemap();
-            ASSERT_TRUE(process->GetOutputImage());
-            ASSERT_TRUE(specularImage);
-            ASSERT_TRUE(diffuseImage);
-
-            // output converted result if save image is enabled
-            SaveImageToFile(process->GetOutputImage(), "ibl_skybox", 10);
-            SaveImageToFile(specularImage, "ibl_specular", 10);
-            SaveImageToFile(diffuseImage, "ibl_diffuse", 10);
-
-            delete process;
-        }
+        // Output converted results if saving images is enabled.
+        SaveImageToFile(process->GetOutputImage(), "ibl_skybox", 10);
+        SaveImageToFile(specularImage, "ibl_specular", 10);
+        SaveImageToFile(diffuseImage, "ibl_diffuse", 10);
     }
 
     TEST_F(ImageProcessingTest, TextureSettingReflect_SerializingModernDataInAndOut_WritesAndParsesFileAccurately)

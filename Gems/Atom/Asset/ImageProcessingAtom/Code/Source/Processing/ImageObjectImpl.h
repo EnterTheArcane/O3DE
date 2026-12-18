@@ -34,6 +34,7 @@ namespace ImageProcessingAtom
         IImageObject* AllocateImage(uint32_t maxMipCount = (std::numeric_limits<uint32_t>::max)()) const override;
         IImageObject* Clone(uint32_t maxMipCount = (std::numeric_limits<uint32_t>::max)()) const override;
         EPixelFormat GetPixelFormat() const override;
+        IImageObjectPtr ConvertPixelFormat(EPixelFormat format) const override;
         AZ::u32 GetPixelCount(AZ::u32 mip) const override;
         AZ::u32 GetWidth(AZ::u32 mip) const override;
         AZ::u32 GetHeight(AZ::u32 mip) const override;
@@ -41,8 +42,8 @@ namespace ImageProcessingAtom
         AZ::u32 GetMipCount() const override;
 
         void GetImagePointer(AZ::u32 mip, AZ::u8*& pMem, AZ::u32& pitch) const override;
-        AZ::u32 GetMipBufSize(AZ::u32 mip) const override;
-        void SetMipData(AZ::u32 mip, AZ::u8* mipBuf, AZ::u32 bufSize, AZ::u32 pitch) override;
+        size_t GetMipBufSize(AZ::u32 mip) const override;
+        void SetMipData(AZ::u32 mip, AZ::u8* mipBuf, size_t bufSize, AZ::u32 pitch) override;
 
         AZ::u32 GetImageFlags() const override;
         void SetImageFlags(AZ::u32 imageFlags) override;
@@ -60,7 +61,7 @@ namespace ImageProcessingAtom
 
         bool CompareImage(const IImageObjectPtr otherImage) const override;
 
-        uint32_t GetTextureMemory() const override;
+        size_t GetTextureMemory() const override;
 
         EAlphaContent GetAlphaContent() const override;
 
@@ -135,10 +136,10 @@ namespace ImageProcessingAtom
                 m_pData = new AZ::u8[GetSize()];
             }
 
-            AZ::u32 GetSize() const
+            size_t GetSize() const
             {
                 AZ_Assert(m_pitch, "Pitch must be greater than zero!");
-                return m_pitch * m_rowCount * m_depth;
+                return static_cast<size_t>(m_pitch) * m_rowCount * m_depth;
             }
 
             bool operator==(const MipLevel& other) const
@@ -173,7 +174,7 @@ namespace ImageProcessingAtom
         void GetExtent(AZ::u32& width, AZ::u32& height, AZ::u32& mipCount) const;
         void GetExtent(AZ::u32& width, AZ::u32& height, AZ::u32& depth, AZ::u32& mipCount) const;
 
-        AZ::u32 GetMipDataSize(AZ::u32 mip) const;
+        size_t GetMipDataSize(AZ::u32 mip) const;
 
         //! calculates the average brightness for a texture
         float CalculateAverageBrightness() const;

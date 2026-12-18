@@ -14,16 +14,12 @@
 #include <AzCore/Debug/Trace.h>
 #include <BuilderSettings/BuilderSettingManager.h>
 #include <BuilderSettings/CubemapSettings.h>
-#include <ImageLoader/ImageLoaders.h>
 #include <Processing/ImageAssetProducer.h>
 #include <Processing/ImageConvert.h>
-#include <Processing/ImageToProcess.h>
+#include <Processing/ImageLoader.h>
 #include <Processing/PixelFormatInfo.h>
 #include <AzFramework/API/ApplicationAPI.h>
 #include <AzCore/Serialization/EditContextConstants.inl>
-#include <QFile>
-
-#include <AzQtComponents/Utilities/QtPluginPaths.h>
 
 #include <Atom/RPI.Reflect/Asset/AssetHandler.h>
 #include <Atom/RPI.Reflect/Image/StreamingImageAssetHandler.h>
@@ -47,13 +43,10 @@ namespace ImageProcessingAtom
 
     void BuilderPluginComponent::Activate()
     {
-        //load qt plugins for some image file formats support
-        AzQtComponents::PrepareQtPaths();
-
         // create and initialize BuilderSettingManager once since it's will be used for image conversion
         BuilderSettingManager::CreateInstance();
 
-        auto outcome = BuilderSettingManager::Instance()->LoadConfig();
+        const auto outcome = BuilderSettingManager::Instance()->LoadConfig();
         AZ_Error("Image Processing", outcome.IsSuccess(), "Failed to load Atom image builder settings.");
 
         if (!outcome.IsSuccess())
@@ -66,15 +59,15 @@ namespace ImageProcessingAtom
         AssetBuilderSDK::AssetBuilderDesc builderDescriptor;
         builderDescriptor.m_name = "Atom Image Builder";
 
-        for (int i = 0; i < s_TotalSupportedImageExtensions; i++)
+        for (const AZStd::string_view pattern : s_SupportedImageExtensions)
         {
-            builderDescriptor.m_patterns.push_back(AssetBuilderSDK::AssetBuilderPattern(s_SupportedImageExtensions[i], AssetBuilderSDK::AssetBuilderPattern::PatternType::Wildcard));
+            builderDescriptor.m_patterns.emplace_back(AZStd::string(pattern), AssetBuilderSDK::AssetBuilderPattern::PatternType::Wildcard);
         }
 
         builderDescriptor.m_busId = azrtti_typeid<ImageBuilderWorker>();
         builderDescriptor.m_createJobFunction = AZStd::bind(&ImageBuilderWorker::CreateJobs, &m_imageBuilder, AZStd::placeholders::_1, AZStd::placeholders::_2);
         builderDescriptor.m_processJobFunction = AZStd::bind(&ImageBuilderWorker::ProcessJob, &m_imageBuilder, AZStd::placeholders::_1, AZStd::placeholders::_2);
-        builderDescriptor.m_version = 35;   // Added MipmapChain and StreamingImage allocator
+        builderDescriptor.m_version = 36; // OpenImageIO source decoding
         builderDescriptor.m_analysisFingerprint = ImageProcessingAtom::BuilderSettingManager::Instance()->GetAnalysisFingerprint();
         m_imageBuilder.BusConnect(builderDescriptor.m_busId);
         AssetBuilderSDK::AssetBuilderBus::Broadcast(&AssetBuilderSDK::AssetBuilderBusTraits::RegisterBuilderInformation, builderDescriptor);
@@ -133,14 +126,7 @@ namespace ImageProcessingAtom
 
     IImageObjectPtr BuilderPluginComponent::LoadImagePreview(const AZStd::string& filePath)
     {
-        IImageObjectPtr image(LoadImageFromFile(filePath));
-        if (image)
-        {
-            ImageToProcess imageToProcess(image);
-            imageToProcess.ConvertFormat(ePixelFormat_R8G8B8A8);
-            return imageToProcess.Get();
-        }
-        return image;
+        return ConvertImageForPreview(LoadImage(filePath));
     }
 
     IImageObjectPtr BuilderPluginComponent::CreateImage(
@@ -183,7 +169,7 @@ namespace ImageProcessingAtom
         desc->m_imageName = sourceAssetName;
         desc->m_outputFolder = outputDir;
         desc->m_sourceAssetId = sourceAssetId;
-        
+
         // Create an image convert process
         ImageConvertProcess process(AZStd::move(desc));
         process.ProcessAll();
@@ -225,7 +211,7 @@ namespace ImageProcessingAtom
         desc->m_imageName = sourceAssetName;
         desc->m_shouldSaveFile = false;
         desc->m_sourceAssetId = sourceAssetId;
-        
+
         // Create an image convert process
         ImageConvertProcess process(AZStd::move(desc));
         process.ProcessAll();
@@ -319,13 +305,13 @@ namespace ImageProcessingAtom
     {
         // Reload preset if it was changed
         ImageProcessingAtom::BuilderSettingManager::Instance()->ReloadPreset(presetName);
-        
+
         auto presetSettings = BuilderSettingManager::Instance()->GetPreset(presetName, /*default platform*/"");
 
         AssetBuilderSDK::SourceFileDependency sourceFileDependency;
         sourceFileDependency.m_sourceDependencyType = AssetBuilderSDK::SourceFileDependency::SourceFileDependencyType::Absolute;
 
-        // Need to watch any possibe preset paths 
+        // Need to watch any possibe preset paths
         AZStd::vector<AZStd::string> possiblePresetPaths = BuilderSettingManager::Instance()->GetPossiblePresetPaths(presetName);
         for (const auto& path:possiblePresetPaths)
         {
@@ -343,7 +329,7 @@ namespace ImageProcessingAtom
                 {
                     HandlePresetDependency(presetSettings->m_cubemapSetting->m_iblDiffusePreset, sourceDependencyList);
                 }
-            
+
                 if (presetSettings->m_cubemapSetting->m_generateIBLSpecular && !presetSettings->m_cubemapSetting->m_iblSpecularPreset.IsEmpty())
                 {
                     HandlePresetDependency(presetSettings->m_cubemapSetting->m_iblSpecularPreset, sourceDependencyList);
@@ -356,7 +342,7 @@ namespace ImageProcessingAtom
     {
         // Reload preset if it was changed
         ImageProcessingAtom::BuilderSettingManager::Instance()->ReloadPreset(presetName);
-        
+
         auto presetSettings = BuilderSettingManager::Instance()->GetPreset(presetName, /*default platform*/"");
 
         if (presetSettings)
@@ -369,7 +355,7 @@ namespace ImageProcessingAtom
                 {
                     ImageProcessingAtom::BuilderSettingManager::Instance()->ReloadPreset(presetSettings->m_cubemapSetting->m_iblDiffusePreset);
                 }
-            
+
                 if (presetSettings->m_cubemapSetting->m_generateIBLSpecular && !presetSettings->m_cubemapSetting->m_iblSpecularPreset.IsEmpty())
                 {
                     ImageProcessingAtom::BuilderSettingManager::Instance()->ReloadPreset(presetSettings->m_cubemapSetting->m_iblSpecularPreset);
@@ -388,7 +374,7 @@ namespace ImageProcessingAtom
             return;
         }
 
-        // Full path of the image file        
+        // Full path of the image file
         AZStd::string fullPath;
         AzFramework::StringFunc::Path::Join(request.m_watchFolder.data(), request.m_sourceFile.data(), fullPath, true, true);
 
@@ -418,7 +404,7 @@ namespace ImageProcessingAtom
         response.m_sourceFileDependencyList.push_back(sourceFileDependency);
 
         // add source dependencies for .preset files
-        // Get the preset for this file    
+        // Get the preset for this file
         auto presetName = GetImagePreset(fullPath.c_str());
         HandlePresetDependency(presetName, response.m_sourceFileDependencyList);
 

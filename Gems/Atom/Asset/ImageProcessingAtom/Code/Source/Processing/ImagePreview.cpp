@@ -9,8 +9,8 @@
 #include <AzCore/PlatformIncl.h>
 #include <Processing/ImagePreview.h>
 #include <BuilderSettings/BuilderSettingManager.h>
-#include <ImageLoader/ImageLoaders.h>
 #include <Processing/ImageConvert.h>
+#include <Processing/ImageLoader.h>
 #include <Processing/PixelFormatInfo.h>
 #include <Processing/Utils.h>
 #include <Editor/EditorCommon.h>

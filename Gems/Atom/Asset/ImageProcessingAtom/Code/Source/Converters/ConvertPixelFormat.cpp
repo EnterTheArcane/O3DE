@@ -16,9 +16,6 @@
 #include <Compressors/Compressor.h>
 #include <Converters/PixelOperation.h>
 
-///////////////////////////////////////////////////////////////////////////////////
-//functions for maintaining alpha coverage.
-
 namespace ImageProcessingAtom
 {
     void ImageToProcess::ConvertFormat(EPixelFormat fmtDst)
@@ -122,7 +119,7 @@ namespace ImageProcessingAtom
                 }
 
                 Set(dstImage);
-                
+
                 if (dstImage == nullptr)
                 {
                     AZ_Error("Image Processing", false, "Failed to use [%s] to %s [%s] format", compressor->GetName(),
@@ -133,30 +130,20 @@ namespace ImageProcessingAtom
         }
     }
 
-    void ImageToProcess::ConvertFormatUncompressed(EPixelFormat fmtTo)
+    static IImageObjectPtr ConvertUncompressedImage(const IImageObject* srcImage, const EPixelFormat dstFmt)
     {
-        IImageObjectPtr srcImage = m_img;
-        EPixelFormat srcFmt = srcImage->GetPixelFormat();
-        EPixelFormat dstFmt = fmtTo;
-
-        if (!(CPixelFormats::GetInstance().IsPixelFormatUncompressed(srcFmt)
-              && CPixelFormats::GetInstance().IsPixelFormatUncompressed(dstFmt)))
-        {
-            AZ_Assert(false, "both source and dest images' pixel format need to be uncompressed");
-            return;
-        }
-
-        IImageObjectPtr dstImage(m_img->AllocateImage(fmtTo));
+        const EPixelFormat srcFmt = srcImage->GetPixelFormat();
+        IImageObjectPtr dstImage(srcImage->AllocateImage(dstFmt));
 
         AZ_Assert(srcImage->GetPixelCount(0) == dstImage->GetPixelCount(0), "dest image has different size than source image");
 
         //create pixel operation function for src and dst images
-        IPixelOperationPtr srcOp = CreatePixelOperation(srcFmt);
-        IPixelOperationPtr dstOp = CreatePixelOperation(dstFmt);
+        const IPixelOperationPtr srcOp = CreatePixelOperation(srcFmt);
+        const IPixelOperationPtr dstOp = CreatePixelOperation(dstFmt);
 
         //get count of bytes per pixel for both src and dst images
-        uint32 srcPixelBytes = CPixelFormats::GetInstance().GetPixelFormatInfo(srcFmt)->bitsPerBlock / 8;
-        uint32 dstPixelBytes = CPixelFormats::GetInstance().GetPixelFormatInfo(dstFmt)->bitsPerBlock / 8;
+        const uint32 srcPixelBytes = CPixelFormats::GetInstance().GetPixelFormatInfo(srcFmt)->bitsPerBlock / 8;
+        const uint32 dstPixelBytes = CPixelFormats::GetInstance().GetPixelFormatInfo(dstFmt)->bitsPerBlock / 8;
 
         const uint32 dwMips = dstImage->GetMipCount();
         float r, g, b, a;
@@ -178,6 +165,64 @@ namespace ImageProcessingAtom
             }
         }
 
-        m_img = dstImage;
+        return dstImage;
+    }
+
+    void ImageToProcess::ConvertFormatUncompressed(const EPixelFormat fmtTo)
+    {
+        auto& formats = CPixelFormats::GetInstance();
+        if (!formats.IsPixelFormatUncompressed(m_img->GetPixelFormat())
+            || !formats.IsPixelFormatUncompressed(fmtTo))
+        {
+            AZ_Assert(false, "Both source and destination formats must be uncompressed");
+            return;
+        }
+
+        m_img = ConvertUncompressedImage(m_img.get(), fmtTo);
+    }
+
+    IImageObjectPtr CImageObject::ConvertPixelFormat(const EPixelFormat format) const
+    {
+        const EPixelFormat sourceFormat = GetPixelFormat();
+        if (format == sourceFormat)
+        {
+            return IImageObjectPtr(Clone());
+        }
+
+        // R32 has no pixel operation.
+        if (format >= ePixelFormat_Count
+            || format == ePixelFormat_R32
+            || sourceFormat == ePixelFormat_R32)
+        {
+            return nullptr;
+        }
+
+        auto& formats = CPixelFormats::GetInstance();
+        const bool sourceUncompressed = formats.IsPixelFormatUncompressed(sourceFormat);
+        const bool targetUncompressed = formats.IsPixelFormatUncompressed(format);
+        if (sourceUncompressed && targetUncompressed)
+        {
+            return ConvertUncompressedImage(this, format);
+        }
+        if (!sourceUncompressed && !targetUncompressed)
+        {
+            return nullptr;
+        }
+
+        // Codecs can modify their input, for example when remapping floating-point normals for BC5.
+        IImageObjectPtr copy(Clone());
+        if (!copy)
+        {
+            return nullptr;
+        }
+        ImageToProcess image(AZStd::move(copy));
+        image.ConvertFormat(format);
+        auto result = image.Get();
+        if (!result || result->GetPixelFormat() != format)
+        {
+            return nullptr;
+        }
+
+        return result;
     }
 } // namespace ImageProcessingAtom

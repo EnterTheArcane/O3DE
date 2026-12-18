@@ -256,7 +256,7 @@ namespace ImageProcessingAtom
             AZ::u8* dstMem;
             AZ::u32 dstPitch;
             dstImage->GetImagePointer(mip, dstMem, dstPitch);
-            const AZ::u32 dataSize = dstImage->GetMipBufSize(mip);
+            const size_t dataSize = dstImage->GetMipBufSize(mip);
 
             const AZ::u32 mipChunks = GetAstcWorkChunkCount(*dstFormatInfo, image.dim_x, image.dim_y);
             const AZ::u32 mipThreadCount = AZStd::max(1u, AZStd::min(threadCount, mipChunks));
@@ -348,8 +348,8 @@ namespace ImageProcessingAtom
             AZ::u8* data = nullptr;
             AZ::u32 pitch = 0;
             image.GetImagePointer(mip, data, pitch);
-            const AZ::u32 blockCount = image.GetMipBufSize(mip) / blockSize;
-            for (AZ::u32 blockIndex = 0; blockIndex < blockCount; ++blockIndex)
+            const size_t blockCount = image.GetMipBufSize(mip) / blockSize;
+            for (size_t blockIndex = 0; blockIndex < blockCount; ++blockIndex)
             {
                 const AZ::u8* block = data + blockIndex * blockSize;
                 if (astcenc_get_block_info(hdrContext, block, &blockInfo) == ASTCENC_SUCCESS
@@ -419,7 +419,7 @@ namespace ImageProcessingAtom
             AZ::u8* srcMem;
             AZ::u32 srcPitch;
             srcImage->GetImagePointer(mip, srcMem, srcPitch);
-            const AZ::u32 srcDataSize = srcImage->GetMipBufSize(mip);
+            const size_t srcDataSize = srcImage->GetMipBufSize(mip);
 
             AZ::u8* dstMem;
             AZ::u32 dstPitch;

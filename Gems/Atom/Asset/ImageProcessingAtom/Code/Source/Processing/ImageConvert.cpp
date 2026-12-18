@@ -16,11 +16,12 @@
 #include <Converters/Cubemap.h>
 #include <Converters/PixelOperation.h>
 #include <Converters/Histogram.h>
-#include <ImageLoader/ImageLoaders.h>
+#include <Processing/ImageLoader.h>
 #include <BuilderSettings/BuilderSettingManager.h>
 #include <BuilderSettings/PresetSettings.h>
 
-
+#include <AzCore/IO/Path/Path.h>
+#include <AzCore/std/limits.h>
 #include <AzCore/std/time.h>
 #include <AzCore/StringFunc/StringFunc.h>
 
@@ -151,7 +152,7 @@ namespace ImageProcessingAtom
             return;
         }
 
-        auto stepStartTime = AZStd::GetTimeUTCMilliSecond();
+        const auto stepStartTime = AZStd::GetTimeUTCMilliSecond();
 
         switch (m_progressStep)
         {
@@ -195,7 +196,7 @@ namespace ImageProcessingAtom
         case StepSwizzle:
             {
                 // swizzle if swizzle was set or decard alpha
-                bool swizzleWasSet = m_input->m_presetSetting.m_swizzle.size() >= 4;
+                const bool swizzleWasSet = m_input->m_presetSetting.m_swizzle.size() >= 4;
                 if (swizzleWasSet || m_input->m_presetSetting.m_discardAlpha)
                 {
                     AZStd::string swizzle = "rgba";
@@ -244,11 +245,10 @@ namespace ImageProcessingAtom
             if (IsConvertToCubemap())
             {
                 // check and generate IBL specular and diffuse, if necessary
-                AZStd::unique_ptr<CubemapSettings>& cubemapSettings = m_input->m_presetSetting.m_cubemapSetting;
+                const auto& cubemapSettings = m_input->m_presetSetting.m_cubemapSetting;
                 if (cubemapSettings->m_generateIBLSpecular && !cubemapSettings->m_iblSpecularPreset.IsEmpty())
                 {
-                    bool success = CreateIBLCubemap(cubemapSettings->m_iblSpecularPreset, SpecularCubemapSuffix, m_iblSpecularCubemapImage);
-                    if (!success)
+                    if (!CreateIBLCubemap(cubemapSettings->m_iblSpecularPreset, SpecularCubemapSuffix, m_iblSpecularCubemapImage))
                     {
                         m_isSucceed = false;
                         m_isFinished = true;
@@ -258,8 +258,7 @@ namespace ImageProcessingAtom
 
                 if (cubemapSettings->m_generateIBLDiffuse && !cubemapSettings->m_iblDiffusePreset.IsEmpty())
                 {
-                    bool success = CreateIBLCubemap(cubemapSettings->m_iblDiffusePreset, DiffuseCubemapSuffix, m_iblDiffuseCubemapImage);
-                    if (!success)
+                    if (!CreateIBLCubemap(cubemapSettings->m_iblDiffusePreset, DiffuseCubemapSuffix, m_iblDiffuseCubemapImage))
                     {
                         m_isSucceed = false;
                         m_isFinished = true;
@@ -281,8 +280,7 @@ namespace ImageProcessingAtom
             {
                 if (m_input->m_presetSetting.m_cubemapSetting->m_requiresConvolve)
                 {
-                    bool success = FillCubemapMipmaps();
-                    if (!success)
+                    if (!FillCubemapMipmaps())
                     {
                         m_isSucceed = false;
                          m_isFinished = true;
@@ -305,8 +303,8 @@ namespace ImageProcessingAtom
             // true 'mip=0' average may be possible with nontrivial alpha channels or non-power-of-2
             // image sizes, but they are usually insignificant).
             {
-                AZ::u32 preferredMip = 2; // set to 0 for exact average
-                AZ::u32 mip = AZStd::min(preferredMip, m_image->Get()->GetMipCount() - 1);
+                constexpr AZ::u32 preferredMip = 2; // set to 0 for exact average
+                const AZ::u32 mip = AZStd::min(preferredMip, m_image->Get()->GetMipCount() - 1);
                 SetAverageColor(mip);
             }
             break;
@@ -314,7 +312,7 @@ namespace ImageProcessingAtom
             // get gloss from normal for all mipmaps and save to alpha channel
             if (m_input->m_presetSetting.m_glossFromNormals)
             {
-                bool hasAlpha = Utils::NeedAlphaChannel(m_alphaContent);
+                const bool hasAlpha = Utils::NeedAlphaChannel(m_alphaContent);
 
                 m_image->Get()->GlossFromNormals(hasAlpha);
                 // set alpha content so it won't be ignored later.
@@ -358,14 +356,19 @@ namespace ImageProcessingAtom
                 m_isSucceed = true;
             }
             break;
+        default:
+            AZ_Error("Image Processing", false, "Invalid image conversion step");
+            m_isSucceed = false;
+            m_isFinished = true;
+            return;
         }
 
-        auto stepEndTime = AZStd::GetTimeUTCMilliSecond();
+        const auto stepDuration = AZStd::GetTimeUTCMilliSecond() - stepStartTime;
 
-        if (stepEndTime - stepStartTime > 1000)
+        if (stepDuration > 1000)
         {
             AZ_TracePrintf("Image Processing", "Step [%s] took %f seconds\n", ProcessStepNames[m_progressStep],
-                (stepEndTime - stepStartTime) / 1000.0);
+                static_cast<double>(stepDuration) / 1000.0);
         }
 
         m_progressStep++;
@@ -373,18 +376,18 @@ namespace ImageProcessingAtom
         if (m_image == nullptr || m_image->Get() == nullptr || m_progressStep >= StepAll)
         {
             m_isFinished = true;
-            AZStd::sys_time_t endTime = AZStd::GetTimeUTCMilliSecond();
+            const AZStd::sys_time_t endTime = AZStd::GetTimeUTCMilliSecond();
             m_processTime = static_cast<double>(endTime - m_startTime) / 1000.0;
         }
 
         // output conversion log
         if (m_isSucceed && m_isFinished)
         {
-            [[maybe_unused]] IImageObjectPtr imageObj = m_image->Get();
-            [[maybe_unused]] const uint32 sizeTotal = imageObj->GetTextureMemory();
+            [[maybe_unused]] const IImageObjectPtr imageObj = m_image->Get();
+            [[maybe_unused]] const size_t sizeTotal = imageObj->GetTextureMemory();
             if (m_input->m_isPreview)
             {
-                AZ_TracePrintf("Image Processing", "Image (%d bytes) converted in %f seconds\n", sizeTotal, m_processTime);
+                AZ_TracePrintf("Image Processing", "Image (%zu bytes) converted in %f seconds\n", sizeTotal, m_processTime);
             }
             else if (m_input->m_presetSetting.m_generateIBLOnly)
             {
@@ -394,7 +397,7 @@ namespace ImageProcessingAtom
             {
                 [[maybe_unused]] const PixelFormatInfo* formatInfo = CPixelFormats::GetInstance().GetPixelFormatInfo(imageObj->GetPixelFormat());
                 [[maybe_unused]] const AZ::RHI::Format rhiFormat = Utils::PixelFormatToRHIFormat(imageObj->GetPixelFormat(), imageObj->HasImageFlags(EIF_SRGBRead));
-                AZ_TracePrintf("Image Processing", "Image [%dx%d] [%s] converted with preset [%s] [%s] and saved to [%s] (%d bytes) taking %f seconds\n",
+                AZ_TracePrintf("Image Processing", "Image [%ux%u] [%s] converted with preset [%s] [%s] and saved to [%s] (%zu bytes) taking %f seconds\n",
                     imageObj->GetWidth(0), imageObj->GetHeight(0), AZ::RHI::ToString(rhiFormat),
                     m_input->m_presetSetting.m_name.GetCStr(),
                     m_input->m_filePath.c_str(),
@@ -514,23 +517,20 @@ namespace ImageProcessingAtom
             &m_input->m_presetSetting);
 
         // max mipmap count
-        uint32 mipCount = UINT32_MAX;
+        uint32 mipCount = AZStd::numeric_limits<uint32>::max();
         if (m_input->m_presetSetting.m_mipmapSetting == nullptr || !m_input->m_textureSetting.m_enableMipmap)
         {
             mipCount = 1;
         }
 
         // create new new output image with proper side
-        IImageObjectPtr outImage(IImageObject::CreateImage(outWidth, outHeight, mipCount, ePixelFormat_R32G32B32A32F));
-
-        // filter setting for mip map generation
-        float blurH = 0;
-        float blurV = 0;
+        const IImageObjectPtr outImage(IImageObject::CreateImage(outWidth, outHeight, mipCount, ePixelFormat_R32G32B32A32F));
 
         // fill mipmap data for uncompressed output image
         for (uint32 mip = 0; mip < outImage->GetMipCount(); mip++)
         {
-            FilterImage(m_input->m_textureSetting.m_mipGenType, m_input->m_textureSetting.m_mipGenEval, blurH, blurV, m_image->Get(), 0, outImage, mip, nullptr, nullptr);
+            FilterImage(m_input->m_textureSetting.m_mipGenType, m_input->m_textureSetting.m_mipGenEval,
+                0.0f, 0.0f, m_image->Get(), 0, outImage, mip, nullptr, nullptr);
         }
 
         // transfer alpha coverage
@@ -622,6 +622,24 @@ namespace ImageProcessingAtom
         {
         case PresetSettings::OutputTypeHandling::UseInputFormat:
             outputFormat = m_input->m_inputImage->GetPixelFormat();
+            if (outputFormat == ePixelFormat_R8)
+            {
+                // These grayscale sources historically supplied all four selectable gradient channels.
+                const auto extension = AZ::IO::PathView(m_input->m_imageName).Extension().Native();
+                if (AZ::StringFunc::Equal(extension, ".png")
+                    || AZ::StringFunc::Equal(extension, ".bmp")
+                    || AZ::StringFunc::Equal(extension, ".jpg")
+                    || AZ::StringFunc::Equal(extension, ".jpeg")
+                    || AZ::StringFunc::Equal(extension, ".pgm"))
+                {
+                    outputFormat = ePixelFormat_R8G8B8A8;
+                }
+            }
+            else if (outputFormat == ePixelFormat_R8G8B8 || outputFormat == ePixelFormat_B8G8R8)
+            {
+                // RHI has no 24-bit RGB image format.
+                outputFormat = ePixelFormat_R8G8B8A8;
+            }
             break;
         case PresetSettings::OutputTypeHandling::UseSpecifiedOutputType:
         default:
@@ -653,20 +671,21 @@ namespace ImageProcessingAtom
             // compression is only required if either the source or destination is uncompressed
             if (isSourceFormatUncompressed != isDestinationFormatUncompressed)
             {
-                // find out if the process is compressing or decompressing
-                const bool isCompressing = isSourceFormatUncompressed ? true : false;
-                const EPixelFormat outputFormat = isCompressing ? destinationFormat : sourceFormat;
-
-                ICompressorPtr compressor = ICompressor::FindCompressor(outputFormat, m_input->m_presetSetting.m_destColorSpace, isCompressing);
+                EPixelFormat compressedFormat = sourceFormat;
+                if (isSourceFormatUncompressed)
+                {
+                    compressedFormat = destinationFormat;
+                }
+                const auto compressor = ICompressor::FindCompressor(compressedFormat, m_input->m_presetSetting.m_destColorSpace, isSourceFormatUncompressed);
 
                 // find out if the compressor has a preference to any specific colorspace
-                const ColorSpace compressorColorSpace = compressor->GetSupportedColorSpace(outputFormat);
+                const ColorSpace compressorColorSpace = compressor->GetSupportedColorSpace(compressedFormat);
                 if (compressorColorSpace == ColorSpace::sRGB)
                 {
                     m_image->LinearToGamma();
                     return true;
                 }
-                else if (compressorColorSpace == ColorSpace::linear)
+                if (compressorColorSpace == ColorSpace::linear)
                 {
                     return true;
                 }
@@ -678,8 +697,8 @@ namespace ImageProcessingAtom
                 Histogram<256> histogram;
                 if (ComputeLuminanceHistogram(m_image->Get(), histogram))
                 {
-                    const size_t medianBinIndex = 116;
-                    float percentage = histogram.getPercentage(medianBinIndex, 255);
+                    constexpr size_t medianBinIndex = 116;
+                    const float percentage = histogram.getPercentage(medianBinIndex, 255);
 
                     // The image has significant amount of dark pixels, it's good to use sRGB
                     bThresholded = (percentage < 50.0f);
@@ -695,10 +714,6 @@ namespace ImageProcessingAtom
                 if (CPixelFormats::GetInstance().IsImageSizeValid(ePixelFormat_BC1, m_image->Get()->GetWidth(0),
                     m_image->Get()->GetHeight(0), false))
                 {
-                    //get image in RGB space
-                    ImageToProcess imageProcess(m_image->Get());
-                    imageProcess.LinearToGamma();
-
                     ICompressor::CompressOption option;
                     option.compressQuality = ICompressor::eQuality_Preview;
                     option.rgbWeight = m_input->m_presetSetting.GetColorWeight();
@@ -846,43 +861,34 @@ namespace ImageProcessingAtom
         AZStd::unique_ptr<ImageConvertProcessDescriptor> desc = AZStd::make_unique<ImageConvertProcessDescriptor>();
 
         TextureSettings& textureSettings = desc->m_textureSetting;
-        MultiplatformTextureSettings multiTextureSetting;
         bool canOverridePreset = false;
-
-        multiTextureSetting = TextureSettings::GetMultiplatformTextureSetting(imageFilePath, canOverridePreset, context);
-        if (multiTextureSetting.size() == 0)
+        const auto multiTextureSetting = TextureSettings::GetMultiplatformTextureSetting(imageFilePath, canOverridePreset, context);
+        if (multiTextureSetting.empty())
         {
             AZ_Error("Image Processing", false, "Failed to generate texture setting");
             return nullptr;
         }
 
-        if (multiTextureSetting.find(platformName) != multiTextureSetting.end())
+        auto settings = multiTextureSetting.find(platformName);
+        if (settings == multiTextureSetting.end())
         {
-            textureSettings = multiTextureSetting[platformName];
+            settings = multiTextureSetting.find(BuilderSettingManager::s_defaultPlatform);
         }
-        else
+        if (settings == multiTextureSetting.end())
         {
-            PlatformName defaultPlatform = BuilderSettingManager::s_defaultPlatform;
-            if (multiTextureSetting.find(defaultPlatform) != multiTextureSetting.end())
-            {
-                textureSettings = multiTextureSetting[defaultPlatform];
-            }
-            else
-            {
-                textureSettings = (*multiTextureSetting.begin()).second;
-            }
+            settings = multiTextureSetting.begin();
         }
+        textureSettings = settings->second;
 
-        // Load image. Do it earlier so GetSuggestedPreset function could use the information of file to choose better preset
-        IImageObjectPtr srcImage(LoadImageFromFile(imageFilePath));
-        if (srcImage == nullptr)
+        const IImageObjectPtr srcImage(LoadImageFromFile(imageFilePath));
+        if (!srcImage)
         {
             AZ_Error("Image Processing", false, "Load image file %s failed", imageFilePath.c_str());
             return nullptr;
         }
 
         // if get textureSetting failed, use the default texture setting, and find suitable preset for this file
-        // in very rare user case, an old texture setting file may not have a preset. We fix it over here too. 
+        // in very rare user case, an old texture setting file may not have a preset. We fix it over here too.
         if (textureSettings.m_preset.IsEmpty())
         {
             textureSettings.m_preset = BuilderSettingManager::Instance()->GetSuggestedPreset(imageFilePath);
@@ -1003,16 +1009,12 @@ namespace ImageProcessingAtom
 
     IImageObjectPtr ConvertImageForPreview(IImageObjectPtr image)
     {
-        if (!image)
+        if (!image || image->GetPixelFormat() == ePixelFormat_R8G8B8A8)
         {
-            return IImageObjectPtr();
+            return image;
         }
 
-        ImageToProcess imageToProcess(image);
-        imageToProcess.ConvertFormat(ePixelFormat_R8G8B8A8);
-        IImageObjectPtr previewImage = imageToProcess.Get();
-
-        return previewImage;
+        return image->ConvertPixelFormat(ePixelFormat_R8G8B8A8);
     }
 
     IImageObjectPtr GetUncompressedLinearImage(IImageObjectPtr ddsImage)
@@ -1109,13 +1111,14 @@ namespace ImageProcessingAtom
             return;
         }
 
-        //compress and decompress in linear space
-        ImageToProcess processLinear(originImage);
-        processLinear.SetCompressOption(option);
-        processLinear.ConvertFormat(ePixelFormat_BC1);
-        processLinear.ConvertFormat(ePixelFormat_R32G32B32A32F);
-
-        errorLinear = GetErrorBetweenImages(originImage, processLinear.Get());
+        // Release the linear trial's float mip chain before the sRGB trial.
+        {
+            ImageToProcess processLinear(originImage);
+            processLinear.SetCompressOption(option);
+            processLinear.ConvertFormat(ePixelFormat_BC1);
+            processLinear.ConvertFormat(ePixelFormat_R32G32B32A32F);
+            errorLinear = GetErrorBetweenImages(originImage, processLinear.Get());
+        }
 
         //compress and decompress in sRGB space, then convert back to linear space to compare to original image
         ImageToProcess processSrgb(originImage);

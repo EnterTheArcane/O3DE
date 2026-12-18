@@ -20,12 +20,12 @@ AZ_PUSH_DISABLE_WARNING(4251 4800, "-Wunknown-warning-option") // disable warnin
 #include <AzToolsFramework/AssetBrowser/EBusFindAssetTypeByName.h>
 #include <AzFramework/StringFunc/StringFunc.h>
 
-#include <ImageLoader/ImageLoaders.h>
 #include <Processing/ImageConvert.h>
+#include <Processing/ImageFlags.h>
+#include <Processing/ImageLoader.h>
 #include <Processing/ImagePreview.h>
 #include <Processing/ImageToProcess.h>
 #include <Processing/Utils.h>
-#include <Processing/ImageFlags.h>
 
 #include <QString>
 #include <QStringList>
@@ -102,26 +102,22 @@ namespace ImageProcessingAtom
     }
 
     // From image info string from ImageObject
-    void GetImageInfoString(IImageObjectPtr image, AZStd::string& output)
+    void GetImageInfoString(const IImageObjectPtr& image, AZStd::string& output)
     {
         if (!image)
         {
             return;
         }
 
-        output += AZStd::string::format("Dimensions: %dx%d\r\n", image->GetWidth(0), image->GetHeight(0));
+        output += AZStd::string::format("Dimensions: %ux%u\r\n", image->GetWidth(0), image->GetHeight(0));
 
-        AZ::u32 mipCount = image->GetMipCount();
-        output += AZStd::string::format("Mips: %d\r\n", mipCount);
+        output += AZStd::string::format("Mips: %u\r\n", image->GetMipCount());
 
-        AZ::u32 memSize = image->GetTextureMemory();
-        AZStd::string memSizeString = ImageProcessingAtomEditor::EditorHelper::GetFileSizeString(memSize);
+        const auto memSizeString = ImageProcessingAtomEditor::EditorHelper::GetFileSizeString(image->GetTextureMemory());
         output += AZStd::string::format("Size: %s\r\n", memSizeString.c_str());
 
         CPixelFormats& pixelFormats = CPixelFormats::GetInstance();
-        EPixelFormat format = image->GetPixelFormat();
-        const PixelFormatInfo* info = pixelFormats.GetPixelFormatInfo(format);
-        if (info)
+        if (const PixelFormatInfo* info = pixelFormats.GetPixelFormatInfo(image->GetPixelFormat()))
         {
             output += AZStd::string::format("Format: %s\r\n", info->szName);
         }
@@ -358,4 +354,3 @@ namespace ImageProcessingAtom
         return result;
     }
 } // namespace ImageProcessingAtom
-

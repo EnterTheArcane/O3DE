@@ -18,10 +18,10 @@
 #include <BuilderSettings/CubemapSettings.h>
 #include <BuilderSettings/TextureSettings.h>
 #include <Converters/Cubemap.h>
+#include <Processing/ImageLoader.h>
 #include <Processing/ImageToProcess.h>
 #include <Processing/PixelFormatInfo.h>
 #include <Processing/Utils.h>
-#include <ImageLoader/ImageLoaders.h>
 #include <ImageProcessing_Traits_Platform.h>
 
 #include <AssetBuilderSDK/AssetBuilderSDK.h>
@@ -673,10 +673,15 @@ namespace ImageProcessingAtom
         }
 
         if (outPreset == emptyPreset)
-        {        
-            auto image = IImageObjectPtr(LoadImageFromFile(imageFilePath));
-            if (image && ((image->GetAlphaContent() == EAlphaContent::eAlphaContent_Absent
-                || image->GetAlphaContent() == EAlphaContent::eAlphaContent_OnlyWhite)))
+        {
+            const IImageObjectPtr image(LoadImageFromFile(imageFilePath));
+            EAlphaContent alpha = EAlphaContent::eAlphaContent_Indeterminate;
+            if (image)
+            {
+                alpha = image->GetAlphaContent();
+            }
+            if (alpha == EAlphaContent::eAlphaContent_Absent
+                || alpha == EAlphaContent::eAlphaContent_OnlyWhite)
             {
                 outPreset = m_defaultPreset;
             }

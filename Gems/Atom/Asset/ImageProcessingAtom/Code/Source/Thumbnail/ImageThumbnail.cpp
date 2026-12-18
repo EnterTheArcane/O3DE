@@ -10,8 +10,8 @@
 #include <AssetBrowser/Thumbnails/SourceThumbnail.h>
 #include <Atom/RPI.Reflect/Image/StreamingImageAsset.h>
 #include <AzToolsFramework/API/EditorAssetSystemAPI.h>
+#include <Processing/ImageLoader.h>
 #include <QtConcurrent/QtConcurrent>
-#include <Source/ImageLoader/ImageLoaders.h>
 #include <Source/Thumbnail/ImageThumbnail.h>
 
 namespace ImageProcessingAtom

@@ -17,7 +17,7 @@ AZ_PUSH_DISABLE_WARNING(4251 4800, "-Wunknown-warning-option") // disable warnin
 #include <AzToolsFramework/AssetBrowser/AssetBrowserEntry.h>
 #include <AzToolsFramework/AssetBrowser/EBusFindAssetTypeByName.h>
 
-#include <ImageLoader/ImageLoaders.h>
+#include <Processing/ImageLoader.h>
 
 AZ_POP_DISABLE_WARNING
 

@@ -12,6 +12,8 @@
 #include <AzCore/std/string/conversions.h>
 #include <AzCore/Serialization/Utils.h>
 #include <AzCore/Serialization/SerializeContext.h>
+#include <AzCore/std/algorithm.h>
+#include <AzCore/std/limits.h>
 #include <AzCore/std/sort.h>
 #include <AzCore/IO/FileIO.h>
 #include <AzCore/IO/SystemFile.h>
@@ -54,7 +56,7 @@ namespace TextureAtlasBuilder
     //! Checks if we can insert an image into a slot
     bool CanInsert(AtlasCoordinates slot, ImageDimension image, int padding, int farRight, int farBot);
 
-    //! Adds the necessary padding to an Atlas Coordinate 
+    //! Adds the necessary padding to an Atlas Coordinate
     void AddPadding(AtlasCoordinates& slot, int padding, int farRight, int farBot);
 
     //! Counts leading zeros
@@ -142,7 +144,7 @@ namespace TextureAtlasBuilder
             fullPath.append("/");
             fullPath.append(relativePath);
 
-            // Resolve to canonical path (remove "./" and "../") 
+            // Resolve to canonical path (remove "./" and "../")
             resolved = GetCanonicalPathFromFullPath(fullPath, resolvedFullPathOut);
         }
 
@@ -607,7 +609,7 @@ namespace TextureAtlasBuilder
                 bool extensionSupported = false;
                 ImageProcessingAtom::ImageBuilderRequestBus::BroadcastResult(extensionSupported, &ImageProcessingAtom::ImageBuilderRequestBus::Events::IsExtensionSupported, ext.c_str());
 
-                if (extensionSupported)    
+                if (extensionSupported)
                 {
                     AzFramework::ApplicationRequests::Bus::Broadcast(&AzFramework::ApplicationRequests::NormalizePathKeepCase, child);
                     bool duplicate = false;
@@ -785,30 +787,36 @@ namespace TextureAtlasBuilder
             input.m_forcePowerOf2 = true;
         }
 
+        // The packing algorithm takes a signed int for the total area.
+        input.m_maxDimension = AZStd::clamp(input.m_maxDimension, 0, 65535);
+        const AZ::u64 maxDimension = aznumeric_cast<AZ::u64>(input.m_maxDimension);
+        const AZ::u64 maxArea = AZStd::min<AZ::u64>(maxDimension * maxDimension, AZStd::numeric_limits<int>::max());
+
         // Read in images
         AZStd::vector<ImageProcessingAtom::IImageObjectPtr> images;
         AZ::u64 totalArea = 0;
-        int maxArea = input.m_maxDimension * input.m_maxDimension;
-        bool sizeFailure = false;
-        for (int i = 0; i < input.m_filePaths.size() && !jobCancelListener.IsCancelled(); ++i)
+        for (size_t i = 0; i < input.m_filePaths.size() && !jobCancelListener.IsCancelled(); ++i)
         {
             ImageProcessingAtom::IImageObjectPtr inputImage;
             ImageProcessingAtom::ImageProcessingRequestBus::BroadcastResult(inputImage, &ImageProcessingAtom::ImageProcessingRequests::LoadImage, input.m_filePaths[i]);
 
-            // Check if we were able to load the image
+            if (inputImage)
+            {
+                if (inputImage->GetPixelFormat() != ImageProcessingAtom::ePixelFormat_R8G8B8A8)
+                {
+                    inputImage = inputImage->ConvertPixelFormat(ImageProcessingAtom::ePixelFormat_R8G8B8A8);
+                }
+            }
+
             if (inputImage)
             {
                 images.push_back(inputImage);
-                totalArea += inputImage->GetWidth(0) * inputImage->GetHeight(0);
+                totalArea += static_cast<AZ::u64>(inputImage->GetWidth(0)) * inputImage->GetHeight(0);
             }
             else
             {
                 AZ_Error("AtlasBuilder", false, AZStd::string::format("Atlas Builder unable to load file: %s", input.m_filePaths[i].c_str()).c_str());
                 return;
-            }
-            if (maxArea < totalArea)
-            {
-                sizeFailure = true;
             }
         }
         // If we get cancelled, return
@@ -817,9 +825,9 @@ namespace TextureAtlasBuilder
             return;
         }
 
-        if (sizeFailure)
+        if (totalArea > maxArea)
         {
-            AZ_Error("AtlasBuilder", false, AZStd::string::format("Total image area exceeds maximum alotted area. %llu > %d", totalArea, maxArea).c_str());
+            AZ_Error("AtlasBuilder", false, "Total image area exceeds the maximum allowed area. %llu > %llu", totalArea, maxArea);
             return;
         }
 
@@ -863,11 +871,9 @@ namespace TextureAtlasBuilder
 
         // Generate algorithm inputs
         ImageDimensionData data;
-        for (int i = 0; i < images.size(); ++i)
+        for (size_t i = 0; i < images.size(); ++i)
         {
-            data.push_back(IndexImageDimension(i,
-                ImageDimension(images[i]->GetWidth(0),
-                images[i]->GetHeight(0))));
+            data.emplace_back(aznumeric_cast<int>(i), ImageDimension(images[i]->GetWidth(0), images[i]->GetHeight(0)));
         }
         AZStd::sort(data.begin(), data.end());
 
@@ -876,13 +882,6 @@ namespace TextureAtlasBuilder
         // Variables that keep track of the optimal solution
         int resultWidth = -1;
         int resultHeight = -1;
-
-        // Check that the max dimension is not large enough for the area to loop past the maximum integer
-        // This is important because we do not want the area to be calculated negative
-        if (input.m_maxDimension > 65535)
-        {
-            input.m_maxDimension = 65535;
-        }
 
         // Get the optimal mappings based on the input settings
         AZStd::vector<AtlasCoordinates> paddedMap;
@@ -901,14 +900,14 @@ namespace TextureAtlasBuilder
         resultWidth = 0;
         resultHeight = 0;
         AZStd::vector<AtlasCoordinates> map;
-        for (int i = 0; i < paddedMap.size(); ++i)
+        for (size_t i = 0; i < paddedMap.size(); ++i)
         {
             map.push_back(AtlasCoordinates(paddedMap[i].GetLeft(), paddedMap[i].GetLeft() + images[data[i].first]->GetWidth(0), paddedMap[i].GetTop(), paddedMap[i].GetTop() + images[data[i].first]->GetHeight(0)));
             resultHeight = resultHeight > map[i].GetBottom() ? resultHeight : map[i].GetBottom();
             resultWidth = resultWidth > map[i].GetRight() ? resultWidth : map[i].GetRight();
 
             const AZStd::string& outputFilePath = input.m_filePaths[data[i].first];
-            output.push_back(AZStd::pair<AZStd::string, AtlasCoordinates>(outputFilePath, map[i]));
+            output.emplace_back(outputFilePath, map[i]);
         }
         if (input.m_forcePowerOf2)
         {
@@ -949,7 +948,7 @@ namespace TextureAtlasBuilder
         outImage->GetImagePointer(0, outBuffer, outPitch);
 
         // Copy images over
-        for (int i = 0; i < map.size() && !jobCancelListener.IsCancelled(); ++i)
+        for (size_t i = 0; i < map.size() && !jobCancelListener.IsCancelled(); ++i)
         {
             AZ::u8* inBuffer = nullptr;
             AZ::u32 inPitch;
@@ -982,34 +981,28 @@ namespace TextureAtlasBuilder
                 topPadding = input.m_padding;
             }
 
+            const auto outputRow = [&](int y)
+            {
+                return outBuffer + static_cast<size_t>(y) * outPitch + map[i].GetLeft() * bytesPerPixel;
+            };
+
             for (j = 0; j < map[i].GetHeight(); ++j)
             {
-                // When we multiply `map[i].GetLeft()` by 4, we are changing the measure from atlas space, to byte array
-                // space. The number is 4 because in this format, each pixel is 4 bytes long.
-                memcpy(outBuffer + (map[i].GetTop() + j) * outPitch + (map[i].GetLeft() * bytesPerPixel),
-                    inBuffer + inPitch * j,
-                    inPitch);
-                // Fill in the last bit of the row in the destination space with the same colors
-                SetPixels(outBuffer + (map[i].GetTop() + j) * outPitch + (map[i].GetLeft() * bytesPerPixel) + inPitch,
-                    outBuffer + (map[i].GetTop() + j) * outPitch + (map[i].GetLeft() * bytesPerPixel) + inPitch - bytesPerPixel,
-                    rightPadding);
-                // Fill in the first bit of the row in the destination space with the same colors
-                SetPixels(outBuffer + (map[i].GetTop() + j) * outPitch + (map[i].GetLeft() * bytesPerPixel) - leftPadding,
-                    outBuffer + (map[i].GetTop() + j) * outPitch + (map[i].GetLeft() * bytesPerPixel),
-                    leftPadding);
+                AZ::u8* row = outputRow(map[i].GetTop() + j);
+                memcpy(row, inBuffer + static_cast<size_t>(j) * inPitch, inPitch);
+                SetPixels(row + inPitch, row + inPitch - bytesPerPixel, rightPadding);
+                SetPixels(row - leftPadding, row, leftPadding);
             }
-            // Fill in the last few rows of the buffer with the same colors
+
+            // Extend the first and last rows into the padding, including their horizontal borders.
+            const size_t paddedPitch = inPitch + leftPadding + rightPadding;
             for (; j < map[i].GetHeight() + bottomPadding; ++j)
             {
-                memcpy(outBuffer + (map[i].GetTop() + j) * outPitch + (map[i].GetLeft() * bytesPerPixel) - leftPadding,
-                    outBuffer + (map[i].GetBottom() - 1) * outPitch + (map[i].GetLeft() * bytesPerPixel) - leftPadding,
-                    inPitch + leftPadding + rightPadding);
+                memcpy(outputRow(map[i].GetTop() + j) - leftPadding, outputRow(map[i].GetBottom() - 1) - leftPadding, paddedPitch);
             }
             for (j = 1; j <= topPadding; ++j)
             {
-                memcpy(outBuffer + (map[i].GetTop() - j) * outPitch + (map[i].GetLeft() * bytesPerPixel) - leftPadding,
-                    outBuffer + map[i].GetTop() * outPitch + (map[i].GetLeft() * bytesPerPixel) - leftPadding,
-                    inPitch + rightPadding + leftPadding);
+                memcpy(outputRow(map[i].GetTop() - j) - leftPadding, outputRow(map[i].GetTop()) - leftPadding, paddedPitch);
             }
         }
 
@@ -1064,7 +1057,7 @@ namespace TextureAtlasBuilder
 
             response.m_outputProducts.insert(response.m_outputProducts.end(), outProducts.begin(), outProducts.end());
 
-            // The texatlasidx file is a data file that indicates where the original parts are inside the atlas, 
+            // The texatlasidx file is a data file that indicates where the original parts are inside the atlas,
             // and this would usually imply that it refers to its dds file in some way or needs it to function.
             // The texatlasidx file should be the one that depends on the DDS because it's possible to use the DDS
             // without the texatlasid, but not the other way around

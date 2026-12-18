@@ -189,7 +189,7 @@ namespace ImageProcessingAtom
         bool CanImageSizeIgnoreBlockSize(EPixelFormat format);
 
         //eavluate image data size. it doesn't include mips
-        uint32 EvaluateImageDataSize(EPixelFormat format, uint32 imageWidth, uint32 imageHeight);
+        size_t EvaluateImageDataSize(EPixelFormat format, uint32 imageWidth, uint32 imageHeight);
 
     private:
         CPixelFormats();

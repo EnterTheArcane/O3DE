@@ -315,7 +315,7 @@ namespace ImageProcessingAtom
 
         bool SaveImageToDdsFile(IImageObjectPtr image, AZStd::string_view filePath)
         {
-            RHI::Format format = PixelFormatToRHIFormat(image->GetPixelFormat(), image->HasImageFlags(EIF_SRGBRead));
+            const RHI::Format format = PixelFormatToRHIFormat(image->GetPixelFormat(), image->HasImageFlags(EIF_SRGBRead));
             IImageObjectPtr imageToSave = image;
 
             //Some compressed formats such as astc formats are not supported by dds. We need do some decompressing first.
@@ -342,8 +342,8 @@ namespace ImageProcessingAtom
                 ddsFileData.m_size.m_height /= 6;
                 ddsFileData.m_isCubemap = true;
             }
-            
-            AZ::u32 bufferSize = 0;
+
+            size_t bufferSize = 0;
             for (AZ::u32 mip = 0; mip < ddsFileData.m_mipLevels; mip++)
             {
                 bufferSize += imageToSave->GetMipBufSize(mip);
@@ -372,8 +372,8 @@ namespace ImageProcessingAtom
             {
                 for (AZ::u32 mip = 0; mip < ddsFileData.m_mipLevels; mip++)
                 {
-                    AZ::u32 mipBufferSize = imageToSave->GetMipBufSize(mip);
-                    AZ::u32 subImageSize = mipBufferSize / faces;
+                    const size_t mipBufferSize = imageToSave->GetMipBufSize(mip);
+                    const size_t subImageSize = mipBufferSize / faces;
 
                     AZ::u8* imageBuffer = nullptr;
                     AZ::u32 pitch = 0;
@@ -383,7 +383,7 @@ namespace ImageProcessingAtom
                     memcpy(currentPos, imageBuffer + subImageSize * face, subImageSize);
                     currentPos += subImageSize;
                 }
-            }            
+            }
 
             auto outcome = AZ::DdsFile::WriteFile(filePath, ddsFileData);
             if (!outcome)

@@ -18,7 +18,7 @@ namespace ImageProcessingAtom
 {
     class IImageObject;
     class TextureSettings;
-    typedef AZStd::shared_ptr<IImageObject> IImageObjectPtr;
+    using IImageObjectPtr = AZStd::shared_ptr<IImageObject>;
 
     //cubemap layouts
     enum CubemapLayoutType
@@ -61,6 +61,9 @@ namespace ImageProcessingAtom
 
         //get pixel format
         virtual EPixelFormat GetPixelFormat() const = 0;
+        //! Returns a new image in the requested format, or null if conversion fails.
+        //! If the format already matches, returns a clone.
+        virtual IImageObjectPtr ConvertPixelFormat(EPixelFormat format) const = 0;
 
         virtual AZ::u32 GetPixelCount(AZ::u32 mip) const = 0;
         virtual AZ::u32 GetWidth(AZ::u32 mip) const = 0;
@@ -70,8 +73,8 @@ namespace ImageProcessingAtom
 
         //get pixel data buffer
         virtual void GetImagePointer(AZ::u32 mip, AZ::u8*& pMem, AZ::u32& pitch) const = 0;
-        virtual AZ::u32 GetMipBufSize(AZ::u32 mip) const = 0;
-        virtual void SetMipData(AZ::u32 mip, AZ::u8* mipBuf, AZ::u32 bufSize, AZ::u32 pitch) = 0;
+        virtual size_t GetMipBufSize(AZ::u32 mip) const = 0;
+        virtual void SetMipData(AZ::u32 mip, AZ::u8* mipBuf, size_t bufSize, AZ::u32 pitch) = 0;
 
         //get/set image flags
         virtual AZ::u32 GetImageFlags() const = 0;
@@ -97,7 +100,7 @@ namespace ImageProcessingAtom
         virtual bool CompareImage(const IImageObjectPtr otherImage) const = 0;
 
         //get total image data size in memory of all mipmaps. Not includs header and flags.
-        virtual AZ::u32 GetTextureMemory() const = 0;
+        virtual size_t GetTextureMemory() const = 0;
 
         //identify content of the alpha channel
         virtual EAlphaContent GetAlphaContent() const = 0;

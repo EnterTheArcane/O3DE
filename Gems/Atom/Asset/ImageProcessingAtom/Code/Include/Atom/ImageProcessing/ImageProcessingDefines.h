@@ -9,10 +9,12 @@
 #pragma once
 
 #include <AzCore/Name/Name.h>
+#include <AzCore/std/containers/array.h>
 #include <AzCore/std/containers/map.h>
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/containers/list.h>
 #include <AzCore/std/string/string.h>
+#include <AzCore/std/string/string_view.h>
 #include <AzCore/Outcome/Outcome.h>
 #include <AzCore/base.h>
 
@@ -49,20 +51,75 @@ namespace ImageProcessingAtom
     static const unsigned int s_MinReduceLevel = 0;
     static const unsigned int s_MaxReduceLevel = 5;
 
-    static const char* s_SupportedImageExtensions[] = {
+    inline constexpr auto s_SupportedImageExtensions = AZStd::to_array<AZStd::string_view>({
+        "*.3fr",
+        "*.arw",
+        "*.bmp",
+        "*.bw",
+        "*.cin",
+        "*.cr2",
+        "*.cr3",
+        "*.crw",
+        "*.dcm",
+        "*.dcr",
+        "*.dds",
+        "*.dib",
+        "*.dng",
+        "*.dpx",
+        "*.erf",
+        "*.exr",
+        "*.fits",
+        "*.gif",
+        "*.hdr",
+        "*.ico",
+        "*.iff",
+        "*.iiq",
+        "*.j2c",
+        "*.j2k",
+        "*.jfi",
+        "*.jfif",
+        "*.jif",
+        "*.jp2",
+        "*.jpe",
+        "*.jpeg",
+        "*.jpg",
+        "*.jxl",
+        "*.kdc",
+        "*.mrw",
+        "*.mxr",
+        "*.nef",
+        "*.nrw",
+        "*.orf",
+        "*.pbm",
+        "*.pdd",
+        "*.pef",
+        "*.pfm",
+        "*.pgm",
+        "*.pic",
+        "*.png",
+        "*.pnm",
+        "*.ppm",
+        "*.psb",
+        "*.psd",
+        "*.raf",
+        "*.rgb",
+        "*.rgba",
+        "*.rgbe",
+        "*.rla",
+        "*.rw2",
+        "*.sgi",
+        "*.sr2",
+        "*.srf",
+        "*.srw",
+        "*.sxr",
+        "*.tga",
         "*.tif",
         "*.tiff",
-        "*.png",
-        "*.bmp",
-        "*.jpg",
-        "*.jpeg",
-        "*.tga",
-        "*.gif",
-        "*.dds",
-        "*.exr",
-        "*.pgm"
-    };
-    static constexpr int s_TotalSupportedImageExtensions = AZ_ARRAY_SIZE(s_SupportedImageExtensions);
+        "*.tpic",
+        "*.webp",
+        "*.x3f",
+    });
+    static constexpr size_t s_TotalSupportedImageExtensions = s_SupportedImageExtensions.size();
 
     enum class RGBWeight : AZ::u32
     {

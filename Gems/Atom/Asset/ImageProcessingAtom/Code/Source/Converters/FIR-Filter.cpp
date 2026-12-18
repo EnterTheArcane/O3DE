@@ -203,7 +203,8 @@ namespace ImageProcessingAtom
         Rect2D taken, used;       // actually taken sizes and its aligned counterpart
 
         int planes;
-        long int planesize, rowblocksize;
+        size_t planesize;
+        size_t rowblocksize;
         DataType* buffers;
         DataType*** rows;
     };

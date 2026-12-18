@@ -17,8 +17,8 @@
 #include <AzToolsFramework/AssetBrowser/AssetBrowserEntry.h>
 #include <AzToolsFramework/AssetBrowser/Thumbnails/ProductThumbnail.h>
 #include <AzToolsFramework/AssetBrowser/Thumbnails/SourceThumbnail.h>
-#include <ImageLoader/ImageLoaders.h>
 #include <Processing/ImageConvert.h>
+#include <Processing/ImageLoader.h>
 #include <Thumbnail/ImageThumbnail.h>
 #include <Thumbnail/ImageThumbnailSystemComponent.h>
 #include <Processing/Utils.h>
