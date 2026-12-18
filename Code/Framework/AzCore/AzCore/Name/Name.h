@@ -229,15 +229,7 @@ AZ_EXPORT namespace AZ
     };
 } // namespace AZ
 
-//! Defines a cached name literal that describes an AZ::Name. Subsequent calls to this macro will retrieve the cached name from the
-//! global dictionary.
-#define AZ_NAME_LITERAL(str)                                                                                                               \
-    (                                                                                                                                      \
-        []() -> const AZ::Name&                                                                                                            \
-        {                                                                                                                                  \
-            static const AZ::Name nameLiteral(AZ::Name::FromStringLiteral(str, AZ::Interface<AZ::NameDictionary>::Get()));                 \
-            return nameLiteral;                                                                                                            \
-        })()
+#include <AzCore/Name/Macros.h>
 
 namespace AZStd
 {

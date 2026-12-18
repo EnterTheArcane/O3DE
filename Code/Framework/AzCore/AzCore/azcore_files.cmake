@@ -34,6 +34,7 @@ set(FILES
     Casting/lossy_cast.h
     Casting/numeric_cast.h
     Casting/numeric_cast_internal.h
+    Component/Macros.h
     Component/Component.cpp
     Component/Component.h
     Component/ComponentApplication.cpp
@@ -71,6 +72,7 @@ set(FILES
     Compression/Compression.h
     Compression/zstd_compression.cpp
     Compression/zstd_compression.h
+    Console/Macros.h
     Console/Console.cpp
     Console/Console.h
     Console/ConsoleDataWrapper.h
@@ -87,6 +89,10 @@ set(FILES
     Console/LoggerSystemComponent.h
     Date/DateFormat.cpp
     Date/DateFormat.h
+    Debug/Macros.h
+    Debug/BudgetMacros.h
+    Debug/ProfilerMacros.h
+    Debug/MemoryProfilerMacros.h
     Debug/Budget.h
     Debug/Budget.cpp
     Debug/BudgetTracker.h
@@ -133,6 +139,7 @@ set(FILES
     DOM/Backends/JSON/JsonBackend.h
     DOM/Backends/JSON/JsonSerializationUtils.cpp
     DOM/Backends/JSON/JsonSerializationUtils.h
+    EBus/Macros.h
     EBus/BusImpl.h
     EBus/EBus.h
     EBus/EBusEnvironment.cpp
@@ -156,6 +163,7 @@ set(FILES
     EBus/Internal/Debug.h
     EBus/Internal/Handlers.h
     EBus/Internal/StoragePolicies.h
+    Instance/Macros.h
     Instance/Instance.h
     Instance/InstanceData.cpp
     Instance/InstanceData.h
@@ -164,6 +172,7 @@ set(FILES
     Instance/InstanceId.h
     Instance/InstancePool.h
     Interface/Interface.h
+    IO/Macros.h
     IO/AnsiTerminalUtils.cpp
     IO/AnsiTerminalUtils.h
     IO/ByteContainerStream.h
@@ -238,6 +247,7 @@ set(FILES
     IO/Streamer/StreamStackEntry.cpp
     IPC/SharedMemory.cpp
     IPC/SharedMemory.h
+    Jobs/Macros.h
     Jobs/Algorithms.h
     Jobs/Internal/JobManagerBase.cpp
     Jobs/Internal/JobManagerBase.h
@@ -287,6 +297,10 @@ set(FILES
     JSON/writer.h
     JSON/error/en.h
     JSON/error/error.h
+    Base/Macros.h
+    Platform/Macros.h
+    Macros.h
+    Math/Macros.h
     Math/Aabb.cpp
     Math/Aabb.h
     Math/Aabb.inl
@@ -434,6 +448,7 @@ set(FILES
     Math/ColorGradient.cpp
     Math/ColorSerializer.h
     Math/ColorSerializer.cpp
+    Memory/Macros.h
     Memory/AllocationRecords.cpp
     Memory/AllocationRecords.h
     Memory/AllocatorBase.cpp
@@ -472,6 +487,7 @@ set(FILES
     Metrics/IEventLogger.cpp
     Metrics/IEventLogger.inl
     Metrics/IEventLoggerFactory.h
+    Module/Macros.h
     Module/AZStdInstantiations.cpp
     Module/DynamicModuleHandle.cpp
     Module/DynamicModuleHandle.h
@@ -485,6 +501,7 @@ set(FILES
     Module/ModuleManager.h
     Module/Internal/ModuleManagerSearchPathTool.h
     Module/Internal/ModuleManagerSearchPathTool.cpp
+    Name/Macros.h
     Name/Name.h
     Name/Name.cpp
     Name/NameDictionary.h
@@ -510,11 +527,15 @@ set(FILES
     PlatformId/PlatformId.h
     PlatformId/PlatformId.cpp
     PlatformIncl.h
+    Preprocessor/Enum/Macros.h
     Preprocessor/Enum.h
     Preprocessor/EnumReflectUtils.h
     Preprocessor/Export.h
+    Preprocessor/Macros.h
     Preprocessor/Sequences.h
     Process/ProcessInfo.h
+    RTTI/TypeSafeIntegral/Macros.h
+    RTTI/Behavior/Macros.h
     RTTI/AttributeReader.h
     RTTI/AzStdOnDemandPrettyName.inl
     RTTI/AzStdOnDemandReflection.inl
@@ -538,6 +559,7 @@ set(FILES
     RTTI/BehaviorObjectSignals.h
     RTTI/ChronoReflection.cpp
     RTTI/ChronoReflection.h
+    RTTI/Macros.h
     RTTI/ReflectContext.h
     RTTI/ReflectContext.cpp
     RTTI/ReflectionManager.h
@@ -549,6 +571,8 @@ set(FILES
     RTTI/TypeInfo.cpp
     RTTI/TypeInfoSimple.h
     RTTI/TypeSafeIntegral.h
+    Script/Macros.h
+    Script/ScriptSystemBusMacros.h
     Script/lua/lua.h
     Script/ScriptAsset.cpp
     Script/ScriptAsset.h
@@ -576,6 +600,7 @@ set(FILES
     ScriptCanvas/ScriptCanvasAttributes.h
     ScriptCanvas/ScriptCanvasOnDemandNames.cpp
     ScriptCanvas/ScriptCanvasOnDemandNames.h
+    Serialization/Macros.h
     Serialization/DataOverlay.h
     Serialization/DataOverlayInstanceMsgs.h
     Serialization/DataOverlayProviderMsgs.cpp
@@ -707,8 +732,10 @@ set(FILES
     Slice/SliceMetadataInfoComponent.h
     Slice/SliceMetadataInfoComponent.cpp
     Socket/AzSocket_fwd.h
+    Socket/Macros.h
     Socket/AzSocket.cpp
     Socket/AzSocket.h
+    State/Macros.h
     State/HSM.cpp
     State/HSM.h
     Statistics/NamedRunningStatistic.h
@@ -719,6 +746,7 @@ set(FILES
     Statistics/StatisticalProfilerProxySystemComponent.cpp
     Statistics/StatisticalProfilerProxySystemComponent.h
     Statistics/StatisticsManager.h
+    StringFunc/Macros.h
     StringFunc/StringFunc.cpp
     StringFunc/StringFunc.h
     Task/Internal/Task.cpp

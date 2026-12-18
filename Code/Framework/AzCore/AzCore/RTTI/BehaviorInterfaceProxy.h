@@ -113,14 +113,5 @@ AZ_EXPORT namespace AZ
         AZStd::shared_ptr<T> m_instance;
     };
 
-    #define AZ_BEHAVIOR_INTERFACE(ProxyType, InterfaceType)                                                         \
-        static ProxyType GetProxy() { return GetInstance(); }                                                       \
-        template<auto Method>                                                                                       \
-        static auto WrapMethod() {                                                                                  \
-            using FuncTraits = AZStd::function_traits<AZStd::remove_cvref_t<decltype(Method)>>;                     \
-            return FuncTraits::template expand_args<MethodWrapper>::template WrapMethod<ProxyType, Method>();       \
-        }                                                                                                           \
-        ProxyType() = default;                                                                                      \
-        ProxyType(AZStd::shared_ptr<InterfaceType> sharedInstance) : BehaviorInterfaceProxy(sharedInstance) {}      \
-        ProxyType(InterfaceType* rawIntance) : BehaviorInterfaceProxy(rawIntance) {}
+#include <AzCore/RTTI/Behavior/Macros.h>
 } // namespace AZ

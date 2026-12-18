@@ -175,17 +175,7 @@ AZ_EXPORT namespace AZ
         alignas(16) AZStd::byte m_data[16]{};
     };
 
-//! O3DE_UUID_TO_NONTYPE_PARAM macro is for associating a Uuid with a non-type template parameter
-//! It does this by taking the Hash Value of the TypeId which is the top 8 bytes of the Uuid
-//! and converting using that as the template parameter.
-//! The entire 16 byte Uuid can't be used until C++20 compiler support is available as literal class types
-//! are not available for use as non-type parameters until then
-//! An example of the use is as below
-//! template<auto Uuid>
-//! static bool VersionConverter(...)
-//! template<>
-//! static bool VersionConverter<O3DE_UUID_TO_NONTYPE_PARAM(AZ::Uuid("01234567-89ab-cdef-0123-456789abcdef"))>(...)
-#define O3DE_UUID_TO_NONTYPE_PARAM(literal_) AZ::Uuid(literal_).GetHash()
+#include <AzCore/Math/Macros.h>
 } // namespace AZ
 
 namespace AZStd

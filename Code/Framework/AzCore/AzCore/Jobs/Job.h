@@ -15,9 +15,7 @@
                                          
 #include <AzCore/Memory/PoolAllocator.h>
 
-#if defined(_DEBUG)
-#   define AZ_DEBUG_JOB_STATE
-#endif // AZ_DEBUG_BUILD
+#include <AzCore/Jobs/Macros.h>
 
 AZ_EXPORT namespace AZ
 {

@@ -313,6 +313,6 @@ AZ_EXPORT namespace AZ::IO
         AZStd::chrono::steady_clock::time_point m_startTime;
     };
 
-#define TIMED_AVERAGE_WINDOW_SCOPE(window) TimedAverageWindowScope<decltype(window)::s_windowSize> TIMED_AVERAGE_WINDOW##__COUNTER__ (window)
+#include <AzCore/IO/Macros.h>
 
 } // namespace AZ::IO

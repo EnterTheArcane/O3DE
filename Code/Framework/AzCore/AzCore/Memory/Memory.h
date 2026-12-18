@@ -188,9 +188,3 @@ AZ_EXPORT namespace AZ
 #endif
     // @}
 }
-
-#define AZ_PAGE_SIZE AZ_TRAIT_OS_DEFAULT_PAGE_SIZE
-#define AZ_DEFAULT_ALIGNMENT (sizeof(void*))
-
-// define unlimited allocator limits (scaled to real number when we check if there is enough memory to allocate)
-#define AZ_CORE_MAX_ALLOCATOR_SIZE AZ_TRAIT_OS_MEMORY_MAX_ALLOCATOR_SIZE

@@ -10,14 +10,7 @@
 #include <AzCore/base.h>
 #include <AzCore/RTTI/RTTI.h>
 
-#define AZ_ALLOCATOR_TRAITS(VALUETYPE) \
-    using value_type = VALUETYPE; \
-    using pointer = VALUETYPE*; \
-    using size_type = AZStd::size_t; \
-    using difference_type = AZStd::ptrdiff_t; \
-    using align_type = AZStd::size_t;
-
-#define AZ_ALLOCATOR_DEFAULT_TRAITS AZ_ALLOCATOR_TRAITS(void)
+#include <AzCore/Memory/Macros.h>
 
  //! Wraps an allocated memory address in a struct that is convertible to a void pointer
  //! This is used to allow implicit conversion of the IAllocate::allocate function

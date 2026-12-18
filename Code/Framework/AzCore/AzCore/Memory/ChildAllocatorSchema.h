@@ -10,36 +10,10 @@
 #include <AzCore/Memory/AllocatorBase.h>
 #include <AzCore/Memory/AllocatorInstance.h>
 #include <AzCore/Memory/Config.h>
+#include <AzCore/Memory/Macros.h>
 
 AZ_EXPORT namespace AZ
 {
-    //! Helper macro to define a child allocator with a custom name for the allocator
-    //! It provides the following types
-    //! "<_ALLOCATOR_CLASS>" for use with the AZ::AllocatorInstance template and the AZ_CLASS_ALLOCATOR macro
-    //! "<_ALLOCATOR_CLASS>_for_std_t" for use with AZStd container types such as AZStd::vector, AZStd::basic_string, etc...
-    //! Ex. AZ_CHILD_ALLOCATOR_WITH_NAME(FooAllocator, "Foo", "{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}", AZ::SystemAllocator)
-    //! Would create an allocator type which piggybacks off of the parent allocator schema named the following
-    //! `FooAllocator` and `FooAllocator_for_std_t`
-    //! The `FooAllocator` can be supplied as AZ_CLASS_ALLOCATOR for a class
-    //! Such as `class VoxelCoordinates { AZ_CLASS_ALLOCATOR(VoxelCoordinates, FooAllocator); };`
-    //!
-    //! The `FooAllocator_for_std_t` can be supplied as the allocator argument to AZStd container such as an AZStd::vector
-    //! Such as `AZStd::vector<AZ::Vector4, FooAllocator_for_std_t> m_var;`
-#define AZ_CHILD_ALLOCATOR_WITH_NAME(_ALLOCATOR_CLASS, _ALLOCATOR_NAME, _ALLOCATOR_UUID, _ALLOCATOR_BASE) \
-    class _ALLOCATOR_CLASS \
-        : public AZ::ChildAllocatorSchema<_ALLOCATOR_BASE> \
-    { \
-        friend class AZ::AllocatorInstance<_ALLOCATOR_CLASS>; \
-    public: \
-        AZ_TYPE_INFO_WITH_NAME_DECL(_ALLOCATOR_CLASS); \
-        using Base = AZ::ChildAllocatorSchema<_ALLOCATOR_BASE>; \
-        AZ_RTTI_NO_TYPE_INFO_DECL(); \
-    };\
-    \
-    using AZ_JOIN(_ALLOCATOR_CLASS, _for_std_t) = AZ::AZStdAlloc<_ALLOCATOR_CLASS>; \
-    AZ_TYPE_INFO_WITH_NAME_IMPL_INLINE(_ALLOCATOR_CLASS, _ALLOCATOR_NAME, _ALLOCATOR_UUID); \
-    AZ_RTTI_NO_TYPE_INFO_IMPL_INLINE(_ALLOCATOR_CLASS, _ALLOCATOR_CLASS ::Base);
-
     // Base class for ChildAllocatorSchema template to allow
     // rtti-cast to common type that indicates the allocator is a child allocator
     // This classes exposes a method to get the parent allocator

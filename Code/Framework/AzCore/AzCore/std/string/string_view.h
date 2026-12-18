@@ -1080,10 +1080,4 @@ AZ_EXPORT namespace AZStd::ranges
     inline constexpr bool enable_view<basic_string_view<Element, Traits>> = true;
 }
 
-//! Use this macro to simplify safe printing of a string_view which may not be null-terminated.
-//! Example: AZStd::string::format("Safely formatted: %.*s", AZ_STRING_ARG(myString));
-#define AZ_STRING_ARG(str) static_cast<int>(str.size()), str.data()
-
-//! Can be used with AZ_STRING_ARG for convenience, rather than manually including "%.*s" in format strings
-//! Example: AZStd::string::format("Safely formatted: " AZ_STRING_FORMAT, AZ_STRING_ARG(myString));
-#define AZ_STRING_FORMAT "%.*s"
+#include <AzCore/std/Macros.h>

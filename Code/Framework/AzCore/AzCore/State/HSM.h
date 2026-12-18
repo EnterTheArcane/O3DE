@@ -16,7 +16,7 @@
  * Can be called from the user to automatically stinganize the state name, when a set is set
  * ex. hsm.SetStateHandler(AZ_HSM_STATE_NAME(MyState),&MyHndlr, SuperState);
  */
-#define AZ_HSM_STATE_NAME(_STATE) _STATE,#_STATE
+#include <AzCore/State/Macros.h>
 
 AZ_EXPORT namespace AZ
 {

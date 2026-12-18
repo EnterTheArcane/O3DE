@@ -42,6 +42,7 @@ set(FILES
     iterator/iterator_primitives.h
     iterator.h
     limits.h
+    Macros.h
     numeric.h
     math.h
     metaprogramming/ratio.h
@@ -260,6 +261,7 @@ set(FILES
     typetraits/decay.h
     typetraits/conditional.h
     typetraits/has_member_function.h
+    typetraits/HasMemberMacros.h
     typetraits/void_t.h
     typetraits/internal/is_complete.h
     typetraits/internal/type_sequence_traits.h

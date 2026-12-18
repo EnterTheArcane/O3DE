@@ -18,9 +18,7 @@
 #include <AzCore/std/parallel/thread.h>
 #include <AzCore/std/string/fixed_string.h>
 
-// Establish a consistent size that works across platforms. It's actually larger than this
-// on platforms we support, but this is a good least common denominator
-#define AZ_MAX_PATH_LEN 1024
+#include <AzCore/IO/Macros.h>
 
 AZ_EXPORT namespace AZ
 {

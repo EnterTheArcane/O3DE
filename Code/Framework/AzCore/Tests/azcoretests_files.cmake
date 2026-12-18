@@ -115,6 +115,7 @@ set(FILES
     GenericStreamMock.h
     GenericStreamTests.cpp
     Instance/InstanceDatabaseTests.cpp
+    Macros.cpp
     Math/AabbTests.cpp
     Math/CapsuleTests.cpp
     Math/ColorTests.cpp

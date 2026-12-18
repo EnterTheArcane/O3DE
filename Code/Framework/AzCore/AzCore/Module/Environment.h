@@ -600,19 +600,4 @@ AZ_EXPORT namespace AZ
     }
 } // namespace AZ
 
-#ifdef AZ_MONOLITHIC_BUILD
-#define AZ_DECLARE_MODULE_INITIALIZATION
-#else
-
-/// Default implementations of functions invoked upon loading a dynamic module.
-/// For dynamic modules which define a \ref AZ::Module class, use \ref AZ_DECLARE_MODULE_CLASS instead.
-///
-/// For more details see:
-/// \ref AZ::InitializeDynamicModuleFunction, \ref AZ::UninitializeDynamicModuleFunction
-#define AZ_DECLARE_MODULE_INITIALIZATION \
-    extern "C" AZ_DLL_EXPORT void InitializeDynamicModule() \
-    { \
-    } \
-    extern "C" AZ_DLL_EXPORT void UninitializeDynamicModule() { }
-
-#endif // AZ_MONOLITHIC_BUILD
+#include <AzCore/Module/Macros.h>

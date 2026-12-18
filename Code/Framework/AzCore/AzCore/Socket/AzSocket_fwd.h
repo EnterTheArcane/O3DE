@@ -11,7 +11,7 @@
 #include <AzCore/base.h>
 
 #define SOCKET_ERROR (-1)
-#define AZ_SOCKET_INVALID (-1)
+#include <AzCore/Socket/Macros.h>
 
 #include <AzCore/Socket/AzSocket_fwd_Platform.h>
 

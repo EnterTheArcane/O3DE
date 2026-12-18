@@ -23,18 +23,7 @@
 #include <utility>
 #include <inttypes.h>
 
-// We have a separate inline define for math functions.
-// The performance of these functions is very sensitive to inlining, and some compilers don't deal well with this.
-#define AZ_MATH_INLINE AZ_FORCE_INLINE
-
-// We have a separate macro for asserts within the math functions.
-// Profile leaves asserts enabled, but in many cases we need highly performant profile builds (editor).
-// This allows us to disable math asserts independently of asserts throughout the rest of the engine.
-#ifdef AZ_DEBUG_BUILD
-#   define AZ_MATH_ASSERT AZ_Assert
-#else
-#   define AZ_MATH_ASSERT(...)
-#endif
+#include <AzCore/Math/Macros.h>
 
 AZ_EXPORT namespace AZ
 {

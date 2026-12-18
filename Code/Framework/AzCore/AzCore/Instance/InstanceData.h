@@ -97,17 +97,6 @@ AZ_EXPORT namespace AZ
         AZ_HAS_STATIC_MEMBER(InstanceDatabaseName, GetDatabaseName, const char*, ());
         /// @endcond
 
-        /**
-         * Declares a concrete instance class. This macro is required if the instance is used in an InstanceDatabase.
-         * The class must derive from AZ::Data::InstanceData. The class may not be templated.
-         *
-         * AZ_INSTANCE_DATA(_InstanceClass, _ClassGUID, OtherBaseClasses...) AZ::Data::InstanceData is included automatically.
-         */
-    #define AZ_INSTANCE_DATA(_InstanceClass, ...)                               \
-        AZ_RTTI(_InstanceClass, __VA_ARGS__, AZ::Data::InstanceData)            \
-        static const char* GetDatabaseName()                                    \
-        {                                                                       \
-            return "InstanceDatabase<" #_InstanceClass ">";                     \
-        }
+#include <AzCore/Instance/Macros.h>
     }
 }

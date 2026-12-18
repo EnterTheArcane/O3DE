@@ -38,9 +38,4 @@ AZ_EXPORT namespace AZ::Serialize
     class IDataConverter;
 }
 
-// Put this macro on your class to allow serialization with a private default constructor.
-#define AZ_SERIALIZE_FRIEND() \
-    template <typename, typename> \
-    friend struct AZ::AnyTypeInfoConcept; \
-    template <typename, bool, bool> \
-    friend struct AZ::Serialize::InstanceFactory;
+#include <AzCore/Serialization/Macros.h>

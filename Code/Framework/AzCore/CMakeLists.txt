@@ -208,6 +208,8 @@ if(PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
             RUNTIME_DEPENDENCIES
                 AZ::AzCoreTestDLL
         )
+        # Test the macro umbrella before any other header has been processed.
+        set_source_files_properties(Tests/Macros.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON SKIP_PRECOMPILE_HEADERS ON)
         ly_add_googletest(
             NAME AZ::AzCore.Tests
             LABELS REQUIRES_tiaf
