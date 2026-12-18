@@ -355,8 +355,47 @@ namespace AZ
             return true;
         }
 
-        bool AzslCompiler::ParseIaPopulateFunctionData(const rapidjson::Document& input, AzslFunctions& functionData) const
+        static bool CheckReflectionVersion(
+            const rapidjson::Document& input, const char* field, [[maybe_unused]] const AZStd::string& sourcePath)
         {
+            if (!input.IsObject() || !input.HasMember(field) || !input[field].IsUint() || input[field].GetUint() != 1)
+            {
+                AZ_Error(
+                    ShaderCompilerName, false, "Incompatible AZSLc reflection for %s. Expected %s = 1. Check the AZSLc executable.",
+                    sourcePath.c_str(), field);
+                return false;
+            }
+            return true;
+        }
+
+        bool AzslCompiler::ParseIaPopulateFunctionData(
+            const rapidjson::Document& input, AZStd::string_view apiName, AzslFunctions& functionData) const
+        {
+            if (apiName == "vulkan" || apiName == "metal")
+            {
+                if (!CheckReflectionVersion(input, "positionPrecisionVersion", m_inputFilePath))
+                {
+                    return false;
+                }
+                if (!input.HasMember("positionPrecision") || !input["positionPrecision"].IsObject())
+                {
+                    AZ_Error(ShaderCompilerName, false, "Missing position precision in %s", m_inputFilePath.c_str());
+                    return false;
+                }
+                for (const auto& entry : input["positionPrecision"].GetObject())
+                {
+                    const auto& position = entry.value;
+                    if (!position.IsObject()
+                        || !position.HasMember("input") || !position["input"].IsBool()
+                        || !position.HasMember("output") || !position["output"].IsBool())
+                    {
+                        AZ_Error(ShaderCompilerName, false, "Invalid position precision for %s", entry.name.GetString());
+                        return false;
+                    }
+                    functionData.m_positionPrecision[entry.name.GetString()] = { position["input"].GetBool(), position["output"].GetBool() };
+                }
+            }
+
             AZStd::vector<StructParameter> structMembers;
             StructParameter inputStructParams;
             const rapidjson::Value& attributesLayout = input["inputLayouts"];
@@ -407,10 +446,10 @@ namespace AZ
                     functionEntry.attributesList[Name{attrName}] = argList;
                 }
 
-                functionData.push_back(functionEntry);
+                functionData.m_entries.push_back(AZStd::move(functionEntry));
             }
 
-            if (functionData.empty())
+            if (functionData.m_entries.empty() && functionData.m_positionPrecision.empty())
             {
                 AZ_Error(ShaderCompilerName, false, "AzslCompiler::EmitFunctionData The number of valid shader entry functions in %s was 0!", m_inputFilePath.c_str());
                 return false;
@@ -901,6 +940,7 @@ namespace AZ
 
         bool AzslCompiler::ParseOptionsPopulateOptionGroupLayout(
             const rapidjson::Document& input,
+            AZStd::string_view apiName,
             RPI::Ptr<RPI::ShaderOptionGroupLayout>& shaderOptionGroupLayout,
             bool& outUseSpecializationConstants) const
         {
@@ -939,6 +979,11 @@ namespace AZ
             if (input.HasMember("specializationConstants"))
             {
                 outUseSpecializationConstants = input["specializationConstants"].GetBool();
+            }
+            if (apiName == "dx12" && outUseSpecializationConstants &&
+                !CheckReflectionVersion(input, "dxilSpecializationVersion", m_inputFilePath))
+            {
+                return onFail();
             }
 
             const rapidjson::Value& shaderOptions = input["ShaderOptions"];

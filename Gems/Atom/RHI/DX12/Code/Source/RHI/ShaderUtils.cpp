@@ -8,231 +8,151 @@
 
 #include <RHI/ShaderUtils.h>
 #include <RHI/DX12.h>
-#include <openssl/md5.h>
-#include <Atom/RHI.Reflect/DX12/ShaderStageFunction.h>
+#include <dxc/DxilContainer/DxilContainer.h>
+#include <dxc/DxilHash/DxilHash.h>
 
-namespace AZ::DX12
+namespace AZ::DX12::ShaderUtils
 {
-    static const uint32_t FOURCC_DXBC = MAKE_FOURCC('D', 'X', 'B', 'C');
-
-    // Modify the bits in the bytecode with a new value following the VBR rules of encoding
-    uint64_t TamperBits(uint8_t* byteCode, uint32_t patchVal, uint64_t offset)
+    namespace
     {
-        constexpr uint32_t BitsPerByte = 8;
-        // LSB is used for encoding signed/unsigned
-        // VBR left shift all values to leave space for the sign bit
-        patchVal <<= 1;
-
-        uint64_t original = 0;
-        uint64_t currentOffset = offset;
-
-        auto SetBitFunc = [&](uint64_t pos, bool value)
+        // DXC's writer sign-rotates i32 and writes seven payload bits per VBR8 group.
+        uint64_t Encode(uint32_t value)
         {
-            if (value)
+            uint64_t bits = uint64_t{ value } << 1;
+            uint64_t encoded = 0x80808080;
+            for (unsigned group = 0; group < SpecializationEncodedBits / 8; ++group)
             {
-                byteCode[pos / BitsPerByte] |= (uint8_t)1 << pos % BitsPerByte;
+                encoded |= (bits & 0x7f) << (8 * group);
+                bits >>= 7;
             }
-            else
-            {
-                byteCode[pos / BitsPerByte] &= ~((uint8_t)1 << pos % BitsPerByte);
-            }
-        };
-        uint32_t originalValueBitIndex = 0;
-        // 32 bits take 5 full bytes in VBR.
-        const uint32_t sentinelBytes = 5;
-        for (uint32_t i = 0; i < sentinelBytes; i++)
-        {
-            // Patch all bits except the continuation bit
-            for (uint32_t j = 0; j < (BitsPerByte - 1); j++)
-            {
-                bool currentValue = ((byteCode[currentOffset / BitsPerByte] & ((uint8_t)1 << currentOffset % BitsPerByte)) != 0);
-                bool newValue = (patchVal & (uint64_t)1) != 0;
-                SetBitFunc(currentOffset, newValue);
-                original |= (uint64_t)currentValue << originalValueBitIndex;
-                patchVal >>= 1;
-                currentOffset++;
-                originalValueBitIndex++;
-            }
-            // Set continuation bit
-            SetBitFunc(currentOffset, true);
-            currentOffset++;
+            return encoded;
         }
-        // MSB in VBR doesn't have a continuation bit (because it's the last byte)
-        SetBitFunc(currentOffset - 1, false);
-        // VBR left shift values for sign bit, so we right shift the value we found
-        return original >> 1;
+
+        // Only executable DXIL can be patched. Reflection and debug parts can contain the same constants.
+        bool GetProgramRange(ShaderByteCodeView bytes, size_t& firstBit, size_t& endBit)
+        {
+            using namespace hlsl;
+            if (bytes.size() < sizeof(DxilContainerHeader)
+                || bytes.size() > DxilContainerMaxSize)
+            {
+                return false;
+            }
+            const auto* header = reinterpret_cast<const DxilContainerHeader*>(bytes.data());
+            if (header->HeaderFourCC != DFCC_Container
+                || header->Version.Major != DxilContainerVersionMajor
+                || header->ContainerSizeInBytes != bytes.size())
+            {
+                return false;
+            }
+            if (!header->PartCount
+                || header->PartCount > (bytes.size() - sizeof(*header)) / sizeof(uint32_t))
+            {
+                return false;
+            }
+            const auto* table = reinterpret_cast<const uint32_t*>(header + 1);
+            // The builder accepts only containers whose last part is the executable program.
+            const uint32_t index = header->PartCount - 1;
+            const size_t offset = table[index];
+            if (offset < sizeof(*header) + header->PartCount * sizeof(uint32_t)
+                || offset % alignof(uint32_t) != 0)
+            {
+                return false;
+            }
+            if (offset + sizeof(DxilPartHeader) + sizeof(DxilProgramHeader) > bytes.size())
+            {
+                return false;
+            }
+            const auto* part = GetDxilContainerPart(header, index);
+            if (part->PartFourCC != DFCC_DXIL
+                || offset + sizeof(*part) + part->PartSize != bytes.size())
+            {
+                return false;
+            }
+            const auto* program = reinterpret_cast<const DxilProgramHeader*>(GetDxilPartData(part));
+            if (!IsValidDxilProgramHeader(program, part->PartSize)
+                || program->SizeInUint32 * sizeof(uint32_t) != part->PartSize)
+            {
+                return false;
+            }
+            const size_t start = offset + sizeof(*part) + offsetof(DxilProgramHeader, BitcodeHeader) + program->BitcodeHeader.BitcodeOffset;
+            firstBit = start * 8;
+            endBit = firstBit + size_t{ program->BitcodeHeader.BitcodeSize } * 8;
+            return start >= offset + sizeof(*part) + sizeof(*program)
+                && endBit <= bytes.size() * 8;
+        }
+
+        bool Patch(AZStd::span<uint8_t> bytes, uint32_t id, uint32_t bit, uint32_t value)
+        {
+            uint8_t* location = bytes.data() + bit / 8;
+            const unsigned shift = bit % 8;
+            const size_t count = SpecializationEncodedBits / 8 + (shift != 0);
+            uint64_t word = 0;
+            memcpy(&word, location, count);
+            constexpr uint64_t mask = (uint64_t{ 1 } << SpecializationEncodedBits) - 1;
+            if (((word >> shift) & mask) != Encode(SCSentinelValue + id))
+            {
+                return false;
+            }
+            word = (word & ~(mask << shift)) | (Encode(value) << shift);
+            memcpy(location, &word, count);
+            return true;
+        }
     }
 
-    ShaderByteCode ShaderUtils::PatchShaderFunction(
-        const ShaderStageFunction& shaderFunction, const RHI::PipelineStateDescriptor& descriptor)
+    ShaderByteCodeView PatchShaderFunction(
+        const ShaderStageFunction& shaderFunction,
+        AZStd::span<const RHI::SpecializationConstant> constants,
+        AZStd::vector<ShaderByteCode>& patchedShaderContainer)
     {
-        ShaderByteCode patched(shaderFunction.GetByteCode().size());
-        ::memcpy(patched.data(), shaderFunction.GetByteCode().data(), patched.size());
-        const AZStd::vector<RHI::SpecializationConstant>& specializationConstants = descriptor.m_specializationData;
-        for (const auto& element : shaderFunction.GetSpecializationOffsets())
+        const ShaderByteCodeView original = shaderFunction.GetByteCode();
+        if (!shaderFunction.UseSpecializationConstants())
         {
-            auto findIter = AZStd::find_if(
-                specializationConstants.begin(),
-                specializationConstants.end(),
-                [&](const RHI::SpecializationConstant& constantData)
-                {
-                    return constantData.m_id == element.first;
-                });
-
-            if (findIter == specializationConstants.end())
-            {
-                AZ_Error("ShaderUtils", false, "Specialization constant %d doesn't not have a value", element.first);
-                continue;
-            }
-
-            [[maybe_unused]] uint64_t sentinelFound = TamperBits(patched.data(), findIter->m_value.GetIndex(), element.second);
-            AZ_Assert(
-                static_cast<uint32_t>(sentinelFound & SCSentinelMask) == SCSentinelValue,
-                "Invalid sentinel value found %lu",
-                sentinelFound);
+            return original;
         }
 
-        // Re-sign the shader bytecode after we patch it
-        if (!SignByteCode(patched))
+        size_t firstBit = 0;
+        size_t endBit = 0;
+        if (!GetProgramRange(original, firstBit, endBit))
         {
-            AZ_Error("ShaderUtils", false, "Failed to sign container");
+            AZ_Error("ShaderUtils", false, "Invalid DXIL program");
             return {};
         }
 
-        return patched;
-    }
-
-    ShaderByteCodeView ShaderUtils::PatchShaderFunction(
-        const ShaderStageFunction& shaderFunction,
-        const RHI::PipelineStateDescriptor& descriptor,
-        AZStd::vector<ShaderByteCode>& patchedShaderContainer)
-    {
-        if (!shaderFunction.UseSpecializationConstants())
+        ShaderByteCode patched(original.begin(), original.end());
+        const auto patchConstant = [&](uint32_t id, uint32_t bit)
         {
-            // No need to patch anything
-            return shaderFunction.GetByteCode();
-        }
-
-        ShaderByteCode patchedShader = PatchShaderFunction(shaderFunction, descriptor);
-        patchedShaderContainer.emplace_back(AZStd::move(patchedShader));
-        return patchedShaderContainer.back();
-    }
-
-    bool ShaderUtils::SignByteCode(ShaderByteCode& bytecode)
-    {
-        // Original signing code from Renderdoc
-        struct FileHeader
-        {
-            uint32_t fourcc; // "DXBC"
-            uint32_t hashValue[4]; // unknown hash function and data
-            uint32_t containerVersion;
-            uint32_t fileLength;
-            uint32_t numChunks;
-            // uint32 chunkOffsets[numChunks]; follows
-        };
-
-        if (bytecode.size() < sizeof(FileHeader) || bytecode.data() == nullptr)
-        {
-            return false;
-        }
-
-        FileHeader* header = reinterpret_cast<FileHeader*>(bytecode.data());
-
-        if (header->fourcc != FOURCC_DXBC)
-        {
-            return false;
-        }
-
-        if (header->fileLength != static_cast<uint32_t>(bytecode.size()))
-        {
-            return false;
-        }
-
-        _MD5_CTX md5ctx = {};
-        _MD5_Init(&md5ctx);
-
-        // the hashable data starts immediately after the hash.
-        AZStd::byte* data = reinterpret_cast<AZStd::byte*>(&header->containerVersion);
-        uint32_t length = uint32_t(bytecode.size() - offsetof(FileHeader, containerVersion));
-
-        // we need to know the number of bits for putting in the trailing padding.
-        uint32_t numBits = length * 8;
-        uint32_t numBitsPart2 = (numBits >> 2) | 1;
-
-        // MD5 works on 64-byte chunks, process the first set of whole chunks, leaving 0-63 bytes left
-        // over
-        uint32_t leftoverLength = length % 64;
-        _MD5_Update(&md5ctx, data, length - leftoverLength);
-
-        data += length - leftoverLength;
-
-        uint32_t block[16] = {};
-        AZ_Assert(sizeof(block) == 64, "Block is not properly sized for MD5 round");
-
-        // normally MD5 finishes by appending a 1 bit to the bitstring. Since we are only appending bytes
-        // this would be an 0x80 byte (the first bit is considered to be the MSB). Then it pads out with
-        // zeroes until it has 56 bytes in the last block and appends appends the message length as a
-        // 64-bit integer as the final part of that block.
-        // in other words, normally whatever is leftover from the actual message gets one byte appended,
-        // then if there's at least 8 bytes left we'll append the length. Otherwise we pad that block with
-        // 0s and create a new block with the length at the end.
-        // Or as the original RFC/spec says: padding is always performed regardless of whether the
-        // original buffer already ended in exactly a 56 byte block.
-        //
-        // The DXBC finalisation is slightly different (previous work suggests this is due to a bug in the
-        // original implementation and it was maybe intended to be exactly MD5?):
-        //
-        // The length provided in the padding block is not 64-bit properly: the second dword with the high
-        // bits is instead the number of nybbles(?) with 1 OR'd on. The length is also split, so if it's
-        // in
-        // a padding block the low bits are in the first dword and the upper bits in the last. If there's
-        // no padding block the low dword is passed in first before the leftovers of the message and then
-        // the upper bits at the end.
-
-        // if the leftovers uses at least 56, we can't fit both the trailing 1 and the 64-bit length, so
-        // we need a padding block and then our own block for the length.
-        if (leftoverLength >= 56)
-        {
-            // pass in the leftover data padded out to 64 bytes with zeroes
-            _MD5_Update(&md5ctx, data, leftoverLength);
-
-            block[0] = 0x80; // first padding bit is 1
-            _MD5_Update(&md5ctx, block, 64 - leftoverLength);
-
-            // the final block contains the number of bits in the first dword, and the weird upper bits
-            block[0] = numBits;
-            block[15] = numBitsPart2;
-
-            // process this block directly, we're replacing the call to MD5_Final here manually
-            _MD5_Update(&md5ctx, block, 64);
-        }
-        else
-        {
-            // the leftovers mean we can put the padding inside the final block. But first we pass the "low"
-            // number of bits:
-            _MD5_Update(&md5ctx, &numBits, sizeof(numBits));
-
-            if (leftoverLength)
+            const auto value = AZStd::find_if(constants.begin(), constants.end(), [id](const RHI::SpecializationConstant& constant)
             {
-                _MD5_Update(&md5ctx, data, leftoverLength);
+                return constant.m_id == id;
+            });
+            if (id >= SpecializationOptionCount)
+            {
+                return false;
             }
-
-            uint32_t paddingBytes = 64 - leftoverLength - 4;
-
-            // prepare the remainder of this block, starting with the 0x80 padding start right after the
-            // leftovers and the first part of the bit length above.
-            block[0] = 0x80;
-            // then add the remainder of the 'length' here in the final part of the block
-            ::memcpy(((AZStd::byte*)block) + paddingBytes - 4, &numBitsPart2, 4);
-
-            _MD5_Update(&md5ctx, block, paddingBytes);
+            if (bit < firstBit
+                || size_t{ bit } + SpecializationEncodedBits > endBit)
+            {
+                return false;
+            }
+            if (value == constants.end()
+                || value->m_value.GetIndex() > INT32_MAX)
+            {
+                return false;
+            }
+            return Patch(patched, id, bit, value->m_value.GetIndex());
+        };
+        for (const auto& [id, bit] : shaderFunction.GetSpecializationOffsets())
+        {
+            if (!patchConstant(id, bit))
+            {
+                AZ_Error("ShaderUtils", false, "Invalid or missing specialization constant %u", id);
+                return {};
+            }
         }
 
-        header->hashValue[0] = md5ctx.a;
-        header->hashValue[1] = md5ctx.b;
-        header->hashValue[2] = md5ctx.c;
-        header->hashValue[3] = md5ctx.d;
-
-        return true;
+        auto* header = reinterpret_cast<hlsl::DxilContainerHeader*>(patched.data());
+        constexpr size_t start = offsetof(hlsl::DxilContainerHeader, Version);
+        ComputeHashRetail(patched.data() + start, static_cast<uint32_t>(patched.size() - start), header->Hash.Digest);
+        return patchedShaderContainer.emplace_back(AZStd::move(patched));
     }
-} // namespace AZ
+} // namespace AZ::DX12::ShaderUtils

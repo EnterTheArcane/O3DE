@@ -475,7 +475,12 @@ namespace AZ::ShaderCompiler
             }
         }
 
-        varRoot["specializationConstants"] = options.m_useSpecializationConstantsForOptions && useSpecializationConstants;
+        const bool specialize = options.m_useSpecializationConstantsForOptions && useSpecializationConstants;
+        varRoot["specializationConstants"] = specialize;
+        if (specialize && m_ir->m_metaData.m_platformEmitterNamespace == "dx")
+        {
+            varRoot["dxilSpecializationVersion"] = 1;
+        }
         varRoot["ShaderOptions"] = shaderOptions;
 
         return varRoot;

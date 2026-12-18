@@ -53,7 +53,7 @@ namespace AZ
             bool EmitBindingDependencies(rapidjson::Document& output) const;
 
             //! make sense of a --ia json document and fill up the function data
-            bool ParseIaPopulateFunctionData(const rapidjson::Document& input, AzslFunctions& functionData) const;
+            bool ParseIaPopulateFunctionData(const rapidjson::Document& input, AZStd::string_view apiName, AzslFunctions& functionData) const;
             //! make sense of a --ia json document and fill up the struct data
             bool ParseIaPopulateStructData(const rapidjson::Document& input, const AZStd::string& vertexEntryName, StructData& outStructData) const;
             //! make sense of a --om json document and fill up the struct data
@@ -61,7 +61,11 @@ namespace AZ
             //! make sense of a --srg json document and fill up the srg data container
             bool ParseSrgPopulateSrgData(const rapidjson::Document& input, SrgDataContainer& outSrgData) const;
             //! make sense of a --option json document and fill up the shader option group layout
-            bool ParseOptionsPopulateOptionGroupLayout(const rapidjson::Document& input, RPI::Ptr<RPI::ShaderOptionGroupLayout>& shaderOptionGroupLayout, bool& outSpecializationConstants) const;
+            bool ParseOptionsPopulateOptionGroupLayout(
+                const rapidjson::Document& input,
+                AZStd::string_view apiName,
+                RPI::Ptr<RPI::ShaderOptionGroupLayout>& shaderOptionGroupLayout,
+                bool& outSpecializationConstants) const;
             //! make sense of a --bindingdep json documment and fill up the binding dependencies object
             bool ParseBindingdepPopulateBindingDependencies(const rapidjson::Document& input, BindingDependencies& bindingDependencies) const;
             //! make sense of a --srg json document and fill up the root constant data

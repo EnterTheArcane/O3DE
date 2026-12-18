@@ -1,0 +1,20 @@
+/*
+ * Copyright (c) Contributors to the Open 3D Engine Project.
+ * For complete copyright and license terms please see the LICENSE at the root of this distribution.
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ *
+ */
+
+#pragma once
+
+#include <Atom/RHI.Edit/ShaderPlatformInterface.h>
+#include <Atom/RHI.Reflect/DX12/ShaderStageFunction.h>
+
+namespace AZ::DX12
+{
+    //! Lower AZSLc option calls and record the bit offset of each live DXIL integer operand.
+    bool PrepareSpecialization(
+        RHI::ShaderPlatformInterface::StageDescriptor::ByteCode& byteCode,
+        ShaderStageFunction::SpecializationOffsets& offsets);
+}

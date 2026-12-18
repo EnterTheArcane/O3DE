@@ -171,6 +171,11 @@ ly_add_source_properties(
 
 if(PAL_TRAIT_BUILD_HOST_TOOLS)
     if (ATOM_RHI_TRAIT_BUILD_SUPPORTS_EDIT)
+        # The package defines the host and DXIL targets in one Find module, including in installed SDKs.
+        ly_parse_third_party_dependencies(3rdParty::DirectXShaderCompiler)
+        set_property(DIRECTORY APPEND_STRING PROPERTY O3DE_SUBDIRECTORY_INSTALL_CODE [[
+            ly_parse_third_party_dependencies(3rdParty::DirectXShaderCompiler)
+        ]])
         ly_add_target(
             NAME ${gem_name}.Edit STATIC
             NAMESPACE Gem
@@ -185,7 +190,21 @@ if(PAL_TRAIT_BUILD_HOST_TOOLS)
                 PRIVATE
                     AZ::AzToolsFramework
                     Gem::${gem_name}.Public
+                    3rdParty::DxcHost
         )
+
+        if(PAL_PLATFORM_NAME STREQUAL "Windows")
+            # Both configurations report the same DXC version flags. Match the DLL to the private DXIL libraries.
+            ly_target_link_libraries(${gem_name}.Edit PRIVATE crypt32 ole32)
+            foreach(config DEBUG RELEASE)
+                get_target_property(dll 3rdParty::Dxcompiler IMPORTED_LOCATION_${config})
+                file(SHA256 "${dll}" digest)
+                string(REGEX REPLACE "(..)" "0x\\1," digest_${config} "${digest}")
+            endforeach()
+            set_property(SOURCE Source/RHI.Edit/DxcCompiler.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+                "$<$<CONFIG:Debug>:AZ_DXC_SHA256=${digest_DEBUG}>"
+                "$<$<NOT:$<CONFIG:Debug>>:AZ_DXC_SHA256=${digest_RELEASE}>")
+        endif()
     endif()
 endif()
 
@@ -211,6 +230,8 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
                     Gem::${gem_name}.Edit
                     Gem::${gem_name}.Public
                     Gem::Atom_Feature_Common.Public
+            RUNTIME_DEPENDENCIES
+                3rdParty::DirectXShaderCompiler
         )
         ly_add_googletest(
             NAME Gem::${gem_name}.Tests

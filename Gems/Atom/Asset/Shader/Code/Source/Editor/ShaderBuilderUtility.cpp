@@ -133,6 +133,7 @@ namespace AZ
 
             AssetBuilderSDK::ProcessJobResultCode PopulateAzslDataFromJsonFiles(
                 const char* builderName,
+                AZStd::string_view apiName,
                 const AzslSubProducts::Paths& pathOfJsonFiles,
                 AzslData& azslData,
                 RPI::ShaderResourceGroupLayoutList& srgLayoutList,
@@ -168,7 +169,7 @@ namespace AZ
 
                 // Get full list of functions eligible for vertex shader entry points
                 // along with metadata for constructing the InputAssembly for each of them
-                if (!azslc.ParseIaPopulateFunctionData(outcomes[AzslSubProducts::ia].GetValue(), azslData.m_functions))
+                if (!azslc.ParseIaPopulateFunctionData(outcomes[AzslSubProducts::ia].GetValue(), apiName, azslData.m_functions))
                 {
                     return AssetBuilderSDK::ProcessJobResult_Failed;
                 }
@@ -190,7 +191,7 @@ namespace AZ
                 // The shader options define what options are available, what are the allowed values/range
                 // for each option and what is its default value.
                 if (!azslc.ParseOptionsPopulateOptionGroupLayout(
-                        outcomes[AzslSubProducts::options].GetValue(), shaderOptionGroupLayout, useSpecializationConstants))
+                        outcomes[AzslSubProducts::options].GetValue(), apiName, shaderOptionGroupLayout, useSpecializationConstants))
                 {
                     AZ_Error(builderName, false, "Failed to find a valid list of shader options!");
                     return AssetBuilderSDK::ProcessJobResult_Failed;

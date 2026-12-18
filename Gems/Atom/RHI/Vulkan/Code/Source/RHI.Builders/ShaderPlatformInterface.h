@@ -10,6 +10,7 @@
 
 #include <Atom/RHI.Edit/ShaderPlatformInterface.h>
 #include <Atom/RHI.Reflect/Vulkan/Base.h>
+#include <AzCore/std/string/string_view.h>
 
 namespace AZ
 {
@@ -58,15 +59,15 @@ namespace AZ
         private:
             ShaderPlatformInterface() = delete;
 
-            bool CompileHLSLShader(
+            bool CompileHlslShader(
+                AZStd::string_view platform,
                 const ShaderCompileContext& compileContext,
                 const AZ::IO::Path& stageTempFolder,
-                const AZStd::string& entryPoint,
+                AZStd::string_view entryPoint,
                 const RHI::ShaderHardwareStage shaderStage,
                 const RHI::ShaderBuildArguments& shaderBuildArguments,
-                AZStd::vector<uint8_t>& compiledShader,
-                ByProducts& byProducts,
-                AZStd::string& shaderOutputFile) const;
+                StageDescriptor::ByteCode& compiledShader,
+                ByProducts& byProducts) const;
 
             const Name m_apiName{APINameString};
         };

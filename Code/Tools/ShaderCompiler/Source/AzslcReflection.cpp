@@ -246,9 +246,61 @@ namespace AZ::ShaderCompiler
         return true;
     }
 
-    Json::Value CodeReflection::GetShaderEntries(const char * const sEntry) const
+    namespace
+    {
+        struct PositionPrecision
+        {
+            const IntermediateRepresentation& m_ir;
+            map<pair<const ClassInfo*, bool>, bool> m_structs;
+
+            bool HasPrecisePosition(const ExtendedTypeInfo& type, azslParser::HlslSemanticContext* semantic, bool inherited = false)
+            {
+                const bool precise = inherited || type.CheckHasStorageFlag(StorageFlag::Precise);
+                if (semantic)
+                {
+                    // A semantic on an aggregate overrides its fields' semantics.
+                    if (!precise)
+                    {
+                        return false;
+                    }
+                    const auto [name, index, systemValue] = ExtractHlslSemantic(semantic);
+                    return systemValue && index == 0 && EqualNoCase(name, "SV_Position");
+                }
+
+                if (!type.m_coreType.m_typeClass.IsOneOf(TypeClass::Struct, TypeClass::StreamOutput))
+                {
+                    return false;
+                }
+                const auto* info = m_ir.GetSymbolSubAs<ClassInfo>(type.GetMimickedType());
+                if (!info)
+                {
+                    return false;
+                }
+
+                // A struct may be reused with or without a precise qualifier. Record it before descending to stop cycles.
+                auto [entry, inserted] = m_structs.try_emplace({ info, precise }, false);
+                if (inserted)
+                {
+                    for (const auto& member : info->GetMemberFields())
+                    {
+                        const auto& field = *m_ir.GetSymbolSubAs<VarInfo>(member.m_name);
+                        if (field.m_declNode && !field.CheckHasStorageFlag(StorageFlag::Static) &&
+                            HasPrecisePosition(field.m_typeInfoExt, field.m_declNode->SemanticOpt, precise))
+                        {
+                            entry->second = true;
+                            break;
+                        }
+                    }
+                }
+                return entry->second;
+            }
+        };
+    }
+
+    Json::Value CodeReflection::GetShaderEntries(Json::Value& positionPrecision, const char * const sEntry) const
     {
         Json::Value inputLayouts(Json::arrayValue);
+        PositionPrecision precision{ *m_ir, {} };
 
         // Emit all vertex and compute shader entry functions
         for (const auto& symId : m_ir->m_symbols.GetOrderedSymbols())
@@ -264,16 +316,37 @@ namespace AZ::ShaderCompiler
             }
 
             Json::Value functionEntry(Json::objectValue);
-            functionEntry["entry"] = string{RemoveLastParenthesisGroup(funcName)};
+            const string entryName{RemoveLastParenthesisGroup(funcName)};
+            functionEntry["entry"] = entryName;
 
             Json::Value semanticStreams(Json::arrayValue);
             const auto& funcSubInfo = sym.GetSubRefAs<FunctionInfo>();
+            bool preciseInput = false;
+            bool preciseOutput = funcSubInfo.m_defNode &&
+                precision.HasPrecisePosition(funcSubInfo.m_returnType, funcSubInfo.m_defNode->hlslSemantic());
             for (const auto& it : funcSubInfo.GetParameters(false))
             {
                 if (!it.m_varId.IsEmpty())
                 {
                     validFunc &= BuildIAElement(semanticStreams, it.m_varId, true/*Allow structs on the first level*/);
                 }
+
+                const auto& type = it.m_typeInfo;
+                if (precision.HasPrecisePosition(type, it.m_semanticCtx))
+                {
+                    // Geometry streams are declared inout but carry only shader outputs.
+                    const bool stream = type.m_coreType.m_typeClass == TypeClass::StreamOutput;
+                    const bool out = type.CheckHasStorageFlag(StorageFlag::Out);
+                    const bool inout = type.CheckHasStorageFlag(StorageFlag::InOut);
+                    preciseInput |= !stream && (!out || inout || type.CheckHasStorageFlag(StorageFlag::In));
+                    preciseOutput |= stream || out || inout;
+                }
+            }
+            if (preciseInput || preciseOutput)
+            {
+                // Geometry streams and nested structs may have no vertex input layout.
+                positionPrecision[entryName]["input"] = preciseInput;
+                positionPrecision[entryName]["output"] = preciseOutput;
             }
 
             // Optional - compute shader entries also have [numthreads] attribute
@@ -391,8 +464,10 @@ namespace AZ::ShaderCompiler
         entries["meta"] = "Shader entries exported by AZSLc";
         entries["source"] = m_ir->OriginalSource();
         entries["material"] = "Unknown material";
+        entries["positionPrecisionVersion"] = 1;
 
-        entries["inputLayouts"] = GetShaderEntries(nullptr);
+        entries["positionPrecision"] = Json::Value(Json::objectValue);
+        entries["inputLayouts"] = GetShaderEntries(entries["positionPrecision"]);
         m_out << entries;                
     }
 

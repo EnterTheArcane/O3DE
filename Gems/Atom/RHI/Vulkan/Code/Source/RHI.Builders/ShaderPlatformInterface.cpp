@@ -7,6 +7,7 @@
  */
 
 #include <AssetBuilderSDK/AssetBuilderSDK.h>
+#include <Atom/RHI.Edit/DxcCompiler.h>
 #include <Atom/RHI.Edit/Utils.h>
 
 #include <Atom/RHI.Reflect/Vulkan/Base.h>
@@ -15,15 +16,65 @@
 
 #include <AzCore/IO/FileIO.h>
 #include <AzCore/IO/Path/Path.h>
+#include <AzCore/Utils/Utils.h>
 
 #include <RHI.Builders/ShaderPlatformInterface.h>
 #include <Vulkan_Traits_Platform.h>
+
+#include <spirv/unified1/spirv.hpp>
 
 namespace AZ
 {
     namespace Vulkan
     {
         [[maybe_unused]] static const char* VulkanShaderPlatformName = "VulkanShaderPlatform";
+
+        // Some Android drivers crash on storage textures with Depth = 2 (unknown).
+        // Set Depth = 0 (non-depth) for those textures and leave sampled images and buffers alone.
+        static bool FixStorageImageDepth(AZStd::span<uint32_t> words)
+        {
+            constexpr size_t HeaderWords = 5;
+            if (words.size() < HeaderWords || words.front() != spv::MagicNumber)
+            {
+                return false;
+            }
+            words = words.subspan(HeaderWords);
+            while (!words.empty())
+            {
+                const uint32_t count = words.front() >> spv::WordCountShift;
+                if (!count || count > words.size())
+                {
+                    return false;
+                }
+                const auto instruction = words.first(count);
+                words = words.subspan(count);
+                if ((instruction[0] & spv::OpCodeMask) != spv::OpTypeImage)
+                {
+                    continue;
+                }
+                if (count < 9)
+                {
+                    return false;
+                }
+                const uint32_t sampled = instruction[7];
+                uint32_t& depth = instruction[4];
+                if (sampled != 2 || depth != 2)
+                {
+                    continue;
+                }
+                switch (instruction[3])
+                {
+                case spv::Dim1D:
+                case spv::Dim2D:
+                case spv::Dim3D:
+                    depth = 0;
+                    break;
+                default:
+                    break;
+                }
+            }
+            return true;
+        }
 
         RHI::APIType ShaderPlatformInterface::GetAPIType() const
         {
@@ -114,7 +165,7 @@ namespace AZ
         // Takes in HLSL source file path and then compiles the HLSL to bytecode and
         // appends it to the AZ::Vulkan::ShaderStageDescriptor inside the provided outputAsset.
         bool ShaderPlatformInterface::CompilePlatformInternal(
-            const AssetBuilderSDK::PlatformInfo&,
+            const AssetBuilderSDK::PlatformInfo& platform,
             const ShaderCompileContext& compileContext,
             const AZStd::string& entryPoint,
             RHI::ShaderHardwareStage shaderStage,
@@ -123,8 +174,8 @@ namespace AZ
             const RHI::ShaderBuildArguments& shaderBuildArguments,
             [[maybe_unused]] const bool useSpecializationConstants) const
         {
-            AZStd::vector<uint8_t> shaderByteCode;
-            AZStd::string entryFunctionName;
+            StageDescriptor::ByteCode shaderByteCode;
+            AZStd::string_view entryFunctionName;
             if (shaderStage != RHI::ShaderHardwareStage::RayTracing)
             {
                 AZ_Assert(!entryPoint.empty(), "There is no entry function name.");
@@ -132,15 +183,15 @@ namespace AZ
             }
 
             // Compile HLSL shader to SPIRV byte code
-            const bool compiledSuccessfully = CompileHLSLShader(
+            const bool compiledSuccessfully = CompileHlslShader(
+                platform.m_identifier,
                 compileContext,
                 stageTempFolder,
                 entryFunctionName,
                 shaderStage,
                 shaderBuildArguments,
                 shaderByteCode,
-                outputDescriptor.m_byProducts,
-                outputDescriptor.m_compiledBinaryPath);
+                outputDescriptor.m_byProducts);
 
             if (!compiledSuccessfully)
             {
@@ -152,7 +203,7 @@ namespace AZ
             {
                 outputDescriptor.m_stageType = shaderStage;
                 outputDescriptor.m_byteCode = AZStd::move(shaderByteCode);
-                outputDescriptor.m_entryFunctionName = AZStd::move(entryFunctionName);
+                outputDescriptor.m_entryFunctionName = entryFunctionName;
             }
             else
             {
@@ -163,20 +214,18 @@ namespace AZ
             return true;
         }
 
-        bool ShaderPlatformInterface::CompileHLSLShader(
+        bool ShaderPlatformInterface::CompileHlslShader(
+            [[maybe_unused]] AZStd::string_view platform,
             const ShaderCompileContext& compileContext,
             const AZ::IO::Path& stageTempFolder,
-            const AZStd::string& entryPoint,
+            AZStd::string_view entryPoint,
             const RHI::ShaderHardwareStage shaderStage,
             const RHI::ShaderBuildArguments& shaderBuildArguments,
-            AZStd::vector<uint8_t>& compiledShader,
-            ByProducts& byProducts,
-            AZStd::string& shaderOutputFile) const
+            StageDescriptor::ByteCode& compiledShader,
+            ByProducts& byProducts) const
         {
-            const auto& shaderSourceFile = compileContext.m_generatedHlslPath.Native();
+
             const auto& dxcInputFile = compileContext.m_compilerInputPath;
-            // Shader compiler executable
-            const auto dxcRelativePath = RHI::GetDirectXShaderCompilerPath(AZ_TRAIT_ATOM_SHADERBUILDER_DXC);
 
             const char* profile = RHI::GetDxcTargetProfile(shaderStage);
             if (!profile)
@@ -192,7 +241,6 @@ namespace AZ
             // At the moment it is an overkill to enable such customization.
             // If, in the future, the need arises across other RHIs and platforms
             // We can revisit these hard coded parameters.
-            shaderOutputFile = (stageTempFolder / "shader.spv").Native();
             const AZStd::string objectCodeOutputFile = (stageTempFolder / "shader.txt").Native();
 
             auto dxcArguments = shaderBuildArguments.m_dxcArguments;
@@ -207,7 +255,7 @@ namespace AZ
                 // - DXC 1.7.2212.1 crashes with the following error when compiling large shaders:
                 //     fatal error: generated SPIR-V is invalid: ID '2123[%2123]' has not been defined
                 //        %2122 = OpExtInst %void %2 DebugTypeFunction %uint_3 %void %2123 %1415
-                // 
+                //
                 // There are already several bug reports like this one: https://github.com/microsoft/DirectXShaderCompiler/issues/4767
                 RHI::ShaderBuildArguments::AppendArguments(dxcArguments, { "-fspv-debug=line" });
                 byProducts.AddFile(dxcInputFile.Native());
@@ -229,61 +277,34 @@ namespace AZ
                 AZ_Assert(false, "Invalid Shader stage.");
             }
 
-            const auto params = RHI::ShaderBuildArguments::ListAsString(dxcArguments);
-            AZStd::string dxcEntryPoint;
-            if (!entryPoint.empty())
-            {
-                dxcEntryPoint = AZStd::string::format("-E %s", entryPoint.c_str());
-            }
-            //                                                1.entry   3.config           5.dxil  6.hlsl-in
-            //                                                    |   2.SM  |   4.output       |      |
-            //                                                    |     |   |       |          |      |
-            const auto dxcCommandOptions = AZStd::string::format("%s -T %s %s -Fo \"%s\" -Fh \"%s\" \"%s\"",
-                                                                 dxcEntryPoint.c_str(),                  // 1
-                                                                 profile,                                 // 2
-                                                                 params.c_str(),                         // 3
-                                                                 shaderOutputFile.c_str(),               // 4
-                                                                 objectCodeOutputFile.c_str(),           // 5
-                                                                 dxcInputFile.c_str());                  // 6
-            // note: unlike DX12, the -Fd switch fails with -spirv. waiting for an answer on https://github.com/microsoft/DirectXShaderCompiler/issues/3111
-            //       therefore, the debug data is probably embedded in the spirv blob.
-
-            // Run Shader Compiler
-            if (!RHI::ExecuteShaderCompiler(dxcRelativePath, dxcCommandOptions, shaderSourceFile, stageTempFolder.Native(), "DXC"))
+            const RHI::DxcRequest request{
+                dxcInputFile, shaderStage, entryPoint, dxcArguments, RHI::DxcTarget::Spirv,
+                emitDebugByProducts, compileContext.m_precisePosition };
+            AZStd::vector<uint32_t> words;
+            if (!RHI::CompileDxcSpirv(request, words))
             {
                 return false;
             }
 
-            auto shaderOutputFileLoadResult = AZ::RHI::LoadFileBytes(shaderOutputFile.c_str());
-            if (!shaderOutputFileLoadResult)
+            if (platform == "android" && !FixStorageImageDepth(words))
             {
-                AZ_Error(VulkanShaderPlatformName, false, "%s", shaderOutputFileLoadResult.GetError().c_str());
+                AZ_Error(VulkanShaderPlatformName, false, "Invalid SPIR-V while updating Android storage image depth");
                 return false;
             }
 
-            compiledShader = shaderOutputFileLoadResult.TakeValue();
-
-            // Count the dynamic branches by searching dxc.exe's generated header file.
-            // There might be a more ideal way to count the number of dynamic branches, perhaps using DXC libs, but doing it this way is quick and easy to set up.
-            auto objectCodeLoadResult = AZ::RHI::LoadFileString(objectCodeOutputFile.c_str());
-            if (objectCodeLoadResult)
+            RHI::DxcOutput result;
+            if (!RHI::FinalizeDxcSpirv(request, words, result))
             {
-                // The regex here is based on https://www.khronos.org/registry/spir-v/specs/unified1/SPIRV.html#_control_flow, which lists terminating instructions as:
-                //    OpBranch
-                //    OpBranchConditional
-                //    OpSwitch
-                //    OpReturn
-                //    OpReturnValue
-                // If you have to update this regex, also update UtilsTests RegexCount_SPIRV
-                byProducts.m_dynamicBranchCount = aznumeric_cast<uint32_t>(AZ::RHI::RegexCount(objectCodeLoadResult.GetValue(), "^ *(OpBranch|OpBranchConditional|OpSwitch) "));
+                return false;
             }
-            else
-            {
-                byProducts.m_dynamicBranchCount = ByProducts::UnknownDynamicBranchCount;
-            }
-
+            compiledShader = AZStd::move(result.m_byteCode);
+            byProducts.m_dynamicBranchCount = result.m_branchCount;
             if (emitDebugByProducts)
             {
+                if (!AZ::Utils::WriteFile(result.m_listing, objectCodeOutputFile))
+                {
+                    return false;
+                }
                 return byProducts.PublishListing(objectCodeOutputFile, compileContext, compileContext.GetStageProductStem(profile, entryPoint) + ".spirv.txt");
             }
 

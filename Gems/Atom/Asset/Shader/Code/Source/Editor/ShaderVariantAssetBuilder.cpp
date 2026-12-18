@@ -278,7 +278,10 @@ namespace AZ
                 return nullptr;
             }
             if (!azslCompiler.ParseOptionsPopulateOptionGroupLayout(
-                    jsonOutcome.GetValue(), shaderOptionGroupLayout, useSpecializationConstants))
+                    jsonOutcome.GetValue(),
+                    shaderPlatformInterface->GetAPIName().GetStringView(),
+                    shaderOptionGroupLayout,
+                    useSpecializationConstants))
             {
                 AZ_Error(ShaderVariantAssetBuilderName, false, "Failed to find a valid list of shader options!");
                 return nullptr;
@@ -287,7 +290,7 @@ namespace AZ
             return shaderOptionGroupLayout;
         }
 
-        static void LoadShaderFunctionsFromShaderAssetBuilder(
+        static bool LoadShaderFunctionsFromShaderAssetBuilder(
             const RHI::ShaderPlatformInterface* shaderPlatformInterface, const AssetBuilderSDK::PlatformInfo& platformInfo,
             const AzslCompiler& azslCompiler, const AZStd::string& shaderSourceFileFullPath,
             const RPI::SupervariantIndex supervariantIndex,
@@ -299,7 +302,7 @@ namespace AZ
             if (!functionsJsonPathOutcome.IsSuccess())
             {
                 AZ_Error(ShaderVariantAssetBuilderName, false, "%s", functionsJsonPathOutcome.GetError().c_str());
-                return;
+                return false;
             }
 
             auto functionsJsonPath = functionsJsonPathOutcome.TakeValue();
@@ -307,14 +310,10 @@ namespace AZ
             if (!jsonOutcome.IsSuccess())
             {
                 AZ_Error(ShaderVariantAssetBuilderName, false, "%s", jsonOutcome.GetError().c_str());
-                return;
+                return false;
             }
-            if (!azslCompiler.ParseIaPopulateFunctionData(jsonOutcome.GetValue(), functions))
-            {
-                functions.clear();
-                AZ_Error(ShaderVariantAssetBuilderName, false, "Failed to find shader functions.");
-                return;
-            }
+            return azslCompiler.ParseIaPopulateFunctionData(
+                jsonOutcome.GetValue(), shaderPlatformInterface->GetAPIName().GetStringView(), functions);
         }
 
 
@@ -732,9 +731,8 @@ namespace AZ
 
                     // 2- entryFunctions.
                     AzslFunctions azslFunctions;
-                    LoadShaderFunctionsFromShaderAssetBuilder(
-                        shaderPlatformInterface, request.m_platformInfo, azslc, shaderSourceFileFullPath, supervariantIndex, azslFunctions);
-                    if (azslFunctions.empty())
+                    if (!LoadShaderFunctionsFromShaderAssetBuilder(
+                            shaderPlatformInterface, request.m_platformInfo, azslc, shaderSourceFileFullPath, supervariantIndex, azslFunctions))
                     {
                         response.m_resultCode = AssetBuilderSDK::ProcessJobResult_Failed;
                         return;
@@ -822,6 +820,7 @@ namespace AZ
                         request.m_tempDirPath,
                         *shaderOptionGroupLayout,
                         shaderEntryPoints,
+                        azslFunctions,
                         Uuid::CreateRandom(),
                         shaderStemNamePrefix,
                         hlslSourcePath,
@@ -1034,6 +1033,8 @@ namespace AZ
                 compileContext.m_compilerInputPath = variantShaderSourcePath;
             }
 
+            const bool isVulkan = creationContext.m_shaderPlatformInterface.GetAPIName().GetStringView() == "vulkan";
+            const bool analyzeRegisters = shaderVariantInfo.m_enableRegisterAnalysis && isVulkan;
             AZStd::string fragmentBinaryPath;
             const uint32_t variantSubId = RPI::ShaderVariantAsset::MakeAssetProductSubId(
                 creationContext.m_shaderPlatformInterface.GetAPIUniqueIndex(),
@@ -1063,6 +1064,13 @@ namespace AZ
                     return AZ::Failure(AZStd::string::format("Could not create shader stage directory %s", stageFolder.c_str()));
                 }
 
+                compileContext.m_precisePosition = {};
+                const auto& precision = creationContext.m_functions.m_positionPrecision;
+                if (const auto entry = precision.find(shaderEntryName); entry != precision.end())
+                {
+                    compileContext.m_precisePosition = entry->second;
+                }
+
                 // Compile HLSL to the platform specific shader.
                 RHI::ShaderPlatformInterface::StageDescriptor descriptor;
                 bool shaderWasCompiled = creationContext.m_shaderPlatformInterface.CompilePlatformInternal(
@@ -1079,9 +1087,15 @@ namespace AZ
                 {
                     return AZ::Failure(AZStd::string::format("Could not compile the shader function %s", shaderEntryName.c_str()));
                 }
-                if (assetBuilderShaderType == RHI::ShaderHardwareStage::Fragment)
+                if (analyzeRegisters
+                    && assetBuilderShaderType == RHI::ShaderHardwareStage::Fragment)
                 {
-                    fragmentBinaryPath = AZStd::move(descriptor.m_compiledBinaryPath);
+                    fragmentBinaryPath = (stageFolder / "shader.spv").Native();
+                    auto writeResult = Utils::WriteFile(AZStd::as_bytes(AZStd::span(descriptor.m_byteCode)), fragmentBinaryPath);
+                    if (!writeResult.IsSuccess())
+                    {
+                        return AZ::Failure(writeResult.GetError());
+                    }
                 }
 
                 RHI::Ptr<RHI::ShaderStageFunction> shaderStageFunction = creationContext.m_shaderPlatformInterface.CreateShaderStageFunction(descriptor);
@@ -1108,7 +1122,7 @@ namespace AZ
 
             if (shaderVariantInfo.m_enableRegisterAnalysis)
             {
-                if (creationContext.m_shaderPlatformInterface.GetAPIName().GetStringView() != "vulkan")
+                if (!isVulkan)
                 {
                     AZ_Warning(ShaderVariantAssetBuilderName, false, "Register analysis is only available on Vulkan.");
                 }

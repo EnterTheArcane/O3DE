@@ -7,13 +7,21 @@
 #
 
 set(FILES
+    Include/Atom/RHI.Edit/DxcCompiler.h
+    Include/Atom/RHI.Edit/ShaderBuildArguments.h
+    Include/Atom/RHI.Edit/ShaderBuildOptions.h
     Include/Atom/RHI.Edit/ShaderPlatformInterface.h
     Include/Atom/RHI.Edit/ShaderPlatformInterfaceBus.h
     Include/Atom/RHI.Edit/Utils.h
-    Include/Atom/RHI.Edit/ShaderBuildArguments.h
-    Include/Atom/RHI.Edit/ShaderBuildOptions.h
-    Source/RHI.Edit/ShaderPlatformInterface.cpp
-    Source/RHI.Edit/Utils.cpp
+    Source/RHI.Edit/DxcCompiler.cpp
     Source/RHI.Edit/ShaderBuildArguments.cpp
     Source/RHI.Edit/ShaderBuildOptions.cpp
+    Source/RHI.Edit/ShaderPlatformInterface.cpp
+    Source/RHI.Edit/Spirv.cpp
+    Source/RHI.Edit/Utils.cpp
+)
+
+set(SKIP_UNITY_BUILD_INCLUSION_FILES
+    Source/RHI.Edit/DxcCompiler.cpp
+    Source/RHI.Edit/Spirv.cpp
 )

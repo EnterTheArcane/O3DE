@@ -24,7 +24,7 @@ namespace AZ::ShaderCompiler
         // bring all non code emitting features here.
 
         //! Reflect information about vertex and compute stage inputs
-        Json::Value GetShaderEntries(const char * const sEntry = nullptr) const;
+        Json::Value GetShaderEntries(Json::Value& positionPrecision, const char * const sEntry = nullptr) const;
 
         //! Reflect information about fragment stage outputs
         Json::Value GetOutputMergerLayout(const char * const psEntry = nullptr) const;

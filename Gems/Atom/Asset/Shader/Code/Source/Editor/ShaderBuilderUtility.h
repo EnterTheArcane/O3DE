@@ -65,6 +65,7 @@ namespace AZ
             //! @azslData, @srgLayoutList, @shaderOptionGroupLayout, @bindingDependencies and @rootConstantData get the output data.
             AssetBuilderSDK::ProcessJobResultCode PopulateAzslDataFromJsonFiles(
                 const char* builderName,
+                AZStd::string_view apiName,
                 const AzslSubProducts::Paths& pathOfJsonFiles,
                 AzslData& azslData,
                 RPI::ShaderResourceGroupLayoutList& srgLayoutList,

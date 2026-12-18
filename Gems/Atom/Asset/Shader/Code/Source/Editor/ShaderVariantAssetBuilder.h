@@ -36,6 +36,7 @@ namespace AZ
             const AZStd::string& m_tempDirPath;
             const RPI::ShaderOptionGroupLayout& m_shaderOptionGroupLayout;
             const MapOfStringToStageType& m_shaderEntryPoints;
+            const AzslFunctions& m_functions;
             const Data::AssetId m_shaderVariantAssetId;
             const AZStd::string& m_shaderStemNamePrefix; //<shaderName>-<supervariantName>
             const AZStd::string& m_hlslSourcePath;

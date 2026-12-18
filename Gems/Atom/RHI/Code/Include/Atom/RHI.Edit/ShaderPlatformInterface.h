@@ -10,6 +10,8 @@
 
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/std/containers/map.h>
+#include <AzCore/std/containers/unordered_map.h>
+#include <AzCore/std/containers/vector.h>
 #include <AzCore/std/string/string.h>
 
 #include <Atom/RHI.Reflect/PipelineLayoutDescriptor.h>
@@ -45,6 +47,12 @@ namespace AZ::RHI
         Fragment,
         Compute,
         RayTracing,
+    };
+
+    struct PositionPrecision
+    {
+        bool m_input = false;
+        bool m_output = false;
     };
 
     //! This class provides a platform agnostic interface for the creation
@@ -96,6 +104,7 @@ namespace AZ::RHI
             IO::Path m_compilerInputPath;
             AZStd::string m_sourceDigest;
             const PipelineLayoutDescriptor* m_pipelineLayout = nullptr;
+            PositionPrecision m_precisePosition{};
         };
 
         struct ByProducts
@@ -120,14 +129,17 @@ namespace AZ::RHI
         //! Struct used to return data when compiling the AZSL shader to the appropriate platform.
         struct StageDescriptor
         {
+            using ByteCode = AZStd::vector<uint8_t>;
+
             ShaderHardwareStage m_stageType = ShaderHardwareStage::Invalid;
-            AZStd::vector<uint8_t> m_byteCode;
+            ByteCode m_byteCode;
             AZStd::vector<char> m_sourceCode;
             AZStd::string m_entryFunctionName;
 
             AZStd::string m_compiledBinaryPath; //!< Optional compiler output for offline stage analysis.
             ByProducts m_byProducts; //!< Debug products and compiler statistics.
             AZStd::string m_extraData; //!< Backend-specific data used to create the stage function.
+            AZStd::unordered_map<u32, u32> m_specializationOffsets;
         };
 
         //! See GetAPIUniqueIndex() for the index assigned to each backend.

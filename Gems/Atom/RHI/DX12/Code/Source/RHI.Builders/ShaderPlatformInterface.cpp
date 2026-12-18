@@ -8,6 +8,9 @@
 
 
 #include <RHI.Builders/ShaderPlatformInterface.h>
+#include <Atom/RHI.Edit/DxcCompiler.h>
+#include <AzCore/Utils/Utils.h>
+#include <RHI.Builders/DxilSpecialization.h>
 
 #include <Atom/RHI.Edit/Utils.h>
 #include <Atom/RHI.Reflect/DX12/PipelineLayoutDescriptor.h>
@@ -16,9 +19,6 @@
 
 #include <AzCore/IO/FileIO.h>
 #include <AzCore/IO/Path/Path.h>
-#include <AzCore/IO/SystemFile.h>
-#include <AzCore/Serialization/Json/JsonUtils.h>
-#include <AzFramework/StringFunc/StringFunc.h>
 
 namespace AZ
 {
@@ -52,34 +52,7 @@ namespace AZ
             const int byteCodeIndex = 0;
             newShaderStageFunction->SetByteCode(byteCodeIndex, byteCode);
 
-            // Read the json data with the specialization constants offsets.
-            // If the shader was not compiled with specialization constants this attribute will be empty.
-            AZStd::string fileName;
-            if (!stageDescriptor.m_extraData.empty())
-            {
-                auto jsonOutcome = JsonSerializationUtils::ReadJsonFile(stageDescriptor.m_extraData);
-                if (!jsonOutcome.IsSuccess())
-                {
-                    AZ_Error(DX12ShaderPlatformName, false, "%s", jsonOutcome.GetError().c_str());
-                    return nullptr;
-                }
-
-                const rapidjson::Document& doc = jsonOutcome.GetValue();
-                ShaderStageFunction::SpecializationOffsets offsets;
-                for (auto itr = doc.MemberBegin(); itr != doc.MemberEnd(); ++itr)
-                {
-                    if (!AZ::StringFunc::LooksLikeInt(itr->name.GetString()))
-                    {
-                        AZ_Error(DX12ShaderPlatformName, false, "SpecializationId %s is not an Int", itr->name.GetString());
-                        continue;
-                    }
-                    uint32_t specializationId = static_cast<uint32_t>(AZ::StringFunc::ToInt(itr->name.GetString()));
-                    uint32_t offset = itr->value.GetUint();
-                    offsets[specializationId] = offset;
-                }
-                newShaderStageFunction->SetSpecializationOffsets(byteCodeIndex, offsets);
-            }
-         
+            newShaderStageFunction->SetSpecializationOffsets(byteCodeIndex, stageDescriptor.m_specializationOffsets);
             newShaderStageFunction->Finalize();
 
             return newShaderStageFunction;
@@ -182,39 +155,77 @@ namespace AZ
             const RHI::ShaderBuildArguments& shaderBuildArguments,
             const bool useSpecializationConstants) const
         {
-            AZStd::vector<uint8_t> shaderByteCode;
-            AZStd::string specializationOffsetsFile;
-            // Compile HLSL shader to byte code
-            const bool compiledSuccessfully = CompileHLSLShader(
-                compileContext,
-                stageTempFolder,
-                entryPoint,
-                shaderStage,
-                shaderBuildArguments,
-                shaderByteCode,
-                outputDescriptor.m_byProducts,
-                specializationOffsetsFile,
-                useSpecializationConstants);
-
-            if (!compiledSuccessfully)
+            const char* profile = RHI::GetDxcTargetProfile(shaderStage);
+            if (!profile)
             {
-                AZ_Error(DX12ShaderPlatformName, false, "Failed to compile HLSL shader");
                 return false;
             }
-
-            const char byteCodeHeader[] = { 'D', 'X', 'B', 'C' };
-            if (shaderByteCode.size() > sizeof(byteCodeHeader) && memcmp(shaderByteCode.data(), byteCodeHeader, sizeof(byteCodeHeader)) == 0)
+            AZStd::string_view selectedEntry;
+            if (shaderStage != RHI::ShaderHardwareStage::RayTracing)
             {
-                outputDescriptor.m_stageType = shaderStage;
-                outputDescriptor.m_byteCode = AZStd::move(shaderByteCode);
-                outputDescriptor.m_extraData = AZStd::move(specializationOffsetsFile);
+                selectedEntry = entryPoint;
             }
-            else
+            const bool debug = !compileContext.m_sourceDigest.empty();
+            AZStd::vector<AZStd::string> args = shaderBuildArguments.m_dxcArguments;
+            if (RHI::IsGraphicsDevModeEnabled()
+                || BuildHasDebugInfo(shaderBuildArguments))
             {
-                AZ_Error(DX12ShaderPlatformName, false, "Compiled shader for %s is invalid", compileContext.m_generatedHlslPath.c_str());
+                RHI::ShaderBuildArguments::AppendArguments(args, { "-Zi", "-Zss", "-Od" });
+            }
+            const AZStd::string stem = compileContext.GetStageProductStem(profile, selectedEntry);
+            IO::Path pdbPath(compileContext.m_compilerInputPath.ParentPath());
+            if (debug)
+            {
+                const auto identity = Uuid::CreateName(compileContext.m_sourceDigest + stem).ToFixedString(false, false);
+                pdbPath /= identity;
+                pdbPath.ReplaceExtension("pdb");
+                args.emplace_back("-Fd");
+                args.push_back(pdbPath.Native());
+            }
+
+            RHI::DxcOutput output;
+            // The shader statistics need disassembly even when no debug listing is published.
+            const RHI::DxcRequest request{
+                compileContext.m_compilerInputPath, shaderStage, selectedEntry, args,
+                RHI::DxcTarget::Dxil, true };
+            if (!RHI::CompileDxc(request, output))
+            {
                 return false;
             }
+            ShaderStageFunction::SpecializationOffsets offsets;
+            if (useSpecializationConstants && !PrepareSpecialization(output.m_byteCode, offsets))
+            {
+                AZ_Error(DX12ShaderPlatformName, false, "DXIL specialization failed for %s (%s)",
+                    compileContext.m_generatedHlslPath.c_str(), profile);
+                return false;
+            }
+            if (debug)
+            {
+                if (output.m_symbols.empty())
+                {
+                    return false;
+                }
+                if (!AZ::Utils::WriteFile(output.m_symbols, pdbPath.Native()))
+                {
+                    return false;
+                }
 
+                const AZStd::string listing = (stageTempFolder / "shader.txt").Native();
+                if (!AZ::Utils::WriteFile(output.m_listing, listing))
+                {
+                    return false;
+                }
+                if (!outputDescriptor.m_byProducts.PublishListing(listing, compileContext, stem + ".dxil.txt"))
+                {
+                    return false;
+                }
+                outputDescriptor.m_byProducts.AddFile(pdbPath.Native(), stem + ".pdb");
+            }
+            outputDescriptor.m_stageType = shaderStage;
+            outputDescriptor.m_byteCode = AZStd::move(output.m_byteCode);
+            outputDescriptor.m_specializationOffsets = AZStd::move(offsets);
+            outputDescriptor.m_byProducts.m_dynamicBranchCount =
+                aznumeric_cast<uint32_t>(RHI::RegexCount(output.m_listing, "^ *(br|indirectbr|switch) "));
             return true;
         }
 
@@ -227,151 +238,6 @@ namespace AZ
         {
             AZ_UNUSED(platform);
             return AzslShaderHeader;
-        }
-
-        bool ShaderPlatformInterface::CompileHLSLShader(
-            const ShaderCompileContext& compileContext,
-            const AZ::IO::Path& stageTempFolder,
-            const AZStd::string& entryPoint,
-            const RHI::ShaderHardwareStage shaderStage,
-            const RHI::ShaderBuildArguments& shaderBuildArguments,
-            AZStd::vector<uint8_t>& compiledShader,
-            ByProducts& byProducts,
-            AZStd::string& specializationOffsetsFile,
-            const bool useSpecializationConstants) const
-        {
-            const auto& shaderSourceFile = compileContext.m_generatedHlslPath.Native();
-            const auto& dxcInputFile = compileContext.m_compilerInputPath;
-            // Shader compiler executable
-            const auto dxcRelativePath = RHI::GetDirectXShaderCompilerPath("Builders/DirectXShaderCompiler/dxc.exe");
-
-            // NOTE:
-            // Running DX12 on PC with DXIL shaders requires modern GPUs and at least Windows 10 Build 1803 or later for Shader Model 6.2
-            // https://github.com/Microsoft/DirectXShaderCompiler/wiki/Running-Shaders
-
-            const char* profile = RHI::GetDxcTargetProfile(shaderStage);
-            if (!profile)
-            {
-                AZ_Error(DX12ShaderPlatformName, false, "Unsupported shader stage");
-                return false;
-            }
-
-            AZStd::string_view selectedEntry;
-            AZStd::string dxcEntryPoint;
-            // DXC compiles all exports in a ray tracing library without selecting a single entry point with -E.
-            if (shaderStage != RHI::ShaderHardwareStage::RayTracing)
-            {
-                selectedEntry = entryPoint;
-                dxcEntryPoint = AZStd::string::format("-E %s", entryPoint.c_str());
-            }
-
-            AZStd::string shaderOutputFile = (stageTempFolder / "shader.dxil").Native();
-            const AZStd::string objectCodeOutputFile = (stageTempFolder / "shader.txt").Native();
-            const bool graphicsDevMode = RHI::IsGraphicsDevModeEnabled();
-            const bool emitDebugByProducts = !compileContext.m_sourceDigest.empty();
-
-            // Compilation parameters
-            auto dxcArguments = shaderBuildArguments.m_dxcArguments;
-            if (graphicsDevMode || BuildHasDebugInfo(shaderBuildArguments))
-            {
-                RHI::ShaderBuildArguments::AppendArguments(dxcArguments, { "-Zi", "-Zss", "-Od" });
-            }
-
-            AZStd::string listingName;
-            AZStd::string pdbArgument;
-            if (emitDebugByProducts)
-            {
-                // Include the entry identity because several stages share the same input digest.
-                listingName = compileContext.GetStageProductStem(profile, selectedEntry);
-                const AZStd::string identity = compileContext.m_sourceDigest + listingName;
-                const auto symbolId = Uuid::CreateName(identity).ToFixedString(false, false);
-                AZ::IO::Path symbolPath(dxcInputFile.ParentPath());
-                symbolPath /= symbolId;
-                symbolPath.ReplaceExtension("pdb");
-                pdbArgument = AZStd::string::format(" -Fd \"%s\"", symbolPath.c_str());
-                byProducts.AddFile(AZStd::move(symbolPath.Native()), listingName + ".pdb");
-                listingName += ".dxil.txt";
-            }
-            const auto params = RHI::ShaderBuildArguments::ListAsString(dxcArguments);
-            const auto dxcCommandOptions = AZStd::string::format(
-                "%s -T %s %s -Fo \"%s\" -Fh \"%s\"%s \"%s\"",
-                dxcEntryPoint.c_str(),
-                profile,
-                params.c_str(),
-                shaderOutputFile.c_str(),
-                objectCodeOutputFile.c_str(),
-                pdbArgument.c_str(),
-                dxcInputFile.c_str());
-
-            // Run Shader Compiler
-            if (!RHI::ExecuteShaderCompiler(dxcRelativePath, dxcCommandOptions, shaderSourceFile, stageTempFolder.Native(), "DXC"))
-            {
-                return false;
-            }
-
-            if (useSpecializationConstants)
-            {
-                // Need to patch the shader so it can be used with specialization constants.
-                const auto dxscRelativePath = RHI::GetDirectXShaderCompilerPath("Builders/DirectXShaderCompiler/dxsc.exe");
-
-                AZStd::string patchedShaderOutput = (stageTempFolder / "patched.dxil").Native();
-                AZStd::string offsetsOutput = (stageTempFolder / "offsets.json").Native();
-
-                const auto dxscCommandOptions = AZStd::string::format(
-                    //   1.sentinel    3.offsets_output   
-                    //     |    2.output    |   4.dxil-in
-                    //     |       |        |      |
-                    "-sv=%lu -o=\"%s\" -f=\"%s\" \"%s\"",
-                    static_cast<unsigned long>(SCSentinelValue), // 1
-                    patchedShaderOutput.c_str(), // 2
-                    offsetsOutput.c_str(), // 3
-                    shaderOutputFile.c_str() // 4
-                );
-
-                if (!RHI::ExecuteShaderCompiler(dxscRelativePath, dxscCommandOptions, shaderSourceFile, stageTempFolder.Native(), "DXSC"))
-                {
-                    return false;
-                }
-                shaderOutputFile = AZStd::move(patchedShaderOutput);
-                specializationOffsetsFile = AZStd::move(offsetsOutput);
-            }
-
-            auto shaderOutputFileLoadResult = AZ::RHI::LoadFileBytes(shaderOutputFile.c_str());
-            if (!shaderOutputFileLoadResult)
-            {
-                AZ_Error(DX12ShaderPlatformName, false, "%s", shaderOutputFileLoadResult.GetError().c_str());
-                return false;
-            }
-
-            compiledShader = shaderOutputFileLoadResult.TakeValue();
-
-            // Count the dynamic branches by searching dxc.exe's generated header file.
-            // There might be a more ideal way to count the number of dynamic branches, perhaps using DXC libs, but doing it this way is quick and easy to set up.
-            auto objectCodeLoadResult = AZ::RHI::LoadFileString(objectCodeOutputFile.c_str());
-            if (objectCodeLoadResult)
-            {                
-                // The regex here is based on dxc source code, which lists terminating instructions as:
-                //    case Ret:    return "ret";
-                //    case Br:     return "br";
-                //    case Switch: return "switch";
-                //    case IndirectBr: return "indirectbr";
-                //    case Invoke: return "invoke";
-                //    case Resume: return "resume";
-                //    case Unreachable: return "unreachable";
-                // If you have to update this regex, also update UtilsTests RegexCount_DXIL
-                byProducts.m_dynamicBranchCount = aznumeric_cast<uint32_t>(AZ::RHI::RegexCount(objectCodeLoadResult.GetValue(), "^ *(br|indirectbr|switch) "));
-            }
-            else
-            {
-                byProducts.m_dynamicBranchCount = ByProducts::UnknownDynamicBranchCount;
-            }
-
-            if (emitDebugByProducts)
-            {
-                return byProducts.PublishListing(objectCodeOutputFile, compileContext, listingName);
-            }
-
-            return true;
         }
     }
 }

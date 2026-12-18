@@ -286,11 +286,11 @@ namespace AZ
                 hasComputeProgram |= shaderPlatformInterface->IsShaderStageForCompute(assetBuilderShaderType);
                 hasRayTracingProgram |= shaderPlatformInterface->IsShaderStageForRayTracing(assetBuilderShaderType);
 
-                auto findId = AZStd::find_if(AZ_BEGIN_END(azslData.m_functions), [&shaderEntryPoint](const auto& func) {
+                auto findId = AZStd::find_if(AZ_BEGIN_END(azslData.m_functions.m_entries), [&shaderEntryPoint](const auto& func) {
                     return func.m_name == shaderEntryPoint.first;
                 });
 
-                if (findId == azslData.m_functions.end())
+                if (findId == azslData.m_functions.m_entries.end())
                 {
                     // shaderData.m_functions only contains Vertex, Fragment and Compute entries for now
                     // Tessellation shaders will need to be handled too
@@ -513,7 +513,7 @@ namespace AZ
                     RootConstantData rootConstantData;
                     bool usesSpecializationConstants = false;
                     AssetBuilderSDK::ProcessJobResultCode azslJsonReadResult = ShaderBuilderUtility::PopulateAzslDataFromJsonFiles(
-                        ShaderAssetBuilderName, subProductsPaths, azslData, srgLayoutList,
+                        ShaderAssetBuilderName, apiName, subProductsPaths, azslData, srgLayoutList,
                         shaderOptionGroupLayout,
                         bindingDependencies,
                         rootConstantData,
@@ -682,6 +682,7 @@ namespace AZ
                         request.m_tempDirPath,
                         *shaderOptionGroupLayout,
                         shaderEntryPoints,
+                        azslData.m_functions,
                         variantAssetId,
                         superVariantAzslinStemName,
                         hlslFullPath,

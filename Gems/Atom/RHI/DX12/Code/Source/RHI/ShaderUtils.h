@@ -7,30 +7,23 @@
  */
 #pragma once
 
-#include <Atom/RHI/PipelineStateDescriptor.h>
+#include <Atom/RHI/SpecializationConstant.h>
 #include <Atom/RHI.Reflect/DX12/ShaderStageFunction.h>
+#include <AzCore/std/containers/span.h>
 
 namespace AZ::DX12
 {
+    // The builder reserves one five-group VBR8 integer per live specialization id.
+    constexpr uint32_t SpecializationOptionCount = static_cast<uint32_t>(~SCSentinelMask) + 1;
+    constexpr uint32_t SpecializationEncodedBits = 40;
+
     namespace ShaderUtils
     {
-        //! Patch a shader bytecode with the proper values of the specialization constants found in the
-        //! pipeline descriptor.
-        ShaderByteCode PatchShaderFunction(
-            const ShaderStageFunction& shaderFunction,
-            const RHI::PipelineStateDescriptor& descriptor);
-
-        //! Patch a shader bytecode with the proper values of the specialization constants found in the
-        //! pipeline descriptor. If the pipeline descriptor is not using specialization constants, it returns the
-        //! shader bytecode unchanged. If it needs to patch it, the patched shader bytecode is stored in the provided container.
-        //! Refer to RFC (https://github.com/o3de/sig-graphics-audio/blob/main/rfcs/SpecializationConstants/SpecializationConstants.md)
-        //! for more details on how specialization constants works on DX12 
+        //! Returns the original bytecode or stores a specialized copy in patchedShaderContainer.
+        //! An empty view indicates invalid specialization data.
         ShaderByteCodeView PatchShaderFunction(
             const ShaderStageFunction& shaderFunction,
-            const RHI::PipelineStateDescriptor& descriptor,
+            AZStd::span<const RHI::SpecializationConstant> constants,
             AZStd::vector<ShaderByteCode>& patchedShaderContainer);
-
-        //! Signs a DXIL blob so it can be used by the driver. Only needed if the bytecode has been modified.
-        bool SignByteCode(ShaderByteCode& bytecode);
     }
-} // namespace AZ
+} // namespace AZ::DX12

@@ -83,16 +83,6 @@ if(NOT PAL_TRAIT_ATOM_RHI_DX12_SUPPORTED)
 endif()
 
 ly_add_target(
-    NAME OpenSSL_md5 STATIC
-    NAMESPACE Gem
-    FILES_CMAKE
-        openssl_md5_files.cmake
-    INCLUDE_DIRECTORIES
-        INTERFACE
-            ../External/md5
-)
-
-ly_add_target(
     NAME ${gem_name}.Reflect STATIC
     NAMESPACE Gem
     FILES_CMAKE
@@ -111,6 +101,12 @@ ly_add_target(
             AZ::AzCore
             Gem::Atom_RHI.Reflect
 )
+
+# Game-only builds also need the package's standalone DXIL hash library.
+ly_parse_third_party_dependencies(3rdParty::DirectXShaderCompiler)
+set_property(DIRECTORY APPEND_STRING PROPERTY O3DE_SUBDIRECTORY_INSTALL_CODE [[
+    ly_parse_third_party_dependencies(3rdParty::DirectXShaderCompiler)
+]])
 
 ly_add_target(
     NAME ${gem_name}.Private.Static STATIC
@@ -135,7 +131,7 @@ ly_add_target(
             3rdParty::d3d12-memory-allocator
             ${AFTERMATH_BUILD_DEPENDENCY}
         PRIVATE
-            Gem::OpenSSL_md5
+            3rdParty::DxilHash
             ${ATOM_RHI_DX12_RHI_BUILD_DEPENDENCIES}
     COMPILE_DEFINITIONS 
         PRIVATE
@@ -206,8 +202,10 @@ if(PAL_TRAIT_BUILD_HOST_TOOLS)
             PRIVATE
                 AZ::AzCore
                 AZ::AssetBuilderSDK
+                Gem::Atom_RHI.Edit
                 Gem::Atom_RHI.Reflect
                 Gem::${gem_name}.Reflect
+                3rdParty::DxilBuilder
     )
 
     ly_add_target(
@@ -240,4 +238,28 @@ if(PAL_TRAIT_BUILD_HOST_TOOLS)
             VALUES
                 O3DE_GEM_NAME=${gem_name}
                 O3DE_GEM_VERSION=${gem_version})
+
+    if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
+        ly_add_target(
+            NAME ${gem_name}.Tests ${PAL_TRAIT_TEST_TARGET_TYPE}
+            NAMESPACE Gem
+            FILES_CMAKE
+                atom_rhi_dx12_tests_files.cmake
+            INCLUDE_DIRECTORIES
+                PRIVATE Source
+            BUILD_DEPENDENCIES
+                PRIVATE
+                    AZ::AzTest
+                    AZ::AzFramework
+                    3rdParty::DxilBuilder
+                    Gem::Atom_RHI.Edit
+                    Gem::Atom_RHI.Public
+                    Gem::${gem_name}.Reflect
+                    Gem::${gem_name}.Builders.Static
+                    Gem::${gem_name}.Private.Static
+            RUNTIME_DEPENDENCIES
+                3rdParty::DirectXShaderCompiler
+        )
+        ly_add_googletest(NAME Gem::${gem_name}.Tests LABELS REQUIRES_tiaf)
+    endif()
 endif()

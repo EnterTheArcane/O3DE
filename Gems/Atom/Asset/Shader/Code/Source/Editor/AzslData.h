@@ -8,11 +8,13 @@
 
 #pragma once
 
+#include <Atom/RHI.Edit/ShaderPlatformInterface.h>
 #include <Atom/RHI.Reflect/Handle.h>
 #include <Atom/RHI.Reflect/ShaderResourceGroupLayoutDescriptor.h>
 #include <Atom/RPI.Reflect/Shader/ShaderAsset.h>
 
 #include <AzCore/std/containers/map.h>
+#include <AzCore/std/containers/unordered_map.h>
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/string/string.h>
 
@@ -65,7 +67,11 @@ namespace AZ
         };
 
         typedef AZStd::vector<SrgData> SrgDataContainer;
-        typedef AZStd::vector<FunctionData> AzslFunctions;
+        struct AzslFunctions
+        {
+            AZStd::vector<FunctionData> m_entries;
+            AZStd::unordered_map<AZStd::string, RHI::PositionPrecision> m_positionPrecision;
+        };
 
         struct RootConstantData
         {

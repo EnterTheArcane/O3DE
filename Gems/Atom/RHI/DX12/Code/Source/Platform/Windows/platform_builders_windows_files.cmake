@@ -7,8 +7,14 @@
 #
 
 set(FILES
+    ../../RHI.Builders/DxilSpecialization.cpp
+    ../../RHI.Builders/DxilSpecialization.h
     ../../RHI.Builders/ShaderPlatformInterfaceSystemComponent.h
     ../../RHI.Builders/ShaderPlatformInterfaceSystemComponent.cpp
     ../../RHI.Builders/ShaderPlatformInterface.h
     ../../RHI.Builders/ShaderPlatformInterface.cpp
+)
+
+set(SKIP_UNITY_BUILD_INCLUSION_FILES
+    ../../RHI.Builders/DxilSpecialization.cpp
 )

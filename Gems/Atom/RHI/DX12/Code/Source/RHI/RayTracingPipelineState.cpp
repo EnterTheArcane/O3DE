@@ -59,8 +59,17 @@ namespace AZ
             for (const RHI::RayTracingShaderLibrary& shaderLibrary : descriptor->m_shaderLibraries)
             {
                 const ShaderStageFunction* rayTracingFunction = azrtti_cast<const ShaderStageFunction*>(shaderLibrary.m_descriptor.m_rayTracingFunction.get());
-                ShaderByteCodeView byteCode =
-                    ShaderUtils::PatchShaderFunction(*rayTracingFunction, shaderLibrary.m_descriptor, patchedShaderCache);
+                if (!rayTracingFunction)
+                {
+                    return RHI::ResultCode::Fail;
+                }
+
+                const ShaderByteCodeView byteCode = ShaderUtils::PatchShaderFunction(
+                    *rayTracingFunction, shaderLibrary.m_descriptor.m_specializationData, patchedShaderCache);
+                if (byteCode.empty())
+                {
+                    return RHI::ResultCode::Fail;
+                }
 
                 D3D12_DXIL_LIBRARY_DESC libraryDesc = {};
                 libraryDesc.DXILLibrary = D3D12_SHADER_BYTECODE{ byteCode.data(), byteCode.size() };
