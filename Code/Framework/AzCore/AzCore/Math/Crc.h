@@ -16,7 +16,7 @@
 
 AZ_EXPORT namespace AZ
 {
-    class SerializeContext;
+    class ReflectContext;
 
     /**
      * Class for all of our crc32 types, better than just using ints everywhere.
@@ -65,7 +65,7 @@ AZ_EXPORT namespace AZ
 
         constexpr bool operator!() const             { return (m_value == 0); }
 
-        static void Reflect(AZ::SerializeContext& context);
+        static void Reflect(AZ::ReflectContext* context);
 
     protected:
         // A constant expression cannot contain a conversion from const-volatile void to any pointer to object type

@@ -41,9 +41,12 @@ namespace AZ
     //=========================================================================
     // Crc32 - Reflect
     //=========================================================================
-    void Crc32::Reflect(AZ::SerializeContext& context)
+    void Crc32::Reflect(AZ::ReflectContext* context)
     {
-        context.Class<Crc32>()
-            ->Field("Value", &Crc32::m_value);
+        if (auto* serializeContext = azrtti_cast<SerializeContext*>(context))
+        {
+            serializeContext->Class<Crc32>()
+                ->Field("Value", &Crc32::m_value);
+        }
     }
 }

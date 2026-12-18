@@ -7,6 +7,7 @@
  */
 
 #include <AzCore/Math/Crc.h>
+#include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/std/containers/array.h>
 #include <AzCore/UnitTest/TestTypes.h>
 
@@ -72,6 +73,17 @@ namespace UnitTest
     {
 
     };
+    TEST_F(Crc32Fixture, DefaultSerializeContext_RegistersCrc32Value)
+    {
+        AZ::SerializeContext context;
+        const auto* classData = context.FindClassData(azrtti_typeid<AZ::Crc32>());
+        ASSERT_NE(nullptr, classData);
+        ASSERT_EQ(1u, classData->m_elements.size());
+        const auto& field = classData->m_elements.front();
+        EXPECT_STREQ("Value", field.m_name);
+        EXPECT_EQ(azrtti_typeid<AZ::u32>(), field.m_typeId);
+    }
+
     TEST_F(Crc32Fixture, Constructor_IsConstexpr)
     {
         static_assert(AZ::Crc32() == AZ::Crc32{ 0U }, "Default constructed Crc32 should 0");

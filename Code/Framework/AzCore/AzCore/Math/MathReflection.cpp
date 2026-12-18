@@ -51,8 +51,6 @@ namespace AZ
         // aggregates
         context.Class<Uuid>()->
             Serializer<UuidSerializer>();
-
-        Crc32::Reflect(context);
     }
 
 
@@ -385,6 +383,7 @@ namespace AZ
             AlphaGradientMarker::Reflect(context);
             ColorGradient::Reflect(context);
             ColorGradientRGB::Reflect(context);
+            Crc32::Reflect(context);
             Vector2::Reflect(context);
             Vector3::Reflect(context);
             Vector4::Reflect(context);
