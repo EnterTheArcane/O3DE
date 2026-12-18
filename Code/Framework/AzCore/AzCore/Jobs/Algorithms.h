@@ -21,7 +21,7 @@
 // to yield similar results)
 #define AZ_JOBS_CHUNK_JOB_RANGE_LOCK
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

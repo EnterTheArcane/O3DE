@@ -9,7 +9,7 @@
 
 #include <AzCore/EBus/EBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Dummy interface to allow the keying to a be a bit more specific then void*
     class ScriptPropertyWatcher

@@ -20,7 +20,7 @@ constexpr AZ::u64 operator ""_kib(AZ::u64 value);
 constexpr AZ::u64 operator ""_mib(AZ::u64 value);
 constexpr AZ::u64 operator ""_gib(AZ::u64 value);
 
-namespace AZ::IO::IStreamerTypes
+AZ_EXPORT namespace AZ::IO::IStreamerTypes
 {
     using Deadline = AZStd::chrono::microseconds;
 

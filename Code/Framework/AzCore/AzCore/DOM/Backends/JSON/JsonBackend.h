@@ -12,7 +12,7 @@
 #include <AzCore/DOM/DomBackend.h>
 #include <AzCore/IO/ByteContainerStream.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! A DOM backend for serializing and deserializing JSON <=> UTF-8 text
     //! \param ParseFlags Controls how deserialized JSON is parsed.

@@ -15,7 +15,7 @@
 #include <AzCore/RTTI/TypeSafeIntegral.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Name;
     class ScheduledEvent;

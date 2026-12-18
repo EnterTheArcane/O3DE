@@ -15,7 +15,7 @@
 #include <AzCore/std/typetraits/remove_cvref.h>
 #include <AzCore/std/typetraits/void_t.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

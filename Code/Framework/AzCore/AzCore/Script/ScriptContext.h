@@ -89,7 +89,7 @@ namespace AzLsvInternal
 #define LSV_END_VARIABLE(expectedStackChange) (void)(expectedStackChange)
 #endif // AZ_LUA_VALIDATE_STACK
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorClass;
     class BehaviorContext;

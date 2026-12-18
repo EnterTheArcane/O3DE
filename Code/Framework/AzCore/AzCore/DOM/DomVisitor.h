@@ -15,7 +15,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //
     // Lifetime enum

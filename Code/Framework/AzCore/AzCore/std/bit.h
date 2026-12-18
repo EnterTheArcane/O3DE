@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <bit>
 
 #if !defined(__cpp_lib_byteswap) || __cpp_lib_byteswap < 202110L
@@ -17,7 +18,7 @@
 #include <type_traits>
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::bit_cast;
 

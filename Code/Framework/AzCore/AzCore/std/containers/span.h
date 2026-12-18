@@ -33,14 +33,14 @@ namespace AZStd::Internal
     concept is_array_convertible = is_convertible_v<T(*)[], U(*)[]>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::span;
     using std::as_bytes;
     using std::as_writable_bytes;
 } // namespace AZStd
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<class ElementType, size_t Extent>
     inline constexpr bool enable_view<span<ElementType, Extent>> = true;

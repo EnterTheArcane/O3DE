@@ -10,7 +10,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_const;
     using std::is_const_v;

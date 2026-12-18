@@ -19,7 +19,7 @@
 #include <AzCore/DOM/DomPrefixTree.h>
 #include <AzCore/Serialization/Json/JsonSerializationResult.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API SettingsRegistryOriginTracker
     {

@@ -13,7 +13,7 @@
 #include <AzCore/std/ranges/ranges_algorithm.h>
 #include <AzCore/std/ranges/transform_view.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     namespace Internal
     {

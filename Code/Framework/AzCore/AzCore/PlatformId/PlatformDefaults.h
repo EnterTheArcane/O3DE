@@ -18,7 +18,7 @@
 #pragma push_macro("IOS")
 #undef IOS
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     inline namespace PlatformDefaults
     {

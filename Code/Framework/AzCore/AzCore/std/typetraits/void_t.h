@@ -10,7 +10,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Preserve the historical make_void indirection so SFINAE partial specializations
     // remain distinct until substitution occurs.

@@ -21,7 +21,7 @@
 // and pull out only what we need for visibility at IStreamer.h interface declaration.
 #include <AzCore/IO/Streamer/Statistics.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class ExternalFileRequest;
     class FileRequestHandle;

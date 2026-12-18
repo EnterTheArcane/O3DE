@@ -20,7 +20,7 @@
 #   define AZ_FORMAT_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK) __attribute__((__format__ (__printf__, STRING_INDEX, FIRST_TO_CHECK)))
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using ::size_t;
     using ::ptrdiff_t;

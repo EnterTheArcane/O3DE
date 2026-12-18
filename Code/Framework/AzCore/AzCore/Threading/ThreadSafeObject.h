@@ -11,7 +11,7 @@
 #include <AzCore/std/parallel/mutex.h>
 #include <AzCore/std/parallel/scoped_lock.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! @class ThreadSafeObject
     //! Wraps an object in a thread-safe interface.

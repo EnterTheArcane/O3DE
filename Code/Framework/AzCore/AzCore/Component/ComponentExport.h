@@ -14,7 +14,7 @@
 #include <AzCore/std/containers/unordered_set.h>
 #include <AzCore/std/function/function_fwd.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Component;
 

@@ -11,7 +11,7 @@
 #include <AzCore/Math/Internal/MathTypes.h>
 #include <AzCore/RTTI/TypeInfoSimple.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Vector2;
     class Vector4;

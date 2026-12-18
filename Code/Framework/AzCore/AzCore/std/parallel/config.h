@@ -33,7 +33,7 @@
 /**
  * Native synchronization types.
  */
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Thread id used only as internal type, use thread::id.

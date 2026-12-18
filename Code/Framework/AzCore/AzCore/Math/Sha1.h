@@ -12,7 +12,7 @@
 #include <AzCore/base.h>
 #include <AzCore/std/containers/span.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Sha1
     {

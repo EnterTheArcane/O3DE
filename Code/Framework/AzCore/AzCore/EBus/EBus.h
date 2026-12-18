@@ -39,7 +39,7 @@ namespace AZStd
     class recursive_mutex; // Forward declare for a static assert.
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * %EBusTraits are properties that you use to configure an EBus.

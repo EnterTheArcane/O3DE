@@ -11,7 +11,7 @@
 #include <AzCore/IO/GenericStreams.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     /**
      * For use with rapidxml::print.

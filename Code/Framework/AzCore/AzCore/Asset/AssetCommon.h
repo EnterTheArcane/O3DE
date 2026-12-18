@@ -22,7 +22,7 @@
 #include <AzCore/std/string/string_view.h>
 #include <AzCore/std/typetraits/is_base_of.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AssetSerializer;
     class AssetEventHandler;

@@ -13,7 +13,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class JsonRegistrationContext;
     class SerializeContext;

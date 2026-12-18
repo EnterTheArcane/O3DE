@@ -22,7 +22,7 @@
 // which is provided in the global environment at "EngineFileIO"
 // To access it use the GetInstance/SetInstance functions in FileIOBase.
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

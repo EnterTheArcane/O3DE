@@ -15,7 +15,7 @@
 #include <AzCore/std/containers/bitset.h>
 #include <AzCore/std/containers/unordered_map.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Implementation of the ILogger system interface.
     class AZCORE_API LoggerSystemComponent

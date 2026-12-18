@@ -18,7 +18,7 @@
 #include <AzCore/std/tuple.h>
 #include <AzCore/std/typetraits/type_identity.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

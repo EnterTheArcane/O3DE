@@ -12,7 +12,7 @@
 #include <AzCore/Asset/AssetCommon.h>
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

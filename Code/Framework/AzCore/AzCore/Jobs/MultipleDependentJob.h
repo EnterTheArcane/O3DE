@@ -10,7 +10,7 @@
 #include <AzCore/Jobs/Job.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * A job which maintains a list of dependent jobs, for the situations where having a single dependent or

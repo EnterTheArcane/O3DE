@@ -12,7 +12,7 @@
 #include <AzCore/RTTI/RTTI.h>
 #include <AzCore/std/parallel/mutex.h>
 
-namespace AZ::Debug
+AZ_EXPORT namespace AZ::Debug
 {
     class Budget;
 

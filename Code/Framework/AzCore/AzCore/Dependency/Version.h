@@ -18,7 +18,7 @@
 #include <initializer_list>
 #include <sstream>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
 #define VERSION_SEPARATOR_CHAR '.'
 #define VERSION_SEPARATOR_STR "."

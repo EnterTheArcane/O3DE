@@ -19,7 +19,7 @@
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 #include <AzCore/Statistics/RunningStatistic.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     namespace Requests
     {

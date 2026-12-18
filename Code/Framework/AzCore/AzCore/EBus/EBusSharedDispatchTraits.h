@@ -11,7 +11,7 @@
 #include <AzCore/std/parallel/mutex.h>
 #include <AzCore/std/parallel/shared_mutex.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * EBusSharedDispatchTraits is a custom mutex type and lock guards that can be used with an EBus to allow for

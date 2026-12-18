@@ -22,7 +22,7 @@
 //
 #include <AzCore/std/smart_ptr/shared_count.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //
     //  shared_array

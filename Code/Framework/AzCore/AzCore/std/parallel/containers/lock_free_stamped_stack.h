@@ -10,7 +10,7 @@
 
 #include <AzCore/std/parallel/containers/lock_free_stack.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * A lock-free stack implementation, uses stamped references to avoid the ABA problem. Requires an allocator, which

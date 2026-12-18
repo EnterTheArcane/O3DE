@@ -12,7 +12,7 @@
 #include <AzCore/DOM/DomValue.h>
 #include <AzCore/std/containers/deque.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     using PatchOutcome = AZ::Outcome<void, AZStd::string>;
     AZCORE_API void CombinePatchOutcomes(PatchOutcome& lhs, PatchOutcome&& rhs);

@@ -8,9 +8,10 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <concepts>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::constructible_from;
     using std::move_constructible;

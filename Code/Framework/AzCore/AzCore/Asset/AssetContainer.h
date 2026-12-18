@@ -16,7 +16,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/containers/set.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

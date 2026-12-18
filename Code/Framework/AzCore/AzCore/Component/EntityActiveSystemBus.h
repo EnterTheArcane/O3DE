@@ -10,7 +10,7 @@
 
 #include <AzCore/EBus/EBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Entities have a bitmask that represents their activation state, where the entity is only activated if all
     //! bits are set (true by default).   You can use this bus to reserve a bit in the bitmask 

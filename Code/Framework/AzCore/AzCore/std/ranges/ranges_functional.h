@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/ranges.h>
 #include <iterator>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     struct equal_to
     {
@@ -88,7 +88,7 @@ namespace AZStd::ranges
 } // namespace AZStd::ranges
 
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::indirectly_comparable;
     using std::mergeable;

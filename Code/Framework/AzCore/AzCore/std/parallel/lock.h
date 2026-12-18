@@ -12,7 +12,7 @@
 #include <AzCore/std/createdestroy.h>
 #include <AzCore/std/parallel/thread.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class Mutex>
     class upgrade_lock;

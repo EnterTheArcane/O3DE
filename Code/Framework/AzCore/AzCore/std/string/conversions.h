@@ -23,7 +23,7 @@
 
 
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

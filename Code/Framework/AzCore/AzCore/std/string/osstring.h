@@ -11,7 +11,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/Memory/OSAllocator.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // ASCII string type that allocates from the OS allocator rather than the system allocator.
     // This should be used very sparingly, and only in application bootstrap situations where

@@ -13,7 +13,7 @@
 #include <AzCore/Serialization/Json/JsonSerialization.h>
 #include <AzCore/std/utils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct Uuid;
 

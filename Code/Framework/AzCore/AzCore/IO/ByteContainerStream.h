@@ -13,7 +13,7 @@
 #include <AzCore/std/typetraits/has_member_function.h>
 #include <AzCore/Casting/numeric_cast.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     /*
     * ByteContainerStream

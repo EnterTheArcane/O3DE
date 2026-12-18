@@ -20,12 +20,12 @@ namespace AZStd
     class basic_fixed_string;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class GenericStream;
 }
 
-namespace AZ::Settings
+AZ_EXPORT namespace AZ::Settings
 {
     //! Settings structure for parsing a text file.
     //! By default the user supplied ParseTextEntryFunc callback is invoked for every line parsed

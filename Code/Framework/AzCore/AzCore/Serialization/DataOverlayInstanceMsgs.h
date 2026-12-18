@@ -12,7 +12,7 @@
 #include <AzCore/Serialization/DataOverlay.h>
 #include <AzCore/EBus/EBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * DataOverlayInstanceId is used to identify a specific instance of overlayed data

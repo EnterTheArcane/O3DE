@@ -18,7 +18,7 @@ namespace UnitTest
     class NameDictionaryTester;
 } // namespace UnitTest
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Module;
     class Name;

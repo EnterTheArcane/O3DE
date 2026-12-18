@@ -20,7 +20,7 @@
 
 #   include <typeinfo>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
 #       if defined(AZ_COMPILER_MSVC)
     typedef const ::type_info*      type_id;
@@ -33,7 +33,7 @@ namespace AZStd
 #   define aztypeid_cmp(A, B) (*A) == (*B)
 #else // AZSTD_TYPE_ID_SUPPORT
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     typedef void*               type_id;
     template<class T>

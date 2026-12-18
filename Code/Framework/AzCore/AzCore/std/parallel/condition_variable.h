@@ -11,7 +11,7 @@
 #include <AzCore/std/parallel/lock.h>
 #include <AzCore/std/chrono/chrono.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Condition variables provide synchronization primitives used to block a thread until notified by some other

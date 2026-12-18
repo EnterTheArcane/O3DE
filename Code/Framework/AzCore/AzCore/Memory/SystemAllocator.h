@@ -11,7 +11,7 @@
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * System allocator

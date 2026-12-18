@@ -10,7 +10,7 @@
 
 #include <AzCore/std/base.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //////////////////////////////////////////////////////////////////////////
     // verify that types are complete for increased safety

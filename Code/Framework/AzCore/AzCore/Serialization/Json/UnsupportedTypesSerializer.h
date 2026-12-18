@@ -12,7 +12,7 @@
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API JsonUnsupportedTypesSerializer : public BaseJsonSerializer
     {

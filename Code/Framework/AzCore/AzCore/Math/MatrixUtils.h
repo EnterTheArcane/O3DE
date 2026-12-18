@@ -11,7 +11,7 @@
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/Matrix4x4.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Builds a right-handed perspective projection matrix with fov and near/far distances.
     //! The generated projection matrix transforms vectors to clip space which 

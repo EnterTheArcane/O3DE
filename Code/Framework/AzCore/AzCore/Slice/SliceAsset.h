@@ -10,7 +10,7 @@
 
 #include <AzCore/Asset/AssetCommon.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SliceComponent;
     class Entity;

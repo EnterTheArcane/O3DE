@@ -10,7 +10,7 @@
 
 #include <AzCore/RTTI/ReflectContext.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Reflect different aspects of math (depending on context)

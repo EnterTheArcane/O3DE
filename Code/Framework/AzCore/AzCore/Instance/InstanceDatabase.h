@@ -21,7 +21,7 @@ namespace AZStd
     class any;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

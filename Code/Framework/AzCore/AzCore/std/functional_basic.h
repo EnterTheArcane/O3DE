@@ -12,7 +12,7 @@
 #include <AzCore/std/typetraits/void_t.h>
 #include <AzCore/std/utils.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

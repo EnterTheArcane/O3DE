@@ -19,7 +19,7 @@
 #include <AzCore/std/containers/vector.h>
 #endif
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
 #if defined(AZ_ENABLE_TRACING)
     struct IAllocatorTrackingRecorderData;

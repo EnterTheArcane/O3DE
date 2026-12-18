@@ -49,7 +49,7 @@ namespace Benchmark
 }
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      *

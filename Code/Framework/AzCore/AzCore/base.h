@@ -7,6 +7,7 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <AzCore/variadic.h>
 #include <AzCore/PlatformDef.h> ///< Platform/compiler specific defines
 #include <AzCore/base_Platform.h>

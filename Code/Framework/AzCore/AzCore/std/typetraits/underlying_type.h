@@ -10,7 +10,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::underlying_type;
     using std::underlying_type_t;

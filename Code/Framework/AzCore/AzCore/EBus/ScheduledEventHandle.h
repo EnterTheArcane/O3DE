@@ -10,7 +10,7 @@
 
 #include <AzCore/Time/ITime.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ScheduledEvent;
 

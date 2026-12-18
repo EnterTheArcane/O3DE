@@ -15,7 +15,7 @@
 #include <AzCore/std/typetraits/is_integral.h>
 #include <chrono>
 
-namespace AZStd::chrono
+AZ_EXPORT namespace AZStd::chrono
 {
     // [time.duration](http://eel.is/c++draft/time#duration), class template duration
     using std::chrono::duration;
@@ -2451,7 +2451,7 @@ namespace AZStd::chrono
     // names into AZStd scope has not been done
 } // namespace AZStd::chrono
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     inline namespace literals
     {

@@ -11,7 +11,7 @@
 #include <AzCore/std/ranges/ranges.h>
 #include <AzCore/std/optional.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<ranges::range R>
         requires is_object_v<R>

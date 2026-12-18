@@ -33,7 +33,7 @@ namespace AZStd
     struct hash;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     const static AZ::Crc32 RuntimeEBusAttribute = AZ_CRC_CE("RuntimeEBus"); ///< Signals that this reflected ebus should only be available at runtime, helps tools filter out data driven ebuses
 
@@ -461,7 +461,7 @@ namespace AZ
     AZ_TYPE_INFO_WITH_NAME_DECL_EXT_API(AZCORE_API, ExplicitOverloadInfo);
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // AZ::Event support
     using BehaviorFunction = AZStd::function<void(BehaviorArgument* result, BehaviorArgument* arguments, int numArguments)>;
@@ -476,7 +476,7 @@ namespace AZ
     };
     AZ_TYPE_INFO_WITH_NAME_DECL_EXT_API(AZCORE_API, EventHandlerCreationFunctionHolder);
 }
-namespace AZ::Internal
+AZ_EXPORT namespace AZ::Internal
 {
     AZCORE_API AZ::TypeId GetUnderlyingTypeId(const IRttiHelper& enumRttiHelper);
 
@@ -644,7 +644,7 @@ namespace AZ::Internal
     };
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {
@@ -1233,7 +1233,7 @@ namespace AZ
 } // namespace AZ
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Behavior context events you can listen for
     class AZCORE_API BehaviorContextEvents : public EBusTraits
@@ -2533,7 +2533,7 @@ namespace AZ
 }
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

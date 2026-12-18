@@ -7,9 +7,10 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <functional>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace placeholders
     {

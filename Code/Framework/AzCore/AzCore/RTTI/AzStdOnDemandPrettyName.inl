@@ -44,7 +44,7 @@ namespace AZStd
     class shared_ptr;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace ScriptCanvasOnDemandReflection
     {

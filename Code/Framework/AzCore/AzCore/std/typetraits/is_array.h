@@ -11,7 +11,7 @@
 #include <AzCore/std/typetraits/config.h>
 #include <AzCore/std/typetraits/integral_constant.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_array;
     using std::is_array_v;

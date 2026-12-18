@@ -14,7 +14,7 @@
 #include <AzCore/std/ranges/ranges_functional.h>
 #include <AzCore/std/ranges/single_view.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<forward_range View, forward_range Pattern>
         requires view<View>

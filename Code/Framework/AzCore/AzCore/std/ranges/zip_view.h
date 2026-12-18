@@ -13,7 +13,7 @@
 #include <AzCore/std/ranges/ranges_algorithm.h>
 #include <AzCore/std/tuple.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<class... Views>
         requires (sizeof...(Views) > 0)

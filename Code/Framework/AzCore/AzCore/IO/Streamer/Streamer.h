@@ -20,12 +20,12 @@ namespace AZStd
     struct thread_desc;
 }
 
-namespace AZ::IO::Requests
+AZ_EXPORT namespace AZ::IO::Requests
 {
     enum class ReportType : int8_t;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class StreamStackEntry;
     class Streamer_SchedulerTest_RequestSorting_Test;

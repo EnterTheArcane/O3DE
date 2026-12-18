@@ -15,7 +15,7 @@
 #include <AzCore/std/string/string_view.h>
 #include <AzCore/std/utility/expected.h>
 
-namespace AZ::Settings
+AZ_EXPORT namespace AZ::Settings
 {
     //! Stores the prefix used for option arguments
     //! The cap is MaxOptionPrefixes
@@ -27,12 +27,12 @@ namespace AZ::Settings
     using CommandLineOptionPrefixSpan = AZStd::span<CommandLineOptionPrefixString const>;
 }
 
-namespace AZ::Settings::Platform
+AZ_EXPORT namespace AZ::Settings::Platform
 {
     AZCORE_API CommandLineOptionPrefixArray GetDefaultOptionPrefixes();
 }
 
-namespace AZ::Settings
+AZ_EXPORT namespace AZ::Settings
 {
     //! Struct which contains a string view for option name and the value of a command line argument
     //! If the command line argument is a positional argument, then the m_option string_view is empty

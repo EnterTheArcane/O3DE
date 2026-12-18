@@ -12,7 +12,7 @@
 #include <AzCore/Slice/SliceComponent.h>
 #include <AzCore/std/parallel/mutex.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Entity;
 

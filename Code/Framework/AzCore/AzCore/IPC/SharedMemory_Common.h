@@ -7,7 +7,9 @@
  */
 #pragma once
 
-namespace AZ
+#include <AzCore/base.h>
+
+AZ_EXPORT namespace AZ
 {
     class SharedMemory_Common
     {

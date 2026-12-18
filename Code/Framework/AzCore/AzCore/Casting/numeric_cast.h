@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <AzCore/base.h>
+
 // This is disabled by default because it puts in costly runtime checking of casted values.
 // You can either change it here to enable it across the engine, or use push/pop_macro to enable per file/feature.
 // Note that if using push/pop_macro, you may get some of the functions not inline and the definition coming from
@@ -213,7 +215,7 @@ inline constexpr auto aznumeric_cast(FromType&& value) ->
 
 // This is a helper class that lets us induce the destination type of a numeric cast
 // It should never be directly used by anything other than aznumeric_caster.
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <typename FromType>
     class NumericCasted

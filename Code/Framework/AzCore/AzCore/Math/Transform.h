@@ -14,7 +14,7 @@
 #include <AzCore/Math/Quaternion.h>
 #include <AzCore/Math/MathUtils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Limits for transform scale values.
     //! The scale should not be zero to avoid problems with inverting.

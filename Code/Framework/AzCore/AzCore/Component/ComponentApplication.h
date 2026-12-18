@@ -30,7 +30,7 @@
 #include <AzCore/std/string/osstring.h>
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorContext;
     class SerializeContext;
@@ -39,7 +39,7 @@ namespace AZ
     class ModuleManager;
     class TimeSystem;
 }
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     class IEventLoggerFactory;
 
@@ -48,7 +48,7 @@ namespace AZ::Metrics
     extern const EventLoggerId CoreEventLoggerId;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API ReflectionEnvironment
     {

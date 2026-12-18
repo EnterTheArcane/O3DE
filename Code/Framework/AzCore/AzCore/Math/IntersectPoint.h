@@ -11,7 +11,7 @@
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/Plane.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     
     //! Intersect

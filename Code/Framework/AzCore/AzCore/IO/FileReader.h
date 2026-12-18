@@ -11,7 +11,7 @@
 #include <AzCore/IO/SystemFile.h>
 #include <AzCore/std/containers/variant.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class FileIOBase;
     enum class SeekType : AZ::u32;

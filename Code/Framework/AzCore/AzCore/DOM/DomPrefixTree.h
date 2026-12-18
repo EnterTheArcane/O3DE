@@ -15,7 +15,7 @@
 #include <AzCore/std/ranges/ranges.h>
 #include <AzCore/std/tuple.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! Specifies how a path matches against a DomPrefixTree
     enum class PrefixTreeMatch

@@ -20,7 +20,7 @@
 #include <AzCore/std/string/string_view.h>
 #include <AzCore/std/utils.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class GenericStream;
 }
@@ -65,7 +65,7 @@ namespace AZ::Metrics::Internal
     };
 }
 
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     //! Settings key object which supports a call operator
     //! which accepts the name of an event logger and returns

@@ -12,7 +12,7 @@
 
 #include "ObjectStream.h"
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct Uuid;
     class ReflectContext;
@@ -174,7 +174,7 @@ namespace AZStd
 
 
 //! Reopen namespace to define DataPatch class
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Structure that contains patch data for a given class. The primary goal of this

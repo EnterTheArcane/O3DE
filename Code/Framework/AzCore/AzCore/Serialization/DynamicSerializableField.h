@@ -12,7 +12,7 @@
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/Memory/SystemAllocator.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct Uuid;
     class SerializeContext;

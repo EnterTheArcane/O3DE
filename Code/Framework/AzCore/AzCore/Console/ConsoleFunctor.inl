@@ -10,7 +10,7 @@
 
 #include <AzCore/Console/ConsoleTypeHelpers.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     inline const char* ConsoleFunctorBase::GetName() const
     {

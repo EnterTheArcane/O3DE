@@ -13,7 +13,7 @@
 #include <AzCore/IO/Path/Path_fwd.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Debug
     {

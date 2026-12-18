@@ -10,13 +10,13 @@
 
 #include <AzCore/RTTI/TypeInfo.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
     class BehaviorContext;
 }
 
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     enum class EventLoggerId : AZ::u32;
     inline namespace EventPhaseNamespace

@@ -12,7 +12,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/function/function_fwd.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <typename... Params>
     class OrderedEventHandler;

@@ -11,7 +11,7 @@
 #include <AzCore/RTTI/RTTI.h>
 #include <AzCore/Time/ITime.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 

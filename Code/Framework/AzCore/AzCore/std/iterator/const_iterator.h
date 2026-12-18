@@ -12,7 +12,7 @@
 #include <AzCore/std/concepts/concepts.h>
 #include <AzCore/std/iterator/iterator_primitives.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring in std utility functions into AZStd namespace
     using std::forward;
@@ -47,7 +47,7 @@ namespace AZStd::Internal
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
     using const_iterator = enable_if_t<input_iterator<I>, conditional_t<Internal::constant_iterator<I>, I, basic_const_iterator<I>>>;

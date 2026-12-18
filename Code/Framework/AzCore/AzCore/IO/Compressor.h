@@ -9,7 +9,7 @@
 
 #include <AzCore/base.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class CompressorStream;
 

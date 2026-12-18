@@ -11,7 +11,7 @@
 #include <optional>
 #include <AzCore/std/utils.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
 
     using std::nullopt_t;

@@ -29,7 +29,7 @@ namespace AZStd::Internal
         && (!is_convertible_v<const T&, const Element*>);
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Implementation of string based class which stores an the characters in internal buffer that is determined at compile time
     //! The basic_fixed_string class performs no heap allocations.
@@ -1880,7 +1880,7 @@ namespace AZStd
 
 #include <AzCore/std/string/fixed_string_Platform.inl>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class Element, size_t MaxElementCount, class Traits>
     inline decltype(auto) basic_fixed_string<Element, MaxElementCount, Traits>::format(const wchar_t* format, ...)

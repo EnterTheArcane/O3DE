@@ -10,7 +10,7 @@
 
 #include <AzCore/std/ranges/ranges_adaptor.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<ranges::range R>
         requires movable<R>

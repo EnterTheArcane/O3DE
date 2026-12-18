@@ -21,7 +21,7 @@
 #   include <AzCore/std/parallel/semaphore.h>
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Binary semaphore class (aka event). In general is implemented via standard semaphore with max count = 1,

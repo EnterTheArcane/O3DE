@@ -20,7 +20,7 @@
 // Allow us to save up to 25% of the node overhead. And yes the code is faster too.
 #define AZSTD_RBTREE_USE_COMPRESSED_NODE
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     #define AZSTD_RBTREE_RED    0
     #define AZSTD_RBTREE_BLACK  1

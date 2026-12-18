@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
+
 // Based on FastDelegate v. 1.5 from Don Clugston. (http://www.codeproject.com/cpp/FastDelegate.asp)
 //
 // Warning: The arguments to 'bind' are ignored! No actual binding is performed.
@@ -28,7 +30,7 @@
 // and everything should work fine...
 ////////////////////////////////////////////////////////////////////////////////
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace delegate_util
     {

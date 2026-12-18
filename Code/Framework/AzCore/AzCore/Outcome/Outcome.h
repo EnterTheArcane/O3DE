@@ -11,7 +11,7 @@
 #include <AzCore/RTTI/TypeInfo.h>
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Add specializtion for AZStd::unexpect_t
     AZ_TYPE_INFO_SPECIALIZE(AZStd::unexpect_t, "{D293EBFF-F38A-420D-AB93-837FF08ED9BE}");

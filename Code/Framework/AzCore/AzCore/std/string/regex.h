@@ -10,7 +10,7 @@
 #include <AzCore/std/base.h>
 #include <AzCore/std/string/regex_impl.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     extern template struct AZCORE_API ClassNames<char>;
     extern template struct AZCORE_API ClassNames<wchar_t>;

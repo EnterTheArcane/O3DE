@@ -11,7 +11,7 @@
 #include <AzCore/Interface/Interface.h>
 #include <AzCore/RTTI/RTTI.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class IStreamerProfiler
     {

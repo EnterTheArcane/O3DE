@@ -14,7 +14,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/string/osstring.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Forward declares
     class DynamicModuleHandle;

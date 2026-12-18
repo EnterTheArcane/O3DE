@@ -13,7 +13,7 @@
 #include <AzCore/std/typetraits/is_integral.h>
 #include <AzCore/std/utility/to_underlying.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <typename TYPE>
     struct is_type_safe_integral

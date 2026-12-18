@@ -18,7 +18,7 @@
 #include <AzCore/std/parallel/mutex.h> // For TickBus thread events.
 #include <AzCore/Script/ScriptTimePoint.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Values to help you set when a particular handler is notified of ticks.

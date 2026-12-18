@@ -11,7 +11,7 @@
 #include <AzCore/std/typetraits/is_pointer.h>
 #include <AzCore/std/typetraits/remove_pointer.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_function;
     using std::is_function_v;

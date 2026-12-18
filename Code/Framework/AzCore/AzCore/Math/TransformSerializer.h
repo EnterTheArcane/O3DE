@@ -10,7 +10,7 @@
 
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API JsonTransformSerializer : public BaseJsonSerializer
     {

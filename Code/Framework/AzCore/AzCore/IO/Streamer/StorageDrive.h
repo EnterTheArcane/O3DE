@@ -18,12 +18,12 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/chrono/chrono.h>
 
-namespace AZ::IO::Requests
+AZ_EXPORT namespace AZ::IO::Requests
 {
     struct ReportData;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     struct AZCORE_API StorageDriveConfig final :
         public IStreamerStackConfig

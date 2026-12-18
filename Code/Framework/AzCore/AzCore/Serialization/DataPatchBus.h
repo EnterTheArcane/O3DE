@@ -8,7 +8,9 @@
 
 #pragma once
 
-namespace AZ
+#include <AzCore/base.h>
+
+AZ_EXPORT namespace AZ
 {
      //! Notifications broadcast by the data patching system.
     class DataPatchNotifications

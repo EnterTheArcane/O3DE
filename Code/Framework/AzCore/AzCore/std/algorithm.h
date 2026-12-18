@@ -18,7 +18,7 @@
 
 #include <algorithm>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * \page Algorithms

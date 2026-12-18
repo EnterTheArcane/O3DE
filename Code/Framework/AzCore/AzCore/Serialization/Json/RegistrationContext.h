@@ -15,7 +15,7 @@
 #include <AzCore/std/containers/unordered_map.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API JsonRegistrationContext
         : public ReflectContext

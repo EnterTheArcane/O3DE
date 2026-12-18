@@ -21,7 +21,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/Statistics/RunningStatistic.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class FileRequest;
     class Streamer_SchedulerTest_RequestSorting_Test;

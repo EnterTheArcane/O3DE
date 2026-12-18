@@ -12,7 +12,7 @@
 #include <AzCore/Math/Matrix3x3.h>
 #include <AzCore/Math/Quaternion.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Aabb;
 

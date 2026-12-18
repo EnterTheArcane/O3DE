@@ -15,12 +15,12 @@
 #include <AzCore/std/parallel/mutex.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class GenericStream;
 }
 
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     // Contains JsonTraceEventLogger specific configuration
     struct JsonTraceEventLoggerConfig

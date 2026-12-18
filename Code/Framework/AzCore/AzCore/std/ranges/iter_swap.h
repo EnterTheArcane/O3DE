@@ -78,7 +78,7 @@ namespace AZStd::ranges::Internal
     };
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     // Workaround for clang bug https://bugs.llvm.org/show_bug.cgi?id=37556
     // Using a placeholder namespace to wrap the customization point object
@@ -92,7 +92,7 @@ namespace AZStd::ranges
     }
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::indirectly_swappable;
 }

@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <AzCore/base.h>
+
 /**
 * A utility file to convert AZ Vectors between each other
 *
@@ -15,7 +17,7 @@
 * classes do not need to rely on each other.
 */
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //Forward Declarations
     class Vector2;

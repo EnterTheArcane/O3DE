@@ -11,7 +11,7 @@
 #include <AzCore/Component/ComponentBus.h>
 #include <AzCore/EBus/Event.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Vector3;
 

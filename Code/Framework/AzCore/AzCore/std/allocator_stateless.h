@@ -12,7 +12,7 @@
 #include <AzCore/RTTI/TypeInfoSimple.h>
 #include <AzCore/Memory/IAllocator.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     struct stateless_allocator
     {

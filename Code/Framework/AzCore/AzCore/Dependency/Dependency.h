@@ -13,7 +13,7 @@
 #include <AzCore/std/string/regex.h>
 #include <AzCore/Dependency/Version.h>
 
-namespace AZ 
+AZ_EXPORT namespace AZ
 {
     /**
      * Specifies a particular object instance by UUID and version.

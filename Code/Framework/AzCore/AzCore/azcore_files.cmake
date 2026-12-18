@@ -512,6 +512,7 @@ set(FILES
     PlatformIncl.h
     Preprocessor/Enum.h
     Preprocessor/EnumReflectUtils.h
+    Preprocessor/Export.h
     Preprocessor/Sequences.h
     Process/ProcessInfo.h
     RTTI/AttributeReader.h

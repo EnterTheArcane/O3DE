@@ -20,7 +20,7 @@
 #include <AzCore/std/containers/deque.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class RequestPath;
     namespace Requests
@@ -167,7 +167,7 @@ namespace AZ::IO
     };
 } // namespace AZ::IO
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     AZ_TYPE_INFO_SPECIALIZE(AZ::IO::BlockCacheConfig::BlockSize, "{5D4D597D-4605-462D-A27D-8046115C5381}");
 } // namespace AZ

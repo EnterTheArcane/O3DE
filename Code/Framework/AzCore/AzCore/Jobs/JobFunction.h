@@ -13,7 +13,7 @@
 #include <AzCore/std/typetraits/remove_cv.h>
 #include <AzCore/std/typetraits/function_traits.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * A job which uses a templated function (can be AZStd::function, AZStd::delegate, result of AZStd::bind, lambda, reference to a functor, regular function).

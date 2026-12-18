@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/ranges_adaptor.h>
 #include <AzCore/std/ranges/subrange.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<bidirectional_range View>
         requires view<View>

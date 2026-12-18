@@ -10,7 +10,7 @@
 
 #include <AzCore/std/functional.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Sets a variable upon construction and again when the object goes out of scope.
     template<typename T>

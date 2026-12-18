@@ -30,7 +30,7 @@
 #include <AzCore/std/typetraits/remove_extent.h>
 #include <AzCore/std/typetraits/void_t.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring in std utility functions into AZStd namespace
     using std::forward;
@@ -161,7 +161,7 @@ namespace AZStd::Internal
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // indirectly_readable_traits for iter_value_t
     template <typename T>
@@ -220,7 +220,7 @@ namespace AZStd
 
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class In>
     concept indirectly_readable = Internal::indirectly_readable_impl<remove_cvref_t<In>>;
@@ -238,7 +238,7 @@ namespace AZStd::Internal
             const_cast<const iter_reference_t<Out>&&>(*declval<Out>()) = declval<T>();
         };
 }
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class Out, class T>
     concept indirectly_writable = Internal::indirectly_writable_impl<Out, T>;
@@ -261,7 +261,7 @@ namespace AZStd::Internal
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class In, class Out>
     concept indirectly_movable_storable = Internal::indirectly_movable_storage_impl<In, Out>;
@@ -276,7 +276,7 @@ namespace AZStd::Internal
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class In, class Out>
     concept indirectly_copyable = Internal::indirectly_copyable_impl<In, Out>;
@@ -296,7 +296,7 @@ namespace AZStd::Internal
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class In, class Out>
     concept indirectly_copyable_storable = Internal::indirectly_copyable_storable_impl<In, Out>;

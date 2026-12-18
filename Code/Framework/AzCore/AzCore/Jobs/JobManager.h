@@ -13,7 +13,7 @@
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/Jobs/Internal/JobManagerWorkStealing.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Job;
     namespace Internal {

@@ -17,7 +17,7 @@
 typedef fd_set  AZFD_SET;
 typedef timeval AZTIMEVAL;
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace AzSock
     {

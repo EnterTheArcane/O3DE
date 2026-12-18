@@ -13,7 +13,7 @@
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 #include <AzCore/std/typetraits/is_integral.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     //! Uses an optimized double linked list to keep track of the most and least recently used index.
     template<typename T>

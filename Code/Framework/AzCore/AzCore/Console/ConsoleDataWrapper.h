@@ -12,7 +12,7 @@
 #include <AzCore/Console/ConsoleFunctor.h>
 #include <AzCore/Threading/ThreadSafeObject.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     enum class ThreadSafety
     {

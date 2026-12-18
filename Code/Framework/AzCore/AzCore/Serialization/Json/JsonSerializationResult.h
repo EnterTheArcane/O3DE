@@ -15,7 +15,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Type alias for a non-dynamic allocating string type
     //! that can be used to format messages to send to the JsonIssueCallback.

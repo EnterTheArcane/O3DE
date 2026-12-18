@@ -45,7 +45,7 @@
  * void operator delete(void* ptr)              { AZ::OperatorDelete(ptr); }
  * void operator delete[](void* ptr)            { AZ::OperatorDeleteArray(ptr); }
  */
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Generic wrapper for binding allocator to an AZStd one.

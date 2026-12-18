@@ -10,7 +10,7 @@
 #include <AzCore/std/typetraits/is_constructible.h>
 #include <AzCore/std/utility/pair_fwd.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class T, class Allocator>
     class vector;

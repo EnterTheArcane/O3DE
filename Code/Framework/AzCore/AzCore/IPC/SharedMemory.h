@@ -14,7 +14,7 @@
 #include <AzCore/IPC/SharedMemory_Common.h>
 #include <AzCore/IPC/SharedMemory_Platform.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

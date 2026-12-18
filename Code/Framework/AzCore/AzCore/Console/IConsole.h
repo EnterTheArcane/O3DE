@@ -17,7 +17,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/functional.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SettingsRegistryInterface;
     class CommandLine;
@@ -202,7 +202,7 @@ namespace AZ
     }
 }
 
-template <typename _TYPE, typename = void>
+AZ_EXPORT template <typename _TYPE, typename = void>
 static constexpr AZ::ThreadSafety ConsoleThreadSafety = AZ::ThreadSafety::RequiresLock;
 
 template <typename _TYPE>

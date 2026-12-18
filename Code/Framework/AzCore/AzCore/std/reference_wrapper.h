@@ -12,7 +12,7 @@
 #include <AzCore/std/typetraits/decay.h>
 #include <functional>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::reference_wrapper;
     using std::ref;

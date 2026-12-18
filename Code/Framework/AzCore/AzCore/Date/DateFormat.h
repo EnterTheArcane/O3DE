@@ -53,7 +53,7 @@ namespace AZ::Date::Internal
     }
 }
 
-namespace AZ::Date
+AZ_EXPORT namespace AZ::Date
 {
     //! Contains methods to convert a chrono UTC clock time point into
     //! ISO8601 timestamp per https://www.iso.org/iso-8601-date-and-time-format.html

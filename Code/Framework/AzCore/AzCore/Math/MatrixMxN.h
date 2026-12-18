@@ -11,7 +11,7 @@
 #include <AzCore/Math/VectorN.h>
 #include <AzCore/Math/Matrix4x4.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 

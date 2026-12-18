@@ -21,7 +21,7 @@
 #include <AzCore/EBus/Event.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Transform;
     class TransformInterface;

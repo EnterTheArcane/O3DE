@@ -12,7 +12,7 @@
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/EBus/EBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class DataOverlayTarget;
 

@@ -11,7 +11,7 @@
 #include <AzCore/std/parallel/config.h>
 #include <atomic>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::atomic;
     using std::atomic_bool;

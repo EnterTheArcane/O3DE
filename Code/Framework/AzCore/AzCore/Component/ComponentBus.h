@@ -18,7 +18,7 @@
 #include <AzCore/EBus/EBus.h>
 #include <AzCore/Component/EntityId.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 

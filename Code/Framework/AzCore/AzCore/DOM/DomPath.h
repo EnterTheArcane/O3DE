@@ -12,7 +12,7 @@
 #include <AzCore/std/containers/variant.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! Represents the path to a direct descendant of a Value.
     //! PathEntry may be one of the following:
@@ -62,7 +62,7 @@ namespace AZ::Dom
     };
 } // namespace AZ::Dom
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! Represents a path, represented as a series of PathEntry values, to a position in a Value.
     class AZCORE_API Path final

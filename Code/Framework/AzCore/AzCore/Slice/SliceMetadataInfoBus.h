@@ -11,7 +11,7 @@
 #include <AzCore/Slice/SliceComponent.h>
 #include <AzCore/Component/ComponentBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class EntityId;
     class SliceMetadataInfoComponent;

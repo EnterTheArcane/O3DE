@@ -9,7 +9,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::remove_extent;
     using std::remove_extent_t;

@@ -36,7 +36,7 @@
 #include <AzCore/std/utility/declval.h>
 #include <AzCore/std/utility/move.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // alias std::pointer_traits into the AZStd::namespace
     using std::pointer_traits;
@@ -49,7 +49,7 @@ namespace AZStd
     using std::contiguous_iterator_tag;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Implements the C++20 to_address function
     //! This obtains the address represented by ptr without forming a reference
@@ -119,14 +119,14 @@ namespace AZStd::Internal
         || is_enum_v<remove_cvref_t<It>>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::common_with;
 
     using std::derived_from;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::signed_integral;
     using std::unsigned_integral;
@@ -165,24 +165,24 @@ namespace AZStd::Internal
         && boolean_testable<decltype(declval<const remove_reference_t<U>&>() >= declval<const remove_reference_t<T>&>())>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::equality_comparable;
     using std::equality_comparable_with;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::totally_ordered;
     using std::totally_ordered_with;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::default_initializable;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::semiregular;
     using std::regular;
@@ -209,7 +209,7 @@ namespace AZStd::Internal
         };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class T>
     concept weakly_incrementable = Internal::weakly_incrementable_impl<T>;
@@ -221,7 +221,7 @@ namespace AZStd::Internal
     inline constexpr bool input_or_output_iterator_override = false;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class T>
     concept input_or_output_iterator =
@@ -238,13 +238,13 @@ namespace AZStd::Internal
         && requires(T& t) { { t++ } -> same_as<T>; };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class T>
     concept incrementable = Internal::incrementable_impl<T>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class S, class I>
     concept sentinel_for =
@@ -269,7 +269,7 @@ namespace AZStd::Internal
         };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class S, class I>
     concept sized_sentinel_for = Internal::sized_sentinel_for_impl<S, I>;
@@ -331,7 +331,7 @@ namespace AZStd::Internal
         && requires { requires derived_from<iter_concept_t<I>, input_iterator_tag>; };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
     concept input_iterator = Internal::input_iterator_impl<I>;
@@ -346,7 +346,7 @@ namespace AZStd::Internal
         && requires(I& i) { *i++ = AZStd::declval<T>(); };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I, class T>
     concept output_iterator = Internal::output_iterator_impl<I, T>;
@@ -362,7 +362,7 @@ namespace AZStd::Internal
         && requires { requires derived_from<Internal::iter_concept_t<I>, forward_iterator_tag>; };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
     concept forward_iterator = Internal::forward_iterator_impl<I>;
@@ -380,7 +380,7 @@ namespace AZStd::Internal
         };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
     concept bidirectional_iterator = Internal::bidirectional_iterator_impl<I>;
@@ -404,7 +404,7 @@ namespace AZStd::Internal
         };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
     concept random_access_iterator = Internal::random_access_iterator_impl<I>;
@@ -424,13 +424,13 @@ namespace AZStd::Internal
         };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
     concept contiguous_iterator = Internal::contiguous_iterator_impl<I>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::predicate;
     using std::relation;
@@ -438,7 +438,7 @@ namespace AZStd
     using std::strict_weak_order;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::indirectly_unary_invocable;
     using std::indirectly_regular_unary_invocable;

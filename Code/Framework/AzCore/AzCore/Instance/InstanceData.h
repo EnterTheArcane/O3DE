@@ -13,7 +13,7 @@
 #include <AzCore/RTTI/RTTI.h>
 #include <AzCore/std/parallel/atomic.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

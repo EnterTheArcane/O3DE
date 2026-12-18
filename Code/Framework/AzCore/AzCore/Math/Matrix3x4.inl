@@ -12,7 +12,7 @@
 #include <AzCore/Math/Matrix4x4.h>
 #include <AzCore/Math/Transform.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     AZ_MATH_INLINE void ConvertTo4x4(const Simd::Vec4::FloatType* in3x4, Simd::Vec4::FloatType* out4x4)
     {

@@ -19,7 +19,7 @@
 #include <AzCore/std/typetraits/is_constructible.h>
 #include <AzCore/std/typetraits/is_integral.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

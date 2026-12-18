@@ -11,7 +11,7 @@
 #include <AzCore/std/base.h>
 #include <AzCore/std/iterator/iterator_primitives.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring in std utility functions into AZStd namespace
     using std::forward;
@@ -52,7 +52,7 @@ namespace AZStd::Internal
     struct counted_iterator_requirements_fulfilled {};
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! counted_iterator is an iterator adapter that behaves the same as the underlying iterator
     //! except its keeps track of the distance to the end of the range
@@ -325,7 +325,7 @@ namespace AZStd::Internal
         requires { typename I::_is_primary_template; };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I>
         requires Internal::counted_iterator_trait_requirements<I>

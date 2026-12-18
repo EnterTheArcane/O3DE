@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/iota_internal.h>
 #include <AzCore/std/ranges/ranges_adaptor.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     //! Generates a sequence of elements by repeating incrementing an initial element W
     //! up to Bound
@@ -26,7 +26,7 @@ namespace AZStd::ranges
 }
 
 // views::iota customization point
-namespace AZStd::ranges::views
+AZ_EXPORT namespace AZStd::ranges::views
 {
     namespace Internal
     {
@@ -75,7 +75,7 @@ namespace AZStd::ranges::Internal
         && convertible_to<decltype(declval<const I&>() - declval<const I&>()), IOTA_DIFF_T<I>>;
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<weakly_incrementable W, semiregular Bound>
         requires ::AZStd::Internal::weakly_equality_comparable_with<W, Bound>
@@ -177,7 +177,7 @@ namespace AZStd::ranges::Internal
     struct iota_view_requirements_fulfilled {};
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     // iota iterator
     template<weakly_incrementable W, semiregular Bound>

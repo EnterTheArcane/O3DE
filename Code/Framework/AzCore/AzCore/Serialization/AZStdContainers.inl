@@ -113,7 +113,7 @@ namespace AZStd
     constexpr bool IsUnorderedMap_v = AssociativeInternal::IsUnorderedMapImpl_v<AZStd::remove_cvref_t<T>>;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

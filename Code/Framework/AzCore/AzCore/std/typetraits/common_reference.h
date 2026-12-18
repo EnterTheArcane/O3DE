@@ -22,7 +22,7 @@
 #include <AzCore/std/typetraits/void_t.h>
 #include <AzCore/std/utility/declval.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::basic_common_reference;
     using std::common_reference;

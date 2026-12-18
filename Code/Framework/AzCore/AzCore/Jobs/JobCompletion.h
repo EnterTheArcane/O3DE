@@ -12,7 +12,7 @@
 #include <AzCore/Jobs/Job.h>
 #include <AzCore/std/parallel/semaphore.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Job which allows caller to block until it is completed. Useful as the last job in a series.

@@ -11,7 +11,7 @@
 #include <AzCore/std/parallel/atomic.h>
 #include <AzCore/Memory/PoolAllocator.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Allows jobs to be cancelled. A cancelled job will not do any processing, but otherwise behaves normally, i.e.

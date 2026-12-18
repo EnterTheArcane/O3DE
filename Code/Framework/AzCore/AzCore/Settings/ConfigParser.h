@@ -20,12 +20,12 @@ namespace AZStd
     class basic_fixed_string;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class GenericStream;
 }
 
-namespace AZ::Settings
+AZ_EXPORT namespace AZ::Settings
 {
     //! Settings structure which is used to determine how to parse Windows INI style config file(.cfg, .ini, etc...)
     //! It supports being able to supply a custom comment filter and section header filter

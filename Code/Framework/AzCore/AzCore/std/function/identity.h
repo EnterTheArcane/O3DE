@@ -7,9 +7,10 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <utility>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring std::forward into the AZStd namespace
     using std::forward;

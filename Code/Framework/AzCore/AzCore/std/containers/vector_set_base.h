@@ -11,7 +11,7 @@
 #include <AzCore/std/algorithm.h>
 #include <AzCore/std/sort.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This class is an ordered set implementation which uses a sorted vector. Insertions / removals

@@ -15,7 +15,7 @@
 #include <AzCore/std/chrono/chrono.h>
 #include <AzCore/std/time.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! This is a strong typedef for representing a millisecond value since application start.
     AZ_TYPE_SAFE_INTEGRAL(TimeMs, int64_t);

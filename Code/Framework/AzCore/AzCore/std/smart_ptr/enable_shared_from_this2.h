@@ -22,7 +22,7 @@
 #include <AzCore/std/smart_ptr/weak_ptr.h>
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

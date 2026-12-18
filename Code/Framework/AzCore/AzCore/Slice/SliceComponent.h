@@ -15,7 +15,7 @@
 #include <AzCore/Serialization/DataPatch.h>
 #include <AzCore/Serialization/IdUtils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Slice component manages entities on the project graph (Slice is a node). SliceComponent with nested dependencies is an edit

@@ -15,7 +15,7 @@
 #include <AzCore/Memory/AllocatorManager.h>
 #include <AzCore/Debug/MemoryProfiler.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SimpleSchemaAllocatorBase
         : public AllocatorBase

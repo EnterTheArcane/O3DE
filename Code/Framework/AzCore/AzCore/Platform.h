@@ -10,7 +10,7 @@
 
 #include <AzCore/base.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Platform
     {

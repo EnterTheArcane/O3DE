@@ -12,7 +12,7 @@
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/Vector4.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Matrix3x3;
     class Matrix3x4;

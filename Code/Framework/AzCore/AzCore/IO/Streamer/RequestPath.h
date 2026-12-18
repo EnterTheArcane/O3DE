@@ -13,7 +13,7 @@
 #include <AzCore/IO/Path/Path.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

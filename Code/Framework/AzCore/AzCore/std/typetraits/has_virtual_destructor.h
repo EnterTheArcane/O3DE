@@ -9,7 +9,7 @@
 
 #include <AzCore/std/typetraits/intrinsics.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::has_virtual_destructor;
     using std::has_virtual_destructor_v;

@@ -22,7 +22,7 @@ namespace AzFramework
     class AssetRegistry;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

@@ -11,7 +11,7 @@
 #include <AzCore/std/base.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace MemoryToASCII
     {

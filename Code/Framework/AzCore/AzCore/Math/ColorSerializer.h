@@ -11,7 +11,7 @@
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API JsonColorSerializer
         : public BaseJsonSerializer

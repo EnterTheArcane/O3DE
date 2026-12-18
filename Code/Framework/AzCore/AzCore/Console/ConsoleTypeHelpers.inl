@@ -21,7 +21,7 @@
 #include <AzCore/Math/Quaternion.h>
 #include <AzCore/Math/Color.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace ConsoleTypeHelpers
     {
@@ -350,7 +350,7 @@ namespace AZ
 }
 
 
-namespace AZ::ConsoleTypeHelpers
+AZ_EXPORT namespace AZ::ConsoleTypeHelpers
 {
     namespace Internal
     {

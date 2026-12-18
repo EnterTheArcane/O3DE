@@ -19,7 +19,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

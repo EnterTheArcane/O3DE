@@ -11,7 +11,7 @@
 #include <AzCore/std/utility/pair_fwd.h>
 #include <AzCore/std/utility/tuple_concepts.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::make_pair;
 }

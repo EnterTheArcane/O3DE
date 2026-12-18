@@ -19,7 +19,7 @@
   * Entity IDs are used to uniquely identify entities.
   */
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     AZ_CHILD_ALLOCATOR_WITH_NAME(EntityAllocator, "EntityAllocator", "{C3FA54B6-DAFC-44A8-98C2-7EB0ACF92BE8}", SystemAllocator);
 

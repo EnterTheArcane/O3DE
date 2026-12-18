@@ -14,7 +14,7 @@
 #include <AzCore/std/parallel/mutex.h>
 #include <AzCore/std/string/osstring.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class CommandLine;
     class ComponentApplication;

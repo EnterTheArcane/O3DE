@@ -7,9 +7,10 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <charconv>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring in std::errc as well from the <system_error> header
     using std::errc;

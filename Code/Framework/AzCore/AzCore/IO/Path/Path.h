@@ -13,7 +13,7 @@
 #include <AzCore/std/string/fixed_string.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     //! Path iterator that allows traversal of the path elements
     //! Example iterations of path can be seen in the PathIteratorFixture in the PathTests.
@@ -87,7 +87,7 @@ namespace AZ::IO
     constexpr bool operator!=(const PathIterator<PathType>& lhs, const PathIterator<PathType>& rhs);
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     //! Implementation of a Path class for providing an abstraction of paths on the file system
     //! This class represents paths provides an abstraction for paths on a filesystem
@@ -400,7 +400,7 @@ namespace AZ::IO
     AZCORE_API constexpr bool operator>=(const PathView& lhs, const PathView& rhs) noexcept;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     template <typename StringType>
     class BasicPath
@@ -757,7 +757,7 @@ namespace AZ::IO
     constexpr BasicPath<StringType> operator/(const BasicPath<StringType>& lhs, const typename BasicPath<StringType>::value_type* rhs);
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     AZ_TYPE_INFO_SPECIALIZE(AZ::IO::PathView, "{A3F81F4A-F87C-4CD6-8328-7E9C9C83D131}");
     AZ_TYPE_INFO_SPECIALIZE(AZ::IO::Path, "{88E0A40F-3085-4CAB-8B11-EF5A2659C71A}");

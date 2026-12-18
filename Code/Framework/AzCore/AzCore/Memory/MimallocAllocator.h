@@ -12,7 +12,7 @@
 #include <AzCore/Memory/Memory.h>
 #include <AzCore/base.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API MimallocSchema final
         : public IAllocator

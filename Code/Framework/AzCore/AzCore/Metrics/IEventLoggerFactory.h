@@ -14,7 +14,7 @@
 #include <AzCore/std/function/function_fwd.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     class IEventLogger;
 

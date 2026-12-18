@@ -16,11 +16,11 @@
 #include <AzCore/Socket/AzSocket_fwd_Platform.h>
 
 // Type wrappers for sockets
-typedef sockaddr    AZSOCKADDR;
-typedef sockaddr_in AZSOCKADDR_IN;
-typedef AZ::s32     AZSOCKET;
+AZ_EXPORT typedef sockaddr    AZSOCKADDR;
+AZ_EXPORT typedef sockaddr_in AZSOCKADDR_IN;
+AZ_EXPORT typedef AZ::s32     AZSOCKET;
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace AzSock
     {

@@ -12,7 +12,7 @@
 #include <AzCore/Serialization/EditContextConstants.inl>
 #include <AzCore/std/typetraits/remove_pointer.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IdUtils
     {

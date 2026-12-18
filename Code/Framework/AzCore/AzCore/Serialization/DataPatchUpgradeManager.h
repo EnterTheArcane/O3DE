@@ -9,7 +9,7 @@
 
 #include <AzCore/Serialization/DataPatch.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Manages a collection of data patch upgrades
     class DataPatchUpgradeManager

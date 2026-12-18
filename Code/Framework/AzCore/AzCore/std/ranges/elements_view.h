@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/ranges_adaptor.h>
 #include <AzCore/std/typetraits/is_reference.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     namespace Internal
     {

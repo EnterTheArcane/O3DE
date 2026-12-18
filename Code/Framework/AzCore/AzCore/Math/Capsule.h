@@ -11,7 +11,7 @@
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/LineSegment.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! A class representing a capsule (a cylinder with a hemispherical cap at each end).
     class AZCORE_API Capsule

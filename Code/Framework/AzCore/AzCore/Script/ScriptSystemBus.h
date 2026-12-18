@@ -8,6 +8,7 @@
 #ifndef AZCORE_SCRIPT_SYSTEM_BUS_H
 #define AZCORE_SCRIPT_SYSTEM_BUS_H
 
+#include <AzCore/base.h>
 #include <AzCore/EBus/EBus.h>
 #include <AzCore/Script/ScriptAsset.h>
 #include <AzCore/Script/ScriptContext.h>
@@ -22,7 +23,7 @@ struct lua_State;
 #define SCRIPT_SYSTEM_SCRIPT_STATUS(window, ...)
 #endif
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     using InMemoryScriptModules = AZStd::vector<AZStd::pair<AZStd::string, AZ::Data::Asset<AZ::ScriptAsset>>>;
 

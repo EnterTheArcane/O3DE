@@ -22,7 +22,7 @@
 #include <AzCore/std/parallel/binary_semaphore.h>
 #include <AzCore/std/smart_ptr/weak_ptr.h>
 
-namespace AZ::Data
+AZ_EXPORT namespace AZ::Data
 {
     struct AssetContainerKey;
 }
@@ -36,7 +36,7 @@ namespace AZStd
     };
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

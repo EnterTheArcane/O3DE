@@ -12,7 +12,7 @@
 #include <AzCore/std/typetraits/aligned_storage.h>
 #include <AzCore/std/utils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Safe wrapper for an instance of an allocator.

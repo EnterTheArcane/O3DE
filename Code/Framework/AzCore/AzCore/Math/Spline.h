@@ -15,7 +15,7 @@
 #include <AzCore/std/smart_ptr/make_shared.h>
 #include <AzCore/std/functional.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Aabb;
     class ReflectContext;

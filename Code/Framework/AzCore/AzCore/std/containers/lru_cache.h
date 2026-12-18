@@ -11,7 +11,7 @@
 #include <AzCore/std/containers/unordered_map.h>
 #include <AzCore/std/containers/list.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This class is a simple map which keeps an least-recently-used list of elements. If the capacity

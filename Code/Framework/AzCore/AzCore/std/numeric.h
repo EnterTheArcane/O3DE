@@ -10,7 +10,7 @@
 
 #include <AzCore/std/utils.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // ref: https://en.cppreference.com/w/cpp/algorithm/accumulate
     template<typename InputIt, typename T>

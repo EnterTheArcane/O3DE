@@ -9,7 +9,7 @@
 
 #include <AzCore/std/typetraits/intrinsics.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_trivial;
     using std::is_trivial_v;

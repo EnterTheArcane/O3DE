@@ -10,7 +10,7 @@
 #include <AzCore/base.h>
 #include <AzCore/std/typetraits/underlying_type.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     enum class OpenMode : AZ::u32
     {

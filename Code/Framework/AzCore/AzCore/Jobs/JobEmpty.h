@@ -10,7 +10,7 @@
 
 #include <AzCore/Jobs/Job.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * An empty job which performs no processing. This can be useful in setting up some kinds of dependency chains,

@@ -10,7 +10,7 @@
 #include <AzCore/Component/Component.h>
 #include "SliceAssetHandler.h"
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SliceAssetHandler;
 

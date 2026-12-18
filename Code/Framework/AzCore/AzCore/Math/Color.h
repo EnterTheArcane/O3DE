@@ -14,7 +14,7 @@
 #include <AzCore/std/typetraits/is_integral.h>
 #include <AzCore/std/typetraits/is_floating_point.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! A color class with 4 components, RGBA.
     class AZCORE_API Color

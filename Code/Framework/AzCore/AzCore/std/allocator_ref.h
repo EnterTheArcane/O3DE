@@ -11,7 +11,7 @@
 #include <AzCore/std/base.h>
 #include <AzCore/std/typetraits/integral_constant.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This allocator allows us to share allocator instance between different containers.

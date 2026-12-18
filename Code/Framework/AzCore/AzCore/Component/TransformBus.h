@@ -18,7 +18,7 @@
 #include <AzCore/Math/Transform.h>
 #include <AzCore/EBus/Event.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Transform;
 

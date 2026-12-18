@@ -17,7 +17,7 @@
 #include <AzCore/Math/Sphere.h>
 #include <AzCore/Math/Vector3.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace ShapeIntersection
     {

@@ -11,7 +11,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/RTTI/TypeInfoSimple.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     typedef u32 DataOverlayProviderId;              // Intended to be a AZ_CRC
 

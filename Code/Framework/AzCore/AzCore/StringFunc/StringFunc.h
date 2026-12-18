@@ -75,7 +75,7 @@ implement features that are not in std (or not yet in std), and a host of functi
 manipulate file paths. Some simply do additional error checking on top of the std, or make it more
 readable.
 */
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Forwards
     class Vector2;

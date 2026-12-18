@@ -10,7 +10,7 @@
 #include <AzCore/Math/Uuid.h>
 #include <AzCore/std/typetraits/is_enum.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Used to reference unique types by their unique id.
@@ -61,7 +61,7 @@ namespace AZ::Internal
     inline constexpr size_t TypeInfoSizeof<T, decltype(sizeof(T), void())> = sizeof(T);
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Tag Type inside the AZ Namespace, which is added supplied as the first argument to function
     // calls of GetO3deTypeName, GetO3deTypeId, GetO3deClassTemplateId
@@ -77,7 +77,7 @@ namespace AZ
     struct Adl {};
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // AzTypeInfo specialization helper for non-intrusive TypeInfo
     #define AZ_TYPE_INFO_INTERNAL_SPECIALIZE_WITH_NAME_HELPER(_ClassName, _DisplayName, _ClassUuid, _Inline) \
@@ -205,7 +205,7 @@ namespace AZ
     inline constexpr bool HasGetO3deTypeName_v = HasUnqualifiedGetO3deTypeName_v<T>;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Type Uuid
 
@@ -233,7 +233,7 @@ namespace AZ
     inline constexpr bool HasGetO3deTypeId_v = HasUnqualifiedGetO3deTypeId_v<T>;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Template Uuid
 
@@ -260,7 +260,7 @@ namespace AZ
     inline constexpr bool HasGetO3deClassTemplateId_v = HasUnqualifiedGetO3deClassTemplateId_v<T>;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Since O3DE fully support cross shared libraries (DLL) operation, it does not rely on typeid, static templates, etc.

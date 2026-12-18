@@ -12,7 +12,7 @@
 #include <AzCore/std/typetraits/integral_constant.h>
 #include <AzCore/RTTI/TypeInfoSimple.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * \page Allocators

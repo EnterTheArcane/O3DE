@@ -16,7 +16,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/containers/variant.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class IConsole;
     class Console;

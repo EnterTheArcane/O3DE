@@ -16,7 +16,7 @@
 #include <AzCore/std/containers/stack.h>
 #include <AzCore/std/function/function_template.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! A specialized type of EBus useful for eventing on a specific event type
     //! Whereas with EBus you would have to define a bus, implement the bus, and manage connecting and disconnecting from the bus

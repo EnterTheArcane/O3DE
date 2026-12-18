@@ -12,7 +12,7 @@
 
 #include <iterator>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::move_sentinel;
 }

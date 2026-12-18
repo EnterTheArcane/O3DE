@@ -20,7 +20,7 @@
 
 #include <AzCore/std/smart_ptr/checked_delete.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Debug hooks
 #if defined(AZSTD_SP_ENABLE_DEBUG_HOOKS)

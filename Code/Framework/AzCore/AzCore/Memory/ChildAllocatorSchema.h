@@ -11,7 +11,7 @@
 #include <AzCore/Memory/AllocatorInstance.h>
 #include <AzCore/Memory/Config.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Helper macro to define a child allocator with a custom name for the allocator
     //! It provides the following types

@@ -13,7 +13,7 @@
 #include <AzCore/Settings/SettingsRegistry.h>
 #include <AzCore/Settings/SettingsRegistryOriginTracker.h>
 
-namespace AZ::SettingsRegistryConsoleUtils
+AZ_EXPORT namespace AZ::SettingsRegistryConsoleUtils
 {
     //! The following console command are registered for the settings registry
     //! "regset", "regremove", "regdump", "regdumpall", "regset-file"

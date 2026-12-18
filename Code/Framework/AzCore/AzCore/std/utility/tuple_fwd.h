@@ -8,11 +8,12 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <tuple>
 
 // Add aliases of the std::tuple class and utility functions into the AZStd namespace
 // The forwarding file is used to prevent a circular include between std/tuple.h, std/utils.h and std/ranges/subrange.h
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::tuple;
     using std::tuple_size;

@@ -15,7 +15,7 @@
 #include <AzCore/Console/ConsoleFunctor.h>
 #include <AzCore/Name/NameDictionary.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
     class Entity;

@@ -24,7 +24,7 @@
 #include <AzCore/std/typetraits/is_abstract.h>
 #include <AzCore/std/typetraits/typetraits.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * By default we use object internal reference counting. We will call

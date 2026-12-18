@@ -11,7 +11,7 @@
 #include <AzCore/std/containers/fixed_vector.h>
 #include <AzCore/std/containers/vector_set_base.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <typename Key, size_t Capacity, typename Compare = AZStd::less<Key>>
     class fixed_vector_set

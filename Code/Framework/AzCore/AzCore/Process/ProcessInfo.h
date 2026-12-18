@@ -13,7 +13,7 @@
  * All size values are in bytes.
  */
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     inline namespace Process
     {

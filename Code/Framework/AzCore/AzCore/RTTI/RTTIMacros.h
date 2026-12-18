@@ -11,7 +11,7 @@
 #include <AzCore/base.h>
 #include <AzCore/std/typetraits/has_member_function.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct Uuid;
     using TypeId = Uuid;

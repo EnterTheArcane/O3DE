@@ -19,7 +19,7 @@
 
 #include <AzCore/Math/Uuid.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     enum class PlatformID;
     class Crc32;
@@ -93,7 +93,7 @@ namespace AZStd
     class variant;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Allows a C++ Type to expose deprecated type names through a visitor pattern
     //! provide a static member function which accepts a user provided callback
@@ -461,7 +461,7 @@ namespace AZ
     }
 } // namespace AZ
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Add GetO3deTypeName and GetO3deTypeId declarations for commonly used O3DE types
     AZ_TYPE_INFO_SPECIALIZE_WITH_NAME_DECL_API(AZCORE_API, AZ::Uuid);
@@ -607,7 +607,7 @@ namespace std
     AZ_TYPE_INFO_INTERNAL_SPECIALIZED_TEMPLATE_PREFIX_UUID(AZStd::tuple, "AZStd::tuple", "{F99F9308-DC3E-4384-9341-89CBF1ABD51E}", AZ_TYPE_INFO_INTERNAL_TYPENAME_VARARGS);
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     inline namespace DeprecatedTypeNames
     {
@@ -733,7 +733,7 @@ namespace AZ
 // Adds typeinfo specialization for tuple type
 // Done outside of tuple.h to avoid it including TypeInfo.h which cause a circular include in fixed_string.inl
 // since it indirectly includes tuple.h via common_view.h -> all_view.h -> owning_view.h -> ranges_adaptor.h -> tuple.h
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Specialize the AzDeprcatedTypeNameVisitor for tuple to make sure their
     // is a mapping of the old type name to current type id

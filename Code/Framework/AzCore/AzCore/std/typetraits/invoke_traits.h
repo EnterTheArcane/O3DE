@@ -18,7 +18,7 @@
 #include <AzCore/std/typetraits/is_void.h>
 #include <AzCore/std/typetraits/remove_reference.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

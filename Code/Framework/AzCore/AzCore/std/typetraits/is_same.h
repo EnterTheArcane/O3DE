@@ -11,7 +11,7 @@
 #include <AzCore/std/typetraits/config.h>
 #include <concepts>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_same;
     using std::is_same_v;

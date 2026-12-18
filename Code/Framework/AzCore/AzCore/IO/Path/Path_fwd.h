@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <cstddef>
 
 namespace AZStd
@@ -27,12 +28,12 @@ namespace AZStd
     struct hash;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     //! Path Constants
     inline constexpr size_t MaxPathLength = 1024;

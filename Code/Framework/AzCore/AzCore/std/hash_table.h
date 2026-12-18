@@ -24,7 +24,7 @@
 #include <AzCore/std/allocator_traits.h>
 #include <AzCore/std/typetraits/is_convertible.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class Traits>
     class hash_table;

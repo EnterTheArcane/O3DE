@@ -10,7 +10,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::type_identity;
     using std::type_identity_t;

@@ -13,7 +13,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Bus for acquiring information about a given asset type, usually serviced by the relevant asset handler.

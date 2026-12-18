@@ -11,7 +11,7 @@
 #include <AzCore/Settings/SettingsRegistry.h>
 
 
-namespace AZ::SettingsRegistryVisitorUtils
+AZ_EXPORT namespace AZ::SettingsRegistryVisitorUtils
 {
     //! Interface for visiting the fields of an array or object
     //! To access the values, use the SettingsRegistryInterface Get/GetObject methods

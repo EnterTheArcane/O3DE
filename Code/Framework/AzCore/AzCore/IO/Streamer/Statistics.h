@@ -16,7 +16,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class AZCORE_API Statistic
     {

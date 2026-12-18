@@ -10,7 +10,7 @@
 
 #include <AzCore/std/parallel/thread.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     class exponential_backoff
     {

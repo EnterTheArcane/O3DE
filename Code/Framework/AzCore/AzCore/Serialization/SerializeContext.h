@@ -40,13 +40,13 @@
 
 #define AZ_SERIALIZE_SWAP_ENDIAN(_value, _isSwap)  if (_isSwap) AZStd::endian_swap(_value)
 
-namespace AZ::Data
+AZ_EXPORT namespace AZ::Data
 {
     template<typename T>
     class Asset;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class EditContext;
 
@@ -61,13 +61,13 @@ namespace AZ
     class ObjectStreamImpl;
  }
 
-namespace AZ::SerializeContextAttributes
+AZ_EXPORT namespace AZ::SerializeContextAttributes
 {
     // Attribute used to set an override function on a SerializeContext::ClassData attribute array
     // which can be used to override the ObjectStream WriteElement call to write out reflected data differently
     static const AZ::Crc32 ObjectStreamWriteElementOverride = AZ_CRC_CE("ObjectStreamWriteElementOverride");
 }
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     enum class ObjectStreamWriteOverrideResponse
     {
@@ -77,13 +77,13 @@ namespace AZ
     };
     AZ_TYPE_INFO_SPECIALIZE_WITH_NAME_DECL_API(AZCORE_API, ObjectStreamWriteOverrideResponse);
 }
-namespace AZ::Edit
+AZ_EXPORT namespace AZ::Edit
 {
     struct ElementData;
     struct ClassData;
 }
 
-namespace AZ::Serialize
+AZ_EXPORT namespace AZ::Serialize
 {
     /**
     * Template to hold a single global instance of a particular type. Keep in mind that this is not DLL safe
@@ -109,7 +109,7 @@ namespace AZ::Serialize
     using IDataSerializerPtr = AZStd::unique_ptr<IDataSerializer, IDataSerializerDeleter>;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     using AttributePtr = AZStd::shared_ptr<Attribute>;
     using AttributeSharedPair = AZStd::pair<AttributeId, AttributePtr>;
@@ -688,7 +688,7 @@ namespace AZ
     AZCORE_API SerializeContext::GlobalGenericClassInfo& GetGlobalSerializeContextModule();
 } // namespace AZ
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Types listed earlier here will have higher priority
     enum SerializeContext::DataPatchUpgradeType : u8
@@ -873,7 +873,7 @@ namespace AZ
     };
 } // namespace AZ
 
-namespace AZ::Serialize
+AZ_EXPORT namespace AZ::Serialize
 {
     /**
      * Class element. When a class doesn't have a direct serializer,
@@ -1444,7 +1444,7 @@ namespace AZ::Serialize
     AZ_TYPE_INFO_WITH_NAME_DECL_EXT_API(AZCORE_API, EnumerateInstanceCallContext);
     } // namespace AZ::Serialize
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <class FromT, class ToT>
     void SerializeContext::DataPatchTypeUpgrade<FromT, ToT>::Apply(AZ::SerializeContext& context, SerializeContext::DataElementNode& node) const
@@ -2184,7 +2184,7 @@ namespace AZ
     }
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //=========================================================================
     // SerializeContext::RegisterGenericType<ValueType>
@@ -2291,7 +2291,7 @@ namespace AZ
     }
 }   // namespace AZ
 
-namespace AZ::Serialize
+AZ_EXPORT namespace AZ::Serialize
 {
     //=========================================================================
     // DataElementNode::GetData
@@ -2624,7 +2624,7 @@ namespace AZ::Serialize
 #include <AzCore/Serialization/std/VariantReflection.inl>
 
 // Forward declare asset serialization helper specialization
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<typename T>
     struct SerializeGenericTypeInfo< Data::Asset<T> >;

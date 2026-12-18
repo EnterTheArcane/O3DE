@@ -11,7 +11,7 @@
 #include <AzCore/EBus/EBus.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ::NativeUI
+AZ_EXPORT namespace AZ::NativeUI
 {
     enum class AssertAction
     {

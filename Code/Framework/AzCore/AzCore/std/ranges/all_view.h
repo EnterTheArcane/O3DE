@@ -11,7 +11,7 @@
 #include <AzCore/std/ranges/owning_view.h>
 #include <AzCore/std/ranges/ref_view.h>
 
-namespace AZStd::ranges::views
+AZ_EXPORT namespace AZStd::ranges::views
 {
     namespace Internal
     {

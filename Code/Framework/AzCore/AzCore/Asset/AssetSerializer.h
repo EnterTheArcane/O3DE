@@ -12,7 +12,7 @@
 #include <AzCore/RTTI/BehaviorContext.h>
 #include <AzCore/Serialization/SerializeContext.h>
 
-namespace AZ {
+AZ_EXPORT namespace AZ {
     struct Uuid;
 
     namespace Data

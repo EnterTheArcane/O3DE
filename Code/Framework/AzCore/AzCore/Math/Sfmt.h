@@ -13,7 +13,7 @@
 #include <AzCore/std/typetraits/static_storage.h>
 #include <AzCore/Math/Internal/MathTypes.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Sfmt;
     namespace SfmtInternal

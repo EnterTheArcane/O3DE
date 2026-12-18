@@ -10,7 +10,7 @@
 
 #include <AzCore/base.h>
 
-namespace AZ::IO::Posix
+AZ_EXPORT namespace AZ::IO::Posix
 {
     //! Enables Virtual Terminal Processing on Windows for th specified file descriptor
     //! This allows ANSI escapes to be supported

@@ -10,7 +10,7 @@
 
 #include <AzCore/base.h>
 
-namespace AZ::Threading
+AZ_EXPORT namespace AZ::Threading
 {
     //! Calculates the number of worker threads a system should use based on the number of hardware threads a device has. 
     //!         result = max (minNumWorkerThreads, workerThreadsRatio * (num_hardware_threads - reservedNumThreads))

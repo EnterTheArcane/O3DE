@@ -12,7 +12,7 @@
 #include <AzCore/Math/Plane.h>
 #include <AzCore/Math/Vector3.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Intersect
     {

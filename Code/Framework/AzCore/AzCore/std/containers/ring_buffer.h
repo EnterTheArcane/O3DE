@@ -14,7 +14,7 @@
 #include <AzCore/std/createdestroy.h>
 #include <AzCore/std/utils.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Ring buffer container, based on the boost <a href="http://www.boost.org/doc/libs/1_39_0/libs/circular_buffer/doc/circular_buffer.html">circular_buffer</a>.

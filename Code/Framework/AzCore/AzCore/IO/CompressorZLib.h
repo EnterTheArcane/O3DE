@@ -15,7 +15,7 @@
 #include <AzCore/Memory/SystemAllocator.h>
 #include <AzCore/Compression/Compression.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

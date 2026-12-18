@@ -9,7 +9,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_member_object_pointer;
     using std::is_member_object_pointer_v;

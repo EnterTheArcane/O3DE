@@ -25,7 +25,7 @@ namespace AzFramework
     class ScriptPropertyTableMarshalerHelper;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Helper class that allows the Map to use specific Custom classes as keys into the map.
     // This provides the interface to the templated class.

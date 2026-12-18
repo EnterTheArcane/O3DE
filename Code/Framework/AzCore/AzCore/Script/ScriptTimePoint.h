@@ -13,7 +13,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/Memory/SystemAllocator.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 

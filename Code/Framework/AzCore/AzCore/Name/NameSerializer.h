@@ -11,7 +11,7 @@
 #include <AzCore/Name/Name.h>
 #include <AzCore/Serialization/SerializeContext.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Provides flattened serialization of Name objects as a simple string.
     class NameSerializer : public SerializeContext::IDataSerializer

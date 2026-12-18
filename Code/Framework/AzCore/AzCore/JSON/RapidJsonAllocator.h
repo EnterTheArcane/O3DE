@@ -11,7 +11,7 @@
 #include <AzCore/Memory/ChildAllocatorSchema.h>
 #include <AzCore/Memory/OSAllocator.h>
 
-namespace AZ::JSON
+AZ_EXPORT namespace AZ::JSON
 {
     AZ_CHILD_ALLOCATOR_WITH_NAME(RapidJSONAllocator, "RapidJSONAllocator", "{CCD24805-0E41-48CC-B92E-DB77F10FBEE3}", AZ::OSAllocator);
 } // namespace AZ::JSON

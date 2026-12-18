@@ -11,7 +11,7 @@
 #include <AzCore/Settings/SettingsRegistry.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ::ComponentApplicationLifecycle
+AZ_EXPORT namespace AZ::ComponentApplicationLifecycle
 {
     //! Root Key used to determine where lifecycle events are registered underneath
     inline constexpr AZStd::string_view ApplicationLifecycleEventRegistrationKey = "/O3DE/Application/LifecycleEvents";

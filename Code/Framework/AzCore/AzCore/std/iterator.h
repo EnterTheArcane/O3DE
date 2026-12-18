@@ -19,7 +19,7 @@
 
 #include <iterator>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Everything unless specified is based on C++ 20 (lib.iterators).
 
@@ -76,7 +76,7 @@ namespace AZStd::Internal
     {};
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Default iterator traits struct.
@@ -105,7 +105,7 @@ namespace AZStd
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Alias the C++ standard reverse_iterator into the AZStd:: namespace
     using std::reverse_iterator;

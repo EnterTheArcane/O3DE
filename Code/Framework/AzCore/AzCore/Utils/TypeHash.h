@@ -10,7 +10,7 @@
 
 #include <AzCore/RTTI/TypeSafeIntegral.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     AZ_TYPE_SAFE_INTEGRAL(HashValue32, u32);
     AZ_TYPE_SAFE_INTEGRAL(HashValue64, u64);

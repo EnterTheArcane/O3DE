@@ -11,7 +11,7 @@
 
 #include <AzCore/std/parallel/lock.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <typename Interface, typename Traits>
     class EBus;

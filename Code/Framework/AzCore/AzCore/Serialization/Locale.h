@@ -11,7 +11,7 @@
 #include <AzCore/base.h>
 #include <AzCore/Serialization/Locale_Platform.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Locale
     {

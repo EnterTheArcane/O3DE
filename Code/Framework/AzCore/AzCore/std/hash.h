@@ -20,7 +20,7 @@
 #include "typetraits/has_member_function.h"
 #include "typetraits/is_abstract.h"
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * \name HashFuntions Hash Functions

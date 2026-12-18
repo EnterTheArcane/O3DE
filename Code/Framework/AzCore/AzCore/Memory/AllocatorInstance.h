@@ -11,9 +11,9 @@
 #include <AzCore/Module/Environment.h>
 #include <AzCore/RTTI/TypeInfo.h>
 
-namespace AZ { class IAllocator; }
+AZ_EXPORT namespace AZ { class IAllocator; }
 
-namespace AZ::AllocatorStorage
+AZ_EXPORT namespace AZ::AllocatorStorage
 {
     /**
     * EnvironmentStoragePolicy stores the allocator singleton in the shared Environment.
@@ -68,7 +68,7 @@ namespace AZ::Internal
     };
 } // namespace AZ::Internal
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Standard allocator singleton, using Environment storage. Specialize this for your

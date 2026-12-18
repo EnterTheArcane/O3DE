@@ -12,7 +12,7 @@
 #include <AzCore/std/containers/variant.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Class that servers a similar purpose as boosts small_vector
     //  https://www.boost.org/doc/libs/1_86_0/doc/html/container/non_standard_containers.html#container.non_standard_containers.small_vector

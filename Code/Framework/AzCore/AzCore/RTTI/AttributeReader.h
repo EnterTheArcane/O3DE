@@ -10,7 +10,7 @@
 #include <AzCore/RTTI/ReflectContext.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

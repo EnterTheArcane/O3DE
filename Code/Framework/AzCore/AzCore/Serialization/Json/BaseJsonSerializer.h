@@ -15,7 +15,7 @@
 #include <AzCore/Serialization/Json/StackedString.h>
 #include <AzCore/std/containers/stack.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct Uuid;
 

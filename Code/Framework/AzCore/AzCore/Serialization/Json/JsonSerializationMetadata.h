@@ -12,7 +12,7 @@
 #include <AzCore/std/any.h>
 #include <AzCore/std/containers/unordered_map.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Holds a collection of generic settings objects to be used by custom serializers.
     class JsonSerializationMetadata final

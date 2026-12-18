@@ -17,7 +17,7 @@ namespace UnitTest
     class ScriptComponentTest;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
     class ScriptAsset;

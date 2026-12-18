@@ -17,7 +17,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/containers/queue.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! @struct CompareScheduledEventPtrs
     //! Comparison of scheduled events to add in the priority queue.

@@ -33,7 +33,7 @@
 #define AZSTD_VARIANT_EMPTY_BASE_OPTIMIZATION
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /*
      * std::variant is implemented according to the c++20 draft avialable at http://eel.is/c++draft/variant

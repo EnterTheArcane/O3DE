@@ -8,9 +8,10 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <cmath>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::abs;
     using std::acos;
@@ -60,7 +61,7 @@ namespace AZStd::Internal
     }
 } // namespace AZStd::Internal
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     constexpr float lerp(float a, float b, float t) noexcept
     {

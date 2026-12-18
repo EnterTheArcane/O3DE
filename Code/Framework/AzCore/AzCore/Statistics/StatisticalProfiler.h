@@ -12,7 +12,7 @@
 #include <AzCore/std/chrono/chrono.h>
 #include <AzCore/std/parallel/scoped_lock.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Statistics
     {

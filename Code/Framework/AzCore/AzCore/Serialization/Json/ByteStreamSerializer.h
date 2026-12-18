@@ -12,7 +12,7 @@
 #include <AzCore/StringFunc/StringFunc.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<class Allocator>
     using JsonByteStream = AZStd::vector<AZ::u8, Allocator>; //!< Alias for AZStd::vector<AZ::u8>.

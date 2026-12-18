@@ -12,7 +12,7 @@
 #include <AzCore/DOM/DomValue.h>
 #include <AzCore/Serialization/Json/JsonSerialization.h>
 
-namespace AZ::Dom::Utils
+AZ_EXPORT namespace AZ::Dom::Utils
 {
     AZCORE_API Visitor::Result ReadFromString(Backend& backend, AZStd::string_view string, AZ::Dom::Lifetime lifetime, Visitor& visitor);
     AZCORE_API Visitor::Result ReadFromStringInPlace(Backend& backend, AZStd::string& string, Visitor& visitor);

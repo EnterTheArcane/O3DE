@@ -12,7 +12,7 @@
 #include <AzCore/Name/Name.h>
 #include <AzCore/std/functional.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class EventSchedulerSystemComponent;
     class ScheduledEventHandle;

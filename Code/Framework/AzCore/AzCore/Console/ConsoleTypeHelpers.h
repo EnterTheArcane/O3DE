@@ -13,7 +13,7 @@
 #include <AzCore/std/string/conversions.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ::ConsoleTypeHelpers
+AZ_EXPORT namespace AZ::ConsoleTypeHelpers
 {
     //! Helper function for converting a typed value to a string representation.
     //! @param value the value instance to convert to a string

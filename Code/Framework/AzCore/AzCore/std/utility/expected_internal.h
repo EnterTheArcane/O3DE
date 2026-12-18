@@ -15,7 +15,7 @@
 #include <AzCore/std/typetraits/is_void.h>
 #include <AzCore/std/utils.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class T, class E>
     class expected;

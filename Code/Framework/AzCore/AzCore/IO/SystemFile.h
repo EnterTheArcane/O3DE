@@ -22,7 +22,7 @@
 // on platforms we support, but this is a good least common denominator
 #define AZ_MAX_PATH_LEN 1024
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {
@@ -298,7 +298,7 @@ namespace AZ
     }
 }
 
-namespace AZ::IO::Posix
+AZ_EXPORT namespace AZ::IO::Posix
 {
     // Returns file descriptor from C FILE* struct
     AZCORE_API int Fileno(FILE* stream);

@@ -35,7 +35,7 @@
     #define AZSTD_TYPE_TRAITS_DECL /**/
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_constructible;
     using std::is_default_constructible;

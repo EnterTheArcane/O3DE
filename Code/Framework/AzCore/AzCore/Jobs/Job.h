@@ -19,7 +19,7 @@
 #   define AZ_DEBUG_JOB_STATE
 #endif // AZ_DEBUG_BUILD
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

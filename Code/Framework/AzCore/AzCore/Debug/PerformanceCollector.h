@@ -12,7 +12,7 @@
 #include <AzCore/Statistics/StatisticsManager.h>
 #include <AzCore/std/chrono/chrono.h>
 
-namespace AZ::Debug
+AZ_EXPORT namespace AZ::Debug
 {
     //! A helper class that facilitates collecting performance metrics as part of blocks
     //! of code, or measuring time lapses of periodically called functions.

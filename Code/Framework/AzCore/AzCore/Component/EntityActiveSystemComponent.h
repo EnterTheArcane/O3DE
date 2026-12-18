@@ -12,7 +12,7 @@
 #include <AzCore/Component/EntityActiveSystemBus.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     static constexpr size_t ENTITY_ACTIVE_TYPE_INDEX = 0;
     static constexpr AZ::Crc32 ENTITY_ACTIVE_TYPE_NAME = AZ_CRC_CE("Entity");

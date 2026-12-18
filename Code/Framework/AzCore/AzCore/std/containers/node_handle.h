@@ -15,7 +15,7 @@
 #include <AzCore/std/utils.h>
 #include <AzCore/std/typetraits/add_const.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class Traits>
     class rbtree;

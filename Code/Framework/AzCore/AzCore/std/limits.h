@@ -7,9 +7,11 @@
  */
 
 #pragma once
+
+#include <AzCore/Preprocessor/Export.h>
 #include <limits>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::numeric_limits;
 } // namespace AZStd

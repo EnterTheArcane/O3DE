@@ -9,7 +9,7 @@
 
 #include <AzCore/Math/Quaternion.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Behavior types for smoothing of transform between network updates.

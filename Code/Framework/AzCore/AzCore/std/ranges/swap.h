@@ -27,7 +27,7 @@
 #include <AzCore/std/utility/move.h>
 #include <AzCore/std/utility/declval.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring std utility functions into AZStd namespace
     using std::forward;
@@ -79,7 +79,7 @@ namespace AZStd::ranges::Internal
     };
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     inline namespace customization_point_object
     {
@@ -106,7 +106,7 @@ namespace AZStd::Internal
         };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class T>
     concept swappable = Internal::swappable_impl<T>;

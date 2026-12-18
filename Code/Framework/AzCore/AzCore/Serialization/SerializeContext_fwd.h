@@ -7,9 +7,11 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
+
 // Forward declare common classes and structs that allows the references
 // to the SerializeContext without any includes
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<class T, class>
     struct AnyTypeInfoConcept;
@@ -19,7 +21,7 @@ namespace AZ
     class SerializeContext;
 }
 
-namespace AZ::Serialize
+AZ_EXPORT namespace AZ::Serialize
 {
     template<class, bool, bool>
     struct InstanceFactory;

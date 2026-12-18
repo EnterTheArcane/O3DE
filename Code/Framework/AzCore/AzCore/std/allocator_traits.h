@@ -14,7 +14,7 @@
 #include <AzCore/std/createdestroy.h>
 #include <AzCore/std/limits.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     inline namespace AllocatorInternal
     {

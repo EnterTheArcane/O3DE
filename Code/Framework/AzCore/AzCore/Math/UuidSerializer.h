@@ -13,7 +13,7 @@
 #include <AzCore/std/string/string_view.h>
 #include <AzCore/std/string/regex.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API JsonUuidSerializer
         : public BaseJsonSerializer

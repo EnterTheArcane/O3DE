@@ -11,7 +11,7 @@
 #include <AzCore/Math/Vector4.h>
 #include <AzCore/Math/Transform.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Intersection classifications.
     enum class IntersectResult

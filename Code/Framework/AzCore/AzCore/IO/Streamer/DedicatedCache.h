@@ -18,7 +18,7 @@
 #include <AzCore/std/limits.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     namespace Requests
     {

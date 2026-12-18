@@ -12,7 +12,7 @@
 #include <AzCore/Math/Vector4.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 

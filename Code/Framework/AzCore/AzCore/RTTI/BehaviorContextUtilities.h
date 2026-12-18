@@ -12,7 +12,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/containers/unordered_map.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct OverloadInfo
     {

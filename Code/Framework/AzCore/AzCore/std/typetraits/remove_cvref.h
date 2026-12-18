@@ -11,7 +11,7 @@
 #include <AzCore/std/typetraits/remove_cv.h>
 #include <AzCore/std/typetraits/remove_reference.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::remove_cvref;
     using std::remove_cvref_t;

@@ -19,7 +19,7 @@ typedef _GUID GUID;
 #endif
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct AZCORE_API Uuid
     {

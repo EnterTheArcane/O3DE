@@ -11,7 +11,7 @@
 #include <AzCore/std/string/fixed_string.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Bitset template as defined in 20.3.6

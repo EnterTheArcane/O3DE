@@ -335,7 +335,7 @@
 // define unlimited allocator limits (scaled to real number when we check if there is enough memory to allocate)
 #define AZ_CORE_MAX_ALLOCATOR_SIZE AZ_TRAIT_OS_MEMORY_MAX_ALLOCATOR_SIZE
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Helper class to determine if type T specializes AZ Allocators,

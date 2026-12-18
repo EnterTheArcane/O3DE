@@ -17,7 +17,7 @@
 // has been accounted for. This is only meant for lossy numeric casting, so expect compile errors if
 // used with other types.
 */
-template <typename ToType, typename FromType>
+AZ_EXPORT template <typename ToType, typename FromType>
 inline constexpr AZStd::enable_if_t<
     (AZStd::is_arithmetic<FromType>::value || AZStd::is_enum<FromType>::value)
     && (AZStd::is_arithmetic<ToType>::value || AZStd::is_enum<ToType>::value)
@@ -28,7 +28,7 @@ inline constexpr AZStd::enable_if_t<
 
 // This is a helper class that lets us induce the destination type of a lossy numeric cast.
 // It should never be directly used by anything other than azlossy_caster.
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <typename FromType>
     class LossyCasted
@@ -49,7 +49,7 @@ namespace AZ
 
 // This is the primary function we should use when lossy casting, since it induces the type we need
 // to cast to from the code rather than requiring an explicit coupling in the source.
-template <typename FromType>
+AZ_EXPORT template <typename FromType>
 inline constexpr AZ::LossyCasted<FromType> azlossy_caster(FromType value)
 {
     return AZ::LossyCasted<FromType>(value);

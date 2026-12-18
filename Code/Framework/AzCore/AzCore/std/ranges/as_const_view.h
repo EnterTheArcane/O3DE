@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/all_view.h>
 #include <AzCore/std/ranges/ranges_adaptor.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     //! presents a view of the underlying sequence as a constant.
     //! Elements of const_view cannot be modified
@@ -22,7 +22,7 @@ namespace AZStd::ranges
 }
 
 // views::as_const customization point
-namespace AZStd::ranges::views
+AZ_EXPORT namespace AZStd::ranges::views
 {
     namespace Internal
     {
@@ -84,7 +84,7 @@ namespace AZStd::ranges::Internal
     struct as_const_view_requirements_fulfilled {};
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<input_range View>
         requires view<View>

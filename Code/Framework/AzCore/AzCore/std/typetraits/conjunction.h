@@ -7,9 +7,10 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <type_traits>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::conjunction;
     using std::conjunction_v;

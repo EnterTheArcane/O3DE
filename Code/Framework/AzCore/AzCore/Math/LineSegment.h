@@ -10,7 +10,7 @@
 
 #include <AzCore/Math/Vector3.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Ray;
 

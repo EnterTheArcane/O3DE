@@ -30,7 +30,7 @@
  * CompletionCB is called to indicate that the object stream operation is complete.
  */
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO {
         class Stream;

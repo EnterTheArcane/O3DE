@@ -48,7 +48,7 @@ namespace AZStd::Internal
     struct requirements_fulfilled {};
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Add tuple specialization for common_type and common_reference so that it can be used in range algorithms
     template<class T>

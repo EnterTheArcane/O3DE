@@ -11,7 +11,7 @@
 #include <AzCore/base.h>
 #include <AzCore/AzCore_Traits_Platform.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Debug
     {

@@ -11,7 +11,7 @@
 #include <AzCore/Jobs/JobEmpty.h>
 #include <AzCore/Jobs/JobFunction.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * This is the new pseudo-standard interface for running jobs, can be found in VS2010 and Intel's Threading

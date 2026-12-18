@@ -9,7 +9,7 @@
 
 #include <AzCore/std/typetraits/underlying_type.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class Enum>
     constexpr AZStd::underlying_type_t<Enum> to_underlying(Enum value) noexcept

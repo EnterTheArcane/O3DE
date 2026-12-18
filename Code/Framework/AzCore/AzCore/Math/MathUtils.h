@@ -36,7 +36,7 @@
 #   define AZ_MATH_ASSERT(...)
 #endif
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Quaternion;
     class SimpleLcgRandom;

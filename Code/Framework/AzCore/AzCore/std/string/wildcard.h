@@ -10,7 +10,7 @@
 #include <cctype>
 #include <AzCore/std/string/string.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Wildcard '*' and '?' matching support.

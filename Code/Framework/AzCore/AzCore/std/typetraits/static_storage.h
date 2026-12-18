@@ -14,7 +14,7 @@
 #include <AzCore/std/typetraits/is_constructible.h>
 #include <AzCore/std/parallel/atomic.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::forward;
     // Extension: static_storage: Used to initialize statics in a thread-safe manner

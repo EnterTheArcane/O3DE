@@ -22,7 +22,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class StreamStackEntry;
     class ExternalFileRequest;
@@ -30,7 +30,7 @@ namespace AZ::IO
     using FileRequestPtr = AZStd::intrusive_ptr<ExternalFileRequest>;
 } // namespace AZ::IO
 
-namespace AZ::IO::Requests
+AZ_EXPORT namespace AZ::IO::Requests
 {
     //! Request to read data. This is a translated request and holds an absolute path and has been
     //! resolved to the archive file if needed.
@@ -268,7 +268,7 @@ namespace AZ::IO::Requests
 
 } // namespace AZ::IO::Requests
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class Streamer_SchedulerTest_RequestSorting_Test;
 

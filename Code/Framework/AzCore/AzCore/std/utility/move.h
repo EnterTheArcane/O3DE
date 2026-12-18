@@ -8,9 +8,10 @@
 
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <utility>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::move;
     using std::move_if_noexcept;

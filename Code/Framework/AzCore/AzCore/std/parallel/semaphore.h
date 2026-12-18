@@ -10,7 +10,7 @@
 #include <AzCore/std/parallel/config.h>
 #include <AzCore/std/chrono/chrono.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Semaphore synchronization primitive. This is not

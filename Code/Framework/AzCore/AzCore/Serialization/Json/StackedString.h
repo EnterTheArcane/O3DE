@@ -12,7 +12,7 @@
 #include <AzCore/std/string/osstring.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     constexpr char JsonPointerEscape = '~';
     constexpr AZStd::string_view JsonPointerEncodedEscape = "~0";

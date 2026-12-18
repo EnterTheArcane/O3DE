@@ -12,7 +12,7 @@
 #include <AzCore/Metrics/IEventLoggerFactory.h>
 
 
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     // Utility namespace contains functions/class to simpilfy calls to record events
     // It contains functions that can perform a lookup of an EventLogger and a record command in single calls

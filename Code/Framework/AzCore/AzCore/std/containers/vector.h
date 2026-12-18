@@ -17,7 +17,7 @@
 #include <AzCore/std/typetraits/alignment_of.h>
 #include <AzCore/std/typetraits/is_integral.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * The vector container (AKA dynamic array) is complaint with \ref CStd (23.2.4). In addition we introduce the following \ref VectorExtensions "extensions".

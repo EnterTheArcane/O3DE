@@ -45,7 +45,7 @@ namespace std
     AZ_POP_DISABLE_WARNING
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     namespace Internal
     {
@@ -287,7 +287,7 @@ namespace AZStd::ranges
 
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using ranges::get;
 }

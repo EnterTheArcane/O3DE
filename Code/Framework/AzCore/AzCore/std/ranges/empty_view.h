@@ -10,7 +10,7 @@
 
 #include <AzCore/std/ranges/ranges.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<class T>
         requires is_object_v<T>

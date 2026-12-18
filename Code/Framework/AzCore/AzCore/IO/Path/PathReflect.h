@@ -10,12 +10,12 @@
 
 #include <AzCore/base.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     AZCORE_API void PathReflect(AZ::ReflectContext* context);
 }

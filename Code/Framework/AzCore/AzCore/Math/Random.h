@@ -15,7 +15,7 @@
 #include <AzCore/Casting/numeric_cast.h>
 #include <AzCore/std/containers/array.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * A very simple and fast LCG random number generator, useful if you need a fast pseudo-random sequence and

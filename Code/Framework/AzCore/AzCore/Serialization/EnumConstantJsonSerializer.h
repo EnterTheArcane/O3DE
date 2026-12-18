@@ -12,7 +12,7 @@
 #include <AzCore/RTTI/RTTIMacros.h>
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! JSON serializer for EnumConstant<EnumType>
     //! This is only used for marshaling the EnumConstant to and from a Dom Value

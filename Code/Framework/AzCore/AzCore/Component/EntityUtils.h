@@ -13,7 +13,7 @@
 #include <AzCore/std/functional.h>
 #include <AzCore/Serialization/IdUtils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace EntityUtils
     {

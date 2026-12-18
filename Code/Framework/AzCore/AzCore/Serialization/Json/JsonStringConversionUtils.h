@@ -13,7 +13,7 @@
 #include <AzCore/Serialization/Json/JsonSerializationResult.h>
 #include <AzCore/Serialization/Json/StackedString.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace SerializerInternal
     {

@@ -18,7 +18,7 @@
 #include <AzCore/Component/ComponentApplicationBus.h>
 #include <AzCore/Component/Entity.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Interface for the AZ::EntitySystemBus, which is the EBus that dispatches   

@@ -20,7 +20,7 @@
 #include <AzCore/std/utility/tuple_concepts.h>
 #include <AzCore/std/utils.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Creates an hash specialization for tuple types using the hash_combine function
     //! The std::tuple implementation does not have this support. This is an extension
@@ -55,7 +55,7 @@ namespace AZStd::Internal
     }
 } // namespace AZStd::Internal
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // C++23 overload which allows swapping an rvalue tuple or a const lvalue tuple
     // that stores only reference and pointer types.
@@ -82,7 +82,7 @@ namespace AZStd::Internal
     }
 } // namespace AZStd::Internal
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class Fn, class Tuple>
     constexpr auto apply(Fn&& f, Tuple&& tupleObj) -> decltype(Internal::apply_impl(

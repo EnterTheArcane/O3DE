@@ -17,7 +17,7 @@
 #include <AzCore/std/smart_ptr/weak_ptr.h>
 #include <AzCore/std/string/string_view.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Checks if a component should be used as a System Component in a given context.

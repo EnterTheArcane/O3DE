@@ -15,7 +15,7 @@
 #include <AzCore/std/containers/vector.h> // Environment context array
 #include <AzCore/std/allocator_stateless.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<class Context>
     struct EBusEnvironmentStoragePolicy;

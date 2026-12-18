@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/all_view.h>
 #include <AzCore/std/ranges/ranges_adaptor.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     //! view which provides the same behavior of the underlying sequenence, except
     //! that its elements are rvalues
@@ -21,7 +21,7 @@ namespace AZStd::ranges
 }
 
 // views::as_rvalue customization point
-namespace AZStd::ranges::views
+AZ_EXPORT namespace AZStd::ranges::views
 {
     namespace Internal
     {
@@ -55,7 +55,7 @@ namespace AZStd::ranges::Internal
     struct as_rvalue_view_requirements_fulfilled {};
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<input_range View>
     class as_rvalue_view

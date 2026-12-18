@@ -15,7 +15,7 @@
 // OS Allocations macros AZ_OS_MALLOC/AZ_OS_FREE
 #include <AzCore/Memory/OSAllocator_Platform.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * OS allocator should be used for direct OS allocations (C heap)

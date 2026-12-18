@@ -7,9 +7,10 @@
  */
 #pragma once
 
+#include <AzCore/Preprocessor/Export.h>
 #include <ratio>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // [ratio.ratio](http://eel.is/c++draft/ratio#ratio), class template ratio
     using std::ratio;

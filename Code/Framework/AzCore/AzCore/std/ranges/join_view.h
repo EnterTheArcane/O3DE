@@ -13,7 +13,7 @@
 #include <AzCore/std/ranges/ranges_functional.h>
 #include <AzCore/std/typetraits/is_reference.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template<input_range View>
         requires view<View>

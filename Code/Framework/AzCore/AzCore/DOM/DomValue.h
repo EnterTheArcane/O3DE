@@ -22,7 +22,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/utility/to_underlying.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     class PathEntry;
     class Path;

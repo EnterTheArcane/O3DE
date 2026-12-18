@@ -12,7 +12,7 @@
 #include <AzCore/RTTI/RTTIMacros.h>
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! JSON serializer for PointerObject
     //! This is only used for marshaling a pointer to/from a Dom Value in-meory

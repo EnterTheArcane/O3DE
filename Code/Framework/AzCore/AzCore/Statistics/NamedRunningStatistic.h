@@ -11,7 +11,7 @@
 
 #include "RunningStatistic.h"
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Statistics
     {

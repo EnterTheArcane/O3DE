@@ -11,7 +11,7 @@
 #include <AzCore/DOM/DomValue.h>
 #include <AzCore/std/containers/stack.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! Visitor that writes to a Value.
     //! Supports all Visitor operations.

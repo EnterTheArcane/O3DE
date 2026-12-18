@@ -13,7 +13,7 @@
 #include <AzCore/std/string/string_view.h>
 #include <AzCore/std/string/osstring.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! A helper function to casts between numeric types, and consider the data which is being converted comes from user data.
     //! If a conversion from FromType to ToType will not cause overflow or underflow, the result is stored in result, and the function returns Success

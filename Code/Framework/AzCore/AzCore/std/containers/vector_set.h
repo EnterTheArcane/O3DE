@@ -11,7 +11,7 @@
 #include <AzCore/std/containers/vector_set_base.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <typename Key, typename Compare = AZStd::less<Key>, typename Allocator = AZStd::allocator>
     class vector_set

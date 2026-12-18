@@ -12,7 +12,7 @@
 
 struct z_stream_s;
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class IAllocator;
 

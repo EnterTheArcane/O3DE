@@ -12,7 +12,7 @@
 #include <AzCore/std/functional.h>
 #include <AzCore/std/typetraits/function_traits.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Utility class for reflecting an AZ::Interface through the BehaviorContext

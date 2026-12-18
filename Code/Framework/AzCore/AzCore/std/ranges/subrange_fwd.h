@@ -12,7 +12,7 @@
 
 // Forward declare the subrange class to prevent a circular include with needing to know about the tuple type in order
 // to define the pair-like concept
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     enum class subrange_kind : bool
     {

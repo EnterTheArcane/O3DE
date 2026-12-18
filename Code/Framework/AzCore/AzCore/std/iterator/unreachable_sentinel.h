@@ -11,7 +11,7 @@
 #include <AzCore/std/base.h>
 #include <iterator>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::unreachable_sentinel_t;
     using std::unreachable_sentinel;

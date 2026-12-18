@@ -10,7 +10,7 @@
 
 #include <AzCore/Jobs/JobCancelGroup.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class JobManager;
 

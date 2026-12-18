@@ -14,13 +14,13 @@
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Component/ComponentApplicationBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
     class SerializeContext;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IdUtils
     {

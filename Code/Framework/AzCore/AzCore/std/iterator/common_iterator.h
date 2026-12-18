@@ -13,7 +13,7 @@
 #include <AzCore/std/iterator/iterator_primitives.h>
 #include <AzCore/std/typetraits/remove_cvref.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring in std utility functions into AZStd namespace
     using std::forward;
@@ -59,7 +59,7 @@ namespace AZStd::Internal
         && can_reference<decltype(*declval<T>()++)>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class I, class S, class = void>
     class common_iterator;
@@ -608,7 +608,7 @@ namespace AZStd::Internal
     struct common_iterator_iterator_trait_requirements_fulfilled{};
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<input_iterator I, class S>
     struct iterator_traits<common_iterator<I, S>>

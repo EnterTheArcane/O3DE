@@ -10,7 +10,7 @@
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/RTTI/TypeInfo.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<typename TYPE>
     class PackedVector3

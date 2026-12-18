@@ -12,7 +12,7 @@
 #include <AzCore/std/ranges/subrange.h>
 #include <AzCore/std/iterator/counted_iterator.h>
 
-namespace AZStd::ranges::views
+AZ_EXPORT namespace AZStd::ranges::views
 {
     namespace Internal
     {

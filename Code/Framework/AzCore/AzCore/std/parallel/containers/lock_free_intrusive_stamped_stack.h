@@ -13,7 +13,7 @@
 
 #include <AzCore/std/parallel/containers/lock_free_intrusive_stack.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * A lock-free intrusive stack implementation. The stored type must either inherit from

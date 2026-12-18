@@ -197,7 +197,7 @@ namespace AZ::Internal
     inline constexpr bool HasAzEnumTraitsImpl<T, AZStd::enable_if_t<!AZStd::is_void_v<typename GetAzEnumTraits_Impl<T>::type>>> = true;
 } // namespace AZ::Internal
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<class T>
     using AzEnumTraits = typename Internal::GetAzEnumTraits_Impl<AZStd::remove_cvref_t<T>>::type;

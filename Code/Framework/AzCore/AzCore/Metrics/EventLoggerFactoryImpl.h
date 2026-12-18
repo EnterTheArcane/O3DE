@@ -13,7 +13,7 @@
 #include <AzCore/Metrics/IEventLoggerFactory.h>
 #include <AzCore/std/parallel/mutex.h>
 
-namespace AZ::Metrics
+AZ_EXPORT namespace AZ::Metrics
 {
     class IEventLogger;
     class AZCORE_API EventLoggerFactoryImpl final

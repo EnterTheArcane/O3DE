@@ -11,7 +11,7 @@
 #include <AzCore/EBus/EBus.h>
 #include <AzCore/std/parallel/mutex.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

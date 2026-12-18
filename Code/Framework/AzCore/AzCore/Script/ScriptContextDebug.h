@@ -14,7 +14,7 @@
 #include <AzCore/std/string/osstring.h>
 #include <AzCore/Memory/OSAllocator.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Debug
     {

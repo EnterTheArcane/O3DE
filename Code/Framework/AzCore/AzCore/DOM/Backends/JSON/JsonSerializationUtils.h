@@ -17,7 +17,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ::Dom::Json
+AZ_EXPORT namespace AZ::Dom::Json
 {
     //! Specifies how JSON should be formatted when serialized.
     enum class OutputFormatting

@@ -24,13 +24,13 @@
 #include <AzCore/std/typetraits/remove_cv.h>
 #include <AzCore/std/typetraits/remove_all_extents.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // alias std:: reverse_iterator names into AZStd::
     using std::make_reverse_iterator;
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     // Range variable templates
     template<class T>
@@ -482,7 +482,7 @@ namespace AZStd::ranges
     }
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     using std::ranges::range;
 
@@ -618,7 +618,7 @@ namespace AZStd::ranges
     }
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     // cbegin / cend can only be defined after possibly_const_range function is defined
     namespace Internal
@@ -694,7 +694,7 @@ namespace AZStd::ranges
     }
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     // iterator operations
     // ranges::advance
@@ -895,7 +895,7 @@ namespace AZStd::ranges
     }
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     namespace Internal
     {
@@ -1078,7 +1078,7 @@ namespace AZStd::ranges
     }
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     using std::ranges::in_in_result;
     using std::ranges::swap_ranges_result;
@@ -1131,9 +1131,9 @@ namespace AZStd::ranges::Internal
 }
 
 // Opening AZStd::ranges::views namespace to provide access to it in AZStd
-namespace AZStd::ranges::views{}
+AZ_EXPORT namespace AZStd::ranges::views{}
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
       namespace views = ranges::views;
 

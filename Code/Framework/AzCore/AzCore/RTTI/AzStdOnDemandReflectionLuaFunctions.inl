@@ -18,7 +18,7 @@ namespace AZStd
     class basic_string_view;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorContext;
     class ScriptDataContext;

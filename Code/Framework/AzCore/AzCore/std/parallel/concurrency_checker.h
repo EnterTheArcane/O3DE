@@ -15,7 +15,7 @@
 #define AZ_CONCURRENCY_CHECKER_ENABLED
 #endif
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Simple class for verifying that no concurrent access is occurring.
     //! This is *not* a synchronization primitive, and is intended simply for checking that no concurrency issues exist.

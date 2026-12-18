@@ -26,7 +26,7 @@ namespace UnitTest
     void RunConcurrencyTest(uint32_t nameCount, uint32_t threadsPerName);
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Module;
 

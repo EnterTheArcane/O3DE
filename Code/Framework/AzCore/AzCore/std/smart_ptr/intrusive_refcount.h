@@ -9,7 +9,7 @@
 
 #include <AzCore/std/base.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     struct intrusive_default_delete
     {

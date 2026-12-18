@@ -19,7 +19,7 @@
 #include <AzCore/std/typetraits/alignment_of.h>
 #include <AzCore/std/typetraits/is_integral.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Computes default number of elements per allocation block, based on element size.

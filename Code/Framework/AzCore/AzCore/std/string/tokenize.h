@@ -11,7 +11,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/containers/vector.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class S>
     void tokenize(const S& str, const S& delimiters, vector<S>& tokens)

@@ -10,7 +10,7 @@
 #include "intrusive_refcount.h"
 #include <AzCore/std/parallel/atomic.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * An intrusive reference counting base class that is compliant with AZStd::intrusive_ptr. This

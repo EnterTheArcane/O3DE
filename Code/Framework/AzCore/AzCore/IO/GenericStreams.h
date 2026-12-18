@@ -12,7 +12,7 @@
 #include <AzCore/IO/SystemFile.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     using SizeType = AZ::u64;
     using OffsetType = AZ::s64;

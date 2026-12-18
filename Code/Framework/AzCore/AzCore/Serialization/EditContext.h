@@ -16,7 +16,7 @@
 
 #include <AzCore/Serialization/EditContextConstants.inl>
 
-namespace AZ::Edit
+AZ_EXPORT namespace AZ::Edit
 {
     using AttributeId = AZ::AttributeId;
     using AttributePair = AZ::AttributePair;
@@ -128,7 +128,7 @@ namespace AZ::SerializeInternal
     };
 } // namespace AZ::SerializeInternal
 
-namespace AZ::Edit
+AZ_EXPORT namespace AZ::Edit
 {
     //! Visitor invoked when calling the EnumerateAll function
     //! @return true from the visitor to indicate that visitation should continue,
@@ -157,7 +157,7 @@ namespace AZ::Edit
     AZ_DEFINE_ENUM_BITWISE_OPERATORS(VisitFlags);
 } // namespace AZ::Edit
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <typename _TYPE, bool _REPLICATES_VALUE>
     class ConsoleFunctor;
@@ -176,7 +176,7 @@ namespace AZ::Edit::Internal
     };
 } // namespace AZ::Edit::Internal
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * EditContext is bound to serialize context. It uses it for data manipulation.

@@ -77,7 +77,7 @@ struct AllocateAddress
     size_t m_size{};
 };
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Debug
     {

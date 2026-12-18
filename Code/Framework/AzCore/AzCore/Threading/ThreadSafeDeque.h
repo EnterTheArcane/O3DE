@@ -12,7 +12,7 @@
 #include <AzCore/std/containers/deque.h>
 #include <AzCore/std/parallel/lock.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! @class ThreadSafeQueue
     //! @brief thread safe double-ended queue data structure.

@@ -13,7 +13,7 @@
 #include <AzCore/Module/Environment.h>
 #include <AzCore/PlatformDef.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Module;
 

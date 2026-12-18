@@ -10,7 +10,7 @@
 #include <AzCore/std/containers/deque.h>
 #include <stack>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class T, class Container = AZStd::deque<T>>
     using stack = std::stack<T, Container>;

@@ -9,7 +9,7 @@
 
 #include <AzCore/std/typetraits/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<size_t Len, size_t Align = alignof(max_align_t)>
     struct aligned_storage

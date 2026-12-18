@@ -27,7 +27,7 @@ namespace AZStd
     class fixed_vector;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <class... Params>
     class Event;

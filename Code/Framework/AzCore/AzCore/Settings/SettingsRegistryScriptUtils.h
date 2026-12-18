@@ -10,13 +10,13 @@
 
 #include <AzCore/Settings/SettingsRegistry.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorContext;
 }
 
 
-namespace AZ::SettingsRegistryScriptUtils
+AZ_EXPORT namespace AZ::SettingsRegistryScriptUtils
 {
     //! Reflects the SettingsRegistryInterface class to the BehaviorContext.
     //! Furthermore reflects a global property that wraps the AZ::SettingsRegistry Interface<T> instance to provide access

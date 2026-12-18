@@ -18,7 +18,7 @@
 #include <AzCore/std/reference_wrapper.h>
 #include <AzCore/std/utility/as_const.h>
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     using std::ranges::min_max_result;
     using std::ranges::minmax_result;

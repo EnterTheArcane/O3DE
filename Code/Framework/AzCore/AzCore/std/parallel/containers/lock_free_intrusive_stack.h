@@ -10,7 +10,7 @@
 #include <AzCore/std/parallel/atomic.h>
 #include <AzCore/std/parallel/exponential_backoff.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This is the node you need to include in your objects, if you want to use

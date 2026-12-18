@@ -19,7 +19,7 @@
 #include <AzCore/std/typetraits/is_void.h>
 #include <AzCore/std/utils.h> // AZStd::addressof
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Bring the names of uninitialized_default_construct and
     //! uninitialized_default_construct_n into the AZStd namespace
@@ -71,7 +71,7 @@ namespace AZStd::Internal
     };
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Implements the C++20 version of destroy_at
     //! If the element type T is not an array type it invokes the destructor on that object
@@ -184,7 +184,7 @@ namespace AZStd::Internal
     //////////////////////////////////////////////////////////////////////////
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! C++20 implementation of construct_at
     //! Invokes placement new on the supplied address
@@ -330,7 +330,7 @@ namespace AZStd::Internal
     //////////////////////////////////////////////////////////////////////////
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * Specialized algorithms 20.4.4. We extend that by adding faster specialized versions when we have trivial assign type.
@@ -543,7 +543,7 @@ namespace AZStd::Internal
     //////////////////////////////////////////////////////////////////////////
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Implements the C++17 uninitialized_move function
     //! The functions accepts two input iterators and an output iterator
@@ -646,7 +646,7 @@ namespace AZStd::Internal
     }
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class ForwardIterator, class T>
     constexpr void fill(ForwardIterator first, ForwardIterator last, const T& value)

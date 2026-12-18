@@ -9,7 +9,7 @@
 
 #include <AzCore/Memory/IAllocator.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Debug
     {

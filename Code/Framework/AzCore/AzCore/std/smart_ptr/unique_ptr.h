@@ -18,7 +18,7 @@
 #include <AzCore/Memory/Memory.h>
 #include <memory>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // An alias template is a name for a family of types (https://eel.is/c++draft/temp.alias)
     // It is not related to any template that might be used on the right hand side of the declaration

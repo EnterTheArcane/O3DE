@@ -17,7 +17,7 @@
 #include <AzCore/std/ranges/as_rvalue_view.h>
 #include <AzCore/std/typetraits/type_identity.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

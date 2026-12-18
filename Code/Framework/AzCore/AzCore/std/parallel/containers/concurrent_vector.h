@@ -11,7 +11,7 @@
 #include <AzCore/std/allocator.h>
 #include <AzCore/std/parallel/atomic.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This container is lock free, provides indexed access and is dynamically resizable.

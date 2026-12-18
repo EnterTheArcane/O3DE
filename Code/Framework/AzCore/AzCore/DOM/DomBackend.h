@@ -15,7 +15,7 @@
 #include <AzCore/std/optional.h>
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! Backends are registered centrally and used to transition DOM formats to and from a textual format.
     class AZCORE_API Backend

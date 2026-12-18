@@ -23,7 +23,7 @@
 #include <AzCore/std/smart_ptr/checked_delete.h>
 #include <AzCore/std/typetraits/alignment_of.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

@@ -23,7 +23,7 @@
 #include <AzCore/std/typetraits/internal/is_template_copy_constructible.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace Internal
     {

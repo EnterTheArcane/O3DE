@@ -16,7 +16,7 @@
 #include <AzCore/Math/SimdMath.h>
 #include <AzCore/std/containers/array.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 

@@ -12,7 +12,7 @@
 #include <AzCore/std/chrono/chrono.h>
 #include <AzCore/std/string/fixed_string.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     AZCORE_API AZStd::sys_time_t GetTimeTicksPerSecond();
     AZCORE_API AZStd::sys_time_t GetTimeNowTicks();

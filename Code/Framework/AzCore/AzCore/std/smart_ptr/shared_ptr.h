@@ -47,7 +47,7 @@
 #include <AzCore/std/utils.h>
 #include <AzCore/RTTI/RTTI.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class T>
     class shared_ptr;

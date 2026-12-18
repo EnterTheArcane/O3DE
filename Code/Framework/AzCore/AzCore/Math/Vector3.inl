@@ -701,7 +701,7 @@ namespace AZ
         m_value = value;
     }
 
-    AZ_MATH_INLINE Vector3 operator*(float multiplier, const Vector3& rhs)
+    AZ_EXPORT AZ_MATH_INLINE Vector3 operator*(float multiplier, const Vector3& rhs)
     {
         return rhs * multiplier;
     }

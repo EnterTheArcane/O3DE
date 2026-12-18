@@ -11,7 +11,7 @@
 #include <AzCore/RTTI/TypeInfo.h>
 #include <AzCore/Math/Crc.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Script
     {

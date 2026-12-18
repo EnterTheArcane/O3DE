@@ -17,7 +17,7 @@
 #include <AzCore/std/typetraits/has_virtual_destructor.h>
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Type aliases for return types for register and unregister commands
     using InterfaceErrorString = AZStd::fixed_string<256>;

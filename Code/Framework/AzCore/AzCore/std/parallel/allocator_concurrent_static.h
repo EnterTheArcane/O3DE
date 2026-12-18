@@ -14,7 +14,7 @@
 #include <AzCore/std/typetraits/aligned_storage.h>
 #include <AzCore/std/typetraits/alignment_of.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Declares a static buffer of Node[NumNodes], and them pools them.

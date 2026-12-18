@@ -9,7 +9,7 @@
 
 #include <AzCore/EBus/EBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorMethod;
     class BehaviorProperty;

@@ -14,7 +14,7 @@
 
 #include <zstd.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class IAllocator;
 

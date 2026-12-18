@@ -19,7 +19,7 @@
 #include <AzCore/std/parallel/mutex.h>
 #include <AzCore/std/parallel/scoped_lock.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class StackedString;
     struct JsonImportSettings;

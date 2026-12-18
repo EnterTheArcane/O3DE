@@ -12,7 +12,7 @@
 #include <AzCore/Task/TaskExecutor.h>
 #include <AzCore/Task/TaskGraph.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API TaskGraphSystemComponent
         : public Component

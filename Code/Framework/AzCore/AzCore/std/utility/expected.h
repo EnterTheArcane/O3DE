@@ -11,7 +11,7 @@
 #include <AzCore/std/typetraits/is_swappable.h>
 #include <AzCore/std/utility/expected_internal.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Wraps the unexpected value in a type that distinguishes the unexpected value
     //! from the expected value.

@@ -10,7 +10,7 @@
 #include <AzCore/std/parallel/atomic.h>
 #include <AzCore/std/parallel/exponential_backoff.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * Light weight Read Write spin lock (based on C++17 standard std::shared_mutex)

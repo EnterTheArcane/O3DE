@@ -21,7 +21,7 @@
 #include <AzCore/std/parallel/scoped_lock.h>
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Defines how many addresses exist on the EBus.

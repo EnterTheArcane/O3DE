@@ -265,7 +265,7 @@ namespace AZ::IO::Internal
 
 //! PathParser implementation
 //! For internal use only
-namespace AZ::IO::parser
+AZ_EXPORT namespace AZ::IO::parser
 {
     using parser_path_type = PathView;
     using string_view_pair = AZStd::pair<AZStd::string_view, AZStd::string_view>;

@@ -18,7 +18,7 @@
  */
 #define AZ_HSM_STATE_NAME(_STATE) _STATE,#_STATE
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Hierarchical state machine.

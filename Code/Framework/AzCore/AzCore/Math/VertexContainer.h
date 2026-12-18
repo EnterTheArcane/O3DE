@@ -12,7 +12,7 @@
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/functional.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
     AZCORE_API void VertexContainerReflect(ReflectContext* context);

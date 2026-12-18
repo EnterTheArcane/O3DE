@@ -9,7 +9,7 @@
 
 #include <AzCore/Component/Component.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AzStdReflectionComponent
         : public AZ::Component

@@ -13,7 +13,7 @@
 #include <AzCore/Memory/SystemAllocator.h>
 #include <AzCore/Memory/AllocationRecords.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template<class Allocator>
     class PoolAllocation;
@@ -186,7 +186,7 @@ namespace AZ::Internal
     extern template class AZCORE_API PoolAllocatorHelper<PoolSchema>;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Extern the PoolAllocatorHelper<PoolSchema> AZ::AzTypeInfo template to reduce instantiations
     extern template struct AzTypeInfo<Internal::PoolAllocatorHelper<PoolSchema>>;

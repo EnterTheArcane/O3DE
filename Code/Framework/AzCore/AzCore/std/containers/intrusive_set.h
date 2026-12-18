@@ -16,7 +16,7 @@
 // Enable enable checks that validate that the set is correct on insertions and removals
 //#define DEBUG_INTRUSIVE_MULTISET
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     #define AZSTD_RBTREE_BLACK  0
     #define AZSTD_RBTREE_RED    1

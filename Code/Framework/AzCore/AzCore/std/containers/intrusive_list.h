@@ -13,7 +13,7 @@
 #include <AzCore/std/typetraits/aligned_storage.h>
 #include <AzCore/std/typetraits/alignment_of.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This is the node you need to include in you objects, if you want to use

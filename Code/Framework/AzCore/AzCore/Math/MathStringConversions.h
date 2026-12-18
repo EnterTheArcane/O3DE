@@ -12,7 +12,7 @@
 #include <AzCore/std/string/conversions.h>
 #include <AzCore/std/string/string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class Aabb;
     class Color;
@@ -25,7 +25,7 @@ namespace AZ
     class Vector4;
 } // namespace AZ
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! Prints a Vector2 with precision to 8 decimal places.
     AZCORE_API void to_string(string& str, const AZ::Vector2& value);

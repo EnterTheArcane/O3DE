@@ -21,7 +21,7 @@
 // InstancePools hold and recycle arbitrary C++ objects and are useful for objects that are expensive to create and destroy.
 // They are created by the InstancePoolManager whose lifetime is managed by AzFramework::Application
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class InstancePoolBase
     {

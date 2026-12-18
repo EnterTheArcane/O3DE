@@ -21,7 +21,7 @@
 #include <AzCore/StringFunc/StringFunc.h>
 #include <AzCore/Outcome/Outcome.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     struct JsonApplyPatchSettings;
 

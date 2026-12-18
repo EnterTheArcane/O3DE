@@ -47,7 +47,7 @@ namespace AZStd
     class shared_ptr;
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorContext;
     class ScriptDataContext;

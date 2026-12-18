@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include <AzCore/base.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Enum of supported platforms. Just for user convenience.

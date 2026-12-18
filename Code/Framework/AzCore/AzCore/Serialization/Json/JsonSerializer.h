@@ -12,7 +12,7 @@
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Serialization/Json/JsonSerialization.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class JsonSerializerContext;
 

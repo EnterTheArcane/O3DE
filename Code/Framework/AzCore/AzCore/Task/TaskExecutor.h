@@ -20,7 +20,7 @@
 #define ENABLE_COMPILED_TASK_GRAPH_EVENT_TRACKING
 #endif
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class TaskGraphEvent;
     class TaskGraph;

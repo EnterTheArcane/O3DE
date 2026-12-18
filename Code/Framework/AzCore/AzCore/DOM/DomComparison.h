@@ -11,7 +11,7 @@
 #include <AzCore/DOM/DomPatch.h>
 
 
-namespace AZ::Dom
+AZ_EXPORT namespace AZ::Dom
 {
     //! A set of patches for applying a change and doing the inverse operation.
     struct PatchUndoRedoInfo

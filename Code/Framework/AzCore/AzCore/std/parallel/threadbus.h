@@ -12,7 +12,7 @@
 #include <AzCore/std/parallel/mutex.h>
 #include <AzCore/EBus/EBus.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     //! ThreadEvents are used by user-code.
     //! You can connect to the ThreadEvents bus, and then be told whenever a new thread is spawned

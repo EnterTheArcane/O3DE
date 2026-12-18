@@ -11,7 +11,7 @@
 #include <AzCore/base.h>
 #include <AzCore/std/limits.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     // Task priorities MAY be used judiciously to fine tune runtime execution, with the understanding
     // that profiling is needed to understand what the critical path per frame is. Modifying

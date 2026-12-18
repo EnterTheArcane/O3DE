@@ -12,7 +12,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/Serialization/EditContext.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {
@@ -152,7 +152,7 @@ namespace AZ
 } // namespace Az
 
 
-namespace AZ::Utils
+AZ_EXPORT namespace AZ::Utils
 {
     //! Search the Edit context and Serialize Context attributes of class for the first attribute
     //! matching the attributeId parameter

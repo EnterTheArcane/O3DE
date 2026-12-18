@@ -13,7 +13,7 @@
 #include <AzCore/std/parallel/shared_mutex.h>
 
 
-namespace AZ::Statistics
+AZ_EXPORT namespace AZ::Statistics
 {
     using StatisticalProfilerId = uint32_t;
 

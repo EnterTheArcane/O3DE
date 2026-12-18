@@ -12,7 +12,7 @@
 
 #include "NamedRunningStatistic.h"
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Statistics
     {

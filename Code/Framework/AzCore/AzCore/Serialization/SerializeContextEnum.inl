@@ -7,7 +7,7 @@
  */
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace SerializeContextEnumInternal
     {

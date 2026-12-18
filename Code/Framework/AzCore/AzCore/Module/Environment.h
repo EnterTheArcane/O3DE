@@ -18,7 +18,7 @@
 #include <AzCore/std/typetraits/config.h>
 #include <AzCore/std/typetraits/has_virtual_destructor.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Internal
     {

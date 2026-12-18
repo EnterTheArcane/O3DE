@@ -12,7 +12,7 @@
 
 #include <AzCore/std/typetraits/invoke_traits.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template <class Fn, class... ArgTypes>
     struct is_invocable : Internal::invocable<Fn, ArgTypes...>::type {};

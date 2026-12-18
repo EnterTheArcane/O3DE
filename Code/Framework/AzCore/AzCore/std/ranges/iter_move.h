@@ -21,7 +21,7 @@
 #include <AzCore/std/utility/move.h>
 #include <AzCore/std/utility/declval.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     // Bring in std utility functions into AZStd namespace
     using std::forward;
@@ -71,7 +71,7 @@ namespace AZStd::ranges::Internal
     };
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     // Workaround for clang bug https://bugs.llvm.org/show_bug.cgi?id=37556
     // Adding placing the inline customization_point_object namespace

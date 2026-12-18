@@ -12,7 +12,7 @@
 #include <AzCore/Serialization/Json/BaseJsonSerializer.h>
 #include <AzCore/Serialization/Json/JsonSerializationResult.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AZCORE_API NameJsonSerializer
         : public BaseJsonSerializer

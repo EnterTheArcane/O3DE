@@ -45,7 +45,7 @@
 //! </ul>
 #define AZ_CRC_CE(literal_) AZ::Internal::CompileTimeCrc32<static_cast<AZ::u32>(AZ::Crc32{ literal_ })>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SerializeContext;
 

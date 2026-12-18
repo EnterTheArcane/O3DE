@@ -18,12 +18,12 @@
 #include <AzCore/std/parallel/atomic.h>
 #include <AzCore/Task/TaskDescriptor.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class TaskExecutor;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class FileRequest;
     class ExternalFileRequest;

@@ -13,7 +13,7 @@
 #include <AzCore/Memory/SystemAllocator.h>
 #include <AzCore/std/containers/unordered_map.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SerializeContext;
     class ReflectContext;

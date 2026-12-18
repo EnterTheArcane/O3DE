@@ -24,12 +24,12 @@
 #   endif
 #endif
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 }
 
-namespace AZ::IO
+AZ_EXPORT namespace AZ::IO
 {
     class StreamStackEntry;
 

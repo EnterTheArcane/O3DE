@@ -10,7 +10,7 @@
 
 #include <AzCore/std/smart_ptr/intrusive_ptr.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Data
     {

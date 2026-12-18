@@ -10,7 +10,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/RTTI/RTTI.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class BehaviorContext;
 

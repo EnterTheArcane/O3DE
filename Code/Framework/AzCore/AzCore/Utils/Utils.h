@@ -17,7 +17,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/string/fixed_string.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Utils
     {

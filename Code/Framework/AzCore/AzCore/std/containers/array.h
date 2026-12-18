@@ -13,7 +13,7 @@
 #include <AzCore/std/algorithm.h>
 #include <AzCore/std/createdestroy.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::array;
     using std::to_array;

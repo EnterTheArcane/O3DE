@@ -9,7 +9,7 @@
 #include <AzCore/UserSettings/UserSettingsProvider.h>
 #include <AzCore/Component/Component.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class UserSettingsComponentRequests
         : public AZ::EBusTraits

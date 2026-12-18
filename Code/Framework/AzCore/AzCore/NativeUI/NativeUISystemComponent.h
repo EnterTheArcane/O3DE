@@ -11,7 +11,7 @@
 #include <AzCore/Component/Component.h>
 #include <AzCore/NativeUI/NativeUIRequests.h>
 
-namespace AZ::NativeUI
+AZ_EXPORT namespace AZ::NativeUI
 {
     class AZCORE_API NativeUISystem
         : public NativeUIRequestBus::Handler

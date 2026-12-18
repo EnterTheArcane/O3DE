@@ -11,7 +11,7 @@
 #include <AzCore/std/parallel/lock.h>
 #include <AzCore/std/tuple.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * scoped_lock is a mutex wrapper that provides RAII style mechanism for

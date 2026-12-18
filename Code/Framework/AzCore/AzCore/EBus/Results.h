@@ -16,7 +16,7 @@
  * handlers of an EBus event.
  */
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Aggregates results returned by all handlers of an EBus event.

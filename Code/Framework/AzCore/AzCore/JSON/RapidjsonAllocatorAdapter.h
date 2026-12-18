@@ -12,7 +12,7 @@
 #include <AzCore/JSON/allocators.h>
 #include <AzCore/std/containers/array.h>
 
-namespace AZ::Json
+AZ_EXPORT namespace AZ::Json
 {
     //! Allocator which uses the a predefined buffer to allocate memory
     //! In most cases this is stack memory

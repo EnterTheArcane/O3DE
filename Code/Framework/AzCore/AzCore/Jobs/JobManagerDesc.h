@@ -10,7 +10,7 @@
 #include <AzCore/base.h>
 #include <AzCore/std/containers/fixed_vector.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Descriptor for a single job manager thread, an array of these is specified in JobManagerDesc.

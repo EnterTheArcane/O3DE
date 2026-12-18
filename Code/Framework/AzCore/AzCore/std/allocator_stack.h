@@ -17,7 +17,7 @@
 
 #define AZ_ALLOCA(_Size) alloca(_Size)
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Allocator that allocates memory from the stack (which you provide)

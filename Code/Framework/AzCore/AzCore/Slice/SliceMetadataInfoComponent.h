@@ -18,7 +18,7 @@
 #include <AzCore/Slice/SliceMetadataInfoBus.h>
 #include <AzCore/Component/ComponentExport.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
     * Slice Metadata Entity Information Component

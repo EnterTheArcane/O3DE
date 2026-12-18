@@ -35,7 +35,7 @@
  * we don't use std::locale/std::facet/std::collate/etc. as the facets do allocate global memory which is freed atexit(). This of course
  * is not compliant with our allocation schema.
  */
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
   #define AZ_REGEX_DIFFT(iter)  typename iterator_traits<iter>::difference_type
   #define AZ_REGEX_VALT(iter)   typename iterator_traits<iter>::value_type

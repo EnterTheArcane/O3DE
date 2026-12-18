@@ -12,7 +12,7 @@
 #include <AzCore/JSON/pointer.h>
 #include <AzCore/Serialization/Json/JsonSerializationResult.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class StackedString;
     struct JsonApplyPatchSettings;

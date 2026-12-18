@@ -31,7 +31,7 @@
 #define AZ_PREFIX_ARG_WITH_COMMA(_Arg) , _Arg
 
 
-namespace AZStd::HasMemberInternal
+AZ_EXPORT namespace AZStd::HasMemberInternal
 {
     // Function declaration only used in unevaluated context
     // in order to enforce that the member function pointer

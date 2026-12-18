@@ -14,7 +14,7 @@
 #include <AzCore/std/functional.h>
 #include <AzCore/std/containers/unordered_map.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! @class Console
     //! A simple console class for providing text based variable and process interaction.

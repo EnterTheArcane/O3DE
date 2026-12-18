@@ -15,7 +15,7 @@
 #include <AzCore/JSON/writer.h>
 #include <AzCore/Serialization/Json/JsonSerializationResult.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

@@ -11,7 +11,7 @@
 #include <AzCore/Jobs/Job.h>
 #include <AzCore/std/parallel/spin_mutex.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Job which allows caller to block until it is completed using spin lock.

@@ -12,7 +12,7 @@
 
 #include <AzCore/std/base.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     class bad_function_call;
 

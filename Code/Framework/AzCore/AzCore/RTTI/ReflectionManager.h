@@ -14,7 +14,7 @@
 #include <AzCore/std/smart_ptr/unique_ptr.h>
 #include <AzCore/std/typetraits/is_same.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     /**
      * Class that manages all ReflectContexts and all reflection entry point functions

@@ -9,7 +9,7 @@
 
 #include <AzCore/Module/Module.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class AzCoreModule
         : public AZ::Module

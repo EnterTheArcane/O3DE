@@ -11,7 +11,7 @@
 #include <AzCore/std/typetraits/intrinsics.h>
 #include <concepts>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     using std::is_convertible;
     using std::is_convertible_v;

@@ -374,7 +374,7 @@ namespace AZStd::Internal
         >>;
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This is the fixed capacity version of the \ref AZStd::vector. All of the functionality is the same

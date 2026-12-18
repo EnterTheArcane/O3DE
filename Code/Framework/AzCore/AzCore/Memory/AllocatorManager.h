@@ -18,7 +18,7 @@
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class IAllocator;
 

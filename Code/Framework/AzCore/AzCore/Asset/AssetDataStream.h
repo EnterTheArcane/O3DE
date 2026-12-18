@@ -18,7 +18,7 @@ namespace AZStd
     class vector;
 }
 
-namespace AZ::Data
+AZ_EXPORT namespace AZ::Data
 {
     namespace DataStreamInternal
     {

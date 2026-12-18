@@ -18,7 +18,7 @@ namespace AZ::IO
     class GenericStream;
 }
 
-namespace AZ::SettingsRegistryMergeUtils
+AZ_EXPORT namespace AZ::SettingsRegistryMergeUtils
 {
     inline constexpr const char* OrganizationRootKey = "/Amazon";
     inline constexpr const char* BuildTargetNameKey = "/O3DE/Settings/BuildTargetName";

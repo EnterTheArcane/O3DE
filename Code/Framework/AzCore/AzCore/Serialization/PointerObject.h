@@ -10,7 +10,7 @@
 
 #include <AzCore/RTTI/TypeInfoSimple.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! Wraps a pointer for serializing the pointer address to JSON
     //! This is not meant for serialization to filesystem

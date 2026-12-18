@@ -12,7 +12,7 @@
 #include <AzCore/std/functional.h>
 #include <AzCore/std/parallel/thread.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Provides a thread-local value which can then be combined into a single value when all work is complete.

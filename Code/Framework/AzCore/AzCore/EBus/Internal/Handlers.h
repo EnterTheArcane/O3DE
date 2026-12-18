@@ -14,7 +14,7 @@
 #include <AzCore/std/containers/unordered_map.h>
 #include <AzCore/std/typetraits/is_polymorphic.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     template <typename Interface, typename Traits>
     class EBus;

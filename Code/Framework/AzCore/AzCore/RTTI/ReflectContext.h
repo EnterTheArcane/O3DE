@@ -27,7 +27,7 @@
 #include <AzCore/DOM/DomValue.h>
 #include <AzCore/DOM/DomUtils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
 
@@ -212,7 +212,7 @@ namespace AZ::Internal
     };
 } // namespace AZ::Internal
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     using AttributeUniquePtr = AZStd::unique_ptr<AZ::Attribute, Internal::AttributeDeleter>;
     // Attributes to be used by reflection contexts

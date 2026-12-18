@@ -9,7 +9,7 @@
 
 #include <AzCore/std/parallel/config.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * Mutex facilitates protection against data races and allows

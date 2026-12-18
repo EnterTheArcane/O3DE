@@ -13,7 +13,7 @@
 #include <AzCore/std/iterator.h>
 #include <AzCore/std/limits.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     namespace StringInternal
     {
@@ -609,7 +609,7 @@ namespace AZStd::Internal
               && (!same_as<typename remove_reference_t<R>::traits_type, Traits>)
     inline constexpr bool range_trait_type_matches<Element, Traits, R> = false;
 }
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * Immutable string wrapper based on std::string_view. When we operate on
@@ -1071,7 +1071,7 @@ namespace AZStd::Internal
     inline constexpr bool convertible_to_string_view<Element, Traits, R> = true;
 }
 
-namespace AZStd::ranges
+AZ_EXPORT namespace AZStd::ranges
 {
     template <class Element, class Traits>
     inline constexpr bool enable_borrowed_range<basic_string_view<Element, Traits>> = true;

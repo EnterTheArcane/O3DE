@@ -63,7 +63,7 @@ namespace AZStd
     struct thread_id; // forward declare. This is the same type as AZStd::thread::id
 }
 
-namespace AZ::Debug
+AZ_EXPORT namespace AZ::Debug
 {
     // interface for externally defined profiler systems
     class AZCORE_API Profiler

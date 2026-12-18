@@ -10,7 +10,7 @@
 #include <AzCore/std/containers/span.h>
 #include <AzCore/Math/Vector2.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace Geometry2DUtils
     {

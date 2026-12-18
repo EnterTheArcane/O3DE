@@ -32,7 +32,7 @@ namespace AzToolsFramework
     }
 }
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class ReflectContext;
     class AZCORE_API ScriptProperties

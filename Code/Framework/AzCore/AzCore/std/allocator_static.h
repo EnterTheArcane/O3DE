@@ -13,7 +13,7 @@
 #include <AzCore/std/typetraits/aligned_storage.h>
 #include <AzCore/std/typetraits/alignment_of.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
      * This allocator uses aligned_storage to declare a static buffer, which is used for all allocations.

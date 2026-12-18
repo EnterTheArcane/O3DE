@@ -16,7 +16,7 @@
 #include <AzCore/std/string/string.h>
 #include <AzCore/std/utils.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     //! The ConfigurableStack makes configuring stacks and arrays through the Settings Registry easier than using direct serialization
     //! to a container like AZStd::vector. It does this by using JSON Objects rather than JSON arrays, although arrays are supported

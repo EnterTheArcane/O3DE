@@ -10,7 +10,7 @@
 #include <AzCore/std/containers/forward_list.h>
 #include <AzCore/std/allocator_static.h>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     /**
     * Fixed version of the \ref AZStd::list. All of their functionality is the same

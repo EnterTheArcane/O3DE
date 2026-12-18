@@ -12,7 +12,7 @@
 #include <AzCore/std/functional_basic.h>
 #include <queue>
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     template<class T, class Container = AZStd::deque<T>>
     using queue = std::queue<T, Container>;

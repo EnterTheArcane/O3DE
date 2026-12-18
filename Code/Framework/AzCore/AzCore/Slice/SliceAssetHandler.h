@@ -11,7 +11,7 @@
 #include <AzCore/Asset/AssetManager.h>
 #include <AzCore/Asset/AssetTypeInfoBus.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     class SerializeContext;
 
