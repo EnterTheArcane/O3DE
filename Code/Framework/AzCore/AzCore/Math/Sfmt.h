@@ -19,8 +19,8 @@ AZ_EXPORT namespace AZ
     namespace SfmtInternal
     {
         //
-        static const int MEXP = 19937;
-        static const int N    = MEXP / 128 + 1;
+        inline constexpr int MEXP = 19937;
+        inline constexpr int N    = MEXP / 128 + 1;
 
         union W128_T
         {

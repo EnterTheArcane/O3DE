@@ -19,8 +19,8 @@ AZ_EXPORT namespace AZ
     //! Limits for transform scale values.
     //! The scale should not be zero to avoid problems with inverting.
     //! @{
-    static constexpr float MinTransformScale = 1e-2f;
-    static constexpr float MaxTransformScale = 1e9f;
+    inline constexpr float MinTransformScale = 1e-2f;
+    inline constexpr float MaxTransformScale = 1e9f;
     //! @}
 
     //! The basic transformation class, represented using a quaternion rotation, float scale and vector translation.

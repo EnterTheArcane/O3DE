@@ -20,7 +20,7 @@ namespace AZ::IO::Internal
         return elem == '/' || elem == '\\';
     }
     template <typename InputIt, typename EndIt, typename = AZStd::enable_if_t<AZStd::input_iterator<InputIt>>>
-    static constexpr bool HasDrivePrefix(InputIt first, EndIt last)
+    constexpr bool HasDrivePrefix(InputIt first, EndIt last)
     {
         size_t prefixSize = AZStd::distance(first, last);
         if (prefixSize < 2 || *AZStd::next(first, 1) != ':')
@@ -39,14 +39,14 @@ namespace AZ::IO::Internal
         return driveLetter < ValidDrivePrefixRange;
     }
 
-    static constexpr bool HasDrivePrefix(AZStd::string_view prefix)
+    constexpr bool HasDrivePrefix(AZStd::string_view prefix)
     {
         return HasDrivePrefix(prefix.begin(), prefix.end());
     }
 
     // Returns whether the path prefix models a Windows UNC Path
     // https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats#unc-paths
-    static constexpr bool IsUncPath(AZStd::string_view path, const char preferredSeparator)
+    constexpr bool IsUncPath(AZStd::string_view path, const char preferredSeparator)
     {
         // Posix paths are never a Windows UNC path
         if (preferredSeparator == PosixPathSeparator)
@@ -164,7 +164,7 @@ namespace AZ::IO::Internal
     //! Otherwise a check for a Windows absolute path occurs
     //! Windows absolute paths can include a RootName
     template <typename InputIt, typename EndIt, typename = AZStd::enable_if_t<AZStd::input_iterator<InputIt>>>
-    static constexpr bool IsAbsolute(InputIt first, EndIt last, const char preferredSeparator)
+    constexpr bool IsAbsolute(InputIt first, EndIt last, const char preferredSeparator)
     {
         size_t pathSize = AZStd::distance(first, last);
 
@@ -192,7 +192,7 @@ namespace AZ::IO::Internal
             return first != ConsumeRootName(first, last, preferredSeparator);
         }
     }
-    static constexpr bool IsAbsolute(AZStd::string_view pathView, const char preferredSeparator)
+    constexpr bool IsAbsolute(AZStd::string_view pathView, const char preferredSeparator)
     {
         // Uses the template preferred to branch on the absolute path check
         // logic
@@ -200,7 +200,7 @@ namespace AZ::IO::Internal
     }
 
     // Compares path segments using either Posix or Windows path rules based on the exactCaseCompare option
-    static constexpr int ComparePathSegment(AZStd::string_view left, AZStd::string_view right, bool exactCaseCompare)
+    constexpr int ComparePathSegment(AZStd::string_view left, AZStd::string_view right, bool exactCaseCompare)
     {
         const size_t maxCharsToCompare = (AZStd::min)(left.size(), right.size());
 

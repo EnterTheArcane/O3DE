@@ -21,9 +21,9 @@ AZ_EXPORT namespace AZStd
     struct try_to_lock_t { };   // try to acquire ownership of the mutex without blocking
     struct adopt_lock_t { };    // assume the calling thread has already
 
-    constexpr defer_lock_t defer_lock{};
-    constexpr try_to_lock_t try_to_lock{};
-    constexpr adopt_lock_t adopt_lock{};
+    inline constexpr defer_lock_t defer_lock{};
+    inline constexpr try_to_lock_t try_to_lock{};
+    inline constexpr adopt_lock_t adopt_lock{};
 
     template <class Mutex>
     class lock_guard

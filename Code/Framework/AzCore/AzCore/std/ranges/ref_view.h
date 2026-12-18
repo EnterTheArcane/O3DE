@@ -24,7 +24,7 @@ AZ_EXPORT namespace AZStd::ranges
     public:
         template<Internal::different_from<ref_view> T>
             requires convertible_to<T, R&>
-                && requires { bindable_to_range(declval<T>()); }
+            && requires { ref_view::bindable_to_range(AZStd::declval<T>()); }
         constexpr ref_view(T&& t)
             : m_range{ addressof(static_cast<R&>(AZStd::forward<T>(t))) }
         {}

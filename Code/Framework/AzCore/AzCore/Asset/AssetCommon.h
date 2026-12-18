@@ -98,8 +98,8 @@ AZ_EXPORT namespace AZ
         /**
          * Constants
          */
-        static const AssetType  s_invalidAssetType = AZ::Uuid::CreateNull();
-        static const int  s_defaultCreationToken = -1;
+        inline constexpr AssetType  s_invalidAssetType = AZ::Uuid::CreateNull();
+        inline constexpr int  s_defaultCreationToken = -1;
 
         /**
          * Base class for all asset types.

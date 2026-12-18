@@ -70,7 +70,7 @@ AZ_EXPORT namespace AZStd
     struct variant_alternative<Index, const volatile T>
         : add_cv<variant_alternative_t<Index, T>> {};
 
-    constexpr size_t variant_npos = static_cast<size_t>(-1);
+    inline constexpr size_t variant_npos = static_cast<size_t>(-1);
 
 #pragma push_macro("max")
 #undef max
@@ -85,8 +85,8 @@ AZ_EXPORT namespace AZStd
     // if that variadic list of Types only contains type T once
     inline namespace find_type
     {
-        static constexpr size_t not_found = static_cast<size_t>(-1);
-        static constexpr size_t ambiguous = not_found - 1;
+        inline constexpr size_t not_found = static_cast<size_t>(-1);
+        inline constexpr size_t ambiguous = not_found - 1;
 
         inline constexpr size_t find_index_return(size_t currentIndex, size_t resultIndex, bool doesIndexMatch)
         {

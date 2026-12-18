@@ -39,15 +39,15 @@ namespace Utf8
         // Unicode constants
         // Leading (high) surrogates: 0xd800 - 0xdbff
         // Trailing (low) surrogates: 0xdc00 - 0xdfff
-        const AZ::u16 LEAD_SURROGATE_MIN = 0xd800u;
-        const AZ::u16 LEAD_SURROGATE_MAX = 0xdbffu;
-        const AZ::u16 TRAIL_SURROGATE_MIN = 0xdc00u;
-        const AZ::u16 TRAIL_SURROGATE_MAX = 0xdfffu;
-        const AZ::u16 LEAD_OFFSET = LEAD_SURROGATE_MIN - (0x10000 >> 10);
-        const AZ::u32 SURROGATE_OFFSET = 0x10000u - (LEAD_SURROGATE_MIN << 10) - TRAIL_SURROGATE_MIN;
+        inline const AZ::u16 LEAD_SURROGATE_MIN = 0xd800u;
+        inline const AZ::u16 LEAD_SURROGATE_MAX = 0xdbffu;
+        inline const AZ::u16 TRAIL_SURROGATE_MIN = 0xdc00u;
+        inline const AZ::u16 TRAIL_SURROGATE_MAX = 0xdfffu;
+        inline const AZ::u16 LEAD_OFFSET = LEAD_SURROGATE_MIN - (0x10000 >> 10);
+        inline const AZ::u32 SURROGATE_OFFSET = 0x10000u - (LEAD_SURROGATE_MIN << 10) - TRAIL_SURROGATE_MIN;
 
         // Maximum valid value for a Unicode code point
-        const AZ::u32 CODE_POINT_MAX = 0x0010ffffu;
+        inline const AZ::u32 CODE_POINT_MAX = 0x0010ffffu;
 
         template<typename octet_type>
         inline AZ::u8 mask8(octet_type oc)
@@ -316,7 +316,7 @@ namespace Utf8
     /// The library API - functions intended to be called by the users
 
     // Byte order mark
-    const AZ::u8 bom[] = { 0xef, 0xbb, 0xbf };
+    inline const AZ::u8 bom[] = { 0xef, 0xbb, 0xbf };
 
     template <typename octet_iterator>
     octet_iterator find_invalid(octet_iterator start, octet_iterator end)

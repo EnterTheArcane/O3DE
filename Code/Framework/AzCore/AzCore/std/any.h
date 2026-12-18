@@ -33,7 +33,7 @@ AZ_EXPORT namespace AZStd
 
     /// distinguishes between any Extension constructor calls
     struct transfer_ownership_t { explicit transfer_ownership_t() = default; };
-    const transfer_ownership_t s_transfer_ownership{};
+    inline const transfer_ownership_t s_transfer_ownership{};
 
     /**
      * The class any describes a type-safe container for single values of any type.

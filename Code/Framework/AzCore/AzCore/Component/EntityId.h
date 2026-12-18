@@ -54,7 +54,7 @@ AZ_EXPORT namespace AZ
          * the entity ID is set to an invalid value.
          * @param id (Optional) An ID for the entity.
          */
-        explicit AZ_FORCE_INLINE EntityId(u64 id = InvalidEntityId)
+        explicit constexpr AZ_FORCE_INLINE EntityId(u64 id = InvalidEntityId)
             : m_id(id)
         {}
 
@@ -148,7 +148,7 @@ AZ_EXPORT namespace AZ
     };
 
     /// @cond EXCLUDE_DOCS
-    static const EntityId SystemEntityId = EntityId(0);
+    inline constexpr EntityId SystemEntityId = EntityId(0);
     /// @endcond
   
 }   // namespace AZ

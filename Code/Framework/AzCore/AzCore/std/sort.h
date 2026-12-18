@@ -308,7 +308,7 @@ AZ_EXPORT namespace AZStd
 
     //////////////////////////////////////////////////////////////////////////
     // Insertion sort
-    const int AZSTD_MAX_INSERTION_SORT_SIZE = 32;
+    inline const int AZSTD_MAX_INSERTION_SORT_SIZE = 32;
 
     /**
      * insertion_sort using default less predicate.

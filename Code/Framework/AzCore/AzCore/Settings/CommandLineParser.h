@@ -20,8 +20,8 @@ AZ_EXPORT namespace AZ::Settings
     //! Stores the prefix used for option arguments
     //! The cap is MaxOptionPrefixes
     //! The prefixes can't be larger than 4 characters
-    inline static constexpr size_t MaxOptionPrefixes = 8;
-    inline static constexpr size_t MaxOptionPrefixSize = 4;
+    inline constexpr size_t MaxOptionPrefixes = 8;
+    inline constexpr size_t MaxOptionPrefixSize = 4;
     using CommandLineOptionPrefixString = AZStd::basic_fixed_string<char, MaxOptionPrefixSize, AZStd::char_traits<char>>;
     using CommandLineOptionPrefixArray = AZStd::fixed_vector<CommandLineOptionPrefixString, MaxOptionPrefixes>;
     using CommandLineOptionPrefixSpan = AZStd::span<CommandLineOptionPrefixString const>;

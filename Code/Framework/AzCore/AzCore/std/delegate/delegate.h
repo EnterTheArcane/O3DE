@@ -162,7 +162,7 @@ AZ_EXPORT namespace AZStd
         #endif
 
         // The size of a single inheritance member function pointer.
-        const int SINGLE_MEMFUNCPTR_SIZE = sizeof(void (GenericClass::*)());
+        inline const int SINGLE_MEMFUNCPTR_SIZE = sizeof(void (GenericClass::*)());
 
         //                      SimplifyMemFunc< >::Convert()
         //

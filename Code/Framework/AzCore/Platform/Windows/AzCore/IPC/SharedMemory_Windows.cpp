@@ -37,7 +37,7 @@ namespace AZ
 
         // Security attributes
         SECURITY_ATTRIBUTES secAttr;
-        char secDesc[SECURITY_DESCRIPTOR_MIN_LENGTH];
+        SECURITY_DESCRIPTOR secDesc{};
         secAttr.nLength = sizeof(secAttr);
         secAttr.bInheritHandle = TRUE;
         secAttr.lpSecurityDescriptor = &secDesc;

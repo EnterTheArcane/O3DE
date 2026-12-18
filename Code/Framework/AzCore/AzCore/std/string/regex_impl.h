@@ -888,16 +888,16 @@ AZ_EXPORT namespace AZStd
         return (!(left == right));
     }
 
-    const int NFA_BRE_MAX_GRP = 9;
+    inline const int NFA_BRE_MAX_GRP = 9;
 
-    const int BITMAP_max = 256; // must fit in an int
-    const int BITMAP_shift = 3;
-    const int BITMAP_chrs = 1 << BITMAP_shift;  // # of bits to be stored in each char
-    const int BITMAP_mask = BITMAP_chrs - 1;
-    const int BITMAP_size = (BITMAP_max + BITMAP_chrs - 1) / BITMAP_chrs;
+    inline const int BITMAP_max = 256; // must fit in an int
+    inline const int BITMAP_shift = 3;
+    inline const int BITMAP_chrs = 1 << BITMAP_shift;  // # of bits to be stored in each char
+    inline const int BITMAP_mask = BITMAP_chrs - 1;
+    inline const int BITMAP_size = (BITMAP_max + BITMAP_chrs - 1) / BITMAP_chrs;
 
-    const int BUFFER_INCREMENT = 16;
-    const int BITMAP_ARRAY_THRESHOLD = 4;
+    inline const int BUFFER_INCREMENT = 16;
+    inline const int BITMAP_ARRAY_THRESHOLD = 4;
 
     enum NodeFlags
     {   // flags for nfa nodes with special properties
@@ -3853,23 +3853,23 @@ AZ_EXPORT namespace AZStd
 
     // IMPLEMENTATION OF Parser
     // PARSER LANGUAGE FLAGS
-    static const unsigned int _ECMA_flags = LF_ext_rep | LF_alt_pipe | LF_nex_grp | LF_nex_rep | LF_nc_grp
+    inline constexpr unsigned int _ECMA_flags = LF_ext_rep | LF_alt_pipe | LF_nex_grp | LF_nex_rep | LF_nc_grp
         | LF_asrt_gen | LF_asrt_wrd | LF_bckr | LF_ngr_rep
         | LF_esc_uni | LF_esc_hex | LF_esc_bsl | LF_esc_ffn | LF_esc_wsd
         | LF_esc_ctrl | LF_bzr_chr | LF_grp_esc | LF_ident_ECMA
         | LF_empty_grp;
 
-    static const unsigned int _Basic_flags = LF_bckr | LF_lim_bckr | LF_anch_rstr
+    inline constexpr unsigned int _Basic_flags = LF_bckr | LF_lim_bckr | LF_anch_rstr
         | LF_star_beg | LF_empty_grp | LF_brk_rstr | LF_mtch_long;
 
-    static const unsigned int _Grep_flags = _Basic_flags | LF_alt_nl | LF_no_nl;
+    inline constexpr unsigned int _Grep_flags = _Basic_flags | LF_alt_nl | LF_no_nl;
 
-    static const unsigned int _Extended_flags = LF_ext_rep | LF_alt_pipe | LF_nex_grp | LF_nex_rep | LF_ident_ERE
+    inline constexpr unsigned int _Extended_flags = LF_ext_rep | LF_alt_pipe | LF_nex_grp | LF_nex_rep | LF_ident_ERE
         | LF_paren_bal | LF_brk_rstr | LF_mtch_long;
 
-    static const unsigned int _Awk_flags = _Extended_flags | LF_esc_oct | LF_esc_ffn | LF_esc_ffnx | LF_ident_awk;
+    inline constexpr unsigned int _Awk_flags = _Extended_flags | LF_esc_oct | LF_esc_ffn | LF_esc_ffnx | LF_ident_awk;
 
-    static const unsigned int _Egrep_flags = _Extended_flags | LF_alt_nl | LF_no_nl;
+    inline constexpr unsigned int _Egrep_flags = _Extended_flags | LF_alt_nl | LF_no_nl;
 
     template<class ForwardIterator, class Element, class RegExTraits>
     inline void Parser<ForwardIterator, Element, RegExTraits>::Error(regex_constants::error_type code)
@@ -3891,7 +3891,7 @@ AZ_EXPORT namespace AZStd
                         && (*_Ch0 == Meta_lbr || *_Ch0 == Meta_rbr))));
     }
 
-    static const char Meta_map[] =
+    inline constexpr char Meta_map[] =
     {   // array of meta chars
         Meta_lpar, Meta_rpar, Meta_dlr, Meta_caret,
         Meta_dot, Meta_star, Meta_plus, Meta_query,

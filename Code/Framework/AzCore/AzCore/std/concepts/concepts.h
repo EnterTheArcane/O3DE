@@ -104,7 +104,7 @@ AZ_EXPORT namespace AZStd
 
     inline namespace customization_point_object
     {
-        constexpr Internal::to_address_fn to_address{};
+        inline constexpr Internal::to_address_fn to_address{};
     }
 }
 

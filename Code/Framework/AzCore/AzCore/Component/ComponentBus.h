@@ -24,7 +24,7 @@ AZ_EXPORT namespace AZ
 
     typedef AZ::u64     ComponentId;
 
-    static const ComponentId InvalidComponentId = 0;
+    inline constexpr ComponentId InvalidComponentId = 0;
 
     /**
      * Base class for message buses.

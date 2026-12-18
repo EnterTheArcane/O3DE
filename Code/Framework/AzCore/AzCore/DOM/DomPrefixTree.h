@@ -63,7 +63,7 @@ AZ_EXPORT namespace AZ::Dom
     };
     AZ_DEFINE_ENUM_BITWISE_OPERATORS(PrefixTreeTraversalFlags);
 
-    constexpr PrefixTreeTraversalFlags DefaultTraversalFlags =
+    inline constexpr PrefixTreeTraversalFlags DefaultTraversalFlags =
         PrefixTreeTraversalFlags::ExcludeChildPaths | PrefixTreeTraversalFlags::TraverseLeastToMostSpecific;
 
     template<class Range, class T, class = void>

@@ -49,7 +49,7 @@ AZ_EXPORT namespace AZStd::ranges
         }
         inline namespace customization_point_object
         {
-            constexpr Internal::common_fn common{};
+            inline constexpr Internal::common_fn common{};
         }
     }
 

@@ -14,8 +14,8 @@
 
 AZ_EXPORT namespace AZ
 {
-    static constexpr size_t ENTITY_ACTIVE_TYPE_INDEX = 0;
-    static constexpr AZ::Crc32 ENTITY_ACTIVE_TYPE_NAME = AZ_CRC_CE("Entity");
+    inline constexpr size_t ENTITY_ACTIVE_TYPE_INDEX = 0;
+    inline constexpr AZ::Crc32 ENTITY_ACTIVE_TYPE_NAME = AZ_CRC_CE("Entity");
 
     //! The System Component that handles and defines Entity Activation Layers.
     class AZCORE_API EntityActiveSystemComponent

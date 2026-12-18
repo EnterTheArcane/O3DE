@@ -1110,7 +1110,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::swap_ranges_fn swap_ranges{};
+        inline constexpr Internal::swap_ranges_fn swap_ranges{};
     }
 }
 

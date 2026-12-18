@@ -40,9 +40,9 @@ AZ_EXPORT namespace AZ
         lua_State* lua = nullptr;
     };
 
-    constexpr const char* k_scriptLoadBinary = "b";
-    constexpr const char* k_scriptLoadBinaryOrText = "bt";
-    constexpr const char* k_scriptLoadRawText = "t";
+    inline constexpr const char* k_scriptLoadBinary = "b";
+    inline constexpr const char* k_scriptLoadBinaryOrText = "bt";
+    inline constexpr const char* k_scriptLoadRawText = "t";
 
     /**
      * Event for communication with the component main application. There can

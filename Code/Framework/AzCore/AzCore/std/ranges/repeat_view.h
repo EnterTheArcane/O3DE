@@ -46,7 +46,7 @@ AZ_EXPORT namespace AZStd::ranges::views
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::repeat_fn repeat{};
+        inline constexpr Internal::repeat_fn repeat{};
     }
 }
 

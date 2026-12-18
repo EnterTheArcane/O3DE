@@ -229,7 +229,7 @@ AZ_EXPORT namespace AZStd
         };
 
         template<typename F>
-        static AZ_INLINE thread_info* create_thread_info(F&& f)
+        AZ_INLINE thread_info* create_thread_info(F&& f)
         {
             using FunctorType = AZStd::decay_t<F>;
             AZStd::allocator a;
@@ -237,13 +237,13 @@ AZ_EXPORT namespace AZStd
         }
 
         template<typename F>
-        static AZ_INLINE thread_info* create_thread_info(thread_move_t<F> f)
+        AZ_INLINE thread_info* create_thread_info(thread_move_t<F> f)
         {
             AZStd::allocator a;
             return new (a.allocate(sizeof(thread_info_impl<F>), AZStd::alignment_of_v< thread_info_impl<F> >))thread_info_impl<F>(f);
         }
 
-        static AZ_INLINE void destroy_thread_info(thread_info*& ti)
+        AZ_INLINE void destroy_thread_info(thread_info*& ti)
         {
             if (ti)
             {

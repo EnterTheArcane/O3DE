@@ -26,8 +26,8 @@ AZ_EXPORT namespace AZ
 
     namespace Time
     {
-        static const AZ::TimeMs ZeroTimeMs = AZ::TimeMs{ 0 };
-        static const AZ::TimeUs ZeroTimeUs = AZ::TimeUs{ 0 };
+        inline constexpr AZ::TimeMs ZeroTimeMs = AZ::TimeMs{ 0 };
+        inline constexpr AZ::TimeUs ZeroTimeUs = AZ::TimeUs{ 0 };
     }
 
     //! @class ITime

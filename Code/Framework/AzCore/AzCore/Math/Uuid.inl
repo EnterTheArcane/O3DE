@@ -13,7 +13,7 @@
 
 namespace AZ::UuidInternal
 {
-    constexpr AZStd::byte InvalidValue = AZStd::byte(255);
+    inline constexpr AZStd::byte InvalidValue = AZStd::byte(255);
 
     // Lookup table to convert ascii values for 0-9, a-f, and A-F to hex values in the range 0-15.
     // Lambda expression populates the CharToHexDigit lookup table at compile time(it can't be invoked at runtime)

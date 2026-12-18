@@ -25,16 +25,16 @@ AZ_EXPORT namespace AZ::IO::IStreamerTypes
     using Deadline = AZStd::chrono::microseconds;
 
     // Default value for commonly used priorities.
-    inline constexpr static Deadline s_deadlineNow = Deadline::zero();
-    inline constexpr static Deadline s_noDeadline = Deadline::max();
+    inline constexpr Deadline s_deadlineNow = Deadline::zero();
+    inline constexpr Deadline s_noDeadline = Deadline::max();
 
     // Default values for commonly used priorities
     using Priority = u8;
-    inline constexpr static Priority s_priorityHighest = 255;
-    inline constexpr static Priority s_priorityHigh = 191;
-    inline constexpr static Priority s_priorityMedium = 127;
-    inline constexpr static Priority s_priorityLow = 63;
-    inline constexpr static Priority s_priorityLowest = 0;
+    inline constexpr Priority s_priorityHighest = 255;
+    inline constexpr Priority s_priorityHigh = 191;
+    inline constexpr Priority s_priorityMedium = 127;
+    inline constexpr Priority s_priorityLow = 63;
+    inline constexpr Priority s_priorityLowest = 0;
 
     //! Provides configuration recommendations for using the file streaming system.
     struct AZCORE_API Recommendations

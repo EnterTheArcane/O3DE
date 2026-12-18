@@ -14,15 +14,15 @@ AZ_EXPORT namespace AZ
 {
     class BehaviorContext;
 
-    constexpr const char* k_accessElementNameUnchecked = "AtUnchecked";
-    constexpr const char* k_accessElementName = "At";
-    constexpr const char* k_sizeName = "Size";
+    inline constexpr const char* k_accessElementNameUnchecked = "AtUnchecked";
+    inline constexpr const char* k_accessElementName = "At";
+    inline constexpr const char* k_sizeName = "Size";
 
-    constexpr const char* k_iteratorConstructorName = "Iterate_VM";
-    constexpr const char* k_iteratorGetKeyName = "GetKeyUnchecked";
-    constexpr const char* k_iteratorIsNotAtEndName = "IsNotAtEnd";
-    constexpr const char* k_iteratorModValueName = "ModValueUnchecked";
-    constexpr const char* k_iteratorNextName = "Next";
+    inline constexpr const char* k_iteratorConstructorName = "Iterate_VM";
+    inline constexpr const char* k_iteratorGetKeyName = "GetKeyUnchecked";
+    inline constexpr const char* k_iteratorIsNotAtEndName = "IsNotAtEnd";
+    inline constexpr const char* k_iteratorModValueName = "ModValueUnchecked";
+    inline constexpr const char* k_iteratorNextName = "Next";
     
     namespace ScriptCanvasOnDemandReflection
     {

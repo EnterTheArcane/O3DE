@@ -22,30 +22,30 @@ AZ_EXPORT namespace AZ
 {
     inline namespace PlatformDefaults
     {
-        constexpr char PlatformPC[] = "pc";
-        constexpr char PlatformLinux[] = "linux";
-        constexpr char PlatformAndroid[] = "android";
-        constexpr char PlatformIOS[] = "ios";
-        constexpr char PlatformMac[] = "mac";
-        constexpr char PlatformProvo[] = "provo";
-        constexpr char PlatformSalem[] = "salem";
-        constexpr char PlatformJasper[] = "jasper";
-        constexpr char PlatformServer[] = "server";
+        inline constexpr char PlatformPC[] = "pc";
+        inline constexpr char PlatformLinux[] = "linux";
+        inline constexpr char PlatformAndroid[] = "android";
+        inline constexpr char PlatformIOS[] = "ios";
+        inline constexpr char PlatformMac[] = "mac";
+        inline constexpr char PlatformProvo[] = "provo";
+        inline constexpr char PlatformSalem[] = "salem";
+        inline constexpr char PlatformJasper[] = "jasper";
+        inline constexpr char PlatformServer[] = "server";
 
-        constexpr char PlatformCodeNameWindows[] = "Windows";
-        constexpr char PlatformCodeNameLinux[] = "Linux";
-        constexpr char PlatformCodeNameAndroid[] = "Android";
-        constexpr char PlatformCodeNameiOS[] = "iOS";
-        constexpr char PlatformCodeNameMac[] = "Mac";
-        constexpr char PlatformCodeNameProvo[] = "Provo";
-        constexpr char PlatformCodeNameSalem[] = "Salem";
-        constexpr char PlatformCodeNameJasper[] = "Jasper";
-        constexpr char PlatformAll[] = "all";
-        constexpr char PlatformAllClient[] = "all_client";
+        inline constexpr char PlatformCodeNameWindows[] = "Windows";
+        inline constexpr char PlatformCodeNameLinux[] = "Linux";
+        inline constexpr char PlatformCodeNameAndroid[] = "Android";
+        inline constexpr char PlatformCodeNameiOS[] = "iOS";
+        inline constexpr char PlatformCodeNameMac[] = "Mac";
+        inline constexpr char PlatformCodeNameProvo[] = "Provo";
+        inline constexpr char PlatformCodeNameSalem[] = "Salem";
+        inline constexpr char PlatformCodeNameJasper[] = "Jasper";
+        inline constexpr char PlatformAll[] = "all";
+        inline constexpr char PlatformAllClient[] = "all_client";
 
         // Used for the capacity of a fixed vector to store the code names of platforms
         // The value needs to be higher than the number of unique OS platforms that are supported(at this time 8)
-        constexpr size_t MaxPlatformCodeNames = 16;
+        inline constexpr size_t MaxPlatformCodeNames = 16;
 
         //! This platform enum have platform values in sequence and can also be used to get the platform count.
         AZ_ENUM_WITH_UNDERLYING_TYPE(PlatformId, int,
@@ -65,8 +65,8 @@ AZ_EXPORT namespace AZ
             // Add new platforms above this
             NumPlatformIds
         );
-        constexpr int NumClientPlatforms = 8;
-        constexpr int NumPlatforms = NumClientPlatforms + 1; // 1 "Server" platform currently
+        inline constexpr int NumClientPlatforms = 8;
+        inline constexpr int NumPlatforms = NumClientPlatforms + 1; // 1 "Server" platform currently
         enum class PlatformFlags : AZ::u32
         {
             Platform_NONE = 0x00,

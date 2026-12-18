@@ -64,7 +64,7 @@ AZ_EXPORT namespace AZStd::ranges
         }
         inline namespace customization_point_object
         {
-            constexpr Internal::join_with_view_fn join_with{};
+            inline constexpr Internal::join_with_view_fn join_with{};
         }
     }
 

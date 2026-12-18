@@ -50,7 +50,7 @@ AZ_EXPORT namespace AZStd::ranges::views
 
     inline namespace customization_point_object
     {
-        constexpr Internal::all_fn all{};
+        inline constexpr Internal::all_fn all{};
     }
 
     namespace Internal

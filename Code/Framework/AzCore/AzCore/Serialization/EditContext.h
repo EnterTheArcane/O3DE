@@ -873,7 +873,7 @@ AZ_EXPORT namespace AZ
             AZStd::string m_description;
         };
 
-        constexpr const char* EnumConstantTypeId = "{4CDFEE70-7271-4B27-833B-F8F72AA64C40}";
+        inline constexpr const char* EnumConstantTypeId = "{4CDFEE70-7271-4B27-833B-F8F72AA64C40}";
 
         template <class EnumType>
         struct EnumConstant

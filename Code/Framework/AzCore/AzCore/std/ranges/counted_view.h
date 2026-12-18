@@ -49,6 +49,6 @@ AZ_EXPORT namespace AZStd::ranges::views
 
     inline namespace customization_point_object
     {
-        constexpr Internal::counted_fn counted{};
+        inline constexpr Internal::counted_fn counted{};
     }
 }

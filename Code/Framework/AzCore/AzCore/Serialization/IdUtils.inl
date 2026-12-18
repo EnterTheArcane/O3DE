@@ -17,7 +17,7 @@ AZ_EXPORT namespace AZ
     namespace IdUtils
     {
         // Type IDs of types of special interest (we copy the string as it should never change)
-        static const AZ::Uuid s_GenericClassPairID = AZ::Uuid::CreateString("{9F3F5302-3390-407a-A6F7-2E011E3BB686}"); // GenericClassPair
+        inline constexpr AZ::Uuid s_GenericClassPairID = AZ::Uuid::CreateString("{9F3F5302-3390-407a-A6F7-2E011E3BB686}"); // GenericClassPair
         struct StackDataType
         {
             const AZ::SerializeContext::ClassData* m_classData;

@@ -36,7 +36,7 @@ AZ_EXPORT namespace AZ
         DoNotUpdate //!< Do not update this entity's world transform when the parent's transform changes.
     };
 
-    static constexpr AZ::Crc32 PARENT_ACTIVE_TYPE_NAME = AZ_CRC_CE("Parent");
+    inline constexpr AZ::Crc32 PARENT_ACTIVE_TYPE_NAME = AZ_CRC_CE("Parent");
 
     //! Interface for AZ::TransformBus, which is an EBus that receives requests
     //! to translate (position), rotate, and scale an entity in 3D space. It
@@ -362,10 +362,10 @@ AZ_EXPORT namespace AZ
     using TransformNotificationBus = AZ::EBus<TransformNotification>;
 
     //! The typeId of game component AzFramework::TransformComponent.
-    static constexpr TypeId TransformComponentTypeId{ AZStd::string_view("{22B10178-39B6-4C12-BB37-77DB45FDD3B6}") };
+    inline constexpr TypeId TransformComponentTypeId{ AZStd::string_view("{22B10178-39B6-4C12-BB37-77DB45FDD3B6}") };
 
     //! The typeId of editor component AzToolsFramework::Components::TransformComponent.
-    static constexpr TypeId EditorTransformComponentTypeId{ AZStd::string_view("{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0}") };
+    inline constexpr TypeId EditorTransformComponentTypeId{ AZStd::string_view("{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0}") };
 
     //! Component configuration for the transform component.
     class TransformConfig

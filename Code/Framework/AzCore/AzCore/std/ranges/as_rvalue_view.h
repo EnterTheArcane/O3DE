@@ -46,7 +46,7 @@ AZ_EXPORT namespace AZStd::ranges::views
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::as_rvalue_fn as_rvalue{};
+        inline constexpr Internal::as_rvalue_fn as_rvalue{};
     }
 }
 

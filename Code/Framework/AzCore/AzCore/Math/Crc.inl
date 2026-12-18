@@ -14,7 +14,7 @@ namespace AZ
     namespace Internal
     {
         template <auto CrcValue>
-        inline static constexpr AZ::Crc32 CompileTimeCrc32 = AZ::Crc32(CrcValue);
+        inline constexpr AZ::Crc32 CompileTimeCrc32 = AZ::Crc32(CrcValue);
     }
 
     template <class ByteType>

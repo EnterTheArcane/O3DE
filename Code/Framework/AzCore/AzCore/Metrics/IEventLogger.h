@@ -71,11 +71,11 @@ AZ_EXPORT namespace AZ::Metrics
     //! which accepts the name of an event logger and returns
     //! a fixed_string acting as an anchor object for all settings
     //! associated with an event logger using that name
-    constexpr Internal::SettingsKey_t SettingsKey{};
+    inline constexpr Internal::SettingsKey_t SettingsKey{};
 
     //! Represents the "args" field where key, value entries
     //! within the per event data is stored
-    constexpr AZStd::string_view ArgsKey = "args";
+    inline constexpr AZStd::string_view ArgsKey = "args";
 
     //! Event fields structure that can be used to record event argument data
     //! NOTE: the EventValue does not own any data

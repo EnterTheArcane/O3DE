@@ -65,9 +65,9 @@ SharedMemory::Create(const char* name, unsigned int size, bool openIfCreated)
         return CreateFailed;
     }
 
-    CreateResult result = Platform::Create(name, size, openIfCreated);
+    const CreateResult result = Platform::Create(name, size, openIfCreated);
 
-    if (result != CreatedExisting)
+    if (result == CreatedNew)
     {
         MemoryGuard l(*this);
         if (Map())
@@ -79,10 +79,9 @@ SharedMemory::Create(const char* name, unsigned int size, bool openIfCreated)
         {
             return CreateFailed;
         }
-        return CreatedNew;
     }
 
-    return CreatedExisting;
+    return result;
 }
 
 //=========================================================================

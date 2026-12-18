@@ -67,7 +67,7 @@ AZ_EXPORT namespace AZStd::ranges
         }
         inline namespace customization_point_object
         {
-            constexpr Internal::reverse_fn reverse{};
+            inline constexpr Internal::reverse_fn reverse{};
         }
     }
 

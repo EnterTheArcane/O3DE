@@ -18,10 +18,10 @@ AZ_EXPORT namespace AZ
     namespace Debug
     {
         //! settings registry entry for specifying where to output profiler captures
-        static constexpr const char* RegistryKey_ProfilerCaptureLocation = "/O3DE/AzCore/Debug/Profiler/CaptureLocation";
+        inline constexpr const char* RegistryKey_ProfilerCaptureLocation = "/O3DE/AzCore/Debug/Profiler/CaptureLocation";
 
         //! fallback value in the event the settings registry isn't ready or doesn't contain the key
-        static constexpr const char* ProfilerCaptureLocationFallback = "@user@/Profiler";
+        inline constexpr const char* ProfilerCaptureLocationFallback = "@user@/Profiler";
 
         /**
          * ProfilerNotifications provides a profiler event interface that can be used to update listeners on profiler status

@@ -48,7 +48,7 @@ AZ_EXPORT namespace AZStd::ranges
         }
         inline namespace customization_point_object
         {
-            constexpr Internal::split_view_fn split{};
+            inline constexpr Internal::split_view_fn split{};
         }
     }
 

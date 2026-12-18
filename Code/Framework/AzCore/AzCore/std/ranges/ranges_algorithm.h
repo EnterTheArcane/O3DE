@@ -107,7 +107,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::min_fn min{};
+        inline constexpr Internal::min_fn min{};
     }
 
     namespace Internal
@@ -167,7 +167,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::max_fn max{};
+        inline constexpr Internal::max_fn max{};
     }
 
 
@@ -314,7 +314,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::minmax_fn minmax{};
+        inline constexpr Internal::minmax_fn minmax{};
     }
 
     namespace Internal
@@ -361,7 +361,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::min_element_fn min_element{};
+        inline constexpr Internal::min_element_fn min_element{};
     }
 
     namespace Internal
@@ -408,7 +408,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::max_element_fn max_element{};
+        inline constexpr Internal::max_element_fn max_element{};
     }
 
     namespace Internal
@@ -550,7 +550,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::minmax_element_fn minmax_element{};
+        inline constexpr Internal::minmax_element_fn minmax_element{};
     }
 
     // find algorithms
@@ -583,7 +583,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_fn find{};
+        inline constexpr Internal::find_fn find{};
     }
 
     namespace Internal
@@ -613,7 +613,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_if_fn find_if{};
+        inline constexpr Internal::find_if_fn find_if{};
     }
 
     namespace Internal
@@ -644,7 +644,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_if_not_fn find_if_not{};
+        inline constexpr Internal::find_if_not_fn find_if_not{};
     }
 
     namespace Internal
@@ -683,7 +683,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_first_of_fn find_first_of{};
+        inline constexpr Internal::find_first_of_fn find_first_of{};
     }
 
     // ranges::find_last algorithms
@@ -735,7 +735,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_last_fn find_last{};
+        inline constexpr Internal::find_last_fn find_last{};
     }
 
     namespace Internal
@@ -781,7 +781,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_last_if_fn find_last_if{};
+        inline constexpr Internal::find_last_if_fn find_last_if{};
     }
 
     namespace Internal
@@ -828,7 +828,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_last_if_not_fn find_last_if_not{};
+        inline constexpr Internal::find_last_if_not_fn find_last_if_not{};
     }
 
 
@@ -868,7 +868,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::mismatch_fn mismatch{};
+        inline constexpr Internal::mismatch_fn mismatch{};
     }
 
     namespace Internal
@@ -913,7 +913,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::equal_fn equal{};
+        inline constexpr Internal::equal_fn equal{};
     }
 
     namespace Internal
@@ -956,7 +956,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::lexicographical_compare_fn lexicographical_compare{};
+        inline constexpr Internal::lexicographical_compare_fn lexicographical_compare{};
     }
 
     namespace Internal
@@ -1011,7 +1011,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::search_fn search{};
+        inline constexpr Internal::search_fn search{};
     }
 
     namespace Internal
@@ -1060,7 +1060,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::search_n_fn search_n{};
+        inline constexpr Internal::search_n_fn search_n{};
     }
 
     // ranges::find_end_fn
@@ -1109,7 +1109,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::find_end_fn find_end{};
+        inline constexpr Internal::find_end_fn find_end{};
     }
 
     // ranges::all_of
@@ -1134,7 +1134,7 @@ AZ_EXPORT namespace AZStd::ranges
     } // namespace Internal
     inline namespace customization_point_object
     {
-        constexpr Internal::all_of_fn all_of;
+        inline constexpr Internal::all_of_fn all_of;
     } // namespace customization_point_object
 
 
@@ -1231,8 +1231,8 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::for_each_fn for_each{};
-        constexpr Internal::for_each_n_fn for_each_n{};
+        inline constexpr Internal::for_each_fn for_each{};
+        inline constexpr Internal::for_each_n_fn for_each_n{};
     }
 
 
@@ -1292,8 +1292,8 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::count_fn count{};
-        constexpr Internal::count_if_fn count_if{};
+        inline constexpr Internal::count_fn count{};
+        inline constexpr Internal::count_if_fn count_if{};
     }
 
     // Mutating Sequence Operations
@@ -1519,10 +1519,10 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::copy_fn copy{};
-        constexpr Internal::copy_if_fn copy_if{};
-        constexpr Internal::copy_n_fn copy_n{};
-        constexpr Internal::copy_backward_fn copy_backward{};
+        inline constexpr Internal::copy_fn copy{};
+        inline constexpr Internal::copy_if_fn copy_if{};
+        inline constexpr Internal::copy_n_fn copy_n{};
+        inline constexpr Internal::copy_backward_fn copy_backward{};
     }
 
     // ranges::move
@@ -1650,8 +1650,8 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::move_fn move{};
-        constexpr Internal::move_backward_fn move_backward{};
+        inline constexpr Internal::move_fn move{};
+        inline constexpr Internal::move_backward_fn move_backward{};
     }
 
     // ranges::transform
@@ -1731,7 +1731,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::transform_fn transform{};
+        inline constexpr Internal::transform_fn transform{};
     }
 
     namespace Internal
@@ -1766,7 +1766,7 @@ AZ_EXPORT namespace AZStd::ranges
 
     inline namespace customization_point_object
     {
-        constexpr Internal::reverse_fn reverse{};
+        inline constexpr Internal::reverse_fn reverse{};
     }
 
     // ranges::contains
@@ -1820,8 +1820,8 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::contains_fn contains{};
-        constexpr Internal::contains_subrange_fn contains_subrange{};
+        inline constexpr Internal::contains_fn contains{};
+        inline constexpr Internal::contains_subrange_fn contains_subrange{};
     }
 
     // ranges::starts_with
@@ -1886,8 +1886,8 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::starts_with_fn starts_with{};
-        constexpr Internal::ends_with_fn ends_with{};
+        inline constexpr Internal::starts_with_fn starts_with{};
+        inline constexpr Internal::ends_with_fn ends_with{};
     }
 
     //! Constrained binary search algorithms
@@ -1940,7 +1940,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::lower_bound_fn lower_bound{};
+        inline constexpr Internal::lower_bound_fn lower_bound{};
     }
 
     // ranges::upper_bound
@@ -1992,7 +1992,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::upper_bound_fn upper_bound{};
+        inline constexpr Internal::upper_bound_fn upper_bound{};
     }
 
     // ranges::equal_range
@@ -2019,7 +2019,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::equal_range_fn equal_range{};
+        inline constexpr Internal::equal_range_fn equal_range{};
     }
 
     // ranges::binary_search
@@ -2046,7 +2046,7 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::binary_search_fn binary_search{};
+        inline constexpr Internal::binary_search_fn binary_search{};
     }
 
     //! Constrained numeric algorithms
@@ -2083,6 +2083,6 @@ AZ_EXPORT namespace AZStd::ranges
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::iota_fn iota{};
+        inline constexpr Internal::iota_fn iota{};
     }
 } // namespace AZStd::ranges

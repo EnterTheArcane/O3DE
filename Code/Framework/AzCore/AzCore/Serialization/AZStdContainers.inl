@@ -2226,7 +2226,7 @@ AZ_EXPORT namespace AZ
 
     AZ_TYPE_INFO_INTERNAL_SPECIALIZED_TEMPLATE_POSTFIX_UUID(AZ::Internal::RValueToLValueWrapper, "RValueToLValueWrapper", "{2590807F-5748-4CD0-A475-83EF5FD216CF}", AZ_TYPE_INFO_TYPENAME);
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericClassInfoVectorTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericClassInfoVectorTypeId()
     {
         return Uuid("{2BADE35A-6F1B-4698-B2BC-3373D010020C}");
     };
@@ -2310,7 +2310,7 @@ AZ_EXPORT namespace AZ
         }
     };
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericClassInfoFixedVectorTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericClassInfoFixedVectorTypeId()
     {
         return Uuid("{6C6751B0-392A-4E71-8BF8-179484D7D22F}");
     };
@@ -2528,7 +2528,7 @@ AZ_EXPORT namespace AZ
         }
     };
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericClassInfoArrayTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericClassInfoArrayTypeId()
     {
         return Uuid("{286E1198-0867-4198-95D3-6CC569658E07}");
     };
@@ -2606,7 +2606,7 @@ AZ_EXPORT namespace AZ
         }
     };
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericClassSetTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericClassSetTypeId()
     {
         return Uuid("{4A64D2A5-7265-4E3D-805C-BA2D0626F542}");
     };
@@ -2682,7 +2682,7 @@ AZ_EXPORT namespace AZ
         }
     };
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericClassUnorderedSetTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericClassUnorderedSetTypeId()
     {
         return Uuid("{B04E902E-C6F7-4212-A166-1B52F7437D3C}");
     };
@@ -2831,7 +2831,7 @@ AZ_EXPORT namespace AZ
         }
     };
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericOutcomeTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericOutcomeTypeId()
     {
         return Uuid("{DF6803FE-1C95-4DB8-8C08-6CDA5353ACD7}");
     };
@@ -3257,7 +3257,7 @@ AZ_EXPORT namespace AZ
         }
     };
 
-    AZ_INLINE static constexpr AZ::TypeId GetGenericClassUnorderedMapTypeId()
+    AZ_INLINE constexpr AZ::TypeId GetGenericClassUnorderedMapTypeId()
     {
         return Uuid("{18456A80-63CC-40c5-BF16-6AF94F9A9ECC}");
     };

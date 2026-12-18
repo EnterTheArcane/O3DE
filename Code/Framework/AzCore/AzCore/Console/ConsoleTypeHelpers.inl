@@ -476,9 +476,9 @@ AZ_EXPORT namespace AZ::ConsoleTypeHelpers
     {
         // Customization point for allow types to convert to and from a string
         // for the purpose of interacting with the AZ::Console
-        constexpr Internal::ToStringFn ToString{};
+        inline constexpr Internal::ToStringFn ToString{};
 
-        constexpr Internal::ToValueFn ToValue{};
+        inline constexpr Internal::ToValueFn ToValue{};
     }
 
     template <typename _TYPE>

@@ -1504,10 +1504,6 @@ namespace AZStd
             return AZStd::hash<AZ::IO::PathView>{}(pathToHash);
         }
     };
-
-    // Instantiate the hash function for Path and FixedMaxPath
-    template struct hash<AZ::IO::Path>;
-    template struct hash<AZ::IO::FixedMaxPath>;
 }
 
 // Explicit instantiations of our support Path classes

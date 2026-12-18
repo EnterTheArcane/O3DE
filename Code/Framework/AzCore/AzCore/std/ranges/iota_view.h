@@ -48,7 +48,7 @@ AZ_EXPORT namespace AZStd::ranges::views
     }
     inline namespace customization_point_object
     {
-        constexpr Internal::iota_fn iota{};
+        inline constexpr Internal::iota_fn iota{};
     }
 }
 

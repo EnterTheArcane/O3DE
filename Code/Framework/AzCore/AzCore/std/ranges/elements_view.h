@@ -68,10 +68,10 @@ AZ_EXPORT namespace AZStd::ranges
         inline namespace customization_point_object
         {
             template<size_t N>
-            constexpr Internal::elements_fn<N> elements{};
+            inline constexpr Internal::elements_fn<N> elements{};
 
-            constexpr auto keys = elements<0>;
-            constexpr auto values = elements<1>;
+            inline constexpr auto keys = elements<0>;
+            inline constexpr auto values = elements<1>;
         }
     }
 

@@ -14,10 +14,10 @@
 
 AZ_EXPORT namespace AZ
 {
-    constexpr char JsonPointerEscape = '~';
-    constexpr AZStd::string_view JsonPointerEncodedEscape = "~0";
-    constexpr char JsonPointerReferenceTokenPrefix = '/';
-    constexpr AZStd::string_view JsonPointerEncodedReferenceTokenPrefix = "~1";
+    inline constexpr char JsonPointerEscape = '~';
+    inline constexpr AZStd::string_view JsonPointerEncodedEscape = "~0";
+    inline constexpr char JsonPointerReferenceTokenPrefix = '/';
+    inline constexpr AZStd::string_view JsonPointerEncodedReferenceTokenPrefix = "~1";
 
     class AZCORE_API StackedString
     {

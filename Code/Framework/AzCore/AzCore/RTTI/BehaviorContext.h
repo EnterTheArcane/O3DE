@@ -35,10 +35,10 @@ namespace AZStd
 
 AZ_EXPORT namespace AZ
 {
-    const static AZ::Crc32 RuntimeEBusAttribute = AZ_CRC_CE("RuntimeEBus"); ///< Signals that this reflected ebus should only be available at runtime, helps tools filter out data driven ebuses
+    inline constexpr AZ::Crc32 RuntimeEBusAttribute = AZ_CRC_CE("RuntimeEBus"); ///< Signals that this reflected ebus should only be available at runtime, helps tools filter out data driven ebuses
 
-    constexpr const char* k_PropertyNameGetterSuffix = "::Getter";
-    constexpr const char* k_PropertyNameSetterSuffix = "::Setter";
+    inline constexpr const char* k_PropertyNameGetterSuffix = "::Getter";
+    inline constexpr const char* k_PropertyNameSetterSuffix = "::Setter";
 
     class BehaviorContext;
     class BehaviorClass;
@@ -146,7 +146,7 @@ AZ_EXPORT namespace AZ
      * For reflecting type information of C+++ parameters use \ref BehaviorParameter.
      */
     struct BehaviorArgumentValueTypeTag_t {};
-    constexpr BehaviorArgumentValueTypeTag_t BehaviorArgumentValueTypeTag;
+    inline constexpr BehaviorArgumentValueTypeTag_t BehaviorArgumentValueTypeTag;
 
     struct AZCORE_API BehaviorArgument : public BehaviorParameter
     {
@@ -495,7 +495,7 @@ AZ_EXPORT namespace AZ::Internal
     //! time within O3DE
     using BehaviorMethodFunctor = AZStd::function<void(BehaviorArgument*, AZStd::span<BehaviorArgument>)>;
     //! BehaviorMethod reflection will only support functions up to 32 parameters
-    constexpr size_t MaxBehaviorParameters = 32;
+    inline constexpr size_t MaxBehaviorParameters = 32;
 
     class AZCORE_API BehaviorMethodImpl : public BehaviorMethod
     {

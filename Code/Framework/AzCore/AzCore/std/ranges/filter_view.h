@@ -52,7 +52,7 @@ AZ_EXPORT namespace AZStd::ranges
         }
         inline namespace customization_point_object
         {
-            constexpr Internal::filter_fn filter{};
+            inline constexpr Internal::filter_fn filter{};
         }
     }
 

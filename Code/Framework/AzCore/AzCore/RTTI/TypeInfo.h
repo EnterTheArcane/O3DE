@@ -188,7 +188,7 @@ AZ_EXPORT namespace AZ
             *destination = 0;
         }
 
-        constexpr AZStd::string_view TypeNameSeparator = ", ";
+        inline constexpr AZStd::string_view TypeNameSeparator = ", ";
 
         template<class... Tn>
         struct AggregateTypes
@@ -613,7 +613,7 @@ AZ_EXPORT namespace AZ
     {
         // Visits the types deprecated name if it exist, otherwise visit the current type name
         template<class T, class Functor>
-        static constexpr void VisitDeprecatedNameOrCurrentName(Functor&& visitCallback)
+        constexpr void VisitDeprecatedNameOrCurrentName(Functor&& visitCallback)
         {
             // Attempt to visit the deprecated name if a DeprecatedTypeNameVisitor exists
             bool deprecatedNameVisited{};
@@ -689,7 +689,7 @@ AZ_EXPORT namespace AZ
             }
         }
         template<class T>
-        static constexpr void AggregateTypeNameOld(char* buffer, size_t bufferSize)
+        constexpr void AggregateTypeNameOld(char* buffer, size_t bufferSize)
         {
             auto AppendDeprecatedName = [buffer, bufferSize](AZStd::string_view typeName)
             {

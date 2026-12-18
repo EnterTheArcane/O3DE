@@ -53,7 +53,7 @@ AZ_EXPORT namespace AZStd::ranges
         }
         inline namespace customization_point_object
         {
-            constexpr Internal::transform_fn transform{};
+            inline constexpr Internal::transform_fn transform{};
         }
     }
 

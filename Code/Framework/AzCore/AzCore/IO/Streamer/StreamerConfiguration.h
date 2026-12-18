@@ -75,9 +75,9 @@ AZ_EXPORT namespace AZ::IO
     AZCORE_API void ReflectNative(ReflectContext* context);
 
     //! Constant used to denote "file not found" in StreamStackEntry processing.
-    inline static constexpr size_t s_fileNotFound = std::numeric_limits<size_t>::max();
+    inline constexpr size_t s_fileNotFound = std::numeric_limits<size_t>::max();
 
     //! The number of entries in the statistics window. Larger number will measure over a longer time and will be more
     //! accurate, but also less responsive to sudden changes.
-    static const size_t s_statisticsWindowSize = 128;
+    inline constexpr size_t s_statisticsWindowSize = 128;
 } // namespace AZ::IO

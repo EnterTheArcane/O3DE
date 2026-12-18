@@ -132,7 +132,7 @@ namespace AZ::Internal
 {
     template<class Allocator>
     class PoolAllocation;
-    constexpr const char* PoolAllocatorHelperTemplateId = "{813b4b74-7381-4c62-b475-3f66efbcb615}";
+    inline constexpr const char* PoolAllocatorHelperTemplateId = "{813b4b74-7381-4c62-b475-3f66efbcb615}";
     template<class Schema>
     class PoolAllocatorHelper;
 

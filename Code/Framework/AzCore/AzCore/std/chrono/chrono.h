@@ -408,7 +408,7 @@ AZ_EXPORT namespace AZStd::chrono
         // a quotient q and a remainder are such that `a = bq + r`
         // and the remainder r is 0 <= r < |b|
         // https://en.wikipedia.org/wiki/Euclidean_division#Division_theorem
-        static constexpr long long euclidean_divide(long long dividend, long long divisor)
+        constexpr long long euclidean_divide(long long dividend, long long divisor)
         {
             // C++11 implements integer division which truncates to 0
             // subtract the abs(divisor - 1) from the dividend when the dividend is negative
@@ -416,7 +416,7 @@ AZ_EXPORT namespace AZStd::chrono
             // This does not check for underflow
             return dividend >= 0 ? dividend / divisor : (dividend - (divisor >= 0 ? divisor - 1 : -divisor - 1)) / divisor;
         }
-        static constexpr long long euclidean_modulo(long long dividend, long long divisor)
+        constexpr long long euclidean_modulo(long long dividend, long long divisor)
         {
             const long long rem = dividend % divisor;
             // C++11 implements integer division which truncates to 0, therefore negative remainders are possible
@@ -852,10 +852,10 @@ AZ_EXPORT namespace AZStd::chrono
         // 5 = Friday, 6 = Saturday)
         // A modulo operation based on a euclidean divison with sys_day(0) = Thursday
         // is detailed at https://howardhinnant.github.io/date_algorithms.html#weekday_from_days
-        static constexpr unsigned epoch_weekday = 4;
+        inline constexpr unsigned epoch_weekday = 4;
 
         // computes the day of the week from a serial date
-        static constexpr unsigned weekday_from_days(const sys_days& dp) noexcept
+        constexpr unsigned weekday_from_days(const sys_days& dp) noexcept
         {
             // uses euclidean modulo to map the serial date into weekday
             // since the epoch weekday was a Thursday(4th day of the week) it is added to the serial date
@@ -866,7 +866,7 @@ AZ_EXPORT namespace AZStd::chrono
         // Determines how many days are needed to get from weekday y to weekday x
         // precondition: x, y <= 6 (in the range of [0, 6])
         // returns: days in the range of [0, 6] if the preconditions are met
-        static constexpr unsigned weekday_difference(unsigned x, unsigned y) noexcept
+        constexpr unsigned weekday_difference(unsigned x, unsigned y) noexcept
         {
             x -= y;
             return x <= 6 ? x : x + 7;
@@ -876,7 +876,7 @@ AZ_EXPORT namespace AZStd::chrono
         // is equivalently [0, 6]
         // precondtion: wd <= 6;
         // returns the next weekday in the range of [0, 6]
-        static constexpr unsigned next_weekday(unsigned wd) noexcept
+        constexpr unsigned next_weekday(unsigned wd) noexcept
         {
             return wd < 6 ? wd + 1 : 0;
         }
@@ -884,7 +884,7 @@ AZ_EXPORT namespace AZStd::chrono
         // is equivalently [0, 6]
         // precondtion: wd <= 6;
         // returns the previous weekday in the range of [0, 6]
-        static constexpr unsigned prev_weekday(unsigned wd) noexcept
+        constexpr unsigned prev_weekday(unsigned wd) noexcept
         {
             return wd > 0 ? wd - 1 : 6;
         }

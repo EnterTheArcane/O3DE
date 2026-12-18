@@ -35,14 +35,14 @@ AZ_EXPORT namespace AZStd
         //! otherwise attempt to fallback to the AZStd pointer typedef.
         //! if neither typedef is available fallbacks to value_type*
         template <typename Allocator, typename = void>
-        static constexpr bool has_pointer = false;
+        inline constexpr bool has_pointer = false;
         template <typename Allocator>
-        static constexpr bool has_pointer<Allocator, void_t<typename Allocator::pointer>> = true;
+        inline constexpr bool has_pointer<Allocator, void_t<typename Allocator::pointer>> = true;
 
         template <typename Allocator, typename = void>
-        static constexpr bool has_pointer_type = false;
+        inline constexpr bool has_pointer_type = false;
         template <typename Allocator>
-        static constexpr bool has_pointer_type<Allocator, void_t<typename Allocator::pointer>> = true;
+        inline constexpr bool has_pointer_type<Allocator, void_t<typename Allocator::pointer>> = true;
 
         template <typename Allocator, typename ValueType, bool has_std_pointer_alias = has_pointer<Allocator>, bool has_azstd_pointer_alias = has_pointer_type<Allocator>>
         struct get_pointer_type
@@ -174,18 +174,18 @@ AZ_EXPORT namespace AZStd
 
         //! max_size
         template <class Allocator>
-        static auto has_max_size_test(Allocator&& alloc) -> decltype(alloc.max_size(), true_type());
+        auto has_max_size_test(Allocator&& alloc) -> decltype(alloc.max_size(), true_type());
         template <class Allocator>
-        static auto has_max_size_test(const volatile Allocator&)->false_type;
+        auto has_max_size_test(const volatile Allocator&)->false_type;
         template <typename Allocator>
-        static constexpr bool has_max_size = is_same_v<decltype(has_max_size_test(declval<Allocator&>())), true_type>;
+        inline constexpr bool has_max_size = is_same_v<decltype(has_max_size_test(declval<Allocator&>())), true_type>;
 
         template <class Allocator>
-        static auto has_get_max_size_test(Allocator&& alloc) -> decltype(alloc.get_max_size(), true_type());
+        auto has_get_max_size_test(Allocator&& alloc) -> decltype(alloc.get_max_size(), true_type());
         template <class Allocator>
-        static auto has_get_max_size_test(const volatile Allocator&)->false_type;
+        auto has_get_max_size_test(const volatile Allocator&)->false_type;
         template <typename Allocator>
-        static constexpr bool has_get_max_size = is_same_v<decltype(has_get_max_size_test(declval<Allocator&>())), true_type>;
+        inline constexpr bool has_get_max_size = is_same_v<decltype(has_get_max_size_test(declval<Allocator&>())), true_type>;
         // Prefer the C++ standard max_size function before the AZStd get_max_size function
         template <typename Allocator, typename ValueType, typename SizeType, bool max_size_callable, bool get_max_size_callable>
         struct call_max_size

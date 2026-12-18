@@ -21,8 +21,8 @@ AZ_EXPORT namespace AZ
     {
         class AddressTypeSerializer;
 
-        static inline const char* PathDelimiter = "/";
-        static inline const char* VersionDelimiter = reinterpret_cast<const char*>(u8"\u00B7"); // utf-8 for <middledot>
+        inline constexpr const char* PathDelimiter = "/";
+        inline constexpr const char* VersionDelimiter = "\xC2\xB7"; // utf-8 for <middledot>
 
         // Class to store information used in determining version, typeId and location in patch hierarchy for each class element examined between patch target (root) and patched element (leaf)
         class AZCORE_API AddressTypeElement

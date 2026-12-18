@@ -116,7 +116,7 @@ inline namespace AZ_JOIN(EnumTypeName, Namespace) \
         EnumTypeName m_value; \
         AZStd::string_view m_string; \
     }; \
-    constexpr auto AZ_JOIN(EnumTypeName, Members) = AZStd::to_array<AZ_JOIN(EnumTypeName, EnumeratorValueAndString)> \
+    inline constexpr auto AZ_JOIN(EnumTypeName, Members) = AZStd::to_array<AZ_JOIN(EnumTypeName, EnumeratorValueAndString)> \
     ({ \
         AZ_FOR_EACH_BIND1ST(INIT_ENUM_STRING_PAIR, EnumTypeName, __VA_ARGS__) \
     }); \
