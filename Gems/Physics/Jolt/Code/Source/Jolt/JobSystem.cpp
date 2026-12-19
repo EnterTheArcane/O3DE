@@ -257,6 +257,20 @@ namespace Jolt
         return handle;
     }
 
+    void JobSystem::CreateJobs(
+        const char* name,
+        const JPH::ColorArg color,
+        const JobFunction& function,
+        JobHandle* jobs,
+        const JPH::uint32 jobCount,
+        const JPH::uint32 dependencyCount)
+    {
+        for (JPH::uint32 index = 0; index < jobCount; ++index)
+        {
+            jobs[index] = CreateJob(name, color, function, dependencyCount);
+        }
+    }
+
     void JobSystem::QueueJob(
         Job* job)
     {

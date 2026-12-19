@@ -4822,8 +4822,11 @@ namespace Jolt
         EXPECT_GE(callbacks.m_contactImpulses[0], 0.0f);
         EXPECT_TRUE(callbacks.m_responseEstimate.m_firstLinearVelocity.IsFinite());
         EXPECT_TRUE(callbacks.m_responseEstimate.m_secondLinearVelocity.IsFinite());
-        EXPECT_TRUE(callbacks.m_responseEstimate.m_firstTangent.IsFinite());
-        EXPECT_TRUE(callbacks.m_responseEstimate.m_secondTangent.IsFinite());
+        EXPECT_TRUE(callbacks.m_responseEstimate.m_firstTangent.IsNormalized());
+        EXPECT_TRUE(callbacks.m_responseEstimate.m_secondTangent.IsNormalized());
+        EXPECT_NEAR(callbacks.m_responseEstimate.m_firstTangent.Dot(callbacks.m_responseEstimate.m_secondTangent), 0.0f, 1e-5f);
+        EXPECT_TRUE(AZ::IsFiniteFloat(callbacks.m_responseEstimate.m_firstFrictionImpulse));
+        EXPECT_TRUE(AZ::IsFiniteFloat(callbacks.m_responseEstimate.m_secondFrictionImpulse));
         EXPECT_TRUE(std::isfinite(callbacks.m_responseEstimate.m_frictionPoint.m_z));
         const EventBatch contactEvents = system.GetEvents(scene.m_worldHandle);
         EXPECT_TRUE(contactEvents.GetContacts().empty());

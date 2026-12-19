@@ -1,16 +1,17 @@
-# Jolt 5.6 feature coverage
+# Jolt 5.7 feature coverage
 
-This document is the authoritative feature inventory and qualification ledger for the standalone Jolt Gem. It describes the current
-working tree; it is not a roadmap-completion claim. Native Jolt remains a private implementation detail built by `JoltNative.cmake`.
+The standalone Jolt Gem builds JoltPhysics 5.7.0 privately through `JoltNative.cmake`.
+The inventory carries forward the 5.6 integration. Recorded qualification and performance results apply to 5.6.0
+unless they explicitly identify a newer build.
 
 ## Classification contract
 
-Every Jolt 5.6 subsystem is assigned exactly one classification:
+Every Jolt 5.7 subsystem is assigned exactly one classification:
 
 - **Publicly exposed**: an AZ-facing API exists without public `JPH` types.
 - **Used privately**: native functionality implements an exposed feature but is intentionally hidden behind the Gem boundary.
 - **Replaced by engine facility**: an engine service owns the corresponding responsibility.
-- **Upstream limitation**: Jolt 5.6 cannot provide the capability without upstream work or a maintained native extension.
+- **Upstream limitation**: Jolt 5.7 cannot provide the capability without upstream work or a maintained native extension.
 - **Deferred platform integration**: the design is intentionally excluded until a platform owner can qualify it.
 - **Missing**: the native capability should be exposed, but the required Gem surface or proof is incomplete.
 
@@ -28,7 +29,7 @@ raw artifacts remain under `build/jolt-production-readiness/windows/full-2fe832d
 
 | Area | Current evidence | Remaining gate |
 |---|---|---|
-| Private dependency | JoltPhysics 5.6.0 is pinned and patched privately through provider-owned versioned FetchContent. A fresh clang-cl tree applied all 31 hunks, compiled and tested, then reconfigured and rebuilt with no work. Foreign targets/declarations/source overrides, stale patch state, target ISA, IPO ownership, fingerprint, license-only installation, and source/install parity are validated. | Windows and WSL ext4 closed. Native Linux and other platforms remain external. |
+| Private dependency | The Gem pins JoltPhysics 5.7.0 through versioned FetchContent. The patch retains O3DE's MSVC diagnostics and uses the convex hull check now provided by Jolt. | Repeat the 5.6.0 qualification matrix for 5.7.0, including source and installed consumers. |
 | Native API boundary | All 84 public headers pass isolation. Source and installed modular/monolithic public-only consumers call every required out-of-line surface without native headers, targets, aliases, or types. | Windows and WSL ext4 closed. |
 | Windows CPU checkpoint | The clean `full` run at `2fe832dc439489a59751bb874fc66878bba7f7d1` passed 86 of 87 results: every functional, compiler, sanitizer, scenario, source/install, and packaging gate passed; only one noisy native benchmark batch failed. The product-equivalent 30-process capture at `da6229aa9b5a21a13afa18b8dbb20f29a5bb5ce4` passes today's exact comparison and absolute gates, with an empty intervening product diff. | None for Windows; `QUALIFICATION.md` records the complementary evidence and hashes. |
 | WSL checkpoint | The dedicated `--no-local` ext4 clone at `c51b7577d2d34b73c72f622b7dc5808e7a22c98d` passed 45 of 46 results; only the Windows-DX12 application benchmark was intentionally skipped. Evidence includes 121 validator tests, Profile assets and C++/AutomatedTesting suites, Clang unity Profile/Release, non-unity and double precision, source/install consumers, and 30-process Jolt diagnostics at 1/4/8 workers. | WSL closed. This is not native-Linux qualification. GCC remains blocked before Jolt by existing engine warnings promoted to errors. |
@@ -39,7 +40,7 @@ raw artifacts remain under `build/jolt-production-readiness/windows/full-2fe832d
 
 ## Native foundation and integration inventory
 
-| Jolt 5.6 subsystem | Classification | AZ-facing boundary or rationale | C++ and authoring proof | Scenario and performance proof |
+| Jolt 5.7 subsystem | Classification | AZ-facing boundary or rationale | C++ and authoring proof | Scenario and performance proof |
 |---|---|---|---|---|
 | Source, build options, and ABI | Used privately | `JoltNative.cmake` owns FetchContent, the private patch, deterministic defines, precision, SIMD, profiling, statistics, and CPU compute. `RuntimeInfo` exposes only fingerprinted build facts. | `NativeRuntimeTests.ReportsPinnedDeterministicConfiguration`; `SimulationTests.RuntimeInfoReportsDeterministicCpuHair`; manifest and header-isolation checks. | Runtime scenarios inspect build information; the full Windows source/install matrix passes modular and monolithic public-only consumers without installing native headers or targets. |
 | Core allocation, reference counting, RTTI, factories, hashing, and streams | Used privately | Native resource ownership and binary readers stay in `Source/Jolt`; AZ allocators, handles, `AZ::TypeId`, and streams define the public contract. | Resource lifetime, stale-generation, archive corruption, slot-reuse, no-growth recapture, and allocation-free statistics-read tests throughout `SimulationTests`; no component applies. | Lifecycle and rollback benchmarks emit native current/peak bytes, allocation/free/reallocation counts, temporary peaks, and wrapper-retained bytes. |
@@ -56,7 +57,7 @@ raw artifacts remain under `build/jolt-production-readiness/windows/full-2fe832d
 
 ## Collision, shapes, and query inventory
 
-| Jolt 5.6 subsystem | Classification | Public API and component | C++ and authoring proof | Scenario and performance proof |
+| Jolt 5.7 subsystem | Classification | Public API and component | C++ and authoring proof | Scenario and performance proof |
 |---|---|---|---|---|
 | Materials, density, friction, restitution, and combine policy | Publicly exposed | `Material.h`, `ShapeConfiguration.h`, `Materials`, and `Shapes`; authored by `ColliderComponent`. | `WorldShapesExposeNativePropertiesAndSurfaceData`, `MaterialCombineModesControlInitialContactSettings`, material lifetime tests; collider serialization/editor tests. | `Jolt_ShapesAndCooking` and `Jolt_EventsAndFilters`; collision-policy and lifecycle benchmarks publish contact and retained-memory counters. |
 | Object layers, broadphase layers, collision groups, and group filters | Publicly exposed | `Collision.h`, `SystemConfiguration.h`, `CollisionFilters`, and `Bodies`; world configuration and body/collider components. Mutable custom filters are bound to one world while referenced; stateless deterministic filters may serve concurrent worlds. | `ConfiguredObjectLayerTableControlsCollisionPairs`, `GroupFilterTableControlsBodyPairsAndOwnsItsLifetime`, `MutableGroupFilterRejectsASecondWorldUntilReleased`, `StatelessGroupFilterCanServeMultipleWorlds`, `GlobalGroupFilterRestoreRefreshesAffectedBodies`, and callback-state rollback tests. | `Jolt_EventsAndFilters`; `Jolt/Simulation/CollisionPolicy` measures callback/filter policies with quality counters. |
@@ -79,9 +80,9 @@ raw artifacts remain under `build/jolt-production-readiness/windows/full-2fe832d
 
 ## Dynamics and high-level simulation inventory
 
-| Jolt 5.6 subsystem | Classification | Public API and component | C++ and authoring proof | Scenario and performance proof |
+| Jolt 5.7 subsystem | Classification | Public API and component | C++ and authoring proof | Scenario and performance proof |
 |---|---|---|---|---|
-| Physics system, worlds, update phases, large-world origins, and broadphase maintenance | Publicly exposed | `System.h`, `Simulation.h`, `Operation.h`, `SystemConfiguration.h`, world handles and notifications; system component owns ticking. Synchronous caller-buffer operations remain available, while composable stepping returns provider-owned immutable results. Jolt 5.6 uses fixed per-world large-world origin mapping rather than a public runtime origin-shift operation. | World lifecycle/configuration, fixed catch-up, large-origin conversion, automatic concurrency, async ownership/cancellation/deadlock watchdog, update callback, and runtime-info tests. | `Jolt_StressAndSoak` performs manual effective 1/4/8-worker stepping and periodic broadphase optimization through 36,000 ticks; matched step, operation, and automatic-world benchmarks pass current Windows qualification. |
+| Physics system, worlds, update phases, large-world origins, and broadphase maintenance | Publicly exposed | `System.h`, `Simulation.h`, `Operation.h`, `SystemConfiguration.h`, world handles and notifications; system component owns ticking. Synchronous caller-buffer operations remain available, while composable stepping returns provider-owned immutable results. Jolt 5.7 uses fixed per-world large-world origin mapping rather than a public runtime origin-shift operation. | World lifecycle/configuration, fixed catch-up, large-origin conversion, automatic concurrency, async ownership/cancellation/deadlock watchdog, update callback, and runtime-info tests. | `Jolt_StressAndSoak` performs manual effective 1/4/8-worker stepping and periodic broadphase optimization through 36,000 ticks; matched step, operation, and automatic-world benchmarks pass current Windows qualification. |
 | Bodies, body interfaces, locks, lifecycle, and simulation membership | Publicly exposed | `BodyConfiguration.h`, `BodyBus.h`, `RigidBodyBus.h`, `StaticRigidBodyBus.h`, `Bodies`, and `Shapes`; rigid/static components. | Full configuration, bulk atomic operations, stale/cross-world handles, membership, destruction, slot reuse, transform synchronization, and serialization/editor tests. | `Jolt_SavedFeatureGallery` and `Jolt_StressAndSoak`; matched lifecycle/step benchmarks and repeated disable/enable topology reuse. |
 | Motion properties, mass/inertia, forces, impulses, kinematics, damping, DOFs, sensors, and CCD | Publicly exposed | Body and rigid-body APIs/configurations; `RigidBodyComponent`. | Complete configuration, mass response, force/reset, kinematic, sensor, motion-quality, contact invalidation, and editor export tests. | `Jolt_EventsAndFilters`, `Jolt_StressAndSoak`, and `Jolt/Simulation/CollisionPolicy` CCD/sensor workloads. |
 | Islands, sleeping, activation, deactivation, and body-move publication | Publicly exposed | World/body configuration, event subscriptions, diagnostics; body components. | Sleep/wake state, membership, activation and stable move-event tests. | `Jolt_EventsAndFilters`, the activation/topology stress phase, and the `Jolt/Simulation/CollisionPolicy` sleep/wake workload. |
@@ -106,7 +107,7 @@ raw artifacts remain under `build/jolt-production-readiness/windows/full-2fe832d
 
 ## Diagnostics and tooling inventory
 
-| Jolt 5.6 subsystem | Classification | Public API and component | C++ and authoring proof | Scenario and performance proof |
+| Jolt 5.7 subsystem | Classification | Public API and component | C++ and authoring proof | Scenario and performance proof |
 |---|---|---|---|---|
 | Runtime statistics and resource capacities | Publicly exposed | `Diagnostics.h`, `Diagnostics`, and `WorldDiagnosticsBus`; caller-owned resettable snapshots cover native/wrapper memory, temporary peaks, resource categories, broad/narrow phase, events, queries, snapshots, jobs, locks, CPU Hair, and simulation. Expensive counters are opt-in. | `PerformanceStatisticsAreOptInResettableAndAllocationFreeToRead`, `SnapshotRecaptureReusesRetainedStorage`, reflection/header-isolation tests. | `Jolt/Diagnostic/ReadPerformanceStatistics`; lifecycle and rollback benchmarks publish memory/allocation counters. |
 | Native broadphase statistics | Publicly exposed | Private `LY_JOLT_ENABLE_BROADPHASE_STATISTICS` controls native collection; `Diagnostics.h` and `Diagnostics` expose deterministic caller-buffer snapshot/reset by query kind and layer. Disabled builds return `Unavailable`. | `NativeDiagnosticStatisticsReportAvailabilityCapacityAndReset`; Windows Profile disabled, broad-only, narrow-only, and combined build matrix passed on 2026-08-15. | `Jolt_Diagnostics` reports availability; broadphase optimize/raycast workloads and `Jolt/Diagnostic/ReadPerformanceStatistics` bound collection and snapshot-read costs. |

@@ -468,7 +468,7 @@ class QualificationValidationTests(unittest.TestCase):
                 engine_root,
                 "Gems/Physics/Jolt/FEATURE_COVERAGE.md",
                 """
-| Jolt 5.6 subsystem | Classification | AZ-facing boundary or rationale | C++ and authoring proof | Scenario and performance proof |
+| Jolt 5.7 subsystem | Classification | AZ-facing boundary or rationale | C++ and authoring proof | Scenario and performance proof |
 |---|---|---|---|---|
 | Bodies | Publicly exposed | Bodies.h | BodyTests | Jolt_Bodies |
 | Missing feature | Missing | Required | Required | Required |
@@ -481,7 +481,7 @@ class QualificationValidationTests(unittest.TestCase):
 
             ledger_path.write_text(
                 """
-| Jolt 5.6 subsystem | Classification | AZ-facing boundary or rationale | C++ and authoring proof | Scenario and performance proof |
+| Jolt 5.7 subsystem | Classification | AZ-facing boundary or rationale | C++ and authoring proof | Scenario and performance proof |
 |---|---|---|---|---|
 | Bodies | Publicly exposed | Bodies.h | BodyTests | Jolt_Bodies |
 """,
@@ -739,7 +739,7 @@ class QualificationValidationTests(unittest.TestCase):
 set(jolt_native_patch_file jolt.patch)
 file(SHA256 ${jolt_native_patch_file} jolt_native_patch_hash)
 string(SUBSTRING ${jolt_native_patch_hash} 0 16 jolt_native_patch_identity)
-set(jolt_native_content_base_name JoltProviderNative_5_6_0)
+set(jolt_native_content_base_name JoltProviderNative_5_7_0)
 set(jolt_native_content_name "${jolt_native_content_base_name}_${jolt_native_patch_identity}")
 set(jolt_native_target_architectures ${CMAKE_OSX_ARCHITECTURES})
 set(jolt_native_target_architectures ${CMAKE_VS_PLATFORM_NAME})

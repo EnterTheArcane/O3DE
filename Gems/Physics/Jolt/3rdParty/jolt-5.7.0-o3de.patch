@@ -1,21 +1,30 @@
 diff --git a/Build/CMakeLists.txt b/Build/CMakeLists.txt
+index 22951f2..d315ea5 100644
 --- a/Build/CMakeLists.txt
 +++ b/Build/CMakeLists.txt
-@@ -155,7 +155,7 @@ if (MSVC)
+@@ -152,7 +152,7 @@ if (MSVC)
  	endif()
  
  	# Set general compiler flags
--	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /Zc:__cplusplus /Gm- /MP /nologo /diagnostics:classic /FC /fp:except- /Zc:inline")
-+	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /Zc:__cplusplus /Gm- /MP /nologo /FC /fp:except- /Zc:inline")
+-	add_compile_options(/Zc:__cplusplus /MP /nologo /diagnostics:classic /FC /fp:except- /Zc:inline)
++	add_compile_options(/Zc:__cplusplus /MP /nologo /FC /fp:except- /Zc:inline)
  
  	# Enable warnings
  	if (ENABLE_ALL_WARNINGS)
+@@ -174,7 +174,7 @@ if (MSVC)
+ 
+ 	if (NOT CPP_EXCEPTIONS_ENABLED)
+ 		# Remove any existing compiler flag that enables exceptions
+-		string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
++		string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+ 
+ 		# Disable warning about STL and compiler-generated types using noexcept when exceptions are disabled
+ 		add_compile_options(/wd4577)
 diff --git a/Jolt/Compute/CPU/ComputeBufferCPU.cpp b/Jolt/Compute/CPU/ComputeBufferCPU.cpp
+index 3b7014d..d2bdc24 100644
 --- a/Jolt/Compute/CPU/ComputeBufferCPU.cpp
 +++ b/Jolt/Compute/CPU/ComputeBufferCPU.cpp
-@@ -15,8 +15,10 @@ ComputeBufferCPU::ComputeBufferCPU(EType inType, uint64 inSize, uint inStride, co
- {
- 	size_t buffer_size = size_t(mSize) * mStride;
+@@ -17,6 +17,8 @@ ComputeBufferCPU::ComputeBufferCPU(EType inType, uint64 inSize, uint inStride, c
  	mData = Allocate(buffer_size);
  	if (inData != nullptr)
  		memcpy(mData, inData, buffer_size);
@@ -25,9 +34,10 @@ diff --git a/Jolt/Compute/CPU/ComputeBufferCPU.cpp b/Jolt/Compute/CPU/ComputeBuf
  
  ComputeBufferCPU::~ComputeBufferCPU()
 diff --git a/Jolt/Compute/CPU/ShaderWrapper.h b/Jolt/Compute/CPU/ShaderWrapper.h
+index bfcfc38..fc02603 100644
 --- a/Jolt/Compute/CPU/ShaderWrapper.h
 +++ b/Jolt/Compute/CPU/ShaderWrapper.h
-@@ -17,6 +17,9 @@ public:
+@@ -19,6 +19,9 @@ public:
  	/// Destructor
  	virtual				~ShaderWrapper() = default;
  
@@ -38,6 +48,7 @@ diff --git a/Jolt/Compute/CPU/ShaderWrapper.h b/Jolt/Compute/CPU/ShaderWrapper.h
  	virtual void		Bind(const char *inName, void *inData, uint64 inSize) = 0;
  
 diff --git a/Jolt/Compute/CPU/WrapShaderEnd.h b/Jolt/Compute/CPU/WrapShaderEnd.h
+index 49e7a69..27b22ff 100644
 --- a/Jolt/Compute/CPU/WrapShaderEnd.h
 +++ b/Jolt/Compute/CPU/WrapShaderEnd.h
 @@ -12,6 +12,12 @@
@@ -53,6 +64,46 @@ diff --git a/Jolt/Compute/CPU/WrapShaderEnd.h b/Jolt/Compute/CPU/WrapShaderEnd.h
  	/// Factory function to create a shader wrapper for this shader
  	static ShaderWrapper *	sCreate()
  	{
+diff --git a/Jolt/Core/TempAllocator.h b/Jolt/Core/TempAllocator.h
+index 77b69a3..40f34c6 100644
+--- a/Jolt/Core/TempAllocator.h
++++ b/Jolt/Core/TempAllocator.h
+@@ -72,6 +72,8 @@ public:
+ 			}
+ 			void *address = mBase + mTop;
+ 			mTop = new_top;
++			if (mPeakUsage < mTop)
++				mPeakUsage = mTop;
+ 			return address;
+ 		}
+ 	}
+@@ -112,6 +114,18 @@ public:
+ 		return mTop;
+ 	}
+ 
++	/// Get peak usage in bytes since construction or the last reset
++	size_t							GetPeakUsage() const
++	{
++		return mPeakUsage;
++	}
++
++	/// Reset peak usage without releasing the fixed buffer
++	void							ResetPeakUsage()
++	{
++		mPeakUsage = mTop;
++	}
++
+ 	/// Check if an allocation of inSize can be made in this fixed buffer allocator
+ 	bool							CanAllocate(uint inSize) const
+ 	{
+@@ -128,6 +142,7 @@ private:
+ 	uint8 *							mBase;							///< Base address of the memory block
+ 	size_t							mSize;							///< Size of the memory block
+ 	size_t							mTop = 0;						///< End of currently allocated area
++	size_t							mPeakUsage = 0;				///< Maximum allocated area since the last reset
+ };
+ 
+ /// Implementation of the TempAllocator that just falls back to malloc/free
 diff --git a/Jolt/Geometry/RayAABox.h b/Jolt/Geometry/RayAABox.h
 index 90a08f6..12215a6 100644
 --- a/Jolt/Geometry/RayAABox.h
@@ -85,6 +136,86 @@ index 90a08f6..12215a6 100644
  /// Intersect AABB with ray, returns minimal and maximal distance along ray or FLT_MAX, -FLT_MAX if no hit
  /// Note: Can return negative value for outMin if ray starts in box
  JPH_INLINE void RayAABox(Vec3Arg inOrigin, const RayInvDirection &inInvDirection, Vec3Arg inBoundsMin, Vec3Arg inBoundsMax, float &outMin, float &outMax)
+diff --git a/Jolt/Jolt.cmake b/Jolt/Jolt.cmake
+index fe18b56..2c63812 100644
+--- a/Jolt/Jolt.cmake
++++ b/Jolt/Jolt.cmake
+@@ -789,7 +789,9 @@ endif()
+ source_group(TREE ${JOLT_PHYSICS_ROOT} FILES ${JOLT_PHYSICS_SRC_FILES} ${JOLT_PHYSICS_SHADERS} ${JOLT_PHYSICS_SHADER_HEADERS})
+ 
+ # Create Jolt lib
+-if (JPH_BUILD_SHARED_LIBS)
++if (JPH_BUILD_OBJECT_LIBS)
++	set(JPH_LIB_TYPE OBJECT)
++elseif (JPH_BUILD_SHARED_LIBS)
+ 	# Set default visibility to hidden
+ 	set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+ 
+diff --git a/Jolt/Physics/Body/BodyManager.cpp b/Jolt/Physics/Body/BodyManager.cpp
+index 1c93df2..456450c 100644
+--- a/Jolt/Physics/Body/BodyManager.cpp
++++ b/Jolt/Physics/Body/BodyManager.cpp
+@@ -712,21 +712,46 @@ void BodyManager::SaveState(StateRecorder &inStream, const StateRecorderFilter *
+ 	{
+ 		LockAllBodies();
+ 
+-		// Determine which bodies to save
+-		Array<const Body *> bodies;
+-		bodies.reserve(mNumBodies);
+-		for (const Body *b : mBodies)
+-			if (sIsValidBodyPointer(b) && b->IsInBroadPhase() && (inFilter == nullptr || inFilter->ShouldSaveBody(*b)))
+-				bodies.push_back(b);
+-
+-		// Write state of bodies
+-		uint32 num_bodies = (uint32)bodies.size();
+-		inStream.Write(num_bodies);
+-		for (const Body *b : bodies)
++		uint32 num_bodies = ~uint32(0);
++		if (!inFilter)
+ 		{
+-			inStream.Write(b->GetID());
+-			inStream.Write(b->IsActive());
+-			b->SaveState(inStream);
++			num_bodies = 0;
++			for (const Body *b : mBodies)
++				if (sIsValidBodyPointer(b) && b->IsInBroadPhase())
++					++num_bodies;
++		}
++		else
++		{
++			num_bodies = inFilter->GetNumBodiesToSave();
++		}
++
++		if (num_bodies != ~uint32(0))
++		{
++			inStream.Write(num_bodies);
++			for (const Body *b : mBodies)
++				if (sIsValidBodyPointer(b) && b->IsInBroadPhase() && (!inFilter || inFilter->ShouldSaveBody(*b)))
++				{
++					inStream.Write(b->GetID());
++					inStream.Write(b->IsActive());
++					b->SaveState(inStream);
++				}
++		}
++		else
++		{
++			Array<const Body *> bodies;
++			bodies.reserve(mNumBodies);
++			for (const Body *b : mBodies)
++				if (sIsValidBodyPointer(b) && b->IsInBroadPhase() && inFilter->ShouldSaveBody(*b))
++					bodies.push_back(b);
++
++			num_bodies = (uint32)bodies.size();
++			inStream.Write(num_bodies);
++			for (const Body *b : bodies)
++			{
++				inStream.Write(b->GetID());
++				inStream.Write(b->IsActive());
++				b->SaveState(inStream);
++			}
+ 		}
+ 
+ 		UnlockAllBodies();
 diff --git a/Jolt/Physics/Collision/BroadPhase/BroadPhase.h b/Jolt/Physics/Collision/BroadPhase/BroadPhase.h
 index c4d9861..1d26e2d 100644
 --- a/Jolt/Physics/Collision/BroadPhase/BroadPhase.h
@@ -236,10 +367,10 @@ index ae97c10..4c0bb9a 100644
  
  private:
 diff --git a/Jolt/Physics/Collision/BroadPhase/QuadTree.cpp b/Jolt/Physics/Collision/BroadPhase/QuadTree.cpp
-index 3b2683d..068ded6 100644
+index e2268c0..baabca5 100644
 --- a/Jolt/Physics/Collision/BroadPhase/QuadTree.cpp
 +++ b/Jolt/Physics/Collision/BroadPhase/QuadTree.cpp
-@@ -1085,7 +1085,8 @@ void QuadTree::CastRay(const RayCast &inRay, RayCastBodyCollector &ioCollector,
+@@ -1081,7 +1081,8 @@ void QuadTree::CastRay(const RayCast &inRay, RayCastBodyCollector &ioCollector,
  		JPH_INLINE				Visitor(const RayCast &inRay, RayCastBodyCollector &ioCollector) :
  			mOrigin(inRay.mOrigin),
  			mInvDirection(inRay.mDirection),
@@ -249,7 +380,7 @@ index 3b2683d..068ded6 100644
  		{
  			mFractionStack.resize(cStackSize);
  			mFractionStack[0] = -1;
-@@ -1107,7 +1108,22 @@ void QuadTree::CastRay(const RayCast &inRay, RayCastBodyCollector &ioCollector,
+@@ -1103,7 +1104,22 @@ void QuadTree::CastRay(const RayCast &inRay, RayCastBodyCollector &ioCollector,
  		JPH_INLINE int			VisitNodes(Vec4Arg inBoundsMinX, Vec4Arg inBoundsMinY, Vec4Arg inBoundsMinZ, Vec4Arg inBoundsMaxX, Vec4Arg inBoundsMaxY, Vec4Arg inBoundsMaxZ, UVec4 &ioChildNodeIDs, int inStackTop)
  		{
  			// Test the ray against 4 bounding boxes
@@ -273,7 +404,7 @@ index 3b2683d..068ded6 100644
  
  			// Sort so that highest values are first (we want to first process closer hits and we process stack top to bottom)
  			return SortReverseAndStore(fraction, mCollector.GetEarlyOutFraction(), ioChildNodeIDs, &mFractionStack[inStackTop]);
-@@ -1128,10 +1144,22 @@ void QuadTree::CastRay(const RayCast &inRay, RayCastBodyCollector &ioCollector,
+@@ -1124,10 +1140,22 @@ void QuadTree::CastRay(const RayCast &inRay, RayCastBodyCollector &ioCollector,
  		}
  
  	private:
@@ -296,7 +427,7 @@ index 3b2683d..068ded6 100644
  	};
  
  	Visitor visitor(inRay, ioCollector);
-@@ -1701,6 +1729,43 @@ void QuadTree::DumpTree(const NodeID &inRoot, const char *inFileNamePrefix) cons
+@@ -1689,6 +1717,43 @@ void QuadTree::DumpTree(const NodeID &inRoot, const char *inFileNamePrefix) cons
  
  #ifdef JPH_TRACK_BROADPHASE_STATS
  
@@ -341,7 +472,7 @@ index 3b2683d..068ded6 100644
  {
  	uint64 total_ticks = 0;
 diff --git a/Jolt/Physics/Collision/BroadPhase/QuadTree.h b/Jolt/Physics/Collision/BroadPhase/QuadTree.h
-index 0514039..b1cbdd1 100644
+index 91c67b1..1b3bf96 100644
 --- a/Jolt/Physics/Collision/BroadPhase/QuadTree.h
 +++ b/Jolt/Physics/Collision/BroadPhase/QuadTree.h
 @@ -7,6 +7,7 @@
@@ -352,7 +483,7 @@ index 0514039..b1cbdd1 100644
  #include <Jolt/Physics/Body/BodyManager.h>
  #include <Jolt/Physics/Collision/BroadPhase/BroadPhase.h>
  
-@@ -171,11 +172,11 @@ public:
+@@ -195,11 +196,11 @@ public:
  	/// Destructor
  								~QuadTree();
  
@@ -366,7 +497,7 @@ index 0514039..b1cbdd1 100644
  
  	/// Check if there is anything in the tree
  	inline bool					HasBodies() const					{ return mNumBodies != 0; }
-@@ -344,6 +345,8 @@ private:
+@@ -368,6 +369,8 @@ private:
  	atomic<bool>				mIsDirty = false;
  
  #ifdef JPH_TRACK_BROADPHASE_STATS
@@ -375,7 +506,7 @@ index 0514039..b1cbdd1 100644
  	/// Mutex protecting the various LayerToStats members
  	mutable Mutex				mStatsMutex;
  
-@@ -359,6 +362,8 @@ private:
+@@ -383,6 +386,8 @@ private:
  
  	using LayerToStats = UnorderedMap<String, Stat>;
  
@@ -384,7 +515,7 @@ index 0514039..b1cbdd1 100644
  	/// Sum up all the ticks in a layer
  	uint64						GetTicks100Pct(const LayerToStats &inLayer) const;
  
-@@ -380,10 +385,10 @@ private:
+@@ -404,10 +409,10 @@ private:
  	template <class Visitor>
  	JPH_INLINE void				WalkTree(const ObjectLayerFilter &inObjectLayerFilter, const TrackingVector &inTracking, Visitor &ioVisitor JPH_IF_TRACK_BROADPHASE_STATS(, LayerToStats &ioStats)) const;
  
@@ -450,10 +581,10 @@ index 509bddb..f7ceb56 100644
  	}
  	else
 diff --git a/Jolt/Physics/Constraints/ContactConstraintManager.cpp b/Jolt/Physics/Constraints/ContactConstraintManager.cpp
-index efb7aee..631720a 100644
+index 7bc0140..38fa5ca 100644
 --- a/Jolt/Physics/Constraints/ContactConstraintManager.cpp
 +++ b/Jolt/Physics/Constraints/ContactConstraintManager.cpp
-@@ -468,26 +468,22 @@ void ContactConstraintManager::ManifoldCache::SaveState(StateRecorder &inStream,
+@@ -463,26 +463,22 @@ void ContactConstraintManager::ManifoldCache::SaveState(StateRecorder &inStream,
  {
  	JPH_ASSERT(mIsFinalized);
  
@@ -490,7 +621,7 @@ index efb7aee..631720a 100644
  	{
  		// Write body pair key
  		inStream.Write(bp_kv->GetKey());
-@@ -497,15 +493,15 @@ void ContactConstraintManager::ManifoldCache::SaveState(StateRecorder &inStream,
+@@ -492,15 +488,15 @@ void ContactConstraintManager::ManifoldCache::SaveState(StateRecorder &inStream,
  		bp.SaveState(inStream);
  
  		// Get attached manifolds
@@ -510,7 +641,7 @@ index efb7aee..631720a 100644
  		{
  			// Write key
  			inStream.Write(m_kv->GetKey());
-@@ -524,27 +520,26 @@ void ContactConstraintManager::ManifoldCache::SaveState(StateRecorder &inStream,
+@@ -519,27 +515,26 @@ void ContactConstraintManager::ManifoldCache::SaveState(StateRecorder &inStream,
  		}
  	}
  
@@ -552,7 +683,7 @@ index efb7aee..631720a 100644
  
  bool ContactConstraintManager::ManifoldCache::RestoreState(const ManifoldCache &inReadCache, StateRecorder &inStream, const StateRecorderFilter *inFilter)
 diff --git a/Jolt/Physics/Constraints/ContactConstraintManager.h b/Jolt/Physics/Constraints/ContactConstraintManager.h
-index d76f3fc..e55be29 100644
+index ed6f06d..75b5bd4 100644
 --- a/Jolt/Physics/Constraints/ContactConstraintManager.h
 +++ b/Jolt/Physics/Constraints/ContactConstraintManager.h
 @@ -419,6 +419,10 @@ private:
@@ -566,8 +697,68 @@ index d76f3fc..e55be29 100644
  #ifdef JPH_ENABLE_ASSERTS
  		bool					mIsFinalized = false;						///< Marks if this buffer is complete
  #endif
+diff --git a/Jolt/Physics/Constraints/PathConstraint.cpp b/Jolt/Physics/Constraints/PathConstraint.cpp
+index 92bbc61..41ad3b3 100644
+--- a/Jolt/Physics/Constraints/PathConstraint.cpp
++++ b/Jolt/Physics/Constraints/PathConstraint.cpp
+@@ -104,6 +104,13 @@ void PathConstraint::SetPath(const PathConstraintPath *inPath, float inPathFract
+ 	}
+ }
+ 
++void PathConstraint::SetPathAndTransform(const PathConstraintPath *inPath, float inPathFraction, Vec3Arg inPosition, QuatArg inRotation)
++{
++	mPath = inPath;
++	mPathFraction = inPathFraction;
++	mPathToBody1 = Mat44::sRotationTranslation(inRotation, inPosition - mBody1->GetShape()->GetCenterOfMass());
++}
++
+ float PathConstraint::CalculateConstraintValue() const
+ {
+ 	float c;
+@@ -426,10 +433,12 @@ void PathConstraint::SaveState(StateRecorder &inStream) const
+ 	mRotationConstraintPart.SaveState(inStream);
+ 
+ 	inStream.Write(mMaxFrictionForce);
+-	inStream.Write(mPositionMotorSettings);
++	mPositionMotorSettings.SaveBinaryState(inStream);
+ 	inStream.Write(mPositionMotorState);
+ 	inStream.Write(mTargetVelocity);
+ 	inStream.Write(mTargetPathFraction);
++	if (mRotationConstraintType == EPathRotationConstraintType::FullyConstrained)
++		inStream.Write(mInvInitialOrientation);
+ 	inStream.Write(mPathFraction);
+ }
+ 
+@@ -444,10 +453,12 @@ void PathConstraint::RestoreState(StateRecorder &inStream)
+ 	mRotationConstraintPart.RestoreState(inStream);
+ 
+ 	inStream.Read(mMaxFrictionForce);
+-	inStream.Read(mPositionMotorSettings);
++	mPositionMotorSettings.RestoreBinaryState(inStream);
+ 	inStream.Read(mPositionMotorState);
+ 	inStream.Read(mTargetVelocity);
+ 	inStream.Read(mTargetPathFraction);
++	if (mRotationConstraintType == EPathRotationConstraintType::FullyConstrained)
++		inStream.Read(mInvInitialOrientation);
+ 	inStream.Read(mPathFraction);
+ }
+ 
+diff --git a/Jolt/Physics/Constraints/PathConstraint.h b/Jolt/Physics/Constraints/PathConstraint.h
+index 8017b1d..025545b 100644
+--- a/Jolt/Physics/Constraints/PathConstraint.h
++++ b/Jolt/Physics/Constraints/PathConstraint.h
+@@ -107,6 +107,9 @@ public:
+ 	/// Update the path for this constraint
+ 	void							SetPath(const PathConstraintPath *inPath, float inPathFraction);
+ 
++	/// Atomically update the path and its transform relative to body 1 while preserving the body 2 attachment
++	void							SetPathAndTransform(const PathConstraintPath *inPath, float inPathFraction, Vec3Arg inPosition, QuatArg inRotation);
++
+ 	/// Access to the current path
+ 	const PathConstraintPath *		GetPath() const											{ return mPath; }
+ 
 diff --git a/Jolt/Physics/Hair/Hair.cpp b/Jolt/Physics/Hair/Hair.cpp
-index 779f853..2f0bea0 100644
+index 4a24e17..a9ea36f 100644
 --- a/Jolt/Physics/Hair/Hair.cpp
 +++ b/Jolt/Physics/Hair/Hair.cpp
 @@ -39,8 +39,18 @@ Hair::~Hair()
@@ -644,21 +835,11 @@ index 779f853..2f0bea0 100644
  }
  
  void Hair::InitializeContext(UpdateContext &outCtx, float inDeltaTime, const PhysicsSystem &inSystem)
-@@ -140,6 +157,9 @@ void Hair::InitializeContext(UpdateContext &outCtx, float inDeltaTime, const Phy
- 
- 							virtual void		AddHit(const TransformedShape &inResult) override
- 							{
-+								if (inResult.mShape->GetSubType() != EShapeSubType::ConvexHull)
-+									return;
-+
- 								mHits.emplace_back(Mat44::sRotationTranslation(inResult.mShapeRotation, Vec3(inResult.mShapePositionCOM)),
- 									inResult.GetShapeScale(),
- 									mHeadTransform.Multiply3x3Transposed(mBody.GetPointVelocity(mHeadTransform * inResult.mShapePositionCOM)), // Calculate velocity of shape at its center of mass position
 diff --git a/Jolt/Physics/Hair/Hair.h b/Jolt/Physics/Hair/Hair.h
-index 2ec0988..2e15734 100644
+index bf28b62..32be3c8 100644
 --- a/Jolt/Physics/Hair/Hair.h
 +++ b/Jolt/Physics/Hair/Hair.h
-@@ -39,7 +39,7 @@ public:
+@@ -41,7 +41,7 @@ public:
  										~Hair();
  
  	/// Initialize
@@ -668,7 +849,7 @@ index 2ec0988..2e15734 100644
  	/// Position and rotation of the hair in world space
  	void								SetPosition(RVec3Arg inPosition)				{ mPosition = inPosition; }
 diff --git a/Jolt/Physics/Hair/HairSettings.cpp b/Jolt/Physics/Hair/HairSettings.cpp
-index 75135d9..8fb5cfa 100644
+index 75135d9..8f46964 100644
 --- a/Jolt/Physics/Hair/HairSettings.cpp
 +++ b/Jolt/Physics/Hair/HairSettings.cpp
 @@ -641,19 +641,31 @@ void HairSettings::Init(float &outMaxDistSqHairToScalp)
@@ -708,7 +889,8 @@ index 75135d9..8fb5cfa 100644
  		}
  	}
  
-@@ -681,15 +693,16 @@ bool HairSettings::InitCompute(ComputeSystem *inComputeSystem)
+@@ -680,16 +692,17 @@ void HairSettings::InitCompute(ComputeSystem *inComputeSystem)
+ 	// Create buffers that contain information about the rest pose of the hair
  	// Rearrange vertices so that the first vertices of all strands are grouped together, then the second vertices, etc.
  	uint num_vertices = uint(mMaxVerticesPerStrand * mSimStrands.size());
 +	const uint32 identity_rotation = Vec4(0, 0, 0, 1).CompressUnitVector();
@@ -729,7 +911,7 @@ index 75135d9..8fb5cfa 100644
  	Array<uint32> vertices_strand_fraction;
  	vertices_strand_fraction.resize((num_vertices + 3) / 4, 0);
  	for (size_t s = 0, ns = mSimStrands.size(); s < ns; ++s)
-@@ -740,16 +753,16 @@ bool HairSettings::InitCompute(ComputeSystem *inComputeSystem)
+@@ -740,16 +753,16 @@ void HairSettings::InitCompute(ComputeSystem *inComputeSystem)
  			}
  		}
  
@@ -757,10 +939,10 @@ index 75135d9..8fb5cfa 100644
  
  void HairSettings::SaveBinaryState(StreamOut &inStream) const
 diff --git a/Jolt/Physics/Hair/HairSettings.h b/Jolt/Physics/Hair/HairSettings.h
-index f8ceddc..a194207 100644
+index 951a896..3e5b39e 100644
 --- a/Jolt/Physics/Hair/HairSettings.h
 +++ b/Jolt/Physics/Hair/HairSettings.h
-@@ -241,7 +241,7 @@ public:
+@@ -242,7 +242,7 @@ public:
  	void				Init(float &outMaxDistSqHairToScalp);
  
  	/// Must be called after Init to setup the compute buffers
@@ -770,9 +952,10 @@ index f8ceddc..a194207 100644
  	/// Sample the neutral density at a grid position
  	float				GetNeutralDensity(uint32 inX, uint32 inY, uint32 inZ) const
 diff --git a/Jolt/Physics/PhysicsSystem.cpp b/Jolt/Physics/PhysicsSystem.cpp
+index 6cf2b07..c19a9d7 100644
 --- a/Jolt/Physics/PhysicsSystem.cpp
 +++ b/Jolt/Physics/PhysicsSystem.cpp
-@@ -2939,12 +2939,12 @@ bool PhysicsSystem::RestoreState(StateRecorder &inStream, const StateRecorderFil
+@@ -2904,12 +2904,12 @@ bool PhysicsSystem::RestoreState(StateRecorder &inStream, const StateRecorderFil
  		// Update bounding boxes for all bodies in the broadphase
  		if (inStream.IsLastPart())
  		{
@@ -790,7 +973,7 @@ diff --git a/Jolt/Physics/PhysicsSystem.cpp b/Jolt/Physics/PhysicsSystem.cpp
  	}
  
 diff --git a/Jolt/Physics/PhysicsSystem.h b/Jolt/Physics/PhysicsSystem.h
-index b244a51..6ce70b3 100644
+index b244a51..9243337 100644
 --- a/Jolt/Physics/PhysicsSystem.h
 +++ b/Jolt/Physics/PhysicsSystem.h
 @@ -5,6 +5,7 @@
@@ -824,174 +1007,8 @@ index b244a51..6ce70b3 100644
  	/// The soft body contact listener
  	SoftBodyContactListener *	mSoftBodyContactListener = nullptr;
  
-diff --git a/Jolt/Physics/StateRecorder.h b/Jolt/Physics/StateRecorder.h
---- a/Jolt/Physics/StateRecorder.h
-+++ b/Jolt/Physics/StateRecorder.h
-@@ -90,9 +90,15 @@ public:
- 	/// If the state of a specific constraint should be saved
- 	virtual bool		ShouldSaveConstraint([[maybe_unused]] const Constraint &inConstraint) const	{ return true; }
- 
-+	/// Exact number of constraints selected by this filter, or the maximum uint32 value when it is not available
-+	virtual uint32		GetNumConstraintsToSave() const								{ return ~uint32(0); }
-+
- 	/// If the state of a specific contact should be saved
- 	virtual bool		ShouldSaveContact([[maybe_unused]] const BodyID &inBody1, [[maybe_unused]] const BodyID &inBody2) const { return true; }
-+
-+	/// Exact number of bodies selected by this filter, or the maximum uint32 value when it is not available
-+	virtual uint32		GetNumBodiesToSave() const									{ return ~uint32(0); }
- 
- 	///@}
- 	///@name Functions called during RestoreState
- 	///@{
-diff --git a/Jolt/Core/TempAllocator.h b/Jolt/Core/TempAllocator.h
-index 5b87f2c..f67dcc1 100644
---- a/Jolt/Core/TempAllocator.h
-+++ b/Jolt/Core/TempAllocator.h
-@@ -72,6 +72,8 @@ public:
- 			}
- 			void *address = mBase + mTop;
- 			mTop = new_top;
-+			if (mPeakUsage < mTop)
-+				mPeakUsage = mTop;
- 			return address;
- 		}
- 	}
-@@ -112,6 +114,18 @@ public:
- 		return mTop;
- 	}
- 
-+	/// Get peak usage in bytes since construction or the last reset
-+	size_t							GetPeakUsage() const
-+	{
-+		return mPeakUsage;
-+	}
-+
-+	/// Reset peak usage without releasing the fixed buffer
-+	void							ResetPeakUsage()
-+	{
-+		mPeakUsage = mTop;
-+	}
-+
- 	/// Check if an allocation of inSize can be made in this fixed buffer allocator
- 	bool							CanAllocate(uint inSize) const
- 	{
-@@ -128,4 +142,5 @@ private:
- 	uint8 *							mBase;							///< Base address of the memory block
- 	size_t							mSize;							///< Size of the memory block
- 	size_t							mTop = 0;						///< End of currently allocated area
-+	size_t							mPeakUsage = 0;				///< Maximum allocated area since the last reset
- };
-diff --git a/Jolt/Physics/Body/BodyManager.cpp b/Jolt/Physics/Body/BodyManager.cpp
---- a/Jolt/Physics/Body/BodyManager.cpp
-+++ b/Jolt/Physics/Body/BodyManager.cpp
-@@ -706,21 +706,46 @@ void BodyManager::SaveState(StateRecorder &inStream, const StateRecorderFilter
- 	{
- 		LockAllBodies();
- 
--		// Determine which bodies to save
--		Array<const Body *> bodies;
--		bodies.reserve(mNumBodies);
--		for (const Body *b : mBodies)
--			if (sIsValidBodyPointer(b) && b->IsInBroadPhase() && (inFilter == nullptr || inFilter->ShouldSaveBody(*b)))
--				bodies.push_back(b);
--
--		// Write state of bodies
--		uint32 num_bodies = (uint32)bodies.size();
--		inStream.Write(num_bodies);
--		for (const Body *b : bodies)
-+		uint32 num_bodies = ~uint32(0);
-+		if (!inFilter)
- 		{
--			inStream.Write(b->GetID());
--			inStream.Write(b->IsActive());
--			b->SaveState(inStream);
-+			num_bodies = 0;
-+			for (const Body *b : mBodies)
-+				if (sIsValidBodyPointer(b) && b->IsInBroadPhase())
-+					++num_bodies;
-+		}
-+		else
-+		{
-+			num_bodies = inFilter->GetNumBodiesToSave();
-+		}
-+
-+		if (num_bodies != ~uint32(0))
-+		{
-+			inStream.Write(num_bodies);
-+			for (const Body *b : mBodies)
-+				if (sIsValidBodyPointer(b) && b->IsInBroadPhase() && (!inFilter || inFilter->ShouldSaveBody(*b)))
-+				{
-+					inStream.Write(b->GetID());
-+					inStream.Write(b->IsActive());
-+					b->SaveState(inStream);
-+				}
-+		}
-+		else
-+		{
-+			Array<const Body *> bodies;
-+			bodies.reserve(mNumBodies);
-+			for (const Body *b : mBodies)
-+				if (sIsValidBodyPointer(b) && b->IsInBroadPhase() && inFilter->ShouldSaveBody(*b))
-+					bodies.push_back(b);
-+
-+			num_bodies = (uint32)bodies.size();
-+			inStream.Write(num_bodies);
-+			for (const Body *b : bodies)
-+			{
-+				inStream.Write(b->GetID());
-+				inStream.Write(b->IsActive());
-+				b->SaveState(inStream);
-+			}
- 		}
- 
- 		UnlockAllBodies();
-
-diff --git a/Jolt/Jolt.cmake b/Jolt/Jolt.cmake
---- a/Jolt/Jolt.cmake
-+++ b/Jolt/Jolt.cmake
-@@ -781,7 +781,9 @@ source_group(TREE ${JOLT_PHYSICS_ROOT} FILES ${JOLT_PHYSICS_SRC_FILES} ${JOLT_P
- 
- # Create Jolt lib
--if (JPH_BUILD_SHARED_LIBS)
-+if (JPH_BUILD_OBJECT_LIBS)
-+	set(JPH_LIB_TYPE OBJECT)
-+elseif (JPH_BUILD_SHARED_LIBS)
- 	# Set default visibility to hidden
- 	set(CMAKE_CXX_VISIBILITY_PRESET hidden)
- 
- 	set(JPH_LIB_TYPE SHARED)
-diff --git a/Jolt/Physics/Constraints/PathConstraint.cpp b/Jolt/Physics/Constraints/PathConstraint.cpp
---- a/Jolt/Physics/Constraints/PathConstraint.cpp
-+++ b/Jolt/Physics/Constraints/PathConstraint.cpp
-@@ -426,10 +426,12 @@ void PathConstraint::SaveState(StateRecorder &inStream) const
- 	mRotationConstraintPart.SaveState(inStream);
- 
- 	inStream.Write(mMaxFrictionForce);
--	inStream.Write(mPositionMotorSettings);
-+	mPositionMotorSettings.SaveBinaryState(inStream);
- 	inStream.Write(mPositionMotorState);
- 	inStream.Write(mTargetVelocity);
- 	inStream.Write(mTargetPathFraction);
-+	if (mRotationConstraintType == EPathRotationConstraintType::FullyConstrained)
-+		inStream.Write(mInvInitialOrientation);
- 	inStream.Write(mPathFraction);
- }
- 
-@@ -444,10 +446,12 @@ void PathConstraint::RestoreState(StateRecorder &inStream)
- 	mRotationConstraintPart.RestoreState(inStream);
- 
- 	inStream.Read(mMaxFrictionForce);
--	inStream.Read(mPositionMotorSettings);
-+	mPositionMotorSettings.RestoreBinaryState(inStream);
- 	inStream.Read(mPositionMotorState);
- 	inStream.Read(mTargetVelocity);
- 	inStream.Read(mTargetPathFraction);
-+	if (mRotationConstraintType == EPathRotationConstraintType::FullyConstrained)
-+		inStream.Read(mInvInitialOrientation);
- 	inStream.Read(mPathFraction);
- }
- 
 diff --git a/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp b/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp
+index cfb95e2..9a4db2b 100644
 --- a/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp
 +++ b/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp
 @@ -1465,6 +1465,7 @@ void SoftBodyMotionProperties::SaveState(StateRecorder &inStream) const
@@ -1010,7 +1027,28 @@ diff --git a/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp b/Jolt/Physics/S
  
  	inStream.Read(mLocalBounds.mMin);
  	inStream.Read(mLocalBounds.mMax);
+diff --git a/Jolt/Physics/StateRecorder.h b/Jolt/Physics/StateRecorder.h
+index c3bd477..8fa73e0 100644
+--- a/Jolt/Physics/StateRecorder.h
++++ b/Jolt/Physics/StateRecorder.h
+@@ -90,9 +90,15 @@ public:
+ 	/// If the state of a specific constraint should be saved
+ 	virtual bool		ShouldSaveConstraint([[maybe_unused]] const Constraint &inConstraint) const	{ return true; }
+ 
++	/// Exact number of constraints selected by this filter, or the maximum uint32 value when it is not available
++	virtual uint32		GetNumConstraintsToSave() const								{ return ~uint32(0); }
++
+ 	/// If the state of a specific contact should be saved
+ 	virtual bool		ShouldSaveContact([[maybe_unused]] const BodyID &inBody1, [[maybe_unused]] const BodyID &inBody2) const { return true; }
+ 
++	/// Exact number of bodies selected by this filter, or the maximum uint32 value when it is not available
++	virtual uint32		GetNumBodiesToSave() const									{ return ~uint32(0); }
++
+ 	///@}
+ 	///@name Functions called during RestoreState
+ 	///@{
 diff --git a/Jolt/Physics/Vehicle/MotorcycleController.cpp b/Jolt/Physics/Vehicle/MotorcycleController.cpp
+index acfa1a4..c54410b 100644
 --- a/Jolt/Physics/Vehicle/MotorcycleController.cpp
 +++ b/Jolt/Physics/Vehicle/MotorcycleController.cpp
 @@ -265,6 +265,7 @@ void MotorcycleController::SaveState(StateRecorder &inStream) const
@@ -1039,6 +1077,7 @@ diff --git a/Jolt/Physics/Vehicle/MotorcycleController.cpp b/Jolt/Physics/Vehicl
  	settings->mLeanSpringIntegrationCoefficientDecay = mLeanSpringIntegrationCoefficientDecay;
  	settings->mLeanSmoothingFactor = mLeanSmoothingFactor;
 diff --git a/Jolt/Physics/Vehicle/VehicleConstraint.cpp b/Jolt/Physics/Vehicle/VehicleConstraint.cpp
+index cf961ec..1ecee16 100644
 --- a/Jolt/Physics/Vehicle/VehicleConstraint.cpp
 +++ b/Jolt/Physics/Vehicle/VehicleConstraint.cpp
 @@ -648,12 +648,15 @@ void VehicleConstraint::SaveState(StateRecorder &inStream) const
@@ -1073,32 +1112,3 @@ diff --git a/Jolt/Physics/Vehicle/VehicleConstraint.cpp b/Jolt/Physics/Vehicle/V
  		inStream.Read(w->mContactPosition);
  		inStream.Read(w->mContactNormal);
  		inStream.Read(w->mContactLateral);
-diff --git a/Jolt/Physics/Constraints/PathConstraint.h b/Jolt/Physics/Constraints/PathConstraint.h
---- a/Jolt/Physics/Constraints/PathConstraint.h
-+++ b/Jolt/Physics/Constraints/PathConstraint.h
-@@ -107,5 +107,8 @@ public:
- 	/// Update the path for this constraint
- 	void							SetPath(const PathConstraintPath *inPath, float inPathFraction);
- 
-+	/// Atomically update the path and its transform relative to body 1 while preserving the body 2 attachment
-+	void							SetPathAndTransform(const PathConstraintPath *inPath, float inPathFraction, Vec3Arg inPosition, QuatArg inRotation);
-+
- 	/// Access to the current path
- 	const PathConstraintPath *		GetPath() const											{ return mPath; }
-diff --git a/Jolt/Physics/Constraints/PathConstraint.cpp b/Jolt/Physics/Constraints/PathConstraint.cpp
---- a/Jolt/Physics/Constraints/PathConstraint.cpp
-+++ b/Jolt/Physics/Constraints/PathConstraint.cpp
-@@ -104,6 +104,13 @@ void PathConstraint::SetPath(const PathConstraintPath *inPath, float inPathFract
- 	}
- }
- 
-+void PathConstraint::SetPathAndTransform(const PathConstraintPath *inPath, float inPathFraction, Vec3Arg inPosition, QuatArg inRotation)
-+{
-+	mPath = inPath;
-+	mPathFraction = inPathFraction;
-+	mPathToBody1 = Mat44::sRotationTranslation(inRotation, inPosition - mBody1->GetShape()->GetCenterOfMass());
-+}
-+
- float PathConstraint::CalculateConstraintValue() const
- {
- 	float c;

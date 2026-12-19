@@ -75,6 +75,14 @@ namespace Jolt
             const JobFunction& function,
             JPH::uint32 dependencyCount) override;
 
+        void CreateJobs(
+            const char* name,
+            JPH::ColorArg color,
+            const JobFunction& function,
+            JobHandle* jobs,
+            JPH::uint32 jobCount,
+            JPH::uint32 dependencyCount) override;
+
     protected:
         void QueueJob(Job* job) override;
 

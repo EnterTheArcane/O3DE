@@ -298,7 +298,7 @@ namespace Jolt
         ASSERT_TRUE(runtime);
 
         const RuntimeInfo runtimeInfo = runtime.GetRuntimeInfo();
-        EXPECT_EQ(runtimeInfo.m_version, (Version{.m_major = 5, .m_minor = 6, .m_patch = 0}));
+        EXPECT_EQ(runtimeInfo.m_version, (Version{.m_major = 5, .m_minor = 7, .m_patch = 0}));
         EXPECT_NE(runtimeInfo.m_buildFingerprint, 0);
         EXPECT_EQ(runtimeInfo.m_hairDeterminism, DeterminismCertification::SameBinary);
         EXPECT_EQ(runtimeInfo.m_physicsDeterminism, DeterminismCertification::CrossPlatform);

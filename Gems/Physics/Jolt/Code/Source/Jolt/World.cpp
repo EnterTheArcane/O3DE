@@ -2524,7 +2524,6 @@ namespace Jolt
             settings.mMinVelocityForRestitution = configuration.m_minimumVelocityForRestitution;
             settings.mTimeBeforeSleep = configuration.m_timeBeforeSleep;
             settings.mPointVelocitySleepThreshold = configuration.m_pointVelocitySleepThreshold;
-            settings.mDeterministicSimulation = true;
             settings.mConstraintWarmStart = configuration.m_constraintWarmStart;
             settings.mUseBodyPairContactCache = configuration.m_useBodyPairContactCache;
             settings.mUseManifoldReduction = configuration.m_useManifoldReduction;
@@ -3479,14 +3478,16 @@ namespace Jolt
                     return false;
                 }
 
+                JPH::ContactSettings contactSettings{};
+                contactSettings.mCombinedFriction = configuration.m_combinedFriction;
+                contactSettings.mCombinedRestitution = configuration.m_combinedRestitution;
                 JPH::CollisionEstimationResult nativeEstimate;
                 JPH::EstimateCollisionResponse(
                     m_firstBody,
                     m_secondBody,
                     m_manifold,
                     nativeEstimate,
-                    configuration.m_combinedFriction,
-                    configuration.m_combinedRestitution,
+                    contactSettings,
                     configuration.m_minimumVelocityForRestitution,
                     configuration.m_iterationCount);
 
@@ -3498,6 +3499,9 @@ namespace Jolt
                         aznumeric_cast<JPH::ContactPoints::size_type>(impulseIndex)];
                 }
 
+                // Resolve the impulse in the same tangent basis as EstimateCollisionResponse.
+                const JPH::Vec3 firstTangent = m_manifold.mWorldSpaceNormal.GetNormalizedPerpendicular();
+                const JPH::Vec3 secondTangent = m_manifold.mWorldSpaceNormal.Cross(firstTangent);
                 estimate = {
                     .m_firstLinearVelocity = FromNativeVector(nativeEstimate.mLinearVelocity1),
                     .m_firstAngularVelocity = FromNativeVector(nativeEstimate.mAngularVelocity1),
@@ -3506,10 +3510,10 @@ namespace Jolt
                     .m_frictionPoint = FromNativePosition(
                         m_manifold.mBaseOffset + nativeEstimate.mFrictionPoint,
                         m_origin),
-                    .m_firstTangent = FromNativeVector(nativeEstimate.mTangent1),
-                    .m_secondTangent = FromNativeVector(nativeEstimate.mTangent2),
-                    .m_firstFrictionImpulse = nativeEstimate.mFrictionImpulse1,
-                    .m_secondFrictionImpulse = nativeEstimate.mFrictionImpulse2,
+                    .m_firstTangent = FromNativeVector(firstTangent),
+                    .m_secondTangent = FromNativeVector(secondTangent),
+                    .m_firstFrictionImpulse = nativeEstimate.mFrictionImpulse.Dot(firstTangent),
+                    .m_secondFrictionImpulse = nativeEstimate.mFrictionImpulse.Dot(secondTangent),
                     .m_angularFrictionImpulse = nativeEstimate.mAngularFrictionImpulse,
                     .m_impulseCount = aznumeric_cast<AZ::u32>(impulseCount),
                     .m_requiredImpulseCount = aznumeric_cast<AZ::u32>(requiredImpulseCount),
@@ -19769,7 +19773,7 @@ namespace Jolt
                     builder.AddScalar(slot.m_pathRotationConstraint);
                     return true;
                 }
-                // Jolt 5.6 does not copy live limit springs into SixDOFConstraintSettings.
+                // Jolt does not copy live limit springs into SixDOFConstraintSettings.
                 if (slot.m_constraint->GetSubType() == JPH::EConstraintSubType::SixDOF)
                 {
                     const auto* constraint = static_cast<const JPH::SixDOFConstraint*>(slot.m_constraint.GetPtr());

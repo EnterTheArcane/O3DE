@@ -17,13 +17,13 @@
 # ly_parse_third_party_dependencies, so no find_package() is ever issued for it and
 # no find module has to be shipped to installed engines.
 
-set(jolt_native_patch_file "${CMAKE_CURRENT_LIST_DIR}/jolt-5.6.0-o3de.patch")
+set(jolt_native_patch_file "${CMAKE_CURRENT_LIST_DIR}/jolt-5.7.0-o3de.patch")
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${jolt_native_patch_file}")
 file(SHA256 "${jolt_native_patch_file}" jolt_native_patch_hash)
 string(SUBSTRING "${jolt_native_patch_hash}" 0 16 jolt_native_patch_identity)
-set(jolt_native_content_base_name O3DEJoltPhysics_5_6_0)
+set(jolt_native_content_base_name O3DEJoltPhysics_5_7_0)
 set(jolt_native_content_name "${jolt_native_content_base_name}_${jolt_native_patch_identity}")
-set(jolt_native_owner "Gem::Jolt@5.6.0")
+set(jolt_native_owner "Gem::Jolt@5.7.0")
 
 get_property(jolt_native_registered_owner GLOBAL PROPERTY O3DE_JOLT_NATIVE_OWNER)
 if(TARGET Jolt)
@@ -91,12 +91,12 @@ option(
     OFF)
 block()
     o3de_fetch_content(${jolt_native_content_name}
-        VERSION "v5.6.0"
+        VERSION "v5.7.0"
         LICENSE "MIT"
-        URL "https://github.com/jrouwe/JoltPhysics/archive/refs/tags/v5.6.0.tar.gz"
-        URL_HASH "6e069ee0172478cc78182047aac87e5310ba14a67a53348ae14cc37801fd3f8e"
+        URL "https://github.com/jrouwe/JoltPhysics/archive/refs/tags/v5.7.0.tar.gz"
+        URL_HASH "9a0a405f2375dc4bd9f72486c56e1cbc7794c6a62e42fc48fadea45dfc93dacc"
         GIT "https://github.com/jrouwe/JoltPhysics.git"
-        GIT_HASH "e77f175595e64cb44218cc9d9d56fc365ad0e36a"
+        GIT_HASH "cf16769bb0ede9c45d57d06068ff0689e9702f5c"
         PATCH_FILES "${jolt_native_patch_file}"
         SOURCE_SUBDIR Build
         EXCLUDE_FROM_ALL
@@ -153,7 +153,7 @@ block()
 endblock()
 
 if(NOT TARGET Jolt)
-    message(FATAL_ERROR "JoltPhysics 5.6.0 did not create the required private Jolt target.")
+    message(FATAL_ERROR "JoltPhysics 5.7.0 did not create the required private Jolt target.")
 endif()
 
 get_target_property(jolt_native_target_type Jolt TYPE)
@@ -315,9 +315,9 @@ set_property(
     "${jolt_native_patch_file}")
 string(CONCAT jolt_native_build_identity
     "content=${jolt_native_content_name};"
-    "version=5.6.0;"
-    "archive_sha256=6e069ee0172478cc78182047aac87e5310ba14a67a53348ae14cc37801fd3f8e;"
-    "git=e77f175595e64cb44218cc9d9d56fc365ad0e36a;"
+    "version=5.7.0;"
+    "archive_sha256=9a0a405f2375dc4bd9f72486c56e1cbc7794c6a62e42fc48fadea45dfc93dacc;"
+    "git=cf16769bb0ede9c45d57d06068ff0689e9702f5c;"
     "patch_sha256=${jolt_native_patch_hash};"
     "compiler=${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION};"
     "frontend=${CMAKE_CXX_COMPILER_FRONTEND_VARIANT};"

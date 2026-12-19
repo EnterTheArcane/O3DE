@@ -21,7 +21,7 @@ from typing import Callable, Iterable, Sequence
 
 
 PUBLIC_CLASSIFICATION = "Publicly exposed"
-INVENTORY_HEADER = "Jolt 5.6 subsystem"
+INVENTORY_HEADER = "Jolt 5.7 subsystem"
 REQUIRED_SCENARIOS = {
     "Jolt_AdvancedComponents",
     "Jolt_Characters",
@@ -670,7 +670,7 @@ def validate_private_native_boundary(engine_root: Path) -> str:
         errors.append("JoltNative.cmake must contain exactly one license-only install declaration")
     if "${jolt_source_dir}/LICENSE" not in native_cmake:
         errors.append("the private dependency license is not installed")
-    if not re.search(r"set\(jolt_native_content_base_name\s+\S+_5_6_0\)", native_code):
+    if not re.search(r"set\(jolt_native_content_base_name\s+\S+_5_7_0\)", native_code):
         errors.append("the private dependency does not use a versioned provider-owned FetchContent identity")
     if not re.search(
         r'set\(jolt_native_content_name\s+"?\$\{jolt_native_content_base_name\}_'

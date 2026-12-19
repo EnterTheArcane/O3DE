@@ -2,7 +2,7 @@
 
 This guide is the handoff for an agent qualifying the standalone Jolt Gem on Apple hardware. The Gem owns its worlds, resources,
 components, scripting, editor integration, assets, diagnostics, and deterministic CPU Hair without registering AzPhysics singletons.
-JoltPhysics 5.6.0 is fetched and built privately by `3rdParty/JoltNative.cmake`; native headers, targets, ABI types, and GPU handles must
+JoltPhysics 5.7.0 is fetched and built privately by `3rdParty/JoltNative.cmake`; native headers, targets, ABI types, and GPU handles must
 not cross the Gem boundary. GPU Hair is deliberately outside this qualification. The immediate scope is macOS CPU; report iOS as a
 separate external gate.
 

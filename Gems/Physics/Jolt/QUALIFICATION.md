@@ -1,5 +1,7 @@
 # Jolt shipping qualification
 
+The results below cover JoltPhysics 5.6.0. The 5.7.0 update changes the native build fingerprint and requires fresh qualification.
+
 This document is the authoritative closure matrix for the third deep audit. It records shipping contracts and the evidence required
 to close them; a historical passing build or test does not close a row whose behavior, workload, or instrumentation was incomplete.
 
