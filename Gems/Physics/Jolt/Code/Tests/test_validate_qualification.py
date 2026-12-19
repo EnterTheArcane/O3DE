@@ -728,14 +728,14 @@ class QualificationValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unreflected script calls"):
                 jolt_qualification.validate_world_bus_script_parity(engine_root)
 
-    def test_private_boundary_ignores_documentation_but_rejects_published_target(self) -> None:
+    def test_native_provider_requires_private_api_linkage(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             engine_root = Path(temporary_directory)
-            native_path = write_file(
+            write_file(
                 engine_root,
-                "Gems/Physics/Jolt/3rdParty/JoltNative.cmake",
+                "Gems/Physics/Jolt/3rdParty/joltphysics/CMakeLists.txt",
                 """
-# Do not publish 3rdParty::Jolt or Atom_RHI.
+add_library(3rdParty::joltphysics ALIAS Jolt)
 set(jolt_native_patch_file jolt.patch)
 file(SHA256 ${jolt_native_patch_file} jolt_native_patch_hash)
 string(SUBSTRING ${jolt_native_patch_hash} 0 16 jolt_native_patch_identity)
@@ -764,26 +764,26 @@ ly_install(FILES
             )
             write_file(
                 engine_root,
-                "Gems/Physics/Jolt/3rdParty/JoltNativeBuildIdentity.cpp",
+                "Gems/Physics/Jolt/3rdParty/joltphysics/JoltNativeBuildIdentity.cpp",
                 """
 #error "The private Jolt x86 objects require SSE4.1"
 #error "The private Jolt ARM objects cannot use x86 features"
 extern "C" unsigned long long JoltNativeBuildFingerprint();
 """,
             )
-            write_file(
+            code_path = write_file(
                 engine_root,
                 "Gems/Physics/Jolt/Code/CMakeLists.txt",
-                "BUILD_DEPENDENCIES\n    PRIVATE\n        Jolt\n",
+                "target_link_libraries(${gem_name}.API PRIVATE 3rdParty::joltphysics)\n",
             )
             result = jolt_qualification.validate_private_native_boundary(engine_root)
             self.assertIn("private native identity", result)
 
-            native_path.write_text(
-                native_path.read_text(encoding="utf-8") + "add_library(3rdParty::Jolt ALIAS Jolt)\n",
+            code_path.write_text(
+                code_path.read_text(encoding="utf-8").replace("PRIVATE", "PUBLIC"),
                 encoding="utf-8",
             )
-            with self.assertRaisesRegex(ValueError, "published as 3rdParty::Jolt"):
+            with self.assertRaisesRegex(ValueError, "must link the JoltPhysics provider privately"):
                 jolt_qualification.validate_private_native_boundary(engine_root)
 
     def test_clang_address_sanitizer_configuration_requires_profile_instrumentation(self) -> None:
@@ -970,8 +970,19 @@ ly_create_alias(
             )
             self.assertIn("1 public headers", result)
 
+            original = permutation_path.read_text(encoding="utf-8")
             permutation_path.write_text(
-                permutation_path.read_text(encoding="utf-8").replace(
+                original.replace(
+                    "RUNTIME_DEPENDENCIES",
+                    "BUILD_DEPENDENCIES INTERFACE 3rdParty::joltphysics\n    RUNTIME_DEPENDENCIES",
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "requires the source JoltPhysics provider"):
+                jolt_qualification.validate_installed_boundary(engine_root, install_root, "Release", False)
+
+            permutation_path.write_text(
+                original.replace(
                     "RUNTIME_DEPENDENCIES\n",
                     "RUNTIME_DEPENDENCIES\n        Jolt\n",
                 ),

@@ -9,6 +9,8 @@
 
 #include <Jolt/Core/Core.h>
 
+static_assert(JPH_OBJECT_LAYER_BITS == 32, "Jolt object layers must match the native build fingerprint.");
+
 #if JOLT_ARCH_FAMILY_X86
     #ifndef JPH_USE_SSE4_1
         #error "The private Jolt x86 objects require SSE4.1."

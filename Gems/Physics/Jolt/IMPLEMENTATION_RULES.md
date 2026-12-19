@@ -100,8 +100,8 @@ configuration wins over legacy language-version examples.
   caches tagged with the exact platform and native build fingerprint. Never relabel host-native bytes for another target. A missing,
   incompatible, or corrupt cache reconstructs from canonical data; invalid canonical data or mismatched provider identity, version, or
   dependencies fails before replacing a live resource.
-- Source and installed engines must both work through the private `JoltNative.cmake` integration. Do not add a `FindJolt.cmake`, publish a
-  `3rdParty::Jolt` target, install native headers, or expose native ABI policy to consumers. Keep all third-party compile policy target-local.
+- Use `3rdParty::joltphysics` for native code. Link it privately from `Gem::Jolt.API` so installed consumers need only the Gem API.
+  Keep native headers and ABI settings on the provider target.
 
 ## Verification
 

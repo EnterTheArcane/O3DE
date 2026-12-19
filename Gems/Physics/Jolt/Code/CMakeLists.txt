@@ -5,6 +5,12 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 #
 
+ly_parse_third_party_dependencies(3rdParty::joltphysics)
+get_target_property(jolt_owner 3rdParty::joltphysics O3DE_JOLT_NATIVE_OWNER)
+if(NOT jolt_owner STREQUAL "joltphysics")
+    message(FATAL_ERROR "The Jolt Gem requires its patched JoltPhysics provider.")
+endif()
+
 ly_add_target(
     NAME ${gem_name}.API ${PAL_TRAIT_MONOLITHIC_DRIVEN_LIBRARY_TYPE}
     NAMESPACE Gem
@@ -25,9 +31,10 @@ ly_add_target(
         PUBLIC
             AZ::AzCore
 )
-target_link_libraries(${gem_name}.API PRIVATE Jolt)
-jolt_apply_native_abi(${gem_name}.API)
-if(JOLT_NATIVE_IPO_ENABLED)
+# The native objects are embedded in the API. Keep them out of installed dependency metadata.
+target_link_libraries(${gem_name}.API PRIVATE 3rdParty::joltphysics)
+get_target_property(jolt_ipo 3rdParty::joltphysics INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+if(jolt_ipo)
     set_property(TARGET ${gem_name}.API PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
 endif()
 if(MSVC)
@@ -190,12 +197,10 @@ if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
                 ${jolt_test_dependencies}
     )
 
-    target_include_directories(${gem_name}.Tests SYSTEM PRIVATE ${jolt_source_dir})
-    target_compile_definitions(
-        ${gem_name}.Tests PRIVATE
-        $<TARGET_PROPERTY:Jolt,INTERFACE_COMPILE_DEFINITIONS>
-    )
-    jolt_apply_native_abi(${gem_name}.Tests)
+    # Tests need Jolt's compile settings without embedding a second copy of its objects.
+    add_library(Jolt.TestHeaders INTERFACE)
+    target_link_libraries(Jolt.TestHeaders INTERFACE 3rdParty::joltphysics)
+    target_link_libraries(${gem_name}.Tests PRIVATE Jolt.TestHeaders)
 
     if(NOT LY_MONOLITHIC_GAME)
         target_compile_definitions(

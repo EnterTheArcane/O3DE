@@ -5,45 +5,14 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 #
 
-# Builds the native Jolt static library for this Gem.
-#
-# This is deliberately NOT a find module and Jolt is deliberately NOT published as
-# 3rdParty::Jolt. The library is an implementation detail of the Jolt Gem: its ABI
-# depends on the JPH_* macros it was compiled with, so anything that links it must
-# be compiled with exactly the same configuration. Consumers go through
-# Gem::${gem_name}.API instead, which exposes no Jolt types or headers.
-#
-# Keeping Jolt out of the 3rdParty:: namespace also keeps it out of
-# ly_parse_third_party_dependencies, so no find_package() is ever issued for it and
-# no find module has to be shipped to installed engines.
-
 set(jolt_native_patch_file "${CMAKE_CURRENT_LIST_DIR}/jolt-5.7.0-o3de.patch")
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${jolt_native_patch_file}")
 file(SHA256 "${jolt_native_patch_file}" jolt_native_patch_hash)
 string(SUBSTRING "${jolt_native_patch_hash}" 0 16 jolt_native_patch_identity)
 set(jolt_native_content_base_name O3DEJoltPhysics_5_7_0)
 set(jolt_native_content_name "${jolt_native_content_base_name}_${jolt_native_patch_identity}")
-set(jolt_native_owner "Gem::Jolt@5.7.0")
-
-get_property(jolt_native_registered_owner GLOBAL PROPERTY O3DE_JOLT_NATIVE_OWNER)
 if(TARGET Jolt)
-    get_target_property(jolt_native_target_owner Jolt O3DE_JOLT_NATIVE_OWNER)
-    if(NOT jolt_native_registered_owner STREQUAL jolt_native_owner
-        OR NOT jolt_native_target_owner STREQUAL jolt_native_owner)
-        message(FATAL_ERROR
-            "The Jolt Gem found a foreign target named Jolt. The native Jolt target is a private "
-            "implementation detail and cannot be supplied or replaced by another project."
-        )
-    endif()
-
-    return()
-endif()
-
-if(jolt_native_registered_owner)
-    message(FATAL_ERROR
-        "The private Jolt native registration is inconsistent: owner "
-        "${jolt_native_registered_owner} is registered without its target."
-    )
+    message(FATAL_ERROR "The JoltPhysics provider found a foreign target named Jolt.")
 endif()
 
 foreach(jolt_native_reserved_content_name IN ITEMS
@@ -90,6 +59,8 @@ option(
     "Collect native narrowphase query counters"
     OFF)
 block()
+    # Preserve OBJECT_LAYER_BITS when Jolt's CMake 3.20 project first creates its cache entry.
+    set(CMAKE_POLICY_DEFAULT_CMP0126 NEW)
     o3de_fetch_content(${jolt_native_content_name}
         VERSION "v5.7.0"
         LICENSE "MIT"
@@ -163,8 +134,8 @@ if(NOT jolt_native_target_type STREQUAL "OBJECT_LIBRARY")
     )
 endif()
 
-set_property(TARGET Jolt PROPERTY O3DE_JOLT_NATIVE_OWNER "${jolt_native_owner}")
-set_property(GLOBAL PROPERTY O3DE_JOLT_NATIVE_OWNER "${jolt_native_owner}")
+add_library(3rdParty::joltphysics ALIAS Jolt)
+set_property(TARGET Jolt PROPERTY O3DE_JOLT_NATIVE_OWNER joltphysics)
 
 set(jolt_native_target_architectures ${CMAKE_OSX_ARCHITECTURES})
 if(NOT jolt_native_target_architectures AND CMAKE_VS_PLATFORM_NAME)
@@ -197,43 +168,30 @@ if(JOLT_NATIVE_TARGET_HAS_ARM AND JOLT_NATIVE_TARGET_HAS_X86 AND NOT XCODE)
     message(FATAL_ERROR "A multi-architecture Jolt target is supported only by the Xcode generator.")
 endif()
 
-function(jolt_apply_native_abi target_name)
-    if(XCODE AND JOLT_NATIVE_TARGET_HAS_X86)
-        set_property(
-            TARGET ${target_name} PROPERTY
-            "XCODE_ATTRIBUTE_GCC_PREPROCESSOR_DEFINITIONS[arch=x86_64]"
-            "$(inherited) JPH_USE_SSE4_1")
-        set_property(
-            TARGET ${target_name} PROPERTY
-            "XCODE_ATTRIBUTE_OTHER_CPLUSPLUSFLAGS[arch=x86_64]"
-            "$(inherited) -mno-avx -mno-avx2 -mno-avx512f -mno-f16c -mno-fma -mno-bmi -mno-bmi2 -mno-lzcnt -mno-popcnt -mno-sse4.2 -msse4.1")
-    elseif(JOLT_NATIVE_TARGET_HAS_X86)
-        target_compile_definitions(${target_name} PRIVATE JPH_USE_SSE4_1)
+if(JOLT_NATIVE_TARGET_HAS_X86)
+    set(jolt_x86_options
+        -mno-avx -mno-avx2 -mno-avx512f -mno-f16c -mno-fma
+        -mno-bmi -mno-bmi2 -mno-lzcnt -mno-popcnt -mno-sse4.2 -msse4.1
+    )
+    if(XCODE)
+        # Keep x86 options off arm64 slices of universal binaries.
+        foreach(option IN ITEMS -DJPH_USE_SSE4_1 ${jolt_x86_options})
+            target_compile_options(Jolt PUBLIC "SHELL:-Xarch_x86_64 ${option}")
+        endforeach()
+    else()
+        target_compile_definitions(Jolt PUBLIC JPH_USE_SSE4_1)
         if(CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$")
-            target_compile_options(${target_name} PRIVATE
-                -mno-avx
-                -mno-avx2
-                -mno-avx512f
-                -mno-f16c
-                -mno-fma
-                -mno-bmi
-                -mno-bmi2
-                -mno-lzcnt
-                -mno-popcnt
-                -mno-sse4.2
-                -msse4.1
-            )
+            target_compile_options(Jolt PUBLIC ${jolt_x86_options})
         endif()
     endif()
-endfunction()
+endif()
 
-jolt_apply_native_abi(Jolt)
 if(XCODE)
     if(JOLT_NATIVE_TARGET_HAS_X86)
         set_property(
             TARGET Jolt PROPERTY
             "XCODE_ATTRIBUTE_GCC_PREPROCESSOR_DEFINITIONS[arch=x86_64]"
-            "$(inherited) JPH_USE_SSE4_1 JOLT_ARCH_FAMILY_ARM=0 JOLT_ARCH_FAMILY_X86=1")
+            "$(inherited) JOLT_ARCH_FAMILY_ARM=0 JOLT_ARCH_FAMILY_X86=1")
     endif()
     if(JOLT_NATIVE_TARGET_HAS_ARM)
         set_property(
@@ -303,9 +261,6 @@ else()
     )
 endif()
 
-get_property(this_gem_root GLOBAL PROPERTY "@GEMROOT:${gem_name}@")
-ly_get_engine_relative_source_dir(${this_gem_root} relative_this_gem_root)
-set_property(TARGET Jolt PROPERTY FOLDER "${relative_this_gem_root}/External")
 target_compile_options(Jolt ${O3DE_COMPILE_OPTION_DISABLE_WARNINGS})
 
 FetchContent_GetProperties(${jolt_native_content_name} SOURCE_DIR jolt_source_dir)
@@ -361,9 +316,7 @@ target_compile_definitions(
     Jolt PRIVATE
     JOLT_NATIVE_BUILD_FINGERPRINT=${JOLT_NATIVE_BUILD_FINGERPRINT})
 
-# Only the license ships. Jolt's headers and sources are intentionally not installed:
-# nothing in an installed engine compiles against them, and withholding them is what
-# stops downstream code from including Jolt directly.
+# The Gem embeds the native objects. Its installed API only needs the license.
 ly_install(FILES
     ${jolt_source_dir}/LICENSE
     DESTINATION include/Jolt

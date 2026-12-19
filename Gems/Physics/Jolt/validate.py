@@ -652,8 +652,9 @@ def validate_world_bus_script_parity(engine_root: Path) -> str:
 
 def validate_private_native_boundary(engine_root: Path) -> str:
     gem_root = engine_root / "Gems" / "Physics" / "Jolt"
-    native_cmake = (gem_root / "3rdParty" / "JoltNative.cmake").read_text(encoding="utf-8")
-    native_identity = gem_root / "3rdParty" / "JoltNativeBuildIdentity.cpp"
+    provider = gem_root / "3rdParty" / "joltphysics"
+    native_cmake = (provider / "CMakeLists.txt").read_text(encoding="utf-8")
+    native_identity = provider / "JoltNativeBuildIdentity.cpp"
     code_cmake = (gem_root / "Code" / "CMakeLists.txt").read_text(encoding="utf-8")
     native_code = "\n".join(line for line in native_cmake.splitlines() if not line.lstrip().startswith("#"))
     target_code = "\n".join(line for line in code_cmake.splitlines() if not line.lstrip().startswith("#"))
@@ -661,13 +662,15 @@ def validate_private_native_boundary(engine_root: Path) -> str:
 
     if list(gem_root.rglob("FindJolt.cmake")):
         errors.append("FindJolt.cmake must not be restored")
-    if "3rdParty::Jolt" in native_code or "3rdParty::Jolt" in target_code:
-        errors.append("the private native target is published as 3rdParty::Jolt")
-    if re.search(r"PUBLIC\s+Jolt(?:\s|\))", target_code):
-        errors.append("the public API target publishes the native Jolt target")
+    if not re.search(r"add_library\(\s*3rdParty::joltphysics\s+ALIAS\s+Jolt\s*\)", native_code):
+        errors.append("the JoltPhysics provider must alias the upstream Jolt target")
+    if not re.search(
+        r"target_link_libraries\(\s*\$\{gem_name\}\.API\s+PRIVATE\s+3rdParty::joltphysics\s*\)", target_code
+    ):
+        errors.append("Jolt.API must link the JoltPhysics provider privately")
     installed_lines = [line.strip() for line in native_cmake.splitlines() if "ly_install" in line]
     if len(installed_lines) != 1:
-        errors.append("JoltNative.cmake must contain exactly one license-only install declaration")
+        errors.append("The JoltPhysics provider must contain exactly one license-only install declaration")
     if "${jolt_source_dir}/LICENSE" not in native_cmake:
         errors.append("the private dependency license is not installed")
     if not re.search(r"set\(jolt_native_content_base_name\s+\S+_5_7_0\)", native_code):
@@ -817,7 +820,7 @@ def validate_public_consumer(engine_root: Path) -> str:
         (consumer_root / relative_path).read_text(encoding="utf-8")
         for relative_path in sorted(expected_files & actual_files)
     )
-    forbidden_terms = ("3rdParty::Jolt", "JPH::", "JoltNative", "<Jolt/Jolt.h>", "_deps/joltphysics")
+    forbidden_terms = ("3rdParty::joltphysics", "3rdParty::Jolt", "JPH::", "JoltNative", "<Jolt/Jolt.h>", "_deps/joltphysics")
     for term in forbidden_terms:
         if term in source_text:
             errors.append(f"public consumer contains private native term {term!r}")
@@ -959,6 +962,8 @@ def validate_installed_boundary(
         )
         runtime_dependencies = None
         if api_target:
+            if "3rdParty::joltphysics" in api_target.group("body"):
+                errors.append("the installed Jolt.API target requires the source JoltPhysics provider")
             runtime_dependencies = re.search(
                 r"RUNTIME_DEPENDENCIES(?P<body>.*?)TARGET_PROPERTIES",
                 api_target.group("body"),
@@ -978,7 +983,7 @@ def validate_installed_boundary(
         )
     else:
         target_text = target_descriptions[0].read_text(encoding="utf-8", errors="replace")
-        for term in ("3rdParty::Jolt", "JoltNative", "JPH::"):
+        for term in ("3rdParty::joltphysics", "3rdParty::Jolt", "JoltNative", "JPH::"):
             if term in target_text:
                 errors.append(f"installed Jolt.API target exposes private native term {term!r}")
 

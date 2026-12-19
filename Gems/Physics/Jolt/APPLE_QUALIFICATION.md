@@ -2,9 +2,8 @@
 
 This guide is the handoff for an agent qualifying the standalone Jolt Gem on Apple hardware. The Gem owns its worlds, resources,
 components, scripting, editor integration, assets, diagnostics, and deterministic CPU Hair without registering AzPhysics singletons.
-JoltPhysics 5.7.0 is fetched and built privately by `3rdParty/JoltNative.cmake`; native headers, targets, ABI types, and GPU handles must
-not cross the Gem boundary. GPU Hair is deliberately outside this qualification. The immediate scope is macOS CPU; report iOS as a
-separate external gate.
+`3rdParty/joltphysics/CMakeLists.txt` builds JoltPhysics 5.7.0. The Gem API keeps native headers, ABI types, and GPU handles private.
+This qualification covers macOS CPU. Report iOS separately and exclude GPU Hair.
 
 The qualified implementation revision is `c51b7577d2d34b73c72f622b7dc5808e7a22c98d`. Complementary Windows evidence covers clang-cl
 and MSVC Debug/Profile/Release, unity/non-unity, double precision, diagnostics, ASan, modular/monolithic, installed consumers, all 21
@@ -19,7 +18,7 @@ complete without running it on the recorded hardware and current working tree.
   the exact upstream diagnostic.
 - Put Apple-specific implementation behind the normal PAL files and explicit CMake manifests. Do not scatter `__APPLE__` branches through
   platform-neutral code.
-- Preserve the private native boundary. Do not add `FindJolt.cmake`, `3rdParty::Jolt`, installed native headers, or public `JPH` types.
+- Link `3rdParty::joltphysics` privately from the Gem API. Keep native headers out of the installed Gem.
 - Preserve deterministic floating-point state, canonical ordering, and exact 1/4/8-worker results. A platform-specific epsilon is not a
   substitute for investigating a divergent digest.
 - Update explicit source manifests, focused tests, and `FEATURE_COVERAGE.md` with every source change. State unavailable hardware,
@@ -258,7 +257,7 @@ be tested both disabled and enabled; do not infer either configuration from the 
 | Configuration | Debug compile smoke, Profile qualification, Release timing |
 | Architecture | native arm64; x86_64 only on actual Intel hardware or as a separately labeled Rosetta compile/run experiment |
 
-For Apple Silicon, verify the effective private SIMD configuration in `RuntimeInfo` and native compile commands. `JoltNative.cmake`
+For Apple Silicon, verify the effective private SIMD configuration in `RuntimeInfo` and native compile commands. `3rdParty/joltphysics/CMakeLists.txt`
 uses the engine's fixed platform baseline: SSE2 on x86, NEON on ARM, and SIMD128 on WebAssembly.
 
 ## Private FetchContent and installed-engine proof
