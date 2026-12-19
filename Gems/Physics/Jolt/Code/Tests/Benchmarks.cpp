@@ -812,7 +812,7 @@ namespace Jolt::Benchmarks
         {
             for ([[maybe_unused]] auto iteration : state)
             {
-                const bool stepSucceeded = system.StepWorld(worldHandle, MatchedTimeStep);
+                bool stepSucceeded = system.StepWorld(worldHandle, MatchedTimeStep);
                 allStepsSucceeded = stepSucceeded && allStepsSucceeded;
                 benchmark::DoNotOptimize(stepSucceeded);
             }
@@ -1042,7 +1042,7 @@ namespace Jolt::Benchmarks
             for (AZ::u32 bodyIndex = 0; bodyIndex < bodyCount; ++bodyIndex)
             {
                 const ShapeHandle shapeHandle = CreateSphere(system, worldHandle, 0.5f);
-                const BodyHandle bodyHandle = CreateBody(
+                BodyHandle bodyHandle = CreateBody(
                     system,
                     worldHandle,
                     shapeHandle,
@@ -1059,8 +1059,8 @@ namespace Jolt::Benchmarks
             }
             for (size_t bodyIndex = 0; bodyIndex < bodies.size(); ++bodyIndex)
             {
-                const bool bodyDestroyed = system.DestroyBody(worldHandle, bodies[bodyIndex]);
-                const bool shapeDestroyed = system.DestroyShape(worldHandle, shapes[bodyIndex]);
+                bool bodyDestroyed = system.DestroyBody(worldHandle, bodies[bodyIndex]);
+                bool shapeDestroyed = system.DestroyShape(worldHandle, shapes[bodyIndex]);
                 benchmark::DoNotOptimize(bodyDestroyed);
                 benchmark::DoNotOptimize(shapeDestroyed);
                 if (!bodyDestroyed || !shapeDestroyed)
@@ -1276,7 +1276,7 @@ namespace Jolt::Benchmarks
             CreateSoftBodyBenchmarkDefinition(gridSize);
         for ([[maybe_unused]] auto iteration : state)
         {
-            const SoftBodyDefinitionHandle definitionHandle =
+            SoftBodyDefinitionHandle definitionHandle =
                 system.CreateSoftBodyDefinition(configuration);
             benchmark::DoNotOptimize(definitionHandle);
             if (!definitionHandle || !system.DestroySoftBodyDefinition(definitionHandle))
@@ -1314,7 +1314,7 @@ namespace Jolt::Benchmarks
 
         for ([[maybe_unused]] auto iteration : state)
         {
-            const SoftBodyDefinitionHandle definitionHandle =
+            SoftBodyDefinitionHandle definitionHandle =
                 system.ImportSoftBodyDefinition(archive, materialHandles);
             benchmark::DoNotOptimize(definitionHandle);
             if (!definitionHandle || !system.DestroySoftBodyDefinition(definitionHandle))
@@ -1559,7 +1559,7 @@ namespace Jolt::Benchmarks
         {
             for (AZ::u32 compoundIndex = 0; compoundIndex < compoundCount; ++compoundIndex)
             {
-                const ShapeHandle shapeHandle = system.CreateShape(worldHandle, compoundHandle);
+                ShapeHandle shapeHandle = system.CreateShape(worldHandle, compoundHandle);
                 if (!shapeHandle)
                 {
                     state.SkipWithError("Failed to instantiate a Jolt cooked compound benchmark shape.");
@@ -1571,7 +1571,7 @@ namespace Jolt::Benchmarks
 
             for (const ShapeHandle shapeHandle : compounds)
             {
-                const bool destroyed = system.DestroyShape(worldHandle, shapeHandle);
+                bool destroyed = system.DestroyShape(worldHandle, shapeHandle);
                 benchmark::DoNotOptimize(destroyed);
                 if (!destroyed)
                 {
@@ -2172,7 +2172,7 @@ namespace Jolt::Benchmarks
                     .m_y = 2.0 * static_cast<double>(obstacleIndex / rowWidth),
                     .m_z = 10.0,
                 };
-                const bool raySucceeded = worldQueries->RaycastClosest(request, hit);
+                bool raySucceeded = worldQueries->RaycastClosest(request, hit);
                 successfulRayCount += raySucceeded;
                 benchmark::DoNotOptimize(raySucceeded);
             }
