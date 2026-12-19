@@ -11,7 +11,7 @@
 
 static_assert(JPH_OBJECT_LAYER_BITS == 32, "Jolt object layers must match the native build fingerprint.");
 
-#if JOLT_ARCH_FAMILY_X86
+#if defined(JPH_CPU_X86)
     #ifndef JPH_USE_SSE4_1
         #error "The private Jolt x86 objects require SSE4.1."
     #endif
@@ -26,7 +26,7 @@ static_assert(JPH_OBJECT_LAYER_BITS == 32, "Jolt object layers must match the na
         || defined(JPH_USE_TZCNT)
         #error "The private Jolt x86 objects must remain exactly SSE4.1."
     #endif
-#elif JOLT_ARCH_FAMILY_ARM
+#elif defined(JPH_CPU_ARM)
     #if defined(JPH_USE_AVX) \
         || defined(JPH_USE_AVX2) \
         || defined(JPH_USE_AVX512) \

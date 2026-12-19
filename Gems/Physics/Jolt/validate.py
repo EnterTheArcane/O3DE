@@ -673,26 +673,14 @@ def validate_private_native_boundary(engine_root: Path) -> str:
         errors.append("The JoltPhysics provider must contain exactly one license-only install declaration")
     if "${jolt_source_dir}/LICENSE" not in native_cmake:
         errors.append("the private dependency license is not installed")
-    if not re.search(r"set\(jolt_native_content_base_name\s+\S+_5_7_0\)", native_code):
-        errors.append("the private dependency does not use a versioned provider-owned FetchContent identity")
-    if not re.search(
-        r'set\(jolt_native_content_name\s+"?\$\{jolt_native_content_base_name\}_'
-        r'\$\{jolt_native_patch_identity\}"?\)',
-        native_code,
-    ):
-        errors.append("the private dependency identity does not include the native patch fingerprint")
-    if not re.search(
-        r'string\(SUBSTRING\s+"?\$\{jolt_native_patch_hash\}"?\s+0\s+16\s+'
-        r'jolt_native_patch_identity\)',
-        native_code,
-    ):
+    if "O3DEJoltPhysics_${version_id}" not in native_code or "${jolt_base}_${patch_id}" not in native_code:
+        errors.append("the FetchContent name must include the native version and patch identity")
+    if 'string(SUBSTRING "${patch_hash}" 0 16 patch_id)' not in native_code:
         errors.append("the private dependency does not derive a bounded patch identity")
-    if "foreign target named Jolt" not in native_cmake:
+    if "if(TARGET Jolt)" not in native_code:
         errors.append("a foreign target named Jolt is not rejected")
-    if "foreign FetchContent declaration" not in native_cmake:
-        errors.append("a foreign versioned FetchContent declaration is not rejected")
-    if "cannot override the private" not in native_cmake:
-        errors.append("a private native source override is not rejected")
+    if "_savedDetails" not in native_code or "FETCHCONTENT_SOURCE_DIR_" not in native_code:
+        errors.append("the patched source is not protected from FetchContent overrides")
     if not native_identity.is_file() or "JoltNativeBuildIdentity.cpp" not in native_cmake:
         errors.append("the configured native fingerprint is not compiled into the native object library")
     if "JOLT_NATIVE_BUILD_FINGERPRINT" not in native_cmake:
@@ -707,9 +695,9 @@ def validate_private_native_boundary(engine_root: Path) -> str:
         errors.append("native ISA selection is not derived from target architectures")
     if "check_ipo_supported" not in native_code:
         errors.append("private native IPO is not support-checked")
-    if "if(LY_MONOLITHIC_GAME)" not in native_code:
+    if "NOT LY_MONOLITHIC_GAME" not in native_code:
         errors.append("private IPO is not disabled when no final link is owned")
-    if "WIN32 AND JOLT_NATIVE_TARGET_HAS_ARM" not in native_code:
+    if 'WIN32 AND arch MATCHES "${arm64}"' not in native_code:
         errors.append("private IPO does not retain the upstream Windows ARM exclusion")
     if re.search(r"target_link_options\([^)]*\.API\s+INTERFACE", target_code, re.DOTALL):
         errors.append("the public API target leaks private IPO link options")

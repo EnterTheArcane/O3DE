@@ -731,56 +731,22 @@ class QualificationValidationTests(unittest.TestCase):
     def test_native_provider_requires_private_api_linkage(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             engine_root = Path(temporary_directory)
-            write_file(
-                engine_root,
-                "Gems/Physics/Jolt/3rdParty/joltphysics/CMakeLists.txt",
-                """
-add_library(3rdParty::joltphysics ALIAS Jolt)
-set(jolt_native_patch_file jolt.patch)
-file(SHA256 ${jolt_native_patch_file} jolt_native_patch_hash)
-string(SUBSTRING ${jolt_native_patch_hash} 0 16 jolt_native_patch_identity)
-set(jolt_native_content_base_name JoltProviderNative_5_7_0)
-set(jolt_native_content_name "${jolt_native_content_base_name}_${jolt_native_patch_identity}")
-set(jolt_native_target_architectures ${CMAKE_OSX_ARCHITECTURES})
-set(jolt_native_target_architectures ${CMAKE_VS_PLATFORM_NAME})
-set(jolt_native_target_architectures ${CMAKE_CXX_COMPILER_TARGET})
-set(jolt_native_target_architectures ${CMAKE_SYSTEM_PROCESSOR})
-message(FATAL_ERROR "The Jolt Gem found a foreign target named Jolt")
-message(FATAL_ERROR "The Jolt Gem found a foreign FetchContent declaration")
-message(FATAL_ERROR "A source override cannot override the private native source")
-check_ipo_supported(RESULT ipo_supported)
-if(LY_MONOLITHIC_GAME)
-endif()
-if(WIN32 AND JOLT_NATIVE_TARGET_HAS_ARM)
-endif()
-target_sources(Jolt PRIVATE JoltNativeBuildIdentity.cpp)
-target_compile_definitions(Jolt PRIVATE JOLT_NATIVE_BUILD_FINGERPRINT=1)
-ly_install(FILES
-    ${jolt_source_dir}/LICENSE
-    DESTINATION include/Jolt
-    COMPONENT CORE
-)
-""",
-            )
-            write_file(
-                engine_root,
-                "Gems/Physics/Jolt/3rdParty/joltphysics/JoltNativeBuildIdentity.cpp",
-                """
-#error "The private Jolt x86 objects require SSE4.1"
-#error "The private Jolt ARM objects cannot use x86 features"
-extern "C" unsigned long long JoltNativeBuildFingerprint();
-""",
-            )
-            code_path = write_file(
-                engine_root,
-                "Gems/Physics/Jolt/Code/CMakeLists.txt",
-                "target_link_libraries(${gem_name}.API PRIVATE 3rdParty::joltphysics)\n",
-            )
+            for relative_path in (
+                "3rdParty/joltphysics/CMakeLists.txt",
+                "3rdParty/joltphysics/JoltNativeBuildIdentity.cpp",
+                "Code/CMakeLists.txt",
+            ):
+                write_file(
+                    engine_root,
+                    f"Gems/Physics/Jolt/{relative_path}",
+                    (MODULE_PATH.parent / relative_path).read_text(encoding="utf-8"),
+                )
+            code_path = engine_root / "Gems/Physics/Jolt/Code/CMakeLists.txt"
             result = jolt_qualification.validate_private_native_boundary(engine_root)
             self.assertIn("private native identity", result)
 
             code_path.write_text(
-                code_path.read_text(encoding="utf-8").replace("PRIVATE", "PUBLIC"),
+                code_path.read_text(encoding="utf-8").replace("PRIVATE 3rdParty::joltphysics", "PUBLIC 3rdParty::joltphysics"),
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "must link the JoltPhysics provider privately"):
