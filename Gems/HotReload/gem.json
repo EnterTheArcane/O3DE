@@ -1,0 +1,20 @@
+{
+    "gem_name": "HotReload",
+    "version": "0.1.0",
+    "display_name": "Hot Reload",
+    "license": "Apache-2.0 OR MIT",
+    "license_url": "https://github.com/o3de/o3de/blob/development/LICENSE.txt",
+    "origin": "Open 3D Engine - o3de.org",
+    "origin_url": "https://github.com/o3de/o3de",
+    "type": "Tool",
+    "summary": "Queues C++ reload requests for the experimental Hot Reload runtime in development builds.",
+    "canonical_tags": [
+        "Gem"
+    ],
+    "user_tags": [
+        "Development",
+        "C++"
+    ],
+    "requirements": "Requires an engine configured with O3DE_HOT_RELOAD enabled.",
+    "dependencies": []
+}

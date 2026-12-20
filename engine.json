@@ -41,6 +41,7 @@
         "Gems/GradientSignal",
         "Gems/GraphCanvas",
         "Gems/GraphModel",
+        "Gems/HotReload",
         "Gems/ImGui",
         "Gems/InAppPurchases",
         "Gems/LandscapeCanvas",

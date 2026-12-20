@@ -163,6 +163,10 @@ list(APPEND CMAKE_MESSAGE_INDENT "  ")
 # but if any of them take a time, we can add a message.
 
 # 1. Add any dependencies registered via ly_enable_gems
+if(O3DE_HOT_RELOAD)
+    include(Gems/HotReload/Code/HotReload.cmake)
+    ly_enable_gems(GEMS HotReload)
+endif()
 ly_enable_gems_delayed()
 
 # 2. Defer generation of the StaticModules.inl file which is needed to create the AZ::Module derived class in monolithic

@@ -19,6 +19,16 @@ set(LY_CONFIGURATION_TYPES "debug;profile;release" CACHE STRING "" FORCE)
 
 include(cmake/ConfigurationTypes.cmake)
 
+option(O3DE_HOT_RELOAD "Enable native hot reload in a dedicated development build" OFF)
+if(O3DE_HOT_RELOAD)
+    get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    string(TOLOWER "${CMAKE_BUILD_TYPE}" build_type)
+    if(NOT is_multi_config AND NOT build_type MATCHES "^(debug|profile)$")
+        message(FATAL_ERROR "Hot reload requires a debug or profile build")
+    endif()
+    set(CMAKE_CONFIGURATION_TYPES "debug;profile" CACHE STRING "" FORCE)
+endif()
+
 #! ly_append_configurations_options: adds options to the different configurations (debug, profile, release, etc)
 #
 # \arg:DEFINES
