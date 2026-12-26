@@ -103,9 +103,17 @@ namespace PhysX
                         "performance. Very high values might introduce instability."))
                     ->Attribute(AZ::Edit::Attributes::Min, 1)
                     ->Attribute(AZ::Edit::Attributes::Max, 255)
-                    ->UIElement(
-                        AZ::Edit::UIHandlers::Label,
-                        QT_TRANSLATE_NOOP("PhysX", "Joint projection is unavailable. Legacy settings are preserved."))
+                    ->DataElement(
+                        AZ::Edit::UIHandlers::Default, &RagdollComponent::m_enableJointProjection,
+                        QT_TRANSLATE_NOOP("PhysX", "Enable Joint Projection"),
+                        QT_TRANSLATE_NOOP("PhysX", "Keep ragdoll joint anchors together after each simulation step."))
+                    ->Attribute(AZ::Edit::Attributes::ChangeNotify, AZ::Edit::PropertyRefreshLevels::EntireTree)
+                    ->DataElement(
+                        AZ::Edit::UIHandlers::Default, &RagdollComponent::m_jointProjectionLinearTolerance,
+                        QT_TRANSLATE_NOOP("PhysX", "Joint Projection Linear Tolerance"),
+                        QT_TRANSLATE_NOOP("PhysX", "Maximum separation between locked D6 joint anchors."))
+                    ->Attribute(AZ::Edit::Attributes::Min, 0.0f)
+                    ->Attribute(AZ::Edit::Attributes::Step, 1e-3f)
                     ->Attribute(AZ::Edit::Attributes::Visibility, &RagdollComponent::m_enableJointProjection)
                     ->DataElement(
                         AZ::Edit::UIHandlers::Default, &RagdollComponent::m_enableMassRatioClamping, QT_TRANSLATE_NOOP("PhysX", "Enable Mass Ratio Clamping"),
@@ -360,6 +368,11 @@ namespace PhysX
             {
                 pxRigidBody->setSolverIterationCounts(m_positionIterations, m_velocityIterations);
             }
+        }
+
+        if (m_enableJointProjection)
+        {
+            ragdoll->EnableJointProjection(AZ::GetMax(0.0f, m_jointProjectionLinearTolerance));
         }
 
         // If mass ratio clamping is enabled, iterate out from the root and clamp mass values

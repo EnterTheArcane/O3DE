@@ -35,6 +35,7 @@ namespace PhysX
         void AddNode(AZStd::unique_ptr<RagdollNode> node);
         void SetParentIndices(const Physics::ParentIndices& parentIndices);
         void SetRootIndex(size_t nodeIndex);
+        void EnableJointProjection(float linearTolerance);
         physx::PxRigidDynamic* GetPxRigidDynamic(size_t nodeIndex) const;
         physx::PxTransform GetRootPxTransform() const;
 
@@ -65,6 +66,7 @@ namespace PhysX
         void* GetNativePointer() const override;
 
     private:
+        bool ProjectJoint(size_t childIndex, bool moveParent, float tolerance);
         void ApplyQueuedEnableSimulation();
         void ApplyQueuedSetState();
         void ApplyQueuedDisableSimulation();
@@ -81,5 +83,6 @@ namespace PhysX
         bool m_queuedDisableSimulation = false;
 
         AzPhysics::SceneEvents::OnSceneSimulationStartHandler m_sceneStartSimHandler;
+        AzPhysics::SceneEvents::OnSceneSimulationFinishHandler m_projectionHandler;
     };
 } // namespace PhysX

@@ -86,6 +86,80 @@ namespace PhysX
         return ragdoll;
     }
 
+    TEST_F(PhysXDefaultWorldTest, Ragdoll_JointProjectionKeepsAnchorsTogetherAfterLargeImpulse)
+    {
+        auto* ragdoll = CreateRagdoll(m_testSceneHandle);
+        ASSERT_NE(ragdoll, nullptr);
+        auto state = GetTPose();
+        state.back().m_linearVelocity = AZ::Vector3(10.0f, 0.0f, 10.0f);
+        constexpr float tolerance = 1e-3f;
+        ragdoll->EnableJointProjection(tolerance);
+        ragdoll->EnableSimulation(state);
+
+        for (int step = 0; step < 10; ++step)
+        {
+            m_defaultScene->StartSimulation(1.0f / 60.0f);
+            m_defaultScene->FinishSimulation();
+            PHYSX_SCENE_READ_LOCK(static_cast<physx::PxScene*>(m_defaultScene->GetNativePointer()));
+            for (size_t i = 0; i < ragdoll->GetNumNodes(); ++i)
+            {
+                if (const auto* joint = ragdoll->GetNode(i)->GetJoint())
+                {
+                    auto* native = static_cast<physx::PxJoint*>(joint->GetNativePointer());
+                    ASSERT_NE(native, nullptr);
+                    EXPECT_LE(native->getRelativeTransform().p.magnitude(), tolerance + 1e-5f) << "node " << i;
+                }
+            }
+        }
+    }
+
+    TEST_F(PhysXDefaultWorldTest, Ragdoll_JointProjectionFollowsKinematicFoot)
+    {
+        auto* ragdoll = CreateRagdoll(m_testSceneHandle);
+        ASSERT_NE(ragdoll, nullptr);
+        auto state = GetTPose();
+        ragdoll->EnableJointProjection(0.001f);
+        ragdoll->EnableSimulation(state);
+        constexpr size_t foot = 17;
+        state[foot].m_simulationType = Physics::SimulationType::Kinematic;
+        state[foot].m_position += AZ::Vector3(0.25f, 0.0f, 0.0f);
+        ragdoll->SetNodeState(foot, state[foot]);
+        m_defaultScene->StartSimulation(1.0f / 60.0f);
+        m_defaultScene->FinishSimulation();
+
+        Physics::RagdollNodeState result;
+        ragdoll->GetNodeState(foot, result);
+        EXPECT_TRUE(result.m_position.IsClose(state[foot].m_position, 1e-5f));
+        PHYSX_SCENE_READ_LOCK(static_cast<physx::PxScene*>(m_defaultScene->GetNativePointer()));
+        auto* joint = static_cast<physx::PxJoint*>(ragdoll->GetNode(foot)->GetJoint()->GetNativePointer());
+        ASSERT_NE(joint, nullptr);
+        EXPECT_LE(joint->getRelativeTransform().p.magnitude(), 0.00101f);
+    }
+
+    TEST_F(PhysXDefaultWorldTest, Ragdoll_JointProjectionLeavesDisabledJointApart)
+    {
+        auto* ragdoll = CreateRagdoll(m_testSceneHandle);
+        ASSERT_NE(ragdoll, nullptr);
+        ragdoll->EnableJointProjection(0.001f);
+        ragdoll->EnableSimulation(GetTPose());
+        constexpr size_t foot = 17;
+        auto* scene = static_cast<physx::PxScene*>(m_defaultScene->GetNativePointer());
+        auto* joint = static_cast<physx::PxJoint*>(ragdoll->GetNode(foot)->GetJoint()->GetNativePointer());
+        ASSERT_NE(joint, nullptr);
+        {
+            PHYSX_SCENE_WRITE_LOCK(scene);
+            joint->setConstraintFlag(physx::PxConstraintFlag::eDISABLE_CONSTRAINT, true);
+            auto* body = ragdoll->GetPxRigidDynamic(foot);
+            auto pose = body->getGlobalPose();
+            pose.p.x += 0.5f;
+            body->setGlobalPose(pose);
+        }
+        m_defaultScene->StartSimulation(1.0f / 60.0f);
+        m_defaultScene->FinishSimulation();
+        PHYSX_SCENE_READ_LOCK(scene);
+        EXPECT_GT(joint->getRelativeTransform().p.magnitude(), 0.1f);
+    }
+
     TEST_F(PhysXDefaultWorldTest, Ragdoll_GetNativeType_CorrectType)
     {
         auto ragdoll = CreateRagdoll(m_testSceneHandle);

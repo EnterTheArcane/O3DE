@@ -8,6 +8,7 @@
 
 #include <AzCore/Serialization/EditContext.h>
 #include <AzCore/std/smart_ptr/make_shared.h>
+#include <AzCore/std/sort.h>
 #include <AzCore/std/parallel/scoped_lock.h>
 #include <AzFramework/Physics/PhysicsScene.h>
 #include <AzFramework/Physics/PhysicsSystem.h>
@@ -55,6 +56,135 @@ namespace PhysX
     void Ragdoll::SetParentIndices(const Physics::ParentIndices& parentIndices)
     {
         m_parentIndices = parentIndices;
+    }
+
+    void Ragdoll::EnableJointProjection(float linearTolerance)
+    {
+        auto* sceneInterface = AZ::Interface<AzPhysics::SceneInterface>::Get();
+        if (!sceneInterface || m_parentIndices.size() != m_nodes.size())
+        {
+            return;
+        }
+
+        // PhysX 5.1 projected locked axes. Stock ragdolls lock translation and limit rotation.
+        auto order = Utils::Characters::ComputeHierarchyDepths(m_parentIndices);
+        AZStd::sort(order.begin(), order.end(), [](const auto& lhs, const auto& rhs)
+        {
+            return lhs.m_depth < rhs.m_depth;
+        });
+        m_projectionHandler.Disconnect();
+        m_projectionHandler = AzPhysics::SceneEvents::OnSceneSimulationFinishHandler(
+            [this, order = AZStd::move(order), anchored = AZStd::vector<AZ::u8>(m_nodes.size()), linearTolerance](
+                AzPhysics::SceneHandle sceneHandle, float) mutable
+            {
+                if (!IsSimulated())
+                {
+                    return;
+                }
+                auto* scene = Internal::GetPxScene(sceneHandle);
+                if (!scene || m_nodes.size() != anchored.size())
+                {
+                    return;
+                }
+
+                PHYSX_SCENE_WRITE_LOCK(scene);
+                bool hasKinematic = false;
+                for (size_t i = 0; i < m_nodes.size(); ++i)
+                {
+                    auto* body = GetPxRigidDynamic(i);
+                    anchored[i] = body && body->getRigidBodyFlags().isSet(physx::PxRigidBodyFlag::eKINEMATIC);
+                    hasKinematic = hasKinematic || anchored[i] != 0;
+                }
+
+                // Animated limbs constrain their dynamic ancestors. Project remaining branches from the root outwards.
+                if (hasKinematic)
+                {
+                    for (auto it = order.rbegin(); it != order.rend(); ++it)
+                    {
+                        const size_t child = it->m_index;
+                        const size_t parent = m_parentIndices[child];
+                        if (anchored[child] && parent < anchored.size() && !anchored[parent])
+                        {
+                            anchored[parent] = ProjectJoint(child, true, linearTolerance);
+                        }
+                    }
+                }
+                for (const auto& node : order)
+                {
+                    if (!anchored[node.m_index] && m_parentIndices[node.m_index] < anchored.size())
+                    {
+                        ProjectJoint(node.m_index, false, linearTolerance);
+                    }
+                }
+            },
+            aznumeric_cast<int32_t>(AzPhysics::SceneEvents::PhysicsStartFinishSimulationPriority::Physics));
+        sceneInterface->RegisterSceneSimulationFinishHandler(m_sceneOwner, m_projectionHandler);
+    }
+
+    bool Ragdoll::ProjectJoint(size_t childIndex, bool moveParent, float tolerance)
+    {
+        const auto* joint = m_nodes[childIndex]->GetJoint();
+        if (!joint)
+        {
+            return false;
+        }
+        auto* native = static_cast<physx::PxJoint*>(joint->GetNativePointer());
+        if (!native || native->getConcreteType() != physx::PxJointConcreteType::eD6)
+        {
+            return false;
+        }
+        const auto flags = native->getConstraintFlags();
+        auto* d6 = static_cast<physx::PxD6Joint*>(native);
+        if (flags.isSet(physx::PxConstraintFlag::eBROKEN) || flags.isSet(physx::PxConstraintFlag::eDISABLE_CONSTRAINT)
+            || d6->getMotion(physx::PxD6Axis::eX) != physx::PxD6Motion::eLOCKED
+            || d6->getMotion(physx::PxD6Axis::eY) != physx::PxD6Motion::eLOCKED
+            || d6->getMotion(physx::PxD6Axis::eZ) != physx::PxD6Motion::eLOCKED)
+        {
+            return false;
+        }
+
+        auto* parent = GetPxRigidDynamic(m_parentIndices[childIndex]);
+        auto* child = GetPxRigidDynamic(childIndex);
+        if (!parent || !child || !parent->getScene() || parent->getScene() != child->getScene())
+        {
+            return false;
+        }
+        auto* body = child;
+        if (moveParent)
+        {
+            body = parent;
+        }
+        if (body->isSleeping())
+        {
+            return true;
+        }
+        const auto delta = parent->getGlobalPose().transform(d6->getLocalPose(physx::PxJointActorIndex::eACTOR0).p)
+            - child->getGlobalPose().transform(d6->getLocalPose(physx::PxJointActorIndex::eACTOR1).p);
+        if (delta.magnitudeSquared() > tolerance * tolerance)
+        {
+            auto correction = delta - delta.getNormalized() * tolerance;
+            if (moveParent)
+            {
+                correction = -correction;
+            }
+            const auto locks = body->getRigidDynamicLockFlags();
+            if (locks.isSet(physx::PxRigidDynamicLockFlag::eLOCK_LINEAR_X))
+            {
+                correction.x = 0.0f;
+            }
+            if (locks.isSet(physx::PxRigidDynamicLockFlag::eLOCK_LINEAR_Y))
+            {
+                correction.y = 0.0f;
+            }
+            if (locks.isSet(physx::PxRigidDynamicLockFlag::eLOCK_LINEAR_Z))
+            {
+                correction.z = 0.0f;
+            }
+            auto pose = body->getGlobalPose();
+            pose.p += correction;
+            body->setGlobalPose(pose, false);
+        }
+        return true;
     }
 
     void Ragdoll::SetRootIndex(size_t nodeIndex)
@@ -115,6 +245,7 @@ namespace PhysX
     Ragdoll::~Ragdoll()
     {
         m_sceneStartSimHandler.Disconnect();
+        m_projectionHandler.Disconnect();
 
         m_nodes.clear(); //the nodes destructor will remove the simulated body from the scene.
     }
