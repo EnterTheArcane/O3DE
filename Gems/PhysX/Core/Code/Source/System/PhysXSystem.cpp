@@ -194,7 +194,7 @@ namespace PhysX
         {
             for (auto& scenePtr : m_sceneList)
             {
-                if (scenePtr != nullptr && scenePtr->IsEnabled() && !static_cast<PhysXScene*>(scenePtr.get())->m_removalInProgress)
+                if (scenePtr != nullptr && scenePtr->IsEnabled())
                 {
                     AZ::Debug::ScopeDuration performanceScopeDuration(m_performanceCollector.get(), PerformanceSpecPhysXSimulationTime);
                     scenePtr->StartSimulation(timeStep);
@@ -390,12 +390,15 @@ namespace PhysX
                         return;
                     }
                     physXScene->m_removalInProgress = true;
+                    ++m_sceneRemovalDepth;
                     m_sceneRemovedEvent.Signal(handle);
-                    if (index < m_sceneList.size() && m_sceneList[index].get() == physXScene && physXScene->m_removalInProgress)
+                    // Body removal callbacks can grow the scene list or remove other scenes.
+                    // Keep this slot reserved until all callbacks for the old handle have finished.
                     {
-                        m_sceneList[index].reset();
-                        m_freeSceneSlots.push(static_cast<AzPhysics::SceneIndex>(index));
+                        auto removedScene = AZStd::move(m_sceneList[index]);
                     }
+                    --m_sceneRemovalDepth;
+                    m_freeSceneSlots.push(static_cast<AzPhysics::SceneIndex>(index));
                 }
             }
         }
@@ -417,23 +420,15 @@ namespace PhysX
         }
         const State previousState = m_state;
         m_state = State::RemovingScenes;
-        bool removalInProgress = false;
         for (size_t index = 0; index < m_sceneList.size(); ++index)
         {
             if (m_sceneList[index])
             {
-                if (static_cast<PhysXScene*>(m_sceneList[index].get())->m_removalInProgress)
-                {
-                    removalInProgress = true;
-                }
-                else
-                {
-                    RemoveScene(AzPhysics::SceneHandle(m_sceneList[index]->GetId(), aznumeric_cast<AzPhysics::SceneIndex>(index)));
-                }
+                RemoveScene(AzPhysics::SceneHandle(m_sceneList[index]->GetId(), aznumeric_cast<AzPhysics::SceneIndex>(index)));
             }
         }
 
-        if (!removalInProgress)
+        if (m_sceneRemovalDepth == 0)
         {
             m_sceneList.clear();
             AZStd::queue<AzPhysics::SceneIndex> empty;

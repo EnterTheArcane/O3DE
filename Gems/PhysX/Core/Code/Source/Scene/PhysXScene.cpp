@@ -687,7 +687,7 @@ namespace PhysX
 
     bool PhysXScene::IsEnabled() const
     {
-        return m_isEnabled;
+        return m_isEnabled && !m_removalInProgress;
     }
 
     const AzPhysics::SceneConfiguration& PhysXScene::GetConfiguration() const
