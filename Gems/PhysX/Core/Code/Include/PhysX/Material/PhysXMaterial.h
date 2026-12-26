@@ -141,6 +141,7 @@ namespace PhysX
         using PxMaterialUniquePtr = AZStd::unique_ptr<physx::PxMaterial, AZStd::function<void(physx::PxMaterial*)>>;
 
         PxMaterialUniquePtr m_pxMaterial;
+        CombineMode m_restitutionCombineMode = CombineMode::Average;
         float m_restitution = 0.5f;
         float m_compliantContactModeDamping = 1.0f;
         float m_compliantContactModeStiffness = 1.0f;

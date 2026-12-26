@@ -290,12 +290,23 @@ namespace PhysX
 
     CombineMode Material::GetRestitutionCombineMode() const
     {
+        if (IsCompliantContactModeEnabled())
+        {
+            return m_restitutionCombineMode;
+        }
         return FromPxCombineMode(m_pxMaterial->getRestitutionCombineMode());
     }
 
     void Material::SetRestitutionCombineMode(CombineMode mode)
     {
-        m_pxMaterial->setRestitutionCombineMode(ToPxCombineMode(mode));
+        if (IsCompliantContactModeEnabled())
+        {
+            m_restitutionCombineMode = mode;
+        }
+        else
+        {
+            m_pxMaterial->setRestitutionCombineMode(ToPxCombineMode(mode));
+        }
     }
 
     float Material::GetDensity() const
@@ -321,14 +332,22 @@ namespace PhysX
     {
         if (enabled && m_compliantContactModeStiffness > 0.0f)
         {
+            // PhysX 5.1 always used the stiffer spring and higher damping for two compliant materials.
+            m_restitutionCombineMode = GetRestitutionCombineMode();
+            m_pxMaterial->setRestitutionCombineMode(physx::PxCombineMode::eMIN);
+            m_pxMaterial->setDampingCombineMode(physx::PxCombineMode::eMAX);
             m_pxMaterial->setDamping(m_compliantContactModeDamping);
             // PxMaterial uses negative values in the restitution property for the stiffness of Compliant Contacts
             m_pxMaterial->setRestitution(-m_compliantContactModeStiffness);
         }
         else
         {
+            if (IsCompliantContactModeEnabled())
+            {
+                m_pxMaterial->setRestitutionCombineMode(ToPxCombineMode(m_restitutionCombineMode));
+                m_pxMaterial->setDampingCombineMode(physx::PxCombineMode::eAVERAGE);
+            }
             m_pxMaterial->setDamping(0.0f);
-            // Restores restitution value when Compliant Contact Modde is disabled
             m_pxMaterial->setRestitution(m_restitution);
         }
     }

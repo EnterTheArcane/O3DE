@@ -248,6 +248,25 @@ namespace UnitTest
         EXPECT_EQ(material->GetRestitutionCombineMode(), PhysX::CombineMode::Minimum);
     }
 
+    TEST_F(PhysXMaterialFixture, CompliantContact_UsesStifferSpringAndHigherDampingUntilDisabled)
+    {
+        PhysX::MaterialConfiguration config;
+        config.m_restitutionCombine = PhysX::CombineMode::Multiply;
+        auto material = PhysX::Material::FindOrCreateMaterial(config.CreateMaterialAsset());
+        material->EnableCompliantContactMode(true);
+        const auto* native = material->GetPxMaterial();
+        EXPECT_EQ(native->getRestitutionCombineMode(), physx::PxCombineMode::eMIN);
+        EXPECT_EQ(native->getDampingCombineMode(), physx::PxCombineMode::eMAX);
+        EXPECT_EQ(material->GetRestitutionCombineMode(), PhysX::CombineMode::Multiply);
+
+        material->SetRestitutionCombineMode(PhysX::CombineMode::Maximum);
+        EXPECT_EQ(native->getRestitutionCombineMode(), physx::PxCombineMode::eMIN);
+        EXPECT_EQ(material->GetRestitutionCombineMode(), PhysX::CombineMode::Maximum);
+        material->EnableCompliantContactMode(false);
+        EXPECT_EQ(native->getRestitutionCombineMode(), physx::PxCombineMode::eMAX);
+        EXPECT_EQ(native->getDampingCombineMode(), physx::PxCombineMode::eAVERAGE);
+    }
+
     TEST_F(PhysXMaterialFixture, Material_GetSet_CompliantContactMode_Enabled)
     {
         PhysX::MaterialConfiguration materialConfiguration;
