@@ -212,6 +212,33 @@ namespace UnitTest
         EXPECT_EQ(lateCalls, 1);
     }
 
+    TEST_F(EventTests, DisconnectAllDuringNestedSignal_SkipsRemovedHandlersAndAllowsReconnect)
+    {
+        AZ::Event<int32_t> event;
+        int calls = 0;
+        AZ::Event<int32_t>::Handler pending([&](int32_t) { ++calls; });
+        AZ::Event<int32_t>::Handler first([&](int32_t value)
+        {
+            if (value == 1)
+            {
+                pending.Connect(event);
+                event.Signal(2);
+                pending.Disconnect();
+                event.DisconnectAllHandlers();
+                pending.Connect(event);
+            }
+        });
+        AZ::Event<int32_t>::Handler second([&](int32_t) { ++calls; });
+        first.Connect(event);
+        second.Connect(event);
+        event.Signal(1);
+        EXPECT_EQ(calls, 1);
+        EXPECT_FALSE(first.IsConnected());
+        EXPECT_FALSE(second.IsConnected());
+        event.Signal(3);
+        EXPECT_EQ(calls, 2);
+    }
+
     TEST_F(EventTests, TestDisconnectPendingHandlerDuringNestedEvent)
     {
         AZ::Event<int32_t> event;

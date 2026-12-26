@@ -264,9 +264,17 @@ namespace AZ
         // Clear any handlers still pending registration
         for (Handler* handler : m_addList)
         {
-            AZ_Assert(handler, "NULL handler encountered in Event addList");
-            AZ_Assert(handler->m_event == this, "Entry event does not match");
-            handler->Disconnect();
+            if (handler)
+            {
+                AZ_Assert(handler->m_event == this, "Entry event does not match");
+                handler->Disconnect();
+            }
+        }
+
+        // A signal in progress still iterates the slots. Disconnect has cleared them for reuse.
+        if (m_updating)
+        {
+            return;
         }
 
         // Free up any owned memory
