@@ -473,6 +473,16 @@ namespace PhysX
             AZ::Vector3::CreateZero());
     }
 
+    void ExpectD6DriveForceLimitX(const AZ::Entity& followerEntity, float forceLimit)
+    {
+        void* pointer = nullptr;
+        JointRequestBus::EventResult(pointer, GetD6JointId(followerEntity), &JointRequests::GetNativeJointPointer);
+        auto* joint = static_cast<physx::PxD6Joint*>(pointer);
+        ASSERT_NE(joint, nullptr);
+        PHYSX_SCENE_READ_LOCK(joint->getScene());
+        EXPECT_FLOAT_EQ(joint->getDrive(physx::PxD6Drive::eX).forceLimit, forceLimit);
+    }
+
     void ExpectD6AngularDriveDamps(AzPhysics::SceneHandle sceneHandle, const AZ::Entity& followerEntity, const physx::PxVec3& velocity)
     {
         void* pointer = nullptr;
@@ -520,6 +530,18 @@ namespace PhysX
             EXPECT_FLOAT_EQ(limits.first, -1.0f - axis);
             EXPECT_FLOAT_EQ(limits.second, 2.0f + axis);
         }
+    }
+
+    TEST_F(PhysXJointsTest, Joint_D6Joint_RecreationRestoresAuthoredForceLimit)
+    {
+        auto bodies = CreateD6DriveTestBodies(
+            m_testSceneHandle, MakeLinearXDriveConfig(D6JointDriveType::Velocity, 0.0f, 1000.0f, 100.0f));
+        ExpectD6DriveForceLimitX(*bodies.m_follower, 100.0f);
+        JointRequestBus::Event(GetD6JointId(*bodies.m_follower), &JointRequests::SetMaximumForceAxis, 0, 0.0f);
+        ExpectD6DriveForceLimitX(*bodies.m_follower, 0.0f);
+        bodies.m_follower->Deactivate();
+        bodies.m_follower->Activate();
+        ExpectD6DriveForceLimitX(*bodies.m_follower, 100.0f);
     }
 
     TEST_F(PhysXJointsTest, Joint_D6Joint_LockedAngularAxesFallBackFromSlerp)
