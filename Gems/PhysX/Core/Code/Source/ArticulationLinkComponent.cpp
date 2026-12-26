@@ -980,7 +980,34 @@ namespace PhysX
         return {};
     }
 
-    void ArticulationLinkComponent::SetMaxJointVelocity(ArticulationJointAxis jointAxis, float maxJointVelocity)
+    void ArticulationLinkComponent::SetMaxJointVelocity(float maxJointVelocity)
+    {
+        if (auto* joint = GetDriveJoint())
+        {
+            PHYSX_SCENE_WRITE_LOCK(m_link->getScene());
+            using Axis = physx::PxArticulationAxis;
+            for (auto axis : { Axis::eTWIST, Axis::eSWING1, Axis::eSWING2, Axis::eX, Axis::eY, Axis::eZ })
+            {
+                joint->setMaxJointVelocity(axis, maxJointVelocity);
+            }
+        }
+    }
+
+    float ArticulationLinkComponent::GetMaxJointVelocity() const
+    {
+        if (auto* joint = GetDriveJoint())
+        {
+            PHYSX_SCENE_READ_LOCK(m_link->getScene());
+            if (joint->getJointType() == physx::PxArticulationJointType::ePRISMATIC)
+            {
+                return joint->getMaxJointVelocity(physx::PxArticulationAxis::eX);
+            }
+            return joint->getMaxJointVelocity(physx::PxArticulationAxis::eTWIST);
+        }
+        return 0.0f;
+    }
+
+    void ArticulationLinkComponent::SetMaxJointVelocityForAxis(ArticulationJointAxis jointAxis, float maxJointVelocity)
     {
         if (auto* joint = GetDriveJoint())
         {
@@ -989,7 +1016,7 @@ namespace PhysX
         }
     }
 
-    float ArticulationLinkComponent::GetMaxJointVelocity(ArticulationJointAxis jointAxis) const
+    float ArticulationLinkComponent::GetMaxJointVelocityForAxis(ArticulationJointAxis jointAxis) const
     {
         if (auto* joint = GetDriveJoint())
         {

@@ -95,11 +95,17 @@ namespace PhysX
         //! Gets the friction parameters for the specified axis.
         virtual ArticulationJointFrictionProperties GetFrictionParameters(ArticulationJointAxis jointAxis) const = 0;
 
+        //! Set the maximum velocity for all degrees of freedom of this joint.
+        virtual void SetMaxJointVelocity(float maxJointVelocity) = 0;
+
+        //! Get the maximum velocity along the hinge or prismatic axis.
+        virtual float GetMaxJointVelocity() const = 0;
+
         //! Sets the maximum joint velocity for the specified axis.
-        virtual void SetMaxJointVelocity(ArticulationJointAxis jointAxis, float maxJointVelocity) = 0;
+        virtual void SetMaxJointVelocityForAxis(ArticulationJointAxis jointAxis, float maxJointVelocity) = 0;
 
         //! Gets the maximum joint velocity for the specified axis.
-        virtual float GetMaxJointVelocity(ArticulationJointAxis jointAxis) const = 0;
+        virtual float GetMaxJointVelocityForAxis(ArticulationJointAxis jointAxis) const = 0;
 
         //! Gets the last completed simulation step's incoming joint force in the child joint frame. The root reports zero.
         virtual AZ::Vector3 GetIncomingJointForce() const = 0;

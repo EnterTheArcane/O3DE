@@ -73,8 +73,10 @@ namespace PhysX
         float GetDriveTargetVelocity(ArticulationJointAxis jointAxis) const override;
         void SetFrictionParameters(ArticulationJointAxis jointAxis, const ArticulationJointFrictionProperties& friction) override;
         ArticulationJointFrictionProperties GetFrictionParameters(ArticulationJointAxis jointAxis) const override;
-        void SetMaxJointVelocity(ArticulationJointAxis jointAxis, float maxJointVelocity) override;
-        float GetMaxJointVelocity(ArticulationJointAxis jointAxis) const override;
+        void SetMaxJointVelocity(float maxJointVelocity) override;
+        float GetMaxJointVelocity() const override;
+        void SetMaxJointVelocityForAxis(ArticulationJointAxis jointAxis, float maxJointVelocity) override;
+        float GetMaxJointVelocityForAxis(ArticulationJointAxis jointAxis) const override;
         float GetJointPosition(ArticulationJointAxis jointAxis) const override;
         float GetJointVelocity(ArticulationJointAxis jointAxis) const override;
         bool IsRootArticulation() const override;

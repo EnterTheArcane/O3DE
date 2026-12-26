@@ -445,6 +445,18 @@ namespace PhysX
         EXPECT_NE(m_childLink->GetDriveJoint(), nullptr);
     }
 
+    TEST_F(PhysXUpgradeTest, JointVelocity_ExistingBusCallsSetEveryAxisAndReadPrismaticLimit)
+    {
+        CreateArticulation(ArticulationJointType::Prismatic);
+        ArticulationJointRequestBus::Event(m_child->GetId(), &ArticulationJointRequests::SetMaxJointVelocity, 4.0f);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocityForAxis(ArticulationJointAxis::Twist), 4.0f);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocityForAxis(ArticulationJointAxis::X), 4.0f);
+        m_childLink->SetMaxJointVelocityForAxis(ArticulationJointAxis::X, 9.0f);
+        float limit = 0.0f;
+        ArticulationJointRequestBus::EventResult(limit, m_child->GetId(), &ArticulationJointRequests::GetMaxJointVelocity);
+        EXPECT_FLOAT_EQ(limit, 9.0f);
+    }
+
     TEST_F(PhysXUpgradeTest, ArticulationParameters_AreIndependentPerAxis)
     {
         CreateArticulation(ArticulationJointType::Hinge);
@@ -456,10 +468,11 @@ namespace PhysX
         EXPECT_FLOAT_EQ(actual.m_viscousFrictionCoefficient, 0.25f);
         EXPECT_FLOAT_EQ(m_childLink->GetFrictionParameters(ArticulationJointAxis::SwingY).m_staticFrictionEffort, 0.0f);
 
-        m_childLink->SetMaxJointVelocity(ArticulationJointAxis::Twist, 3.0f);
-        m_childLink->SetMaxJointVelocity(ArticulationJointAxis::SwingY, 7.0f);
-        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocity(ArticulationJointAxis::Twist), 3.0f);
-        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocity(ArticulationJointAxis::SwingY), 7.0f);
+        m_childLink->SetMaxJointVelocityForAxis(ArticulationJointAxis::Twist, 3.0f);
+        m_childLink->SetMaxJointVelocityForAxis(ArticulationJointAxis::SwingY, 7.0f);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocityForAxis(ArticulationJointAxis::Twist), 3.0f);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocity(), 3.0f);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxJointVelocityForAxis(ArticulationJointAxis::SwingY), 7.0f);
         m_childLink->SetMaxForce(ArticulationJointAxis::Twist, 12.0f);
         EXPECT_FLOAT_EQ(m_childLink->GetMaxForce(ArticulationJointAxis::Twist), 12.0f);
 
