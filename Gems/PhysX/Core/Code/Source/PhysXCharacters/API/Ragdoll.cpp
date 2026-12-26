@@ -357,8 +357,10 @@ namespace PhysX
 
             if (AzPhysics::Joint* joint = m_nodes[nodeIndex]->GetJoint())
             {
-                if (physx::PxD6Joint* pxJoint = static_cast<physx::PxD6Joint*>(joint->GetNativePointer()))
+                auto* native = static_cast<physx::PxJoint*>(joint->GetNativePointer());
+                if (native && native->getConcreteType() == physx::PxJointConcreteType::eD6)
                 {
+                    auto* pxJoint = static_cast<physx::PxD6Joint*>(native);
                     float forceLimit = std::numeric_limits<float>::max();
                     physx::PxD6JointDrive jointDrive = Utils::Characters::CreateD6JointDrive(nodeState.m_strength,
                         nodeState.m_dampingRatio, forceLimit);
