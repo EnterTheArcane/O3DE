@@ -17,6 +17,7 @@
 #include <PhysX/Material/PhysXMaterialConfiguration.h>
 
 #include <Tests/PhysXGenericTestFixture.h>
+#include <limits>
 
 namespace UnitTest
 {
@@ -267,6 +268,20 @@ namespace UnitTest
         EXPECT_EQ(native->getDampingCombineMode(), physx::PxCombineMode::eAVERAGE);
     }
 
+    TEST_F(PhysXMaterialFixture, NonFiniteCompliance_PreservesRigidCombineMode)
+    {
+        PhysX::MaterialConfiguration config;
+        config.m_restitutionCombine = PhysX::CombineMode::Multiply;
+        auto material = PhysX::Material::FindOrCreateMaterial(config.CreateMaterialAsset());
+        material->SetCompliantContactModeStiffness(std::numeric_limits<float>::infinity());
+        material->SetCompliantContactModeDamping(std::numeric_limits<float>::quiet_NaN());
+        material->EnableCompliantContactMode(true);
+        EXPECT_FALSE(material->IsCompliantContactModeEnabled());
+        EXPECT_FLOAT_EQ(material->GetCompliantContactModeStiffness(), 0.0f);
+        EXPECT_FLOAT_EQ(material->GetCompliantContactModeDamping(), 0.0f);
+        EXPECT_EQ(material->GetPxMaterial()->getRestitutionCombineMode(), physx::PxCombineMode::eMULTIPLY);
+    }
+
     TEST_F(PhysXMaterialFixture, Material_GetSet_CompliantContactMode_Enabled)
     {
         PhysX::MaterialConfiguration materialConfiguration;
@@ -285,11 +300,20 @@ namespace UnitTest
         material->SetRestitution(0.75f);
         EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.75f);
         material->SetCompliantContactModeStiffness(4.0f);
-        EXPECT_FALSE(material->IsCompliantContactModeEnabled());
-        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.75f);
-        material->EnableCompliantContactMode(true);
         EXPECT_TRUE(material->IsCompliantContactModeEnabled());
         EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), -4.0f);
+
+        material->SetCompliantContactModeStiffness(0.0f);
+        material->EnableCompliantContactMode(false);
+        material->SetCompliantContactModeStiffness(3.0f);
+        EXPECT_FALSE(material->IsCompliantContactModeEnabled());
+        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), 0.75f);
+
+        material->SetCompliantContactModeStiffness(0.0f);
+        material->EnableCompliantContactMode(true);
+        material->SetCompliantContactModeStiffness(2.0f);
+        EXPECT_TRUE(material->IsCompliantContactModeEnabled());
+        EXPECT_FLOAT_EQ(material->GetPxMaterial()->getRestitution(), -2.0f);
 
         material->EnableCompliantContactMode(false);
         EXPECT_FALSE(material->IsCompliantContactModeEnabled());

@@ -7,6 +7,7 @@
  */
 
 #include <AzCore/Interface/Interface.h>
+#include <AzCore/Math/MathUtils.h>
 
 #include <AzFramework/Physics/Material/PhysicsMaterialSlots.h>
 #include <AzFramework/Physics/Material/PhysicsMaterialManager.h>
@@ -330,6 +331,8 @@ namespace PhysX
 
     void Material::EnableCompliantContactMode(bool enabled)
     {
+        // Zero stiffness temporarily disables the native spring without cancelling an explicit enable.
+        m_compliantContactRequested = enabled;
         if (enabled && m_compliantContactModeStiffness > 0.0f)
         {
             // PhysX 5.1 always used the stiffer spring and higher damping for two compliant materials.
@@ -359,9 +362,12 @@ namespace PhysX
 
     void Material::SetCompliantContactModeDamping(float damping)
     {
-        AZ_Warning("PhysX Material", damping >= 0.0f, "Compliant Contact Mode Damping value %f is out of range, 0 will be used.", damping);
-
-        m_compliantContactModeDamping = AZ::GetMax(0.0f, damping);
+        if (!AZ::IsFiniteFloat(damping) || damping < 0.0f)
+        {
+            AZ_Warning("PhysX Material", false, "Compliant Contact Mode Damping value %f is out of range, 0 will be used.", damping);
+            damping = 0.0f;
+        }
+        m_compliantContactModeDamping = damping;
 
         if (IsCompliantContactModeEnabled())
         {
@@ -376,22 +382,15 @@ namespace PhysX
 
     void Material::SetCompliantContactModeStiffness(float stiffness)
     {
-        AZ_Warning(
-            "PhysX Material", stiffness >= 0.0f, "Compliant Contact Mode Stiffness value %f is out of range, 0 will be used.", stiffness);
-
-        m_compliantContactModeStiffness = AZ::GetMax(0.0f, stiffness);
-
-        if (IsCompliantContactModeEnabled())
+        if (!AZ::IsFiniteFloat(stiffness) || stiffness < 0.0f)
         {
-            if (m_compliantContactModeStiffness > 0.0f)
-            {
-                // PxMaterial uses negative restitution for compliant contact stiffness.
-                m_pxMaterial->setRestitution(-m_compliantContactModeStiffness);
-            }
-            else
-            {
-                EnableCompliantContactMode(false);
-            }
+            AZ_Warning("PhysX Material", false, "Compliant Contact Mode Stiffness value %f is out of range, 0 will be used.", stiffness);
+            stiffness = 0.0f;
+        }
+        m_compliantContactModeStiffness = stiffness;
+        if (m_compliantContactRequested)
+        {
+            EnableCompliantContactMode(true);
         }
     }
 

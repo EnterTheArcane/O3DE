@@ -143,6 +143,7 @@ namespace PhysX
         PxMaterialUniquePtr m_pxMaterial;
         CombineMode m_restitutionCombineMode = CombineMode::Average;
         float m_restitution = 0.5f;
+        bool m_compliantContactRequested = false;
         float m_compliantContactModeDamping = 1.0f;
         float m_compliantContactModeStiffness = 1.0f;
         float m_density = 1000.0f;
