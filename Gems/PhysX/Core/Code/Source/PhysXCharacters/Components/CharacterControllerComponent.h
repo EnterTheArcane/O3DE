@@ -143,7 +143,7 @@ namespace PhysX
         void CreateController();
         // Removes the physics character controller from the scene and cleans up all
         // references and events used with the physics character controller.
-        void DestroyController();
+        void DestroyController(bool sceneRemovingBody = false);
 
         void OnPostSimulate(float deltaTime);
         void OnSceneSimulationStart(float physicsTimestep);
@@ -151,6 +151,7 @@ namespace PhysX
         AZStd::unique_ptr<Physics::CharacterConfiguration> m_characterConfig;
         AZStd::shared_ptr<Physics::ShapeConfiguration> m_shapeConfig;
         AzPhysics::SimulatedBodyHandle m_controllerBodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
+        bool m_destroyingController = false;
         AzPhysics::SceneHandle m_attachedSceneHandle = AzPhysics::InvalidSceneHandle;
         AzPhysics::SystemEvents::OnPostsimulateEvent::Handler m_postSimulateHandler;
         AzPhysics::SceneEvents::OnSceneSimulationStartHandler m_sceneSimulationStartHandler;

@@ -510,7 +510,7 @@ namespace PhysX
 
     void CharacterControllerComponent::CreateController()
     {
-        if (IsPhysicsEnabled())
+        if (m_destroyingController || IsPhysicsEnabled())
         {
             return;
         }
@@ -557,7 +557,7 @@ namespace PhysX
                 [this]([[maybe_unused]] AzPhysics::SceneHandle sceneHandle, AzPhysics::SimulatedBodyHandle bodyHandle) {
                     if (bodyHandle == m_controllerBodyHandle)
                     {
-                        DestroyController();
+                        DestroyController(true);
                     }
                 });
             sceneInterface->RegisterSimulationBodyRemovedHandler(m_attachedSceneHandle, m_onSimulatedBodyRemovedHandler);
@@ -602,29 +602,36 @@ namespace PhysX
             GetEntityId(), &Physics::CharacterNotificationBus::Events::OnCharacterActivated, GetEntityId());
     }
 
-    void CharacterControllerComponent::DestroyController()
+    void CharacterControllerComponent::DestroyController(bool sceneRemovingBody)
     {
-        if (auto* controller = GetController())
+        if (m_destroyingController || m_controllerBodyHandle == AzPhysics::InvalidSimulatedBodyHandle)
         {
-            Physics::CharacterNotificationBus::Event(
-                GetEntityId(), &Physics::CharacterNotificationBus::Events::OnCharacterDeactivated, GetEntityId());
-
-            controller->DisablePhysics();
-
-            // Needs to be disconnected before calling RemoveSimulatedBody otherwise
-            // it will end up re-entring into this same function.
-            m_onSimulatedBodyRemovedHandler.Disconnect(); 
-
-            if (auto* sceneInterface = AZ::Interface<AzPhysics::SceneInterface>::Get())
-            {
-                sceneInterface->RemoveSimulatedBody(m_attachedSceneHandle, controller->m_bodyHandle);
-            }
-
-            m_controllerBodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
-            m_attachedSceneHandle = AzPhysics::InvalidSceneHandle;
-            m_sceneSimulationStartHandler.Disconnect();
-            m_postSimulateHandler.Disconnect();
-            CharacterControllerRequestBus::Handler::BusDisconnect();
+            return;
         }
+        m_destroyingController = true;
+
+        // The scene may already be detached when it notifies us of body removal.
+        m_onSimulatedBodyRemovedHandler.Disconnect();
+        Physics::CharacterNotificationBus::Event(
+            GetEntityId(), &Physics::CharacterNotificationBus::Events::OnCharacterDeactivated, GetEntityId());
+
+        if (!sceneRemovingBody)
+        {
+            if (auto* controller = GetController())
+            {
+                controller->DisablePhysics();
+                if (auto* sceneInterface = AZ::Interface<AzPhysics::SceneInterface>::Get())
+                {
+                    sceneInterface->RemoveSimulatedBody(m_attachedSceneHandle, controller->m_bodyHandle);
+                }
+            }
+        }
+
+        m_controllerBodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
+        m_attachedSceneHandle = AzPhysics::InvalidSceneHandle;
+        m_sceneSimulationStartHandler.Disconnect();
+        m_postSimulateHandler.Disconnect();
+        CharacterControllerRequestBus::Handler::BusDisconnect();
+        m_destroyingController = false;
     }
 } // namespace PhysX

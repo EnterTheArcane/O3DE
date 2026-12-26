@@ -151,6 +151,35 @@ namespace PhysX
         EXPECT_EQ(callbacks.postFilter({}, physx::PxRaycastHit{}, nullptr, nullptr), physx::PxQueryHitType::eNONE);
     }
 
+    TEST_F(PhysXDefaultWorldTest, CharacterController_SceneRemovalNotifiesOnceAndClearsHandle)
+    {
+        ControllerTestBasis basis(m_testSceneHandle);
+        ASSERT_NE(basis.m_controller, nullptr);
+        struct Observer : Physics::CharacterNotificationBus::Handler
+        {
+            void OnCharacterDeactivated(const AZ::EntityId& id) override
+            {
+                if (++m_count == 1)
+                {
+                    AzPhysics::SimulatedBodyComponentRequestsBus::Event(
+                        id, &AzPhysics::SimulatedBodyComponentRequestsBus::Events::DisablePhysics);
+                }
+            }
+            int m_count = 0;
+        } observer;
+        const auto id = basis.m_controllerEntity->GetId();
+        observer.BusConnect(id);
+        EXPECT_EQ(observer.m_count, 0);
+        GetPhysXSystem()->RemoveAllScenes();
+        EXPECT_EQ(observer.m_count, 1);
+        AzPhysics::SimulatedBodyHandle handle;
+        AzPhysics::SimulatedBodyComponentRequestsBus::EventResult(
+            handle, id, &AzPhysics::SimulatedBodyComponentRequestsBus::Events::GetSimulatedBodyHandle);
+        EXPECT_EQ(handle, AzPhysics::InvalidSimulatedBodyHandle);
+        basis.m_controllerEntity->Deactivate();
+        EXPECT_EQ(observer.m_count, 1);
+    }
+
     TEST_F(PhysXDefaultWorldTest, CharacterControllerWhenRotationSetReturnsCorrectRotation)
     {
         ControllerTestBasis basis(m_testSceneHandle);
