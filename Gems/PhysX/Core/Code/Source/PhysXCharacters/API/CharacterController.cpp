@@ -140,12 +140,12 @@ namespace PhysX
     physx::PxQueryHitType::Enum CharacterControllerCallbackManager::postFilter(
         const physx::PxFilterData& filterData,
         const physx::PxQueryHit& hit,
-        const physx::PxShape* shape,
-        const physx::PxRigidActor* actor)
+        const physx::PxShape*,
+        const physx::PxRigidActor*)
     {
         if (m_objectPostFilter)
         {
-            return m_objectPostFilter(filterData, hit, shape, actor);
+            return m_objectPostFilter(filterData, hit);
         }
         return physx::PxQueryHitType::Enum::eBLOCK;
     }

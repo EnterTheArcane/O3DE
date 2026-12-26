@@ -140,6 +140,17 @@ namespace PhysX
 
     Physics::ShapeType controllerShapeTypes[] = { Physics::ShapeType::Capsule, Physics::ShapeType::Box };
 
+    TEST_F(PhysXDefaultWorldTest, CharacterController_PostFilterAcceptsExistingCallback)
+    {
+        CharacterControllerCallbackManager callbacks;
+        callbacks.SetObjectPostFilter(
+            [](const physx::PxFilterData&, const physx::PxQueryHit&)
+            {
+                return physx::PxQueryHitType::eNONE;
+            });
+        EXPECT_EQ(callbacks.postFilter({}, physx::PxRaycastHit{}, nullptr, nullptr), physx::PxQueryHitType::eNONE);
+    }
+
     TEST_F(PhysXDefaultWorldTest, CharacterControllerWhenRotationSetReturnsCorrectRotation)
     {
         ControllerTestBasis basis(m_testSceneHandle);

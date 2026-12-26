@@ -65,10 +65,7 @@ namespace PhysX
         /// Called after an exact intersection test has identified another object as obstructing the controller's path
         /// (if the ePOSTFILTER flag is set in the controller's filter flags).
         using ObjectPostFilter = AZStd::function<physx::PxQueryHitType::Enum(
-            const physx::PxFilterData&,
-            const physx::PxQueryHit&,
-            const physx::PxShape*,
-            const physx::PxRigidActor*)>;
+            const physx::PxFilterData&, const physx::PxQueryHit&)>;
 
         /// Called when the controller collides with another object.
         using OnShapeHit = AZStd::function<void(const physx::PxControllerShapeHit&)>;
