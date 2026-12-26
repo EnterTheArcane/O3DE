@@ -38,7 +38,8 @@ namespace PhysX
                 {
                     return false;
                 }
-                if (element.AddElementWithData(context, "LegacyImpulseLimit", AZStd::optional<float>{ oldLimit }) < 0)
+                if (element.AddElementWithData(context, "LegacyImpulseLimit", AZStd::optional<float>{ oldLimit }) < 0
+                    || element.AddElementWithData(context, "UseLegacyImpulseLimit", true) < 0)
                 {
                     return false;
                 }
@@ -49,6 +50,26 @@ namespace PhysX
             }
             return true;
         }
+
+        class MotorPatchHandler final : public AZ::SerializeContext::IEventHandler
+        {
+        public:
+            void OnPatchEnd(void* target, const AZ::DataPatchNodeInfo&) override
+            {
+                auto& motor = *static_cast<ArticulationJointMotorProperties*>(target);
+                if (motor.m_pendingImpulseOverride)
+                {
+                    // A child impulse must not replace a force explicitly set on the upgraded parent.
+                    motor.m_useLegacyImpulseLimit = motor.UsesLegacyDriveImpulseLimit();
+                    if (motor.m_useLegacyImpulseLimit)
+                    {
+                        motor.m_driveForceLimit = *motor.m_pendingImpulseOverride;
+                    }
+                    motor.m_legacyDriveImpulseLimit = motor.m_pendingImpulseOverride;
+                    motor.m_pendingImpulseOverride.reset();
+                }
+            }
+        };
 
         class JsonArticulationMotorSerializer final : public AZ::BaseJsonSerializer
         {
@@ -96,17 +117,33 @@ namespace PhysX
                 }
                 const auto legacy = input.FindMember("LegacyImpulseLimit");
                 const auto oldForceLimit = input.FindMember("ForceLimit");
+                if (input.HasMember("UseLegacyImpulseLimit"))
+                {
+                    result.Combine(ContinueLoadingFromJsonObjectField(
+                        &motor->m_useLegacyImpulseLimit, azrtti_typeid<bool>(), input, "UseLegacyImpulseLimit", context));
+                }
+                else if (forceLimitNewtons != input.MemberEnd() || legacy != input.MemberEnd())
+                {
+                    // Version 2 already used force units even if its legacy reference happens to be equal.
+                    motor->m_useLegacyImpulseLimit = false;
+                }
+                else if (oldForceLimit != input.MemberEnd() || wasDefaultMotor)
+                {
+                    motor->m_useLegacyImpulseLimit = true;
+                }
                 if (oldForceLimit != input.MemberEnd() && oldForceLimit->value.IsNumber()
-                && (forceLimitNewtons != input.MemberEnd() || legacy == input.MemberEnd()))
+                    && (forceLimitNewtons != input.MemberEnd() || legacy == input.MemberEnd()))
                 {
                     float oldLimit = 0.0f;
                     result.Combine(ContinueLoadingFromJsonObjectField(&oldLimit, azrtti_typeid<float>(), input, "ForceLimit", context));
-                    if (forceLimitNewtons != input.MemberEnd()
-                        && legacy != input.MemberEnd()
-                        && legacy->value.IsNumber()
-                        && motor->m_driveForceLimit == legacy->value.GetFloat())
+                    if (forceLimitNewtons != input.MemberEnd())
                     {
-                        motor->m_driveForceLimit = oldLimit;
+                        motor->m_useLegacyImpulseLimit = motor->m_useLegacyImpulseLimit && legacy != input.MemberEnd()
+                            && legacy->value.IsNumber() && motor->m_driveForceLimit == legacy->value.GetFloat();
+                        if (motor->m_useLegacyImpulseLimit)
+                        {
+                            motor->m_driveForceLimit = oldLimit;
+                        }
                     }
                     motor->m_legacyDriveImpulseLimit = oldLimit;
                 }
@@ -171,6 +208,7 @@ namespace PhysX
                 output.AddMember("ForceLimit", AZStd::move(oldForceLimit), context.GetJsonAllocator());
                 // The marker distinguishes current settings from old json and clears reused objects.
                 output.AddMember("LegacyImpulseLimit", AZStd::move(legacy), context.GetJsonAllocator());
+                output.AddMember("UseLegacyImpulseLimit", motor->UsesLegacyDriveImpulseLimit(), context.GetJsonAllocator());
                 result.Combine(AZ::JsonSerializationResult::ResultCode(AZ::JsonSerializationResult::Tasks::WriteValue, AZ::JsonSerializationResult::Outcomes::Success));
                 return context.Report(result, "Stored articulation motor settings.");
             }
@@ -210,6 +248,7 @@ namespace PhysX
                         {
                             // Old prefabs omitted the default impulse limit, including when a nested patch later enables the motor.
                             motorConfiguration.m_legacyDriveImpulseLimit = defaults.m_driveForceLimit;
+                            motorConfiguration.m_useLegacyImpulseLimit = true;
                         }
                     }
                 }
@@ -277,14 +316,16 @@ namespace PhysX
                 ->Field("Stiffness", &ArticulationJointMotorProperties::m_driveStiffness)
                 ->Field("Damping", &ArticulationJointMotorProperties::m_driveDamping)
                 ->Field("LegacyImpulseLimit", &ArticulationJointMotorProperties::m_legacyDriveImpulseLimit)
-                ->NameChange(1, 3, "ForceLimit", "LegacyImpulseLimit")
+                ->Field("UseLegacyImpulseLimit", &ArticulationJointMotorProperties::m_useLegacyImpulseLimit)
+                ->Field("LegacyImpulseOverride", &ArticulationJointMotorProperties::m_pendingImpulseOverride)
+                ->EventHandler<Internal::MotorPatchHandler>()
+                ->NameChange(1, 3, "ForceLimit", "LegacyImpulseOverride")
                 ->TypeChange("ForceLimit", 1, 3,
                     AZStd::function<AZStd::optional<float>(const float&)>(
                         [](const float& value) { return AZStd::optional<float>(value); }))
                 // DataPatch requires a type upgrade to route a field name upgrade from version 2.
                 ->TypeChange("ForceLimit", 2, 3, AZStd::function<float(const float&)>([](const float& value) { return value; }))
                 ->NameChange(2, 3, "ForceLimit", "ForceLimitNewtons");
-
 
             if (auto* editContext = serializeContext->GetEditContext())
             {
@@ -293,7 +334,8 @@ namespace PhysX
                     ->Attribute(AZ::Edit::Attributes::Category, "PhysX")
                     ->Attribute(AZ::Edit::Attributes::AutoExpand, true)
                     ->DataElement(nullptr, &PhysX::ArticulationJointMotorProperties::m_useMotor, QT_TRANSLATE_NOOP("PhysX", "Use Motor"), QT_TRANSLATE_NOOP("PhysX", "Enable motor in the joint."))
-                    ->DataElement(nullptr, &PhysX::ArticulationJointMotorProperties::m_driveForceLimit, QT_TRANSLATE_NOOP("PhysX", "Force/Torque Limit"), QT_TRANSLATE_NOOP("PhysX", "Maximum motor force in newtons for prismatic joints, or torque in newton-meters for hinge joints. Legacy impulse limits require retuning."))
+                    ->DataElement(nullptr, &PhysX::ArticulationJointMotorProperties::m_driveForceLimit, QT_TRANSLATE_NOOP("PhysX", "Force/Torque Limit"), QT_TRANSLATE_NOOP("PhysX", "Maximum motor force in newtons or torque in newton-meters. Unchanged legacy limits remain impulses per simulation step."))
+                    ->Attribute(AZ::Edit::Attributes::ChangeNotify, &ArticulationJointMotorProperties::OnForceLimitEdited)
                     ->Attribute(AZ::Edit::Attributes::Min, 0.0f)
                     ->DataElement(nullptr, &PhysX::ArticulationJointMotorProperties::m_driveStiffness, QT_TRANSLATE_NOOP("PhysX", "Stiffness Value"), QT_TRANSLATE_NOOP("PhysX", "Stiffness of motor servo."))
                     ->DataElement(nullptr, &PhysX::ArticulationJointMotorProperties::m_driveDamping, QT_TRANSLATE_NOOP("PhysX", "Damping Value"), QT_TRANSLATE_NOOP("PhysX", "Damping of motor servo."))
@@ -302,7 +344,7 @@ namespace PhysX
                         &ArticulationJointMotorProperties::m_legacyDriveImpulseLimit,
                         QT_TRANSLATE_NOOP("PhysX", "Legacy Impulse Limit"),
                         QT_TRANSLATE_NOOP(
-                            "PhysX", "Original pre-5.12 limit, retained only as a retuning reference. Clear Legacy PhysX Settings after retuning."))
+                            "PhysX", "Original impulse per simulation step. Edit the limit or clear the legacy settings to use force or torque units."))
                     ->Attribute(AZ::Edit::Attributes::ReadOnly, true)
                     ->Attribute(AZ::Edit::Attributes::Visibility, &ArticulationJointMotorProperties::HasLegacyDriveImpulseLimit);
             }
@@ -317,6 +359,16 @@ namespace PhysX
     bool ArticulationJointMotorProperties::HasLegacyDriveImpulseLimit() const
     {
         return m_legacyDriveImpulseLimit.has_value();
+    }
+
+    void ArticulationJointMotorProperties::OnForceLimitEdited()
+    {
+        m_useLegacyImpulseLimit = false;
+    }
+
+    bool ArticulationJointMotorProperties::UsesLegacyDriveImpulseLimit() const
+    {
+        return m_useLegacyImpulseLimit && m_legacyDriveImpulseLimit && m_driveForceLimit == *m_legacyDriveImpulseLimit;
     }
 
     bool ArticulationJointFrictionProperties::IsValid() const
@@ -425,6 +477,7 @@ namespace PhysX
         m_jointFriction = 0.0f;
         m_sensorConfigs.clear();
         m_motorConfiguration.m_legacyDriveImpulseLimit.reset();
+        m_motorConfiguration.m_useLegacyImpulseLimit = false;
         return AZ::Edit::PropertyRefreshLevels::EntireTree;
     }
 

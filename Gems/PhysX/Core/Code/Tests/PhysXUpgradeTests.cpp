@@ -630,7 +630,29 @@ namespace PhysX
         ASSERT_NE(restoredChild, nullptr);
         ASSERT_TRUE(restoredChild->m_legacyDriveImpulseLimit.has_value());
         EXPECT_FLOAT_EQ(*restoredChild->m_legacyDriveImpulseLimit, 7.0f);
-        EXPECT_FLOAT_EQ(restoredChild->m_driveForceLimit, 2.5f);
+        EXPECT_FLOAT_EQ(restoredChild->m_driveForceLimit, 7.0f);
+        EXPECT_TRUE(restoredChild->UsesLegacyDriveImpulseLimit());
+        EXPECT_FALSE(restoredChild->m_pendingImpulseOverride.has_value());
+
+        // Even a child impulse numerically equal to a retuned force must leave the new units intact.
+        restoredParent->m_driveForceLimit = 7.0f;
+        restoredChild.reset(restoredPatch->Apply(restoredParent.get(), &currentContext));
+        ASSERT_NE(restoredChild, nullptr);
+        EXPECT_FALSE(restoredChild->UsesLegacyDriveImpulseLimit());
+
+        restoredParent->m_driveForceLimit = 150.0f;
+        restoredChild.reset(restoredPatch->Apply(restoredParent.get(), &currentContext));
+        ASSERT_NE(restoredChild, nullptr);
+        EXPECT_FLOAT_EQ(restoredChild->m_driveForceLimit, 150.0f);
+        ASSERT_TRUE(restoredChild->m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*restoredChild->m_legacyDriveImpulseLimit, 7.0f);
+        EXPECT_FALSE(restoredChild->UsesLegacyDriveImpulseLimit());
+
+        restoredParent->m_legacyDriveImpulseLimit.reset();
+        restoredChild.reset(restoredPatch->Apply(restoredParent.get(), &currentContext));
+        ASSERT_NE(restoredChild, nullptr);
+        EXPECT_FLOAT_EQ(restoredChild->m_driveForceLimit, 150.0f);
+        EXPECT_FALSE(restoredChild->UsesLegacyDriveImpulseLimit());
     }
 
     TEST_F(PhysXUpgradeTest, Version2MotorBinaryPatchUpdatesCurrentForceLimit)
@@ -688,6 +710,7 @@ namespace PhysX
         EXPECT_TRUE(motor.m_useMotor);
         EXPECT_FLOAT_EQ(motor.m_driveStiffness, 3.0f);
         EXPECT_FLOAT_EQ(motor.m_driveDamping, 4.0f);
+        EXPECT_TRUE(motor.UsesLegacyDriveImpulseLimit());
         motor.m_driveForceLimit = 150.0f;
         rapidjson::Document stored;
         result = AZ::JsonSerialization::Store(stored, stored.GetAllocator(), motor);
@@ -698,6 +721,7 @@ namespace PhysX
         ASSERT_TRUE(roundTrip.m_legacyDriveImpulseLimit.has_value());
         EXPECT_FLOAT_EQ(*roundTrip.m_legacyDriveImpulseLimit, 2.5f);
         EXPECT_FLOAT_EQ(roundTrip.m_driveForceLimit, 150.0f);
+        EXPECT_FALSE(roundTrip.UsesLegacyDriveImpulseLimit());
         EXPECT_TRUE(roundTrip.m_useMotor);
         EXPECT_FLOAT_EQ(roundTrip.m_driveStiffness, 3.0f);
         EXPECT_FLOAT_EQ(roundTrip.m_driveDamping, 4.0f);
@@ -722,6 +746,60 @@ namespace PhysX
         ASSERT_EQ(result.GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
         EXPECT_TRUE(restored.m_motorConfiguration.m_useMotor);
         EXPECT_FALSE(restored.m_motorConfiguration.HasLegacyDriveImpulseLimit());
+    }
+
+    TEST_F(PhysXUpgradeTest, MotorJsonRoundTrip_ZeroImpulseAndEqualRetunedForceKeepTheirUnits)
+    {
+        using AZ::JsonSerializationResult::Processing;
+        struct MotorCase
+        {
+            const char* m_json;
+            float m_forceLimit;
+            bool m_legacy;
+        };
+        constexpr MotorCase cases[] = {
+            { R"({"UseMotor":true,"ForceLimit":0.0})", 0.0f, true },
+            { R"({"UseMotor":true})", 1.0f, true },
+            { R"({"ForceLimit":2.5,"LegacyImpulseLimit":2.5})", 2.5f, false },
+            { R"({"ForceLimitNewtons":2.5,"LegacyImpulseLimit":2.5})", 2.5f, false },
+            { R"({"ForceLimitNewtons":2.5})", 2.5f, false },
+        };
+        for (const auto& [json, value, legacy] : cases)
+        {
+            SCOPED_TRACE(json);
+            rapidjson::Document source;
+            source.Parse(json);
+            ArticulationJointMotorProperties motor;
+            ASSERT_EQ(AZ::JsonSerialization::Load(motor, source).GetProcessing(), Processing::Completed);
+            EXPECT_EQ(motor.UsesLegacyDriveImpulseLimit(), legacy);
+            rapidjson::Document saved;
+            ASSERT_EQ(AZ::JsonSerialization::Store(saved, saved.GetAllocator(), motor).GetProcessing(), Processing::Completed);
+            ArticulationJointMotorProperties restored;
+            ASSERT_EQ(AZ::JsonSerialization::Load(restored, saved).GetProcessing(), Processing::Completed);
+            EXPECT_EQ(restored.UsesLegacyDriveImpulseLimit(), legacy);
+            EXPECT_FLOAT_EQ(restored.m_driveForceLimit, value);
+        }
+    }
+
+    TEST_F(PhysXUpgradeTest, LegacyMotor_ExplicitForceEditKeepsUnitsWhenOriginalNumberIsRestored)
+    {
+        using AZ::JsonSerializationResult::Processing;
+        ArticulationJointMotorProperties motor;
+        rapidjson::Document input;
+        input.Parse(R"({"ForceLimit":2.5})");
+        ASSERT_EQ(AZ::JsonSerialization::Load(motor, input).GetProcessing(), Processing::Completed);
+        ASSERT_TRUE(motor.UsesLegacyDriveImpulseLimit());
+        motor.m_driveForceLimit = 150.0f;
+        motor.OnForceLimitEdited();
+        motor.m_driveForceLimit = 2.5f;
+        EXPECT_FALSE(motor.UsesLegacyDriveImpulseLimit());
+        EXPECT_TRUE(motor.HasLegacyDriveImpulseLimit());
+        input.Parse(R"({"UseLegacyImpulseLimit":true})");
+        ASSERT_EQ(AZ::JsonSerialization::Load(motor, input).GetProcessing(), Processing::Completed);
+        EXPECT_TRUE(motor.UsesLegacyDriveImpulseLimit());
+        input.Parse(R"({"UseLegacyImpulseLimit":false})");
+        ASSERT_EQ(AZ::JsonSerialization::Load(motor, input).GetProcessing(), Processing::Completed);
+        EXPECT_FALSE(motor.UsesLegacyDriveImpulseLimit());
     }
 
     TEST_F(PhysXUpgradeTest, MotorJsonPartialLoadsUseSuppliedSchema)

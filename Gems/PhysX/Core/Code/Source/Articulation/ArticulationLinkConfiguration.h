@@ -52,14 +52,18 @@ namespace PhysX
 
         ArticulationJointMotorProperties() = default;
         bool HasLegacyDriveImpulseLimit() const;
+        bool UsesLegacyDriveImpulseLimit() const;
+        void OnForceLimitEdited();
 
         bool m_useMotor = false; //!< Enables joint actuation.
         float m_driveForceLimit = 1.0f; //!< Motor force limit in newtons for prismatic joints, or torque limit in newton-meters for hinge joints.
         float m_driveStiffness = 1.0f; //!< Stiffness of motor servo.
         float m_driveDamping = 1.0f; //!< Damping of motor servo.
-        //! DEPRECATED: Original pre-5.12 impulse limit retained for serialization and retuning reference only.
-        //! Remove after legacy motor settings have been migrated to force/torque units.
+        //! Pre-5.12 motors used a limit per simulation step. Keep this value for reference after retuning.
         AZStd::optional<float> m_legacyDriveImpulseLimit;
+        bool m_useLegacyImpulseLimit = false;
+        //! Receives a v1 DataPatch field until the parent motor's other fields have been copied.
+        AZStd::optional<float> m_pendingImpulseOverride;
     };
 
     //! Configuration used to Add Articulations to a Scene.

@@ -28,11 +28,44 @@
 #include <BoxColliderComponent.h>
 #include <CapsuleColliderComponent.h>
 #include <StaticRigidBodyComponent.h>
+#include <AzCore/Serialization/Json/JsonSerialization.h>
+#include <Source/EditorArticulationLinkComponent.h>
 #include <Tests/EditorTestUtilities.h>
 #include <Tests/PhysXTestCommon.h>
 
 namespace PhysXEditorTests
 {
+    TEST_F(PhysXEditorFixture, EditorArticulation_OmittedParentMotorPreservesLegacyChildOverride)
+    {
+        rapidjson::Document source;
+        source.Parse(R"({"Mass":3.0})");
+        PhysX::EditorArticulationLinkConfiguration parent;
+        using Processing = AZ::JsonSerializationResult::Processing;
+        ASSERT_EQ(AZ::JsonSerialization::Load(parent, source).GetProcessing(), Processing::Completed);
+        EXPECT_TRUE(parent.m_motorConfiguration.HasLegacyDriveImpulseLimit());
+
+        AZ::JsonSerializerSettings settings;
+        settings.m_keepDefaults = true;
+        rapidjson::Document hydrated;
+        ASSERT_EQ(
+            AZ::JsonSerialization::Store(hydrated, hydrated.GetAllocator(), parent, settings).GetProcessing(), Processing::Completed);
+        rapidjson::Document patch;
+        patch.Parse(R"([
+            {"op":"replace","path":"/Motor configuration/UseMotor","value":true},
+            {"op":"replace","path":"/Motor configuration/ForceLimit","value":7.0}
+        ])");
+        ASSERT_EQ(
+            AZ::JsonSerialization::ApplyPatch(hydrated, hydrated.GetAllocator(), patch, AZ::JsonMergeApproach::JsonPatch).GetProcessing(),
+            Processing::Completed);
+        PhysX::EditorArticulationLinkConfiguration child;
+        ASSERT_EQ(AZ::JsonSerialization::Load(child, hydrated).GetProcessing(), Processing::Completed);
+        EXPECT_TRUE(child.m_motorConfiguration.m_useMotor);
+        EXPECT_FLOAT_EQ(child.m_motorConfiguration.m_driveForceLimit, 7.0f);
+        EXPECT_TRUE(child.m_motorConfiguration.UsesLegacyDriveImpulseLimit());
+        ASSERT_TRUE(child.m_motorConfiguration.m_legacyDriveImpulseLimit.has_value());
+        EXPECT_FLOAT_EQ(*child.m_motorConfiguration.m_legacyDriveImpulseLimit, 7.0f);
+    }
+
     TEST_F(PhysXEditorFixture, EditorColliderComponent_RigidBodyDependencySatisfied_EntityIsValid)
     {
         EntityPtr entity = CreateInactiveEditorEntity("ColliderComponentEditorEntity");

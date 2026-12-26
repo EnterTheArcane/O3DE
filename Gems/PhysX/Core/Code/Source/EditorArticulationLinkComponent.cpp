@@ -7,6 +7,8 @@
  */
 
 #include <AzCore/Serialization/EditContext.h>
+#include <AzCore/Serialization/Json/JsonSerialization.h>
+#include <AzCore/Serialization/Json/RegistrationContext.h>
 #include <AzToolsFramework/Entity/EditorEntityInfoBus.h>
 #include <AzToolsFramework/ToolsComponents/TransformComponent.h>
 #include <AzToolsFramework/ViewportSelection/EditorSelectionUtil.h>
@@ -25,6 +27,27 @@ namespace PhysX
     {
         const float LocalRotationMax = 360.0f;
         const float LocalRotationMin = -360.0f;
+
+        // The editor type only adds edit metadata. Route the shared fields through the runtime migration.
+        class JsonEditorArticulationLinkConfigurationSerializer final : public AZ::BaseJsonSerializer
+        {
+        public:
+            AZ_RTTI(JsonEditorArticulationLinkConfigurationSerializer, "{8F9D7BC7-2BA8-423F-92AE-19333DE640E2}", AZ::BaseJsonSerializer);
+            AZ_CLASS_ALLOCATOR(JsonEditorArticulationLinkConfigurationSerializer, AZ::SystemAllocator);
+
+            OperationFlags GetOperationsFlags() const override
+            {
+                return OperationFlags::ManualDefault;
+            }
+
+            AZ::JsonSerializationResult::Result Load(
+                void* output, const AZ::Uuid&, const rapidjson::Value& input, AZ::JsonDeserializerContext& context) override
+            {
+                ArticulationLinkConfiguration* configuration = static_cast<EditorArticulationLinkConfiguration*>(output);
+                const auto result = ContinueLoading(configuration, azrtti_typeid<ArticulationLinkConfiguration>(), input, context);
+                return context.Report(result, "Reading editor articulation link configuration.");
+            }
+        };
     } // namespace
 
     void EditorArticulationLinkConfiguration::Reflect(AZ::ReflectContext* context)
@@ -253,11 +276,16 @@ namespace PhysX
                         QT_TRANSLATE_NOOP(
                             "PhysX",
                             "After retuning motor and friction parameters and updating sensor callers, discard the retained legacy settings. "
-                            "Current SDK parameters are unchanged."))
+                            "Clearing an unchanged legacy motor limit switches it from impulse to force or torque units."))
                     ->Attribute(AZ::Edit::Attributes::ButtonText, QT_TRANSLATE_NOOP("PhysX", "Clear Legacy Settings"))
                     ->Attribute(AZ::Edit::Attributes::ChangeNotify, &ArticulationLinkConfiguration::ClearLegacySettings)
                     ->EndGroup();
             }
+        }
+        else if (auto* jsonContext = azrtti_cast<AZ::JsonRegistrationContext*>(context))
+        {
+            jsonContext->Serializer<JsonEditorArticulationLinkConfigurationSerializer>()
+                ->HandlesType<EditorArticulationLinkConfiguration>();
         }
     }
 
