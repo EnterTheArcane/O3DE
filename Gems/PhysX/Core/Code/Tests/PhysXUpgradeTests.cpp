@@ -333,12 +333,45 @@ namespace PhysX
         rootObserver.BusConnect(m_root->GetId());
         childObserver.BusConnect(m_child->GetId());
 
+        bool reactivated = false;
+        AzPhysics::SceneEvents::OnSimulationBodyRemoved::Handler deactivateRoot(
+            [&](AzPhysics::SceneHandle, AzPhysics::SimulatedBodyHandle)
+            {
+                if (!reactivated && m_root->GetState() == AZ::Entity::State::Active)
+                {
+                    reactivated = true;
+                    m_root->Deactivate();
+                    m_root->Activate();
+                }
+            });
+        AZ::Interface<AzPhysics::SceneInterface>::Get()->RegisterSimulationBodyRemovedHandler(m_testSceneHandle, deactivateRoot);
         GetPhysXSystem()->RemoveAllScenes();
+        EXPECT_TRUE(reactivated);
+        EXPECT_FALSE(m_rootLink->IsPhysicsEnabled());
         EXPECT_EQ(rootObserver.m_count, 1);
         EXPECT_EQ(childObserver.m_count, 1);
+        m_child->Deactivate();
+        EXPECT_EQ(rootObserver.m_count, 1);
+        EXPECT_EQ(childObserver.m_count, 1);
+    }
+
+    TEST_F(PhysXUpgradeTest, DeactivatingRoot_RemovalCallbackCanStepLiveScene)
+    {
+        CreateArticulation();
+        bool stepped = false;
+        AzPhysics::SceneEvents::OnSimulationBodyRemoved::Handler step(
+            [&](AzPhysics::SceneHandle scene, AzPhysics::SimulatedBodyHandle)
+            {
+                if (!stepped)
+                {
+                    stepped = true;
+                    TestUtils::UpdateScene(scene, 1.0f / 60.0f, 1);
+                }
+            });
+        AZ::Interface<AzPhysics::SceneInterface>::Get()->RegisterSimulationBodyRemovedHandler(m_testSceneHandle, step);
         m_root->Deactivate();
-        EXPECT_EQ(rootObserver.m_count, 1);
-        EXPECT_EQ(childObserver.m_count, 1);
+        EXPECT_TRUE(stepped);
+        EXPECT_FALSE(m_childLink->IsPhysicsEnabled());
     }
 
     TEST_F(PhysXUpgradeTest, ReactivatingRootRebindsAnActiveUnparentedChild)
@@ -354,6 +387,11 @@ namespace PhysX
         ASSERT_NE(m_rootLink->GetArticulationLink(m_child->GetId()), nullptr);
         EXPECT_TRUE(m_childLink->IsPhysicsEnabled());
         EXPECT_NE(m_childLink->GetSimulatedBody(), nullptr);
+        EXPECT_NE(m_childLink->GetDriveJoint(), nullptr);
+
+        m_child->Deactivate();
+        m_child->Activate();
+        EXPECT_TRUE(m_childLink->IsPhysicsEnabled());
         EXPECT_NE(m_childLink->GetDriveJoint(), nullptr);
     }
 

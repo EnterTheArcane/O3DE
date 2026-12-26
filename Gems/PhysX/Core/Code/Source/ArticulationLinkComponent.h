@@ -140,7 +140,7 @@ namespace PhysX
 
         using EntityIdArticulationLinkPair = AZStd::pair<AZ::EntityId, physx::PxArticulationLink*>;
         AZStd::unordered_map<AZ::EntityId, physx::PxArticulationLink*> m_articulationLinksByEntityId;
-        bool m_enabled = true;
+        bool m_enabled = false;
         float m_offsetInCorrectUnits = 0.0f;
     };
 

@@ -114,17 +114,30 @@ namespace PhysX
 
     void ArticulationLinkComponent::Activate()
     {
+        // Retain the baked owner across activation, even when a child is unparented at runtime.
         m_articulationRootEntityId = GetArticulationRootEntity()->GetId();
-        m_offsetInCorrectUnits = m_config.HingePropertiesVisible() ? AZ::DegToRad(m_config.m_offset) : m_config.m_offset;
+        m_offsetInCorrectUnits = m_config.m_offset;
+        if (m_config.HingePropertiesVisible())
+        {
+            m_offsetInCorrectUnits = AZ::DegToRad(m_config.m_offset);
+        }
         auto* sceneInterface = AZ::Interface<AzPhysics::SceneInterface>::Get();
         if (!sceneInterface)
         {
             return;
         }
         Physics::DefaultWorldBus::BroadcastResult(m_attachedSceneHandle, &Physics::DefaultWorldRequests::GetDefaultSceneHandle);
-        if (m_attachedSceneHandle == AzPhysics::InvalidSceneHandle)
+        const auto* attachedScene = static_cast<const PhysXScene*>(sceneInterface->GetScene(m_attachedSceneHandle));
+        if (!attachedScene)
         {
             AZ_Error("ArticulationLinkComponent", false, "Invalid Scene Handle");
+            return;
+        }
+
+        // Removal callbacks can reactivate entities while the outgoing scene can still be queried.
+        if (attachedScene->m_removalInProgress)
+        {
+            m_attachedSceneHandle = AzPhysics::InvalidSceneHandle;
             return;
         }
 
@@ -133,6 +146,11 @@ namespace PhysX
 
         if (IsRootArticulation())
         {
+            if (!m_articulationLinkData)
+            {
+                AZ_Warning("ArticulationLinkComponent", false, "Articulation root has no link data.");
+                return;
+            }
             AZ::TransformNotificationBus::Handler::BusConnect(GetEntityId());
             if (m_attachedSceneHandle != AzPhysics::InvalidSceneHandle)
             {
@@ -164,25 +182,29 @@ namespace PhysX
             if (articulationRootEntity)
             {
                 auto* rootArticulationLinkComponent = articulationRootEntity->FindComponent<ArticulationLinkComponent>();
-                AZ_Assert(rootArticulationLinkComponent, "Articulation root has to have ArticulationLinkComponent");
-
-                m_link = rootArticulationLinkComponent->GetArticulationLink(GetEntityId());
-                AZ_Assert(m_link, "Scene not found for the root articulation link component");
-
-                AzPhysics::Scene* scene = sceneInterface->GetScene(rootArticulationLinkComponent->m_attachedSceneHandle);
-                AZ_Assert(scene, "Scene not found for the root articulation link component");
-
-                auto* pxScene = static_cast<physx::PxScene*>(scene->GetNativePointer());
-                if (m_link && pxScene)
+                if (rootArticulationLinkComponent)
                 {
-                    PHYSX_SCENE_READ_LOCK(pxScene);
-                    m_driveJoint = m_link->getInboundJoint()->is<physx::PxArticulationJointReducedCoordinate>();
+                    // A root which is still inactive will rebind active children when it activates.
+                    auto* scene = sceneInterface->GetScene(rootArticulationLinkComponent->m_attachedSceneHandle);
+                    if (scene && rootArticulationLinkComponent->m_articulation)
+                    {
+                        m_link = rootArticulationLinkComponent->GetArticulationLink(GetEntityId());
+                        if (m_link)
+                        {
+                            m_attachedSceneHandle = rootArticulationLinkComponent->m_attachedSceneHandle;
+                            PHYSX_SCENE_READ_LOCK(static_cast<physx::PxScene*>(scene->GetNativePointer()));
+                            m_driveJoint = m_link->getInboundJoint()->is<physx::PxArticulationJointReducedCoordinate>();
+                        }
+                    }
                 }
-
             }
         }
 
-        FillSimulatedBodyHandle();
+        m_bodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
+        if (m_link)
+        {
+            FillSimulatedBodyHandle();
+        }
         m_enabled = m_link != nullptr;
 
         ArticulationJointRequestBus::Handler::BusConnect(GetEntityId());
@@ -264,7 +286,6 @@ namespace PhysX
         }
 
         m_link = nullptr;
-        m_articulationRootEntityId.SetInvalid();
 
         // set the behavior when the parent's transform changes back to default, since physics is no longer controlling the transform
         GetEntity()->GetTransform()->SetOnParentChangedBehavior(AZ::OnParentChangedBehavior::Update);
@@ -324,10 +345,7 @@ namespace PhysX
         {
             m_articulationCache = m_articulation->createCache();
             AZ_Assert(m_articulationCache, "Failed to allocate articulation force cache");
-            if (m_articulationCache)
-            {
-                scene->RegisterArticulationRoot(*this);
-            }
+            scene->RegisterArticulationRoot(*this);
         }
     }
 
@@ -592,8 +610,17 @@ namespace PhysX
             // If the scene was removed. Articulations were also removed.
             return;
         }
-        scene->RemoveSimulatedBodies(m_articulationLinks);
-        m_articulationLinks.clear();
+        // A body removal handler can step the scene or deactivate the root during teardown.
+        auto* articulation = m_articulation;
+        auto* pxScene = static_cast<physx::PxScene*>(scene->GetNativePointer());
+        {
+            PHYSX_SCENE_WRITE_LOCK(pxScene);
+            if (articulation->getNbLinks() > 1)
+            {
+                scene->UnregisterArticulationRoot(*this);
+            }
+            m_articulation = nullptr;
+        }
 
         AZStd::fixed_vector<AZ::EntityId, MaxArticulationLinks> attachedEntities;
         for (const auto& [entityId, link] : m_articulationLinksByEntityId)
@@ -614,17 +641,17 @@ namespace PhysX
             }
         }
 
+        scene->RemoveSimulatedBodies(m_articulationLinks);
+        m_articulationLinks.clear();
+
         {
-            physx::PxScene* pxScene = static_cast<physx::PxScene*>(scene->GetNativePointer());
             PHYSX_SCENE_WRITE_LOCK(pxScene);
             if (m_articulationCache)
             {
-                scene->UnregisterArticulationRoot(*this);
                 m_articulationCache->release();
                 m_articulationCache = nullptr;
             }
-            m_articulation->release();
-            m_articulation = nullptr;
+            articulation->release();
         }
         m_articulationLinksByEntityId.clear();
         m_link = nullptr;
@@ -648,7 +675,10 @@ namespace PhysX
 
     void ArticulationLinkComponent::CaptureArticulationForces()
     {
-        m_articulation->copyInternalStateToCache(*m_articulationCache, physx::PxArticulationCacheFlag::eLINK_INCOMING_JOINT_FORCE);
+        if (m_articulationCache)
+        {
+            m_articulation->copyInternalStateToCache(*m_articulationCache, physx::PxArticulationCacheFlag::eLINK_INCOMING_JOINT_FORCE);
+        }
     }
 
     void ArticulationLinkComponent::PostPhysicsTick([[maybe_unused]] float fixedDeltaTime)
