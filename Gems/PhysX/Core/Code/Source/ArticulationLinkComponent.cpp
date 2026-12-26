@@ -9,7 +9,7 @@
 #include <Source/ArticulationLinkComponent.h>
 
 #include <ArticulationUtils.h>
-#include <AzCore/std/containers/fixed_vector.h>
+#include <AzCore/std/containers/small_vector.h>
 #include <AzFramework/Physics/SystemBus.h>
 #include <PhysX/MathConversion.h>
 #include <PhysX/PhysXLocks.h>
@@ -218,7 +218,7 @@ namespace PhysX
 
         if (IsRootArticulation() && m_enabled)
         {
-            AZStd::fixed_vector<AZ::EntityId, MaxArticulationLinks> reboundEntities;
+            AZStd::small_vector<AZ::EntityId, MaxArticulationLinks> reboundEntities;
             for (const auto& [entityId, link] : m_articulationLinksByEntityId)
             {
                 if (entityId == GetEntityId())
@@ -246,7 +246,7 @@ namespace PhysX
                 component->m_enabled = true;
                 reboundEntities.push_back(entityId);
             }
-            for (AZ::EntityId entityId : reboundEntities)
+            for (AZ::EntityId entityId : reboundEntities.span())
             {
                 AZ::Entity* entity = nullptr;
                 AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, entityId);
@@ -622,7 +622,7 @@ namespace PhysX
             m_articulation = nullptr;
         }
 
-        AZStd::fixed_vector<AZ::EntityId, MaxArticulationLinks> attachedEntities;
+        AZStd::small_vector<AZ::EntityId, MaxArticulationLinks> attachedEntities;
         for (const auto& [entityId, link] : m_articulationLinksByEntityId)
         {
             AZ::Entity* entity = nullptr;
@@ -656,7 +656,7 @@ namespace PhysX
         m_articulationLinksByEntityId.clear();
         m_link = nullptr;
         m_driveJoint = nullptr;
-        for (AZ::EntityId entityId : attachedEntities)
+        for (AZ::EntityId entityId : attachedEntities.span())
         {
             Physics::RigidBodyNotificationBus::Event(
                 entityId, &Physics::RigidBodyNotificationBus::Events::OnPhysicsDisabled, entityId);
@@ -696,7 +696,7 @@ namespace PhysX
 
         // The link poses are read under the scene lock, but the entity transforms are set after it is released:
         // transform change handlers may lock the scene for write, and PhysX can't upgrade a read lock.
-        AZStd::fixed_vector<AZStd::pair<AZ::EntityId, AZ::Transform>, MaxArticulationLinks> linkTransforms;
+        AZStd::small_vector<AZStd::pair<AZ::EntityId, AZ::Transform>, MaxArticulationLinks> linkTransforms;
         {
             PHYSX_SCENE_READ_LOCK(pxScene);
 
@@ -709,19 +709,12 @@ namespace PhysX
                 return;
             }
 
-            physx::PxArticulationLink* links[MaxArticulationLinks] = { nullptr };
-            m_articulation->getLinks(links, MaxArticulationLinks);
-
-            const physx::PxU32 linksNum = m_articulation->getNbLinks();
-            AZ_Assert(
-                linksNum <= MaxArticulationLinks,
-                "Error. Number of articulation links %d is greater than the maximum supported %d",
-                linksNum,
-                MaxArticulationLinks);
-
-            for (physx::PxU32 linkIndex = 0; linkIndex < linksNum; ++linkIndex)
+            const physx::PxU32 linkCount = m_articulation->getNbLinks();
+            AZStd::small_vector<physx::PxArticulationLink*, MaxArticulationLinks> links(linkCount, nullptr);
+            const auto copied = m_articulation->getLinks(links.span().data(), linkCount);
+            linkTransforms.reserve(copied);
+            for (physx::PxArticulationLink* link : links.span().first(copied))
             {
-                physx::PxArticulationLink* link = links[linkIndex];
                 ActorData* linkActorData = Utils::GetUserData(link);
                 if (linkActorData)
                 {
@@ -730,7 +723,7 @@ namespace PhysX
             }
         }
 
-        for (const auto& [linkEntityId, globalTransform] : linkTransforms)
+        for (const auto& [linkEntityId, globalTransform] : linkTransforms.span())
         {
             AZ::TransformBus::Event(linkEntityId, &AZ::TransformBus::Events::SetWorldTM, globalTransform);
         }

@@ -374,6 +374,56 @@ namespace PhysX
         EXPECT_FALSE(m_childLink->IsPhysicsEnabled());
     }
 
+    TEST_F(PhysXUpgradeTest, LargeArticulation_SimulatesAndRebindsAllChildren)
+    {
+        m_root = AZStd::make_unique<AZ::Entity>("Articulation root");
+        m_root->CreateComponent<AzFramework::TransformComponent>();
+        m_rootLink = m_root->CreateComponent<ArticulationLinkComponent>();
+        m_rootLink->m_config.m_entityId = m_root->GetId();
+        m_rootLink->m_articulationLinkData = AZStd::make_shared<ArticulationLinkData>();
+        m_rootLink->m_articulationLinkData->m_articulationLinkConfiguration = m_rootLink->m_config;
+
+        AZStd::vector<AZStd::unique_ptr<AZ::Entity>> children;
+        for (int i = 0; i < 65; ++i)
+        {
+            auto child = AZStd::make_unique<AZ::Entity>("Child");
+            AZ::TransformConfig transform;
+            transform.m_parentId = m_root->GetId();
+            child->CreateComponent<AzFramework::TransformComponent>()->SetConfiguration(transform);
+            auto* link = child->CreateComponent<ArticulationLinkComponent>();
+            link->m_config.m_entityId = child->GetId();
+            link->m_config.m_articulationJointType = ArticulationJointType::Fix;
+            auto data = AZStd::make_shared<ArticulationLinkData>();
+            data->m_articulationLinkConfiguration = link->m_config;
+            m_rootLink->m_articulationLinkData->m_childLinks.push_back(data);
+            children.push_back(AZStd::move(child));
+        }
+
+        m_root->Init();
+        for (auto& child : children)
+        {
+            child->Init();
+        }
+        m_root->Activate();
+        for (auto& child : children)
+        {
+            if (child->GetState() != AZ::Entity::State::Active)
+            {
+                child->Activate();
+            }
+            AZ::TransformBus::Event(child->GetId(), &AZ::TransformBus::Events::SetParent, AZ::EntityId{});
+        }
+        TestUtils::UpdateScene(m_testSceneHandle, 1.0f / 60.0f, 1);
+        EXPECT_EQ(m_rootLink->GetSimulatedBodyHandles().size(), children.size() + 1);
+        m_root->Deactivate();
+        m_root->Activate();
+        for (auto& child : children)
+        {
+            EXPECT_NE(child->FindComponent<ArticulationLinkComponent>()->GetSimulatedBody(), nullptr);
+            child->Deactivate();
+        }
+    }
+
     TEST_F(PhysXUpgradeTest, ReactivatingRootRebindsAnActiveUnparentedChild)
     {
         CreateArticulation(ArticulationJointType::Hinge);
