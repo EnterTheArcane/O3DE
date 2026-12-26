@@ -51,6 +51,20 @@ ly_add_target(
         PRIVATE
             Gem::LmbrCentral.API
 )
+
+# Existing Gem consumers may still name the 5.1 SDK target directly.
+if(TARGET 3rdParty::PhysX AND NOT TARGET 3rdParty::PhysX5)
+    ly_de_alias_target(3rdParty::PhysX physx_sdk_target)
+    add_library(3rdParty::PhysX5 ALIAS ${physx_sdk_target})
+    set_property(DIRECTORY APPEND PROPERTY O3DE_SUBDIRECTORY_INSTALL_CODE [[
+        ly_parse_third_party_dependencies("3rdParty::PhysX")
+        if(TARGET 3rdParty::PhysX AND NOT TARGET 3rdParty::PhysX5)
+            ly_de_alias_target(3rdParty::PhysX physx_sdk_target)
+            add_library(3rdParty::PhysX5 ALIAS ${physx_sdk_target})
+        endif()
+    ]])
+endif()
+
 ly_create_alias(NAME ${legacy_gem_name_alias}.Static NAMESPACE Gem TARGETS Gem::${gem_name}.Static)
 
 ly_add_target(
