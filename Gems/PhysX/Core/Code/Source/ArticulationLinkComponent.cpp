@@ -19,6 +19,18 @@
 
 namespace PhysX
 {
+    struct ArticulationLinkComponent::LegacyMotorLimits
+    {
+        struct Entry
+        {
+            physx::PxArticulationJointReducedCoordinate* m_joint;
+            ArticulationJointAxis m_axis;
+            float m_impulse;
+        };
+        AZStd::vector<Entry> m_drives;
+        float m_timestep = 0.0f;
+    };
+
     // Definitions are put in .cpp so we can have AZStd::unique_ptr<T> member with forward declared T in the header
     // This causes AZStd::unique_ptr<T> ctor/dtor to be generated when full type info is available
     ArticulationLinkComponent::ArticulationLinkComponent()
@@ -376,6 +388,48 @@ namespace PhysX
             rootLinkConfiguration.m_solverPositionIterations, rootLinkConfiguration.m_solverVelocityIterations);
     }
 
+    void ArticulationLinkComponent::SetUpMotor(
+        physx::PxArticulationJointReducedCoordinate& joint, ArticulationJointAxis axis,
+        const ArticulationJointMotorProperties& motor)
+    {
+        if (!motor.m_useMotor)
+        {
+            return;
+        }
+        physx::PxArticulationDrive drive;
+        drive.driveType = physx::PxArticulationDriveType::eFORCE;
+        drive.envelope.maxEffort = motor.m_driveForceLimit;
+        drive.damping = motor.m_driveDamping;
+        drive.stiffness = motor.m_driveStiffness;
+        joint.setDriveParams(GetPxArticulationAxis(axis), drive);
+        if (motor.UsesLegacyDriveImpulseLimit())
+        {
+            if (!m_legacyMotorLimits)
+            {
+                m_legacyMotorLimits = AZStd::make_unique<LegacyMotorLimits>();
+            }
+            m_legacyMotorLimits->m_drives.push_back({ &joint, axis, *motor.m_legacyDriveImpulseLimit });
+        }
+    }
+
+    void ArticulationLinkComponent::UpdateLegacyMotorLimits(float timestep)
+    {
+        if (!m_legacyMotorLimits || m_legacyMotorLimits->m_timestep == timestep || timestep <= 0.0f)
+        {
+            return;
+        }
+        // The 5.1 solver limited impulse per step. Keep that cap when the actual step duration changes.
+        m_legacyMotorLimits->m_timestep = timestep;
+        for (const auto& entry : m_legacyMotorLimits->m_drives)
+        {
+            const auto axis = GetPxArticulationAxis(entry.m_axis);
+            auto drive = entry.m_joint->getDriveParams(axis);
+            const double effort = static_cast<double>(entry.m_impulse) / timestep;
+            drive.envelope.maxEffort = static_cast<float>(AZStd::min(effort, static_cast<double>(AZ::Constants::FloatMax)));
+            entry.m_joint->setDriveParams(axis, drive);
+        }
+    }
+
     void ArticulationLinkComponent::CreateChildArticulationLinks(
         physx::PxArticulationLink* parentLink, const ArticulationLinkData& thisLinkData)
     {
@@ -494,15 +548,7 @@ namespace PhysX
                     inboundJoint->setMotion(
                         physx::PxArticulationAxis::eTWIST, physx::PxArticulationMotion::eFREE); // free on the x rotation axis (eTWIST)
                 }
-                if (articulationLinkConfiguration.m_motorConfiguration.m_useMotor)
-                {
-                    physx::PxArticulationDrive drive;
-                    drive.driveType = physx::PxArticulationDriveType::eFORCE;
-                    drive.envelope.maxEffort = articulationLinkConfiguration.m_motorConfiguration.m_driveForceLimit;
-                    drive.damping = articulationLinkConfiguration.m_motorConfiguration.m_driveDamping;
-                    drive.stiffness = articulationLinkConfiguration.m_motorConfiguration.m_driveStiffness;
-                    inboundJoint->setDriveParams(physx::PxArticulationAxis::eTWIST, drive);
-                }
+                SetUpMotor(*inboundJoint, ArticulationJointAxis::Twist, articulationLinkConfiguration.m_motorConfiguration);
                 if (friction.IsValid())
                 {
                     inboundJoint->setFrictionParams(
@@ -554,15 +600,7 @@ namespace PhysX
                     inboundJoint->setMotion(
                         physx::PxArticulationAxis::eX, physx::PxArticulationMotion::eFREE); // free on the x movement axis (eX)
                 }
-                if (articulationLinkConfiguration.m_motorConfiguration.m_useMotor)
-                {
-                    physx::PxArticulationDrive drive;
-                    drive.driveType = physx::PxArticulationDriveType::eFORCE;
-                    drive.envelope.maxEffort = articulationLinkConfiguration.m_motorConfiguration.m_driveForceLimit;
-                    drive.damping = articulationLinkConfiguration.m_motorConfiguration.m_driveDamping;
-                    drive.stiffness = articulationLinkConfiguration.m_motorConfiguration.m_driveStiffness;
-                    inboundJoint->setDriveParams(physx::PxArticulationAxis::eX, drive);
-                }
+                SetUpMotor(*inboundJoint, ArticulationJointAxis::X, articulationLinkConfiguration.m_motorConfiguration);
                 if (friction.IsValid())
                 {
                     inboundJoint->setFrictionParams(
@@ -646,6 +684,7 @@ namespace PhysX
 
         {
             PHYSX_SCENE_WRITE_LOCK(pxScene);
+            m_legacyMotorLimits.reset();
             if (m_articulationCache)
             {
                 m_articulationCache->release();
@@ -848,13 +887,31 @@ namespace PhysX
 
     void ArticulationLinkComponent::SetMaxForce(ArticulationJointAxis jointAxis, float maxForce)
     {
+        if (!physx::PxIsFinite(maxForce) || maxForce < 0.0f)
+        {
+            AZ_Warning("PhysX", false, "The articulation drive limit must be finite and nonnegative.");
+            return;
+        }
         if (auto* joint = GetDriveJoint())
         {
+            const auto* rootEntity = GetArticulationRootEntity();
             PHYSX_SCENE_WRITE_LOCK(m_link->getScene());
             const auto articulationAxis = GetPxArticulationAxis(jointAxis);
             auto driveParams = joint->getDriveParams(articulationAxis);
             driveParams.envelope.maxEffort = maxForce;
             joint->setDriveParams(articulationAxis, driveParams);
+            if (rootEntity)
+            {
+                auto* root = rootEntity->FindComponent<ArticulationLinkComponent>();
+                if (root && root->m_legacyMotorLimits && joint->getDriveParams(articulationAxis).envelope.maxEffort == maxForce)
+                {
+                    // An explicit runtime edit is already in force or torque units.
+                    AZStd::erase_if(root->m_legacyMotorLimits->m_drives, [joint, jointAxis](const auto& entry)
+                    {
+                        return entry.m_joint == joint && entry.m_axis == jointAxis;
+                    });
+                }
+            }
         }
     }
 

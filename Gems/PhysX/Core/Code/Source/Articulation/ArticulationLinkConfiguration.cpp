@@ -497,12 +497,7 @@ namespace PhysX
         AZ_Warning("PhysX", m_jointFriction == 0.0f,
             "Articulation link '%s' (%s) retains friction coefficient %g. Retune the friction effort parameters, then clear Legacy PhysX Settings.",
             entityName.c_str(), id.c_str(), m_jointFriction);
-        if (m_motorConfiguration.m_useMotor && m_motorConfiguration.m_legacyDriveImpulseLimit)
-        {
-            AZ_Warning("PhysX", false,
-                "Articulation link '%s' (%s) retains motor impulse limit %g. Motor limits now use force/torque units. Retune the motor, then clear Legacy PhysX Settings.",
-                entityName.c_str(), id.c_str(), *m_motorConfiguration.m_legacyDriveImpulseLimit);
-        }
+
 #endif
     }
 

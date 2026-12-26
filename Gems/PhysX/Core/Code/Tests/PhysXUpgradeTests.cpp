@@ -496,6 +496,63 @@ namespace PhysX
         EXPECT_FALSE(friction.IsValid());
     }
 
+    TEST_F(PhysXUpgradeTest, LegacyMotor_PrismaticLimitIsAnImpulseUntilSetMaxForce)
+    {
+        m_defaultScene->SetGravity(AZ::Vector3::CreateZero());
+        ArticulationJointMotorProperties motor;
+        rapidjson::Document source;
+        source.Parse(R"({"UseMotor":true,"ForceLimit":1.0,"Stiffness":0.0,"Damping":1000000.0})");
+        ASSERT_EQ(AZ::JsonSerialization::Load(motor, source).GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
+        CreateArticulation(ArticulationJointType::Prismatic, motor);
+        constexpr auto axis = ArticulationJointAxis::X;
+        m_childLink->SetDriveTargetVelocity(axis, 100.0f);
+        float expectedVelocity = 0.0f;
+        for (float timestep : { 1.0f / 60.0f, 1.0f / 30.0f, 1.0f / 120.0f, 1.0f / 120.0f })
+        {
+            TestUtils::UpdateScene(m_testSceneHandle, timestep, 1);
+            expectedVelocity += 0.5f;
+            EXPECT_NEAR(m_childLink->GetJointVelocity(axis), expectedVelocity, 1e-5f);
+        }
+
+        m_childLink->SetMaxForce(axis, 2.0f);
+        TestUtils::UpdateScene(m_testSceneHandle, 1.0f / 60.0f, 1);
+        EXPECT_NEAR(m_childLink->GetJointVelocity(axis), expectedVelocity + 1.0f / 60.0f, 1e-5f);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxForce(axis), 2.0f);
+    }
+
+    TEST_F(PhysXUpgradeTest, LegacyMotor_HingeLimitTracksStepAndPreservesDriveEdits)
+    {
+        ArticulationJointMotorProperties motor;
+        rapidjson::Document source;
+        source.Parse(R"({"UseMotor":true,"ForceLimit":2.0})");
+        ASSERT_EQ(AZ::JsonSerialization::Load(motor, source).GetProcessing(), AZ::JsonSerializationResult::Processing::Completed);
+        CreateArticulation(ArticulationJointType::Hinge, motor);
+        constexpr auto axis = ArticulationJointAxis::Twist;
+        const float fixedStep = GetPhysXSystem()->GetConfiguration()->m_fixedTimestep;
+        ASSERT_GT(fixedStep, 0.0f);
+        EXPECT_NEAR(m_childLink->GetMaxForce(axis), 2.0f / fixedStep, 1e-4f);
+        int starts = 0;
+        AzPhysics::SceneEvents::OnSceneSimulationStartHandler start(
+            [&](AzPhysics::SceneHandle, float timestep)
+            {
+                ++starts;
+                EXPECT_NEAR(m_childLink->GetMaxForce(axis), 2.0f / timestep, 1e-4f);
+            });
+        m_defaultScene->RegisterSceneSimulationStartHandler(start);
+        m_childLink->SetDriveDamping(axis, 9.0f);
+        for (float hz : { 30.0f, 120.0f })
+        {
+            TestUtils::UpdateScene(m_testSceneHandle, 1.0f / hz, 1);
+            EXPECT_NEAR(m_childLink->GetMaxForce(axis), 2.0f * hz, 1e-4f);
+            EXPECT_FLOAT_EQ(m_childLink->GetDriveDamping(axis), 9.0f);
+        }
+        EXPECT_EQ(starts, 2);
+        start.Disconnect();
+        m_childLink->SetMaxForce(axis, 0.0f);
+        TestUtils::UpdateScene(m_testSceneHandle, 1.0f / 60.0f, 1);
+        EXPECT_FLOAT_EQ(m_childLink->GetMaxForce(axis), 0.0f);
+    }
+
     TEST_F(PhysXUpgradeTest, MotorEffortLimit_UsesForceUnitsAt60Hz)
     {
         CheckMotorEffortLimit(1.0f / 60.0f);

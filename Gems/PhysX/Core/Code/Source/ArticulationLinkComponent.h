@@ -120,6 +120,9 @@ namespace PhysX
 
         void PostPhysicsTick(float fixedDeltaTime);
         void CaptureArticulationForces();
+        void UpdateLegacyMotorLimits(float timestep);
+        void SetUpMotor(physx::PxArticulationJointReducedCoordinate& joint, ArticulationJointAxis axis,
+            const ArticulationJointMotorProperties& motor);
 
         // AZ::Component overrides ...
         void Activate() override;
@@ -129,6 +132,8 @@ namespace PhysX
         void OnTransformChanged(const AZ::Transform& local, const AZ::Transform& world) override;
         physx::PxArticulationReducedCoordinate* m_articulation = nullptr;
         physx::PxArticulationCache* m_articulationCache = nullptr;
+        struct LegacyMotorLimits;
+        AZStd::unique_ptr<LegacyMotorLimits> m_legacyMotorLimits;
 
         physx::PxArticulationLink* m_link = nullptr;
         physx::PxArticulationJointReducedCoordinate* m_driveJoint = nullptr;

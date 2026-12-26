@@ -563,12 +563,21 @@ namespace PhysX
             return;
         }
 
+        // Simulation-start handlers can read and override force limits. Expose the current step's value first.
+        if (m_currentDeltaTime != deltatime && !m_articulationRoots.empty())
+        {
+            PHYSX_SCENE_WRITE_LOCK(m_pxScene);
+            for (auto* root : m_articulationRoots)
+            {
+                root->UpdateLegacyMotorLimits(deltatime);
+            }
+        }
+        m_currentDeltaTime = deltatime;
+
         {
             AZ_PROFILE_SCOPE(Physics, "OnSceneSimulationStartEvent::Signaled");
             m_sceneSimulationStartEvent.Signal(m_sceneHandle, deltatime);
         }
-
-        m_currentDeltaTime = deltatime;
 
         PHYSX_SCENE_WRITE_LOCK(m_pxScene);
         m_pxScene->simulate(deltatime);
@@ -576,6 +585,16 @@ namespace PhysX
 
     void PhysXScene::RegisterArticulationRoot(ArticulationLinkComponent& root)
     {
+        // Registration runs under the scene write lock, including during a start callback.
+        float timestep = m_currentDeltaTime;
+        if (timestep <= 0.0f)
+        {
+            if (const auto* config = GetPhysXSystem()->GetConfiguration())
+            {
+                timestep = config->m_fixedTimestep;
+            }
+        }
+        root.UpdateLegacyMotorLimits(timestep);
         m_articulationRoots.push_back(&root);
     }
 
