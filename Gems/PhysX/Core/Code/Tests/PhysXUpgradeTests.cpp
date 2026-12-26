@@ -153,6 +153,13 @@ namespace PhysX
         ArticulationLinkComponent* m_childLink = nullptr;
     };
 
+    TEST_F(PhysXUpgradeTest, CookingResultNames_IncludeCpuFallbackAndEmptyTriangleMesh)
+    {
+        EXPECT_EQ(Utils::ConvexCookingResultToString(physx::PxConvexMeshCookingResult::eNON_GPU_COMPATIBLE), "eNON_GPU_COMPATIBLE");
+        EXPECT_EQ(Utils::TriMeshCookingResultToString(physx::PxTriangleMeshCookingResult::eEMPTY_MESH), "eEMPTY_MESH");
+        EXPECT_EQ(Utils::TriMeshCookingResultToString(physx::PxTriangleMeshCookingResult::eFAILURE), "eFAILURE");
+    }
+
     TEST_F(PhysXUpgradeTest, CookingParameters_AreMutableThroughTheBusAndUsedForMeshRoundTrips)
     {
         physx::PxCookingParams* params = nullptr;

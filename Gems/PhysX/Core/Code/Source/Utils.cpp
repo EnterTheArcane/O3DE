@@ -713,7 +713,8 @@ namespace PhysX
 
         AZStd::string ConvexCookingResultToString(physx::PxConvexMeshCookingResult::Enum convexCookingResultCode)
         {
-            static const AZStd::string resultToString[] = { "eSUCCESS", "eZERO_AREA_TEST_FAILED", "ePOLYGONS_LIMIT_REACHED", "eFAILURE" };
+            static const AZStd::string resultToString[] =
+                { "eSUCCESS", "eZERO_AREA_TEST_FAILED", "ePOLYGONS_LIMIT_REACHED", "eFAILURE", "eNON_GPU_COMPATIBLE" };
             AZ_PUSH_DISABLE_WARNING(, "-Wtautological-constant-out-of-range-compare")
                 if (AZ_ARRAY_SIZE(resultToString) > convexCookingResultCode)
                     AZ_POP_DISABLE_WARNING
@@ -729,7 +730,7 @@ namespace PhysX
 
         AZStd::string TriMeshCookingResultToString(physx::PxTriangleMeshCookingResult::Enum triangleCookingResultCode)
         {
-            static const AZStd::string resultToString[] = { "eSUCCESS", "eLARGE_TRIANGLE", "eFAILURE" };
+            static const AZStd::string resultToString[] = { "eSUCCESS", "eLARGE_TRIANGLE", "eEMPTY_MESH", "eFAILURE" };
             AZ_PUSH_DISABLE_WARNING(, "-Wtautological-constant-out-of-range-compare")
                 if (AZ_ARRAY_SIZE(resultToString) > triangleCookingResultCode)
                     AZ_POP_DISABLE_WARNING
