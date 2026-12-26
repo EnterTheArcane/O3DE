@@ -351,23 +351,27 @@ namespace PhysX
 
             m_nativeD6Joint->setMotion(physx::PxD6Axis::eSWING2, ConvertD6JointAxisToPxD6Motion(m_d6Configuration.m_motionSwing2));
 
-            // Set linear limits per axis
+            // Serialized projects can contain reversed bounds. PhysX requires lower <= upper.
+            const physx::PxTolerancesScale scale;
             if (m_d6Configuration.m_motionX == D6JointAxis::Limited)
             {
-                physx::PxJointLinearLimitPair limitX(physx::PxTolerancesScale(), m_d6Configuration.m_motionLimitsX.first, m_d6Configuration.m_motionLimitsX.second);
-                m_nativeD6Joint->setLinearLimit(physx::PxD6Axis::eX, limitX);
+                const auto& limits = m_d6Configuration.m_motionLimitsX;
+                const auto [lower, upper] = AZStd::minmax(limits.first, limits.second);
+                m_nativeD6Joint->setLinearLimit(physx::PxD6Axis::eX, physx::PxJointLinearLimitPair(scale, lower, upper));
             }
 
             if (m_d6Configuration.m_motionY == D6JointAxis::Limited)
             {
-                physx::PxJointLinearLimitPair limitY(physx::PxTolerancesScale(), m_d6Configuration.m_motionLimitsY.first, m_d6Configuration.m_motionLimitsY.second);
-                m_nativeD6Joint->setLinearLimit(physx::PxD6Axis::eY, limitY);
+                const auto& limits = m_d6Configuration.m_motionLimitsY;
+                const auto [lower, upper] = AZStd::minmax(limits.first, limits.second);
+                m_nativeD6Joint->setLinearLimit(physx::PxD6Axis::eY, physx::PxJointLinearLimitPair(scale, lower, upper));
             }
 
             if (m_d6Configuration.m_motionZ == D6JointAxis::Limited)
             {
-                physx::PxJointLinearLimitPair limitZ(physx::PxTolerancesScale(), m_d6Configuration.m_motionLimitsZ.first, m_d6Configuration.m_motionLimitsZ.second);
-                m_nativeD6Joint->setLinearLimit(physx::PxD6Axis::eZ, limitZ);
+                const auto& limits = m_d6Configuration.m_motionLimitsZ;
+                const auto [lower, upper] = AZStd::minmax(limits.first, limits.second);
+                m_nativeD6Joint->setLinearLimit(physx::PxD6Axis::eZ, physx::PxJointLinearLimitPair(scale, lower, upper));
             }
 
             // Set twist limit

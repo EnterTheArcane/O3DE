@@ -505,6 +505,23 @@ namespace PhysX
         }
     }
 
+    TEST_F(PhysXJointsTest, Joint_D6Joint_LinearLimitsRetainBothAsymmetricBounds)
+    {
+        D6JointComponentConfiguration config;
+        config.m_motionX = config.m_motionY = config.m_motionZ = D6JointAxis::Limited;
+        config.m_motionLimitsX = { -1.0f, 2.0f };
+        config.m_motionLimitsY = { 3.0f, -2.0f };
+        config.m_motionLimitsZ = { -3.0f, 4.0f };
+        auto bodies = CreateD6DriveTestBodies(m_testSceneHandle, config);
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            AZStd::pair<float, float> limits;
+            JointRequestBus::EventResult(limits, GetD6JointId(*bodies.m_follower), &JointRequests::GetLimitsAxis, axis);
+            EXPECT_FLOAT_EQ(limits.first, -1.0f - axis);
+            EXPECT_FLOAT_EQ(limits.second, 2.0f + axis);
+        }
+    }
+
     TEST_F(PhysXJointsTest, Joint_D6Joint_LockedAngularAxesFallBackFromSlerp)
     {
         for (auto lockedAxis : { physx::PxD6Axis::eTWIST, physx::PxD6Axis::eSWING1, physx::PxD6Axis::eSWING2 })
