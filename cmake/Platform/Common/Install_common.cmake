@@ -970,6 +970,10 @@ function(ly_setup_runtime_dependencies)
 
     endforeach()
 
+    # A monolithic build may have no runtime dependencies to install.
+    if(NOT runtime_commands)
+        return()
+    endif()
     list(REMOVE_DUPLICATES runtime_commands)
     list(JOIN runtime_commands "    " runtime_commands_str) # the spaces are just to see the right identation in the cmake_install.cmake file
     foreach(conf IN LISTS CMAKE_CONFIGURATION_TYPES)
