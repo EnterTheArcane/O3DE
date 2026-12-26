@@ -53,11 +53,7 @@ namespace PhysX
         physx::PxBase* CreateNativeMeshObjectFromCookedData(const AZStd::vector<AZ::u8>& cookedData,
             Physics::CookedMeshShapeConfiguration::MeshType meshType)
         {
-            // PxDefaultMemoryInputData only accepts a non-const U8* pointer however keeps it as const U8* inside.
-            // Hence we do const_cast here but it's safe to assume the data won't be modifed.
-            physx::PxDefaultMemoryInputData inpStream(
-                const_cast<physx::PxU8*>(cookedData.data()),
-                static_cast<physx::PxU32>(cookedData.size()));
+            physx::PxDefaultMemoryInputData inpStream(cookedData.data(), cookedData.size());
 
             if (meshType == Physics::CookedMeshShapeConfiguration::MeshType::Convex)
             {
@@ -747,6 +743,11 @@ namespace PhysX
         bool WriteCookedMeshToFile(const AZStd::string& filePath, const AZStd::vector<AZ::u8>& physxData,
             Physics::CookedMeshShapeConfiguration::MeshType meshType)
         {
+            if (physxData.size() > std::numeric_limits<AZ::u32>::max())
+            {
+                AZ_Error("PhysX", false, "Cooked mesh data exceeds the maximum serialized field size.");
+                return false;
+            }
             Pipeline::MeshAssetData assetData;
 
             AZStd::shared_ptr<Pipeline::AssetColliderConfiguration> colliderConfig;

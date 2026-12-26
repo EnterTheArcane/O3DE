@@ -7,6 +7,7 @@
  */
 
 #include <AzFramework/StringFunc/StringFunc.h>
+#include <limits>
 #include <AzToolsFramework/Debug/TraceContext.h>
 #include <SceneAPI/SceneCore/Containers/Utilities/Filters.h>
 #include <SceneAPI/SceneCore/Containers/Utilities/SceneGraphUtilities.h>
@@ -522,6 +523,13 @@ namespace PhysX
 
             if (cookingSuccessful)
             {
+                // ObjectStream stores the length of a binary field in at most four bytes.
+                constexpr AZ::u64 maxFieldSize = std::numeric_limits<AZ::u32>::max();
+                if (output->size() > maxFieldSize || cookedMeshData.getSize() > maxFieldSize - output->size())
+                {
+                    AZ_Error("PhysX", false, "Cooked mesh data exceeds the maximum serialized field size.");
+                    return false;
+                }
                 output->insert(output->end(), cookedMeshData.getData(), cookedMeshData.getData() + cookedMeshData.getSize());
             }
             else
