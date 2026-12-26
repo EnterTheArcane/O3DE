@@ -9,7 +9,7 @@
 set(PAL_TRAIT_PHYSX_SUPPORTED TRUE)
 
 if(LY_IOS_SDK_NAME STREQUAL "iphonesimulator")
-    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev2-ios-simulator-a64 TARGETS PhysX PACKAGE_HASH afbe616dc5813fb3c6000873a10b74df29e3ca561438f0cca14ea39e181d16f2)
+    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev3-ios-simulator-a64 TARGETS PhysX PACKAGE_HASH f1d43e306e34d4d398076e1801f8853dddd203dce162bd7f936f362636b0f287)
 else()
-    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev2-ios-a64 TARGETS PhysX PACKAGE_HASH 2b2ed3582782a81cb8eef4f47d2a30c19be8535342dda5c8d0c06faaf8d77591)
+    ly_associate_package(PACKAGE_NAME PhysX-5.13.0-rev3-ios-a64 TARGETS PhysX PACKAGE_HASH 70b5ba5092676f854fb4c228d729b8d5038b2ba7ffbd4a7b6c32e256b16f13d7)
 endif()
