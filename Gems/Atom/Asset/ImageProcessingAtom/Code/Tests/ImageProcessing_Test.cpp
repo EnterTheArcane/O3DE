@@ -734,6 +734,28 @@ namespace UnitTest
         EXPECT_TRUE(source->CompareImage(original));
     }
 
+    TEST_F(ImageProcessingTest, ConvertPixelFormatSkipsRowPaddingAcrossVolumeSlices)
+    {
+        const IImageObjectPtr source(IImageObject::CreateImage(2, 2, 2, 1, ePixelFormat_R8));
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        source->GetImagePointer(0, data, pitch);
+        auto* padded = new AZ::u8[16]{ 10, 20, 99, 99, 30, 40, 99, 99, 50, 60, 99, 99, 70, 80, 99, 99 };
+        source->SetMipData(0, padded, 16, 4);
+        delete[] data;
+
+        const auto rgba = source->ConvertPixelFormat(ePixelFormat_R8G8B8A8);
+        ASSERT_TRUE(rgba);
+        ASSERT_EQ(rgba->GetDepth(0), 2);
+        rgba->GetImagePointer(0, data, pitch);
+        ASSERT_EQ(data[pitch], 30);
+        EXPECT_EQ(data[2 * pitch], 50);
+        EXPECT_EQ(data[3 * pitch + 4], 80);
+
+        const auto copy = source->ConvertPixelFormat(ePixelFormat_R8);
+        EXPECT_TRUE(source->CompareImage(copy));
+    }
+
     TEST_F(ImageProcessingTest, ConvertPixelFormatRejectsBcVolumeCompressionAndDecompression)
     {
         const IImageObjectPtr rgba(IImageObject::CreateImage(4, 4, 2, 1, ePixelFormat_R8G8B8A8));
