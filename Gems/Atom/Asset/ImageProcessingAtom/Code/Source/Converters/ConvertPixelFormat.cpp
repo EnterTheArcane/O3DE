@@ -196,9 +196,9 @@ namespace ImageProcessingAtom
 
         m_img = ConvertUncompressedImage(m_img.get(), fmtTo);
     }
-    
+
     IImageObjectPtr CImageObject::ConvertPixelFormat(EPixelFormat format) const
-    {   
+    {
         const EPixelFormat sourceFormat = GetPixelFormat();
         if (format == sourceFormat)
         {
@@ -211,8 +211,7 @@ namespace ImageProcessingAtom
             return nullptr; // Unknown format.
         }
 
-        // There is no IPixelOperation that can handle
-        // R32 data.
+        // R32_UINT has no pixel operation. R32F is supported.
         if (format == ePixelFormat_R32 || sourceFormat == ePixelFormat_R32)
         {
             AZ_Warning("Image processing", false, "ConvertPixelFormat() cannot handle R32 format as either source or destination\n");
@@ -233,7 +232,7 @@ namespace ImageProcessingAtom
             // this (for example, BC1 to BC7) and you really shouldn't be doing this in any
             // normal operation since it could be super lossy.
             // If you feel you HAVE to do this, explicitly decompress the image first and understand
-            // that you are going to be losing quality.
+            // that you may lose some quality.
             AZ_Warning("Image processing", false, "ConvertPixelFormat() cannot convert between compressed formats\n");
             return nullptr;
         }

@@ -325,7 +325,7 @@ namespace ImageProcessingAtom
         AZ::u32 width = GetWidth(0);
         AZ::u32 height = GetHeight(0);
         AZ::u32 depth = GetDepth(0);
-        
+
         // We only need to check the size if the format is changing:
         if (pixelFormat != m_pixelFormat && !CPixelFormats::GetInstance().IsImageSizeValid(pixelFormat, width, height, false))
         {
