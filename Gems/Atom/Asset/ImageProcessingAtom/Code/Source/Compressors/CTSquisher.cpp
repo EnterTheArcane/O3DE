@@ -208,6 +208,12 @@ namespace ImageProcessingAtom
             return nullptr;
         }
 
+        // Squish processes one 2D slice per mip.
+        if (srcImage->GetDepth(0) > 1)
+        {
+            return nullptr;
+        }
+
         IImageObjectPtr dstImage(srcImage->AllocateImage(fmtDst));
 
         //clear the dstImage to (0, 0, 0, 1) since some compression format only write to certain channels
@@ -281,6 +287,12 @@ namespace ImageProcessingAtom
 
         //src format need to be uncompressed and dst format need to compressed.
         if (!IsUncompressedPixelFormatSupported(fmtSrc) || !IsCompressedPixelFormatSupported(fmtDst))
+        {
+            return nullptr;
+        }
+
+        // Squish processes one 2D slice per mip.
+        if (srcImage->GetDepth(0) > 1)
         {
             return nullptr;
         }

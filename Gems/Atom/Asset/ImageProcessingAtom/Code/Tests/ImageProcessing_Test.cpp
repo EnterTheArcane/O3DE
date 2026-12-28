@@ -734,6 +734,22 @@ namespace UnitTest
         EXPECT_TRUE(source->CompareImage(original));
     }
 
+    TEST_F(ImageProcessingTest, ConvertPixelFormatRejectsBcVolumeCompressionAndDecompression)
+    {
+        const IImageObjectPtr rgba(IImageObject::CreateImage(4, 4, 2, 1, ePixelFormat_R8G8B8A8));
+        rgba->ClearColor(0.25f, 0.5f, 0.75f, 1.f);
+        const IImageObjectPtr bc(IImageObject::CreateImage(4, 4, 2, 1, ePixelFormat_BC1));
+        AZ::u8* data = nullptr;
+        AZ::u32 pitch = 0;
+        bc->GetImagePointer(0, data, pitch);
+        memset(data, 0, bc->GetMipBufSize(0));
+
+        AZ_TEST_START_TRACE_SUPPRESSION;
+        EXPECT_FALSE(rgba->ConvertPixelFormat(ePixelFormat_BC1));
+        EXPECT_FALSE(bc->ConvertPixelFormat(ePixelFormat_R8G8B8A8));
+        AZ_TEST_STOP_TRACE_SUPPRESSION(2);
+    }
+
     TEST_F(ImageProcessingTest, ExrLoader_RejectsMultipleArbitraryChannels)
     {
         AZ::Test::ScopedAutoTempDirectory tempDirectory;
