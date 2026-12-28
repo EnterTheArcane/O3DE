@@ -64,9 +64,9 @@ namespace OpenParticle
             newEmitter->m_skeletonModel = emitter->m_skeletonModel;
             newEmitter->m_meshSampleType = emitter->m_meshSampleType;
 
-            for (auto& emit : emitter->m_emitModules)
+            for (auto& emitModule : emitter->m_emitModules)
             {
-                newEmitter->m_emitModules.emplace_back(emit);
+                newEmitter->m_emitModules.emplace_back(emitModule);
             }
             for (auto& spawn : emitter->m_spawnModules)
             {
@@ -105,9 +105,9 @@ namespace OpenParticle
             newEmitter->m_skeletonModel = emitter->m_skeletonModel;
             newEmitter->m_meshSampleType = emitter->m_meshSampleType;
 
-            for (auto& emit : emitter->m_emitModules)
+            for (auto& emitModule : emitter->m_emitModules)
             {
-                newEmitter->m_emitModules.emplace_back(emit);
+                newEmitter->m_emitModules.emplace_back(emitModule);
             }
             for (auto& spawn : emitter->m_spawnModules)
             {

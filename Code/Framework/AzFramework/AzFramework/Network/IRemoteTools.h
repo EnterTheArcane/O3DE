@@ -9,6 +9,7 @@
 #pragma once
 
 #include <AzCore/base.h>
+#include <AzFramework/Network/Macros.h>
 #include <AzCore/EBus/Event.h>
 #include <AzCore/Memory/OSAllocator.h>
 #include <AzCore/Memory/SystemAllocator.h>
@@ -22,9 +23,6 @@
 #include <AzCore/std/smart_ptr/intrusive_refcount.h>
 #include <AzCore/std/string/string.h>
 
-#if !defined(_RELEASE)
-    #define ENABLE_REMOTE_TOOLS 1
-#endif
 
 namespace AZ
 {
@@ -97,9 +95,9 @@ namespace AzFramework
     using RemoteToolsMessageQueue = AZStd::deque<RemoteToolsMessagePointer, AZ::OSStdAllocator>;
     
     // id for the local application
-    static constexpr AZ::u32 SelfNetworkId = 0xFFFFFFFF;
+    inline constexpr AZ::u32 SelfNetworkId = 0xFFFFFFFF;
     // const value for an invalid connection based AzNetworking::ConnectionId
-    static constexpr AZ::u32 InvalidRemoteToolsConnectionId = 0xFFFFFFFF;
+    inline constexpr AZ::u32 InvalidRemoteToolsConnectionId = 0xFFFFFFFF;
 
     class RemoteToolsEndpointInfo final
     {

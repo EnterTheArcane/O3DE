@@ -218,14 +218,14 @@ namespace AzFramework
         typedef AZStd::vector<AZ::u8, AZ::OSStdAllocator> MessageBuffer;
 
         template <class Response>
-        static bool SendResponse(const Response& response, AZ::u32 requestSerial)
+        inline bool SendResponse(const Response& response, AZ::u32 requestSerial)
         {
             requestSerial |= AzFramework::AssetSystem::RESPONSE_SERIAL_FLAG; //Set response bit
             return SendRequest(response, nullptr, requestSerial);
         }
 
         template <class Request>
-        static bool SendRequest(const Request& request, SocketConnection* connection = nullptr, AZ::u32 serial = AzFramework::AssetSystem::DEFAULT_SERIAL)
+        inline bool SendRequest(const Request& request, SocketConnection* connection = nullptr, AZ::u32 serial = AzFramework::AssetSystem::DEFAULT_SERIAL)
         {
             if (!connection)
             {
@@ -242,7 +242,7 @@ namespace AzFramework
         }
 
         template <class Request>
-        static bool SendRequestToConnection(const Request& request, SocketConnection* connection, AZ::u32 serial = AzFramework::AssetSystem::DEFAULT_SERIAL)
+        inline bool SendRequestToConnection(const Request& request, SocketConnection* connection, AZ::u32 serial = AzFramework::AssetSystem::DEFAULT_SERIAL)
         {
             AZ_Assert(connection, "SendRequest requires a valid SocketConnection");
             if (!connection)
@@ -261,7 +261,7 @@ namespace AzFramework
         }
 
         template <class Request, class Response>
-        static bool SendRequest(const Request& request, Response& response, SocketConnection* connection = nullptr)
+        inline bool SendRequest(const Request& request, Response& response, SocketConnection* connection = nullptr)
         {
             if (!connection)
             {
@@ -278,7 +278,7 @@ namespace AzFramework
         }
 
         template <class Request, class Response>
-        static bool SendRequestToConnection(const Request& request, Response& response, SocketConnection* connection)
+        inline bool SendRequestToConnection(const Request& request, Response& response, SocketConnection* connection)
         {
             AZ_Assert(connection, "SendRequest requires a valid SocketConnection");
             if (!connection)

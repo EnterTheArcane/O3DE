@@ -6,6 +6,9 @@
  *
  */
 
+// CLI11 calls the standard functions by their qualified names.
+#undef strtoll
+#undef strtoull
 #include <CLI/CLI.hpp>
 
 #include "AzslcReflection.h"

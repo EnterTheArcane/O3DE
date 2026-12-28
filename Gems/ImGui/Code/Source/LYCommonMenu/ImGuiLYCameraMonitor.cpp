@@ -153,7 +153,7 @@ namespace ImGui
     {
         // Get the Active Camera 
         AZ::EntityId activeCam;
-        Camera::CameraSystemRequestBus::BroadcastResult(activeCam, &Camera::CameraSystemRequests::GetActiveCamera);
+        ::Camera::CameraSystemRequestBus::BroadcastResult(activeCam, &::Camera::CameraSystemRequests::GetActiveCamera);
 
         // if this is the first time we are seeing this camera, move the previous camera to the history and start recording this camera history
         if (activeCam != m_currentCamera)
@@ -171,7 +171,7 @@ namespace ImGui
         CameraInfo& currentCam = m_cameraHistory.front();
 
         float fov;
-        Camera::CameraRequestBus::EventResult(fov, currentCam.m_camId, &Camera::CameraComponentRequests::GetFovDegrees);
+        ::Camera::CameraRequestBus::EventResult(fov, currentCam.m_camId, &::Camera::CameraComponentRequests::GetFovDegrees);
         currentCam.m_fovHisto.PushValue(fov);
 
         // Grab the current Transform to figure out Position and Orientation Drame Deltas, then push those into some Histogram Containers

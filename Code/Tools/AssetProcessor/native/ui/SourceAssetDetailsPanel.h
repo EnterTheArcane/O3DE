@@ -11,9 +11,8 @@
 #include "AssetDetailsPanel.h"
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 
+#include <QItemSelection>
 #include <QScopedPointer>
-
-class QItemSelection;
 
 namespace Ui
 {

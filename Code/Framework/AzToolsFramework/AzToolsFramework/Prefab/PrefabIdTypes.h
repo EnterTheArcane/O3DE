@@ -18,8 +18,8 @@ namespace AzToolsFramework
         using LinkId = AZ::u64;
         using TemplateId = AZ::u64;
 
-        inline static constexpr LinkId InvalidLinkId = AZStd::numeric_limits<LinkId>::max();
-        inline static constexpr TemplateId InvalidTemplateId = AZStd::numeric_limits<TemplateId>::max();
+        inline constexpr LinkId InvalidLinkId = AZStd::numeric_limits<LinkId>::max();
+        inline constexpr TemplateId InvalidTemplateId = AZStd::numeric_limits<TemplateId>::max();
     } // namespace Prefab
 } // namespace AzToolsFramework
 

@@ -12,7 +12,7 @@
 #include <AzCore/std/config.h>
 #include <initializer_list>
 
-#define AZSTD_PRINTF printf
+#include <AzCore/std/Macros.h>
 
 #if AZ_COMPILER_MSVC
 #   define AZ_FORMAT_ATTRIBUTE(...)

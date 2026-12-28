@@ -9,13 +9,11 @@
 #include <AzFramework/Input/Devices/Keyboard/InputDeviceKeyboard.h>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-namespace
+namespace AzFramework
 {
-    using namespace AzFramework;
-
     ////////////////////////////////////////////////////////////////////////////////////////////////
     // Table of key ids indexed by their windows scan code if the E0 'extended bit' prefix isn't set
-    const AZStd::array<const InputChannelId*, 128> InputChannelIdByScanCodeTable =
+    inline const AZStd::array<const InputChannelId*, 128> InputChannelIdByScanCodeTable =
     {{
         nullptr,                                            // 0x00
         &InputDeviceKeyboard::Key::Escape,                  // 0x01
@@ -156,7 +154,7 @@ namespace
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
     // Table of key ids indexed by their windows scan code if the E0 'extended bit' prefix is set
-    const AZStd::array<const InputChannelId*, 128> InputChannelIdByScanCodeWithExtendedPrefixTable =
+    inline const AZStd::array<const InputChannelId*, 128> InputChannelIdByScanCodeWithExtendedPrefixTable =
     {{
         nullptr,                                            // 0x00
         nullptr,                                            // 0x01
@@ -304,7 +302,7 @@ namespace
     //
     // One exception is the system pause key, which generates the same scan code as the numlock key,
     // meaning we must check the virtual key code to be able to distinguish between these two keys.
-    const AZStd::array<const InputChannelId*, 255> InputChannelIdByVirtualKeyCodeTable =
+    inline const AZStd::array<const InputChannelId*, 255> InputChannelIdByVirtualKeyCodeTable =
     {{
         nullptr,                                            // 0x00
         nullptr,                                            // 0x01 VK_LBUTTON

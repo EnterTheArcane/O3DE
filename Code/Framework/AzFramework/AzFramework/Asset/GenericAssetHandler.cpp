@@ -12,6 +12,15 @@
 
 namespace AzFramework
 {
+    bool GenericAssetHandlerBase::HasAssetExtension(const AZ::Data::AssetId& id, const AZStd::string& extension)
+    {
+        AZStd::string assetPath;
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(assetPath, &AZ::Data::AssetCatalogRequestBus::Events::GetAssetPathById, id);
+        AZStd::string assetExtension;
+        return !assetPath.empty() && StringFunc::Path::GetExtension(assetPath.c_str(), assetExtension, false)
+            && assetExtension == extension;
+    }
+
     AZ::Data::AssetId GenericAssetHandlerBase::AssetMissingInCatalog(const AZ::Data::Asset<AZ::Data::AssetData>& asset)
     {
         // GenericAssets are generally pure data, and should blockingly load unless you override this function

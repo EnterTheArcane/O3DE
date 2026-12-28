@@ -17,7 +17,7 @@
 
 namespace AzFramework
 {
-    constexpr const char s_benchmarkAssetExtension[] = "benchmark";
+    inline constexpr const char s_benchmarkAssetExtension[] = "benchmark";
 
     //! BenchmarkAsset is a representative placeholder asset used for asset load benchmarks.
     //! BenchmarkAsset is generated from a BenchmarkSettingsAsset asset.  It is designed to

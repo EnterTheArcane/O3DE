@@ -9,6 +9,7 @@
 #include <AzCore/Component/Entity.h>
 #include <AzCore/Debug/Trace.h>
 #include <AzCore/JSON/prettywriter.h>
+#include <AzCore/JSON/pointer.h>
 #include <AzCore/Module/Module.h>
 #include <AzCore/Serialization/EditContext.h>
 #include <AzCore/Serialization/SerializeContext.h>

@@ -28,6 +28,8 @@ set(FILES
     LYTestWrappers.cmake
     LYPython.cmake
     LYWrappers.cmake
+    ModuleUnity.cmake
+    ModuleImports.cmake
     Monolithic.cmake
     O3DEJson.cmake
     OutputDirectory.cmake

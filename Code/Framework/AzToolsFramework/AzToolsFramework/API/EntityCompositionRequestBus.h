@@ -206,10 +206,10 @@ namespace AzToolsFramework
 
     //! Return whether component should appear in an entity's "Add Component" menu.
     //! \param entityType The type of entity (ex: "Game", "System")
-    static bool AppearsInAddComponentMenu(const AZ::SerializeContext::ClassData& classData, const AZ::Crc32& entityType);
+    inline bool AppearsInAddComponentMenu(const AZ::SerializeContext::ClassData& classData, const AZ::Crc32& entityType);
 
     //! ComponentFilter for components that users can add to game entities.
-    static bool AppearsInGameComponentMenu(const AZ::SerializeContext::ClassData&);
+    inline bool AppearsInGameComponentMenu(const AZ::SerializeContext::ClassData&);
 
     //
     // Implementation

@@ -8,12 +8,10 @@
 #pragma once
 
 #include <AzCore/Debug/Trace.h>
+#include <AzToolsFramework/Debug/Macros.h>
 #include <AzCore/EBus/EBus.h>
 #include <AzCore/Memory/OSAllocator.h>
 
-#if defined(AZ_ENABLE_TRACING)
-#   define AZ_ENABLE_TRACE_CONTEXT
-#endif
 
 #ifdef AZ_ENABLE_TRACE_CONTEXT
 
@@ -115,7 +113,6 @@ namespace AzToolsFramework
     } // Debug
 } // AzToolsFramework
 
-#define AZ_TraceContext(key, value) AzToolsFramework::Debug::TraceContextScope AZ_SEQ_JOIN(traceContextScope, __COUNTER__) (key, value)
 
 #include <AzToolsFramework/Debug/TraceContext.inl>
 
@@ -128,6 +125,5 @@ namespace AzToolsFramework
         };
         
         using TraceContextBus = AZ::EBus<TraceContext>;
-#define AZ_TraceContext(key, value) do { (void)key; (void)value; } while(false)
 
 #endif // AZ_ENABLE_TRACE_CONTEXT

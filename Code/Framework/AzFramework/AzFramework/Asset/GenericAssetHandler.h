@@ -109,12 +109,15 @@ namespace AzFramework
         //! Overridden in GenericAssetHandler to return whether or not the asset should be auto processed into the cache.
         //! This is based on what the constructor sets.
         virtual bool AutoBuildAssetToCache() = 0;
+
+    protected:
+        static bool HasAssetExtension(const AZ::Data::AssetId& id, const AZStd::string& extension);
     };
 
     // Important:  If you want your generic asset to automatically be processed by asset processor, and dependencies auto extracted
     // you must make the system component which registers your generic asset handler emit the following in its GetProvidedServices
     // that it is is activated before the system component that checks all existing handlers and registers the auto builder for them:
-    constexpr const AZ::Crc32 s_GenericAssetRegistrar = AZ_CRC_CE("GenericAssetRegistrar");
+    inline constexpr const AZ::Crc32 s_GenericAssetRegistrar = AZ_CRC_CE("GenericAssetRegistrar");
     // Remember to also add ->Attribute(AZ::Edit::Attributes::EnableForAssetEditor, true) // as an attribute in your asset's
     // reflection if you want it to show up in the asset editor "create new" / "open existing" dialogs automatically.
 
@@ -254,18 +257,7 @@ namespace AzFramework
 
         bool CanHandleAsset(const AZ::Data::AssetId& id) const override
         {
-            AZStd::string assetPath;
-            AZ::Data::AssetCatalogRequestBus::BroadcastResult(assetPath, &AZ::Data::AssetCatalogRequestBus::Events::GetAssetPathById, id);
-            if (!assetPath.empty())
-            {
-                AZStd::string assetExtension;
-                if (AzFramework::StringFunc::Path::GetExtension(assetPath.c_str(), assetExtension, false))
-                {
-                    return assetExtension == m_extension;
-                }
-            }
-
-            return false;
+            return HasAssetExtension(id, m_extension);
         }
 
         //////////////////////////////////////////////////////////////////////////////////////////////

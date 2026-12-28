@@ -41,6 +41,7 @@ namespace Ui
 namespace AZ
 {
     class Module;
+    class SerializeContext;
 
     namespace SceneAPI
     {

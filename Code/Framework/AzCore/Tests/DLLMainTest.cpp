@@ -8,6 +8,11 @@
 #include <AzCore/PlatformIncl.h>
 #include <AzCore/base.h>
 
+#if defined(AZCORE_TEST_IMPORT_MODULES)
+#include <AzCore/Macros.h>
+#include <new>
+import AzCore;
+#else
 #include <AzCore/Module/Environment.h>
 #include <AzCore/Module/Module.h>
 
@@ -16,6 +21,7 @@
 
 #include <AzCore/RTTI/ReflectContext.h>
 #include <AzCore/Serialization/SerializeContext.h>
+#endif
 #include <Tests/DLLTestVirtualClass.h>
 
 #include "ModuleTestBus.h"

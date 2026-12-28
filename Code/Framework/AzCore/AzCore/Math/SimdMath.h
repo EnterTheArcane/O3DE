@@ -9,8 +9,6 @@
 #pragma once
 
 #include <AzCore/Math/Internal/MathTypes.h>
-#include <AzCore/Math/MathUtils.h>
-#include <AzCore/std/algorithm.h>
 
 // If no supported SIMD types are enabled on this platform, fall back to scalar
 #if !AZ_TRAIT_USE_PLATFORM_SIMD_SSE
@@ -19,6 +17,11 @@
 #           define AZ_TRAIT_USE_PLATFORM_SIMD_SCALAR 1
 #       endif
 #   endif
+#endif
+
+#if AZ_TRAIT_USE_PLATFORM_SIMD_SCALAR
+#   include <AzCore/Math/MathUtils.h>
+#   include <AzCore/std/algorithm.h>
 #endif
 
 namespace AZ

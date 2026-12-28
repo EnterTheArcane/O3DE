@@ -119,15 +119,9 @@ AZ_EXPORT namespace AZ
             return s_instance;
         }
 
-        static AZStd::shared_mutex s_mutex;
-        static bool s_instanceAssigned;
+        inline static AZStd::shared_mutex s_mutex;
+        inline static bool s_instanceAssigned = false;
     };
-
-    template <typename T>
-    AZStd::shared_mutex Interface<T>::s_mutex;
-
-    template <typename T>
-    bool Interface<T>::s_instanceAssigned = false;
 
     template <typename T>
     auto Interface<T>::Register(T* type) -> RegisterOutcome

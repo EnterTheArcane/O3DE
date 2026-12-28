@@ -15,6 +15,8 @@
 
 namespace AZ::ShaderCompiler
 {
+    namespace Json = ::Json;
+
     struct PlatformEmitter;
 
     struct DescriptorCountBounds

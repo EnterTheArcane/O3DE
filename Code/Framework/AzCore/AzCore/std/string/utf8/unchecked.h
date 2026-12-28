@@ -32,7 +32,7 @@ DEALINGS IN THE SOFTWARE.
 
 #include <AzCore/std/string/utf8/core.h>
 
-namespace Utf8::Unchecked
+AZ_EXPORT namespace Utf8::Unchecked
 {
     // Octet iterator class which wraps a source iterator
     template <typename Iterator>
@@ -254,7 +254,7 @@ namespace Utf8::Unchecked
         return result;
     }
 
-    static constexpr size_t utf8_codepoint_length(AZ::u32 cp)
+    constexpr size_t utf8_codepoint_length(AZ::u32 cp)
     {
         if (cp < 0x80)
         {

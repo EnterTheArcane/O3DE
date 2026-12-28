@@ -14,8 +14,8 @@
 #include <AzCore/Socket/AzSocket_fwd.h>
 #include <AzCore/std/string/string.h>
 
-typedef fd_set  AZFD_SET;
-typedef timeval AZTIMEVAL;
+AZ_EXPORT typedef fd_set  AZFD_SET;
+AZ_EXPORT typedef timeval AZTIMEVAL;
 
 AZ_EXPORT namespace AZ
 {

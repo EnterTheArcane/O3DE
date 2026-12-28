@@ -9,20 +9,13 @@
 #pragma once
 
 #include <AzCore/base.h>
+#include <AzCore/IO/Macros.h>
 #include <AzCore/Settings/ConfigurableStack.h>
 #include <AzCore/std/any.h>
 #include <AzCore/std/containers/map.h>
 #include <AzCore/std/containers/vector.h>
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/string/string.h>
-
-#if !defined(AZ_STREAMER_ADD_EXTRA_PROFILING_INFO)
-#   if defined(_RELEASE)
-#       define AZ_STREAMER_ADD_EXTRA_PROFILING_INFO 0
-#   else
-#       define AZ_STREAMER_ADD_EXTRA_PROFILING_INFO 1
-#   endif
-#endif
 
 AZ_EXPORT namespace AZ
 {

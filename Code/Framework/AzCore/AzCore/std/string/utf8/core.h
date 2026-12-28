@@ -31,7 +31,7 @@ DEALINGS IN THE SOFTWARE.
 
 #include <AzCore/std/iterator.h>
 
-namespace Utf8
+AZ_EXPORT namespace Utf8
 {
     // Helper code - not intended to be directly called by the library users. May be changed at any time
     namespace Internal

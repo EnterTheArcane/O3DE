@@ -32,7 +32,7 @@ namespace AzToolsFramework::Prefab::PrefabConversionUtils
 
 namespace AzToolsFramework::Prefab::SpawnableUtils
 {
-    static constexpr uint32_t InvalidEntityIndex = AZStd::numeric_limits<uint32_t>::max();
+    inline constexpr uint32_t InvalidEntityIndex = AZStd::numeric_limits<uint32_t>::max();
 
     AZTF_API bool CreateSpawnable(AzFramework::Spawnable& spawnable, const PrefabDom& prefabDom);
     AZTF_API bool CreateSpawnable(AzFramework::Spawnable& spawnable, const PrefabDom& prefabDom, AZStd::vector<AZ::Data::Asset<AZ::Data::AssetData>>& referencedAssets);

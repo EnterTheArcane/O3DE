@@ -24,6 +24,11 @@ QT_FORWARD_DECLARE_CLASS(QPushButton)
 QT_FORWARD_DECLARE_CLASS(QCheckBox)
 QT_FORWARD_DECLARE_CLASS(QTimer)
 
+namespace AZ
+{
+    class SerializeContext;
+}
+
 namespace AzQtComponents
 {
     class Card;

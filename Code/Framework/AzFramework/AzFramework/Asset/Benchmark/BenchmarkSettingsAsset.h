@@ -18,7 +18,7 @@
 
 namespace AzFramework
 {
-    constexpr const char s_benchmarkSettingsAssetExtension[] = "benchmarksettings";
+    inline constexpr const char s_benchmarkSettingsAssetExtension[] = "benchmarksettings";
 
     //! This provides a compact means of locally generating a large volume of test assets used for load benchmarks.
     //! The generated assets can be used for benchmarking asset loads in a variety of situations.

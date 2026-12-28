@@ -9,6 +9,7 @@
 #include <Prefab/PrefabTestDomUtils.h>
 
 #include <AzCore/Interface/Interface.h>
+#include <AzCore/JSON/pointer.h>
 #include <AzCore/JSON/prettywriter.h>
 #include <AzCore/Serialization/Json/JsonSerialization.h>
 #include <AzCore/std/optional.h>

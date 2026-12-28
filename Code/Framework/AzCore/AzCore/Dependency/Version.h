@@ -7,6 +7,7 @@
  */
 #pragma once
 
+#include <AzCore/Dependency/Macros.h>
 #include <AzCore/Outcome/Outcome.h>
 #include <AzCore/std/numeric.h>
 #include <AzCore/std/string/string.h>
@@ -20,8 +21,6 @@
 
 AZ_EXPORT namespace AZ
 {
-#define VERSION_SEPARATOR_CHAR '.'
-#define VERSION_SEPARATOR_STR "."
 
     template <size_t N>
     struct Version

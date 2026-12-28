@@ -18,7 +18,7 @@
 namespace AzFramework
 {
     using FontId = uint32_t;
-    static constexpr FontId InvalidFontId = 0xffffffffu;
+    inline constexpr FontId InvalidFontId = 0xffffffffu;
 
     enum class TextHorizontalAlignment : uint16_t
     {

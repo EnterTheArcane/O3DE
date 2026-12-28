@@ -90,6 +90,28 @@ ly_add_target(
             3rdParty::cityhash
 )
 
+if(O3DE_ENABLE_CXX_MODULES)
+    if(O3DE_MODULE_MAPS_ENABLED)
+        o3de_module_map(AzCore
+            VARIANTS Checked Exceptions StdExceptions
+            CHECKED_EXTRA AzCore/Casting/numeric_cast.h
+            CHECKED_DEFINITIONS AZ_NUMERICCAST_ENABLED HAVE_BENCHMARK
+            EXTRA
+                AzCore/Serialization/AZStdContainers.inl
+                AzCore/Serialization/EditContextConstants.inl
+                AzCore/Math/Internal/VectorConversions.inl
+                AzCore/std/function/function_fwd.h
+                AzCore/DOM/Backends/JSON/JsonSerializationUtils.h
+            TEXTUAL
+                AzCore/base.h AzCore/PlatformIncl.h AzCore/Math/SimdMath.h
+                AzCore/JSON/rapidjson.h AzCore/Casting/numeric_cast.h AzCore/Preprocessor/Sequences.h
+            PREINCLUDE
+                "${CMAKE_CURRENT_SOURCE_DIR}/Modules/ImportPreflight.h"
+        )
+    endif()
+    add_subdirectory(Modules)
+endif()
+
 ly_install_files(
     FILES "Platform/Common/VisualStudio/AzCore/Natvis/AzCore.natvis"
     DESTINATION "Code/Framework/AzCore/Platform/Common/VisualStudio/AzCore/Natvis"
@@ -182,6 +204,10 @@ if(PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
             PRIVATE
                 AZ::AzCore
     )
+    if(O3DE_ENABLE_CXX_MODULES)
+        target_compile_definitions(AzCoreTestDLL PRIVATE AZCORE_TEST_IMPORT_MODULES)
+        set_source_files_properties(Tests/DLLMainTest.cpp PROPERTIES CXX_SCAN_FOR_MODULES ON)
+    endif()
 
     if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
         o3de_pal_dir(pal_tests_dir ${CMAKE_CURRENT_LIST_DIR}/Tests/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
@@ -209,7 +235,8 @@ if(PAL_TRAIT_TEST_GOOGLE_TEST_SUPPORTED)
                 AZ::AzCoreTestDLL
         )
         # Test the macro umbrella before any other header has been processed.
-        set_source_files_properties(Tests/Macros.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON SKIP_PRECOMPILE_HEADERS ON)
+        set_source_files_properties(Tests/Macros.cpp PROPERTIES
+            SKIP_UNITY_BUILD_INCLUSION ON SKIP_PRECOMPILE_HEADERS ON CXX_SCAN_FOR_MODULES OFF)
         ly_add_googletest(
             NAME AZ::AzCore.Tests
             LABELS REQUIRES_tiaf

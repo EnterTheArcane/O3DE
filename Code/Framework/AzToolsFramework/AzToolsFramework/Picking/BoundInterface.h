@@ -60,7 +60,7 @@ namespace AzToolsFramework
         class BoundRequestShapeBase;
 
         using RegisteredBoundId = IdType<struct RegisteredBoundType>;
-        static const RegisteredBoundId InvalidBoundId = RegisteredBoundId(0);
+        inline const RegisteredBoundId InvalidBoundId = RegisteredBoundId(0);
 
         //! This class serves as the base class for the actual bound shapes that various DefaultContextBoundManager-derived
         //! classes return from the function CreateShape.

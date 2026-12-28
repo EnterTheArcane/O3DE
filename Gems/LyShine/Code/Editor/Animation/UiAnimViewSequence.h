@@ -10,6 +10,7 @@
 #pragma once
 
 #include <LyShine/Animation/IUiAnimation.h>
+#include <deque>
 #include "UiAnimViewAnimNode.h"
 #include "Undo/IUndoManagerListener.h"
 

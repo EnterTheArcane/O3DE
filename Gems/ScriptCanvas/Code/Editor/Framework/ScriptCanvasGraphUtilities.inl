@@ -163,7 +163,6 @@ namespace ScriptCanvasEditor
 
         LoadTestGraphResult loadResult;
         loadResult.m_editorAsset = SourceHandle::FromRelativePath(nullptr, assetId.m_guid, asset.RelativePath());
-        AZ::EntityId scriptCanvasId;
         loadResult.m_entity = AZStd::make_unique<AZ::Entity>("Loaded test graph");
         loadResult.m_runtimeAsset = runtimeAsset;
 

@@ -18,10 +18,10 @@ namespace AzToolsFramework
     class BaseManipulator;
 
     using ManipulatorId = IdType<struct ManipulatorType>;
-    static const ManipulatorId InvalidManipulatorId = ManipulatorId(0);
+    inline const ManipulatorId InvalidManipulatorId = ManipulatorId(0);
 
     using ManipulatorManagerId = IdType<struct ManipulatorManagerType>;
-    static const ManipulatorManagerId InvalidManipulatorManagerId = ManipulatorManagerId(0);
+    inline const ManipulatorManagerId InvalidManipulatorManagerId = ManipulatorManagerId(0);
 
     //! EBus interface used to send requests to ManipulatorManager.
     class ManipulatorManagerRequests : public AZ::EBusTraits

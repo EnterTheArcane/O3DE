@@ -78,7 +78,7 @@ AZ_EXPORT namespace AZStd
 
 } // namespace AZStd
 
-namespace std
+AZ_EXPORT namespace std
 {
     // Add TypeInfo overloads for AZStd::unique_ptr
     // The Deleter is not part of the TypeInfo

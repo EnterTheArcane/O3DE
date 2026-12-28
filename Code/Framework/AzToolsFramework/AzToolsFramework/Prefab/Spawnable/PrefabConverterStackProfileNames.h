@@ -14,7 +14,7 @@
 
 namespace AzToolsFramework::Prefab::PrefabConversionUtils
 {
-    inline static constexpr AZStd::string_view PlayInEditor = "PlayInEditor";
-    inline static constexpr AZStd::string_view IntegrationTests = "IntegrationTests";
+    inline constexpr AZStd::string_view PlayInEditor = "PlayInEditor";
+    inline constexpr AZStd::string_view IntegrationTests = "IntegrationTests";
 
 } // namespace AzToolsFramework::Prefab::PrefabConversionUtils

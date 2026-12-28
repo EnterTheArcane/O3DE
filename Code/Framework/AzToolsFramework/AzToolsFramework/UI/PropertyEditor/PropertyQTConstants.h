@@ -13,18 +13,18 @@
 // Provides a shared set of values used by properties as they initialize QT components.
 namespace AzToolsFramework
 {
-    static const int PropertyQTConstant_DefaultHeight = 18;
-    static const int PropertyQTConstant_MinimumWidth = 30;
+    inline const int PropertyQTConstant_DefaultHeight = 18;
+    inline const int PropertyQTConstant_MinimumWidth = 30;
 
-    static const int PropertyQTConstant_LeftMargin = 2;
-    static const int PropertyQTConstant_TopMargin = 2;
+    inline const int PropertyQTConstant_LeftMargin = 2;
+    inline const int PropertyQTConstant_TopMargin = 2;
 
     // A slight right margin keeps the properties from bumping against the right
     // side of the window. This is especially useful for sliders, to avoid accidental
     // window resizing when someone wishes to manipulate the slider.
-    static const int PropertyQTConstant_RightMargin = 4;
-    static const int PropertyQTConstant_BottomMargin = 2;
+    inline const int PropertyQTConstant_RightMargin = 4;
+    inline const int PropertyQTConstant_BottomMargin = 2;
 
     //! String for displaying inifinity
-    static constexpr const char* PropertyQTConstant_InfinityString = "INF";
+    inline constexpr const char* PropertyQTConstant_InfinityString = "INF";
 };

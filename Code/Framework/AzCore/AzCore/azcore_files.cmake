@@ -6,6 +6,10 @@
 #
 #
 
+set(CXX_MODULES
+    Module.ixx
+)
+
 set(FILES
     AzCoreModule.h
     AzCoreModule.cpp
@@ -116,6 +120,7 @@ set(FILES
     Debug/TraceReflection.h
     Dependency/Dependency.h
     Dependency/Dependency.inl
+    Dependency/Macros.h
     Dependency/Version.h
     Docs.h
     DOM/DomBackend.cpp
@@ -360,6 +365,7 @@ set(FILES
     Math/MathIntrinsics.h
     Math/MathReflection.cpp
     Math/MathReflection.h
+    Math/MathBase.h
     Math/MathScriptHelpers.cpp
     Math/MathScriptHelpers.h
     Math/MathUtils.cpp

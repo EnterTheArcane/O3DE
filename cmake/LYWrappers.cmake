@@ -7,6 +7,24 @@
 #
 
 set(LY_UNITY_BUILD ON CACHE BOOL "UNITY builds")
+option(O3DE_ENABLE_CXX_MODULES "Build named C++ modules declared in target file lists" OFF)
+set(O3DE_MODULE_MAPS_ENABLED OFF)
+
+if(O3DE_ENABLE_CXX_MODULES)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"
+        AND CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS MATCHES "(^|/)o3de-scan-deps([.]exe)?$")
+        set(O3DE_MODULE_MAPS_ENABLED ON)
+        include("${CMAKE_CURRENT_LIST_DIR}/ModuleImports.cmake")
+    endif()
+    if(CMAKE_VERSION VERSION_LESS 3.28)
+        message(FATAL_ERROR "O3DE_ENABLE_CXX_MODULES requires CMake 3.28 or newer")
+    endif()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+        AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"
+        AND (CMAKE_VERSION VERSION_LESS 4.4 OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19.1 OR NOT CMAKE_GENERATOR MATCHES "^Ninja"))
+        message(FATAL_ERROR "C++ modules with clang-cl require CMake 4.4+, clang-cl 19.1+, and a Ninja generator")
+    endif()
+endif()
 
 include(CMakeFindDependencyMacro)
 include(cmake/LyAutoGen.cmake)
@@ -75,7 +93,7 @@ define_property(TARGET PROPERTY RUNTIME_DEPENDENCIES_DEPENDS
 # \arg:AUTOUIC enables Qt uic in the target
 # \arg:AUTORCC enables Qt rcc in the target
 # \arg:NO_UNITY Prevent the target from employing unity builds even when unity builds (LY_UNITY_BUILD) are enabled
-# \arg:FILES_CMAKE list of *_files.cmake files that contain files for this target
+# \arg:FILES_CMAKE list of *_files.cmake files defining FILES and optional CXX_MODULES for this target
 # \arg:GENERATED_FILES list of files to add to this target that are generated out of some other task
 # \arg:INCLUDE_DIRECTORIES list of directories to use as include paths
 # \arg:BUILD_DEPENDENCIES list of interfaces this target depends on (could be a compilation dependency
@@ -131,6 +149,7 @@ function(ly_add_target)
     # Targets can be declared recursively while resolving another targets dependencies.
     # Do not inherit the consumers accumulated source list.
     set(ALLFILES "")
+    set(ALL_CXX_MODULES "")
     foreach(file_cmake ${ly_add_target_FILES_CMAKE})
         ly_include_cmake_file_list(${file_cmake})
     endforeach()
@@ -220,6 +239,21 @@ function(ly_add_target)
         set_source_files_properties(${ly_add_target_GENERATED_FILES}
             PROPERTIES GENERATED TRUE
         )
+    endif()
+
+    if(O3DE_ENABLE_CXX_MODULES AND ALL_CXX_MODULES)
+        get_target_property(target_type ${ly_add_target_NAME} TYPE)
+        if(target_type STREQUAL "EXECUTABLE" OR target_type STREQUAL "MODULE_LIBRARY")
+            set(module_scope PRIVATE)
+        else()
+            set(module_scope PUBLIC)
+        endif()
+        target_compile_features(${ly_add_target_NAME} ${module_scope} cxx_std_20)
+        target_sources(${ly_add_target_NAME} ${module_scope} FILE_SET CXX_MODULES FILES ${ALL_CXX_MODULES})
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+            # CMake passes -TP alongside the explicit module language on clang-cl.
+            set_property(SOURCE ${ALL_CXX_MODULES} APPEND PROPERTY COMPILE_OPTIONS -Wno-unused-command-line-argument)
+        endif()
     endif()
 
     if(${ly_add_target_EXECUTABLE} OR ${ly_add_target_APPLICATION})
@@ -341,6 +375,15 @@ function(ly_add_target)
         ly_add_dependencies(${ly_add_target_NAME} ${additional_dependencies})
         # Clear the variable so we can track issues in case some dependency is added after
         set_property(GLOBAL PROPERTY LY_DELAYED_DEPENDENCIES_${ly_add_target_NAME})
+    endif()
+
+    if(O3DE_MODULE_MAPS_ENABLED AND NOT ly_add_target_NAMESPACE STREQUAL "3rdParty"
+        AND NOT ly_add_target_IMPORTED AND linking_options IN_LIST unity_target_types)
+        get_property(pending DIRECTORY PROPERTY O3DE_IMPORT_TARGETS)
+        if(NOT pending)
+            cmake_language(DEFER CALL o3de_enable_module_imports)
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY O3DE_IMPORT_TARGETS ${ly_add_target_NAME})
     endif()
 
     # Store the target so we can walk through all of them in LocationDependencies.cmake

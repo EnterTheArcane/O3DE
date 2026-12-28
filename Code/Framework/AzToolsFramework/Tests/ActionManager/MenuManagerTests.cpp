@@ -11,6 +11,7 @@
 
 #include <QMenu>
 #include <QMenuBar>
+#include <QWidgetAction>
 
 namespace UnitTest
 {

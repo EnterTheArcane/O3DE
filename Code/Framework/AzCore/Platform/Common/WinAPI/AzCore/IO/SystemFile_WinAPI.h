@@ -13,7 +13,7 @@
 
 #include <AzCore/std/typetraits/underlying_type.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     namespace IO
     {

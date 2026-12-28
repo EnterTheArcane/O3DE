@@ -20,7 +20,7 @@ namespace AzToolsFramework
          */
         using TypeFingerprint = size_t;
 
-        static const TypeFingerprint InvalidTypeFingerprint = 0;
+        inline const TypeFingerprint InvalidTypeFingerprint = 0;
 
         using TypeCollection = AZStd::unordered_set<AZ::TypeId>;
 

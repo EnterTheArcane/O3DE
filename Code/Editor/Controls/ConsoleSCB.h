@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <deque>
+
 #include "Settings.h"
 #include "IConsole.h"
 #include "IEditor.h"

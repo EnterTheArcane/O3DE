@@ -472,7 +472,7 @@ void FlyCameraInputComponent::OnVirtualRightThumbstickEvent(const InputChannel& 
 float FlyCameraInputComponent::GetViewWidth() const
 {
     float viewWidth = 256.0f;
-    Camera::CameraRequestBus::EventResult(viewWidth, GetEntityId(), &Camera::CameraRequestBus::Events::GetFrustumWidth);
+    ::Camera::CameraRequestBus::EventResult(viewWidth, GetEntityId(), &::Camera::CameraRequestBus::Events::GetFrustumWidth);
     return viewWidth;
 }
 
@@ -480,6 +480,6 @@ float FlyCameraInputComponent::GetViewWidth() const
 float FlyCameraInputComponent::GetViewHeight() const
 {
     float viewHeight = 256.0f;
-    Camera::CameraRequestBus::EventResult(viewHeight, GetEntityId(), &Camera::CameraRequestBus::Events::GetFrustumHeight);
+    ::Camera::CameraRequestBus::EventResult(viewHeight, GetEntityId(), &::Camera::CameraRequestBus::Events::GetFrustumHeight);
     return viewHeight;
 }

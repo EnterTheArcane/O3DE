@@ -2458,6 +2458,13 @@ AZ_EXPORT namespace AZStd
         inline namespace chrono_literals
         {
             using namespace std::literals::chrono_literals;
+            // A using-directive alone does not expose these operators to module importers.
+            using std::literals::chrono_literals::operator""h;
+            using std::literals::chrono_literals::operator""min;
+            using std::literals::chrono_literals::operator""s;
+            using std::literals::chrono_literals::operator""ms;
+            using std::literals::chrono_literals::operator""us;
+            using std::literals::chrono_literals::operator""ns;
 
             // Note that C++20 defines ""d and ""y string literals, but they are reserved and thus can't be defined by user
 

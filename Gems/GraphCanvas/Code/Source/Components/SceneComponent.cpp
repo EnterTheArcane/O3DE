@@ -3395,8 +3395,6 @@ namespace GraphCanvas
 
         Endpoint newEndpoint;
 
-        AZ::EntityId connectionId;
-
         AZStd::vector< SlotId > slotIds;
         NodeRequestBus::EventResult(slotIds, startNode, &NodeRequests::GetVisibleSlotIds);
 
@@ -3628,7 +3626,6 @@ namespace GraphCanvas
 
                         if (owningGroup.IsValid())
                         {
-                            AZ::EntityId previousGroup;
                             while (owningGroup.IsValid())
                             {
                                 if (selectedGroups.find(owningGroup) != selectedGroups.end())

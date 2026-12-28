@@ -128,7 +128,7 @@ AZ_EXPORT namespace AZ
     AZ_THREAD_LOCAL ThreadPoolData* ThreadPoolSchemaHelper<Allocator>::m_threadData = nullptr;
 }
 
-namespace AZ::Internal
+AZ_EXPORT namespace AZ::Internal
 {
     template<class Allocator>
     class PoolAllocation;

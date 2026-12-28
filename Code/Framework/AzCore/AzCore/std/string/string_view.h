@@ -598,6 +598,20 @@ AZ_EXPORT namespace AZStd
 
 namespace AZStd::Internal
 {
+    // Defer range_value_t until deduction. MSVC 19.52 otherwise loads PathView
+    // while basic_string_view is still incomplete during module import.
+    template<class R>
+    struct StringViewRangeValue
+    {
+    };
+
+    template<class R>
+        requires requires { typename ranges::range_value_t<R>; }
+    struct StringViewRangeValue<R>
+    {
+        using type = ranges::range_value_t<R>;
+    };
+
     template <class Element, class Traits, class R>
     constexpr bool convertible_to_string_view = false;
 
@@ -1010,7 +1024,7 @@ AZ_EXPORT namespace AZStd
     template<class It, class End>
     basic_string_view(It, End)->basic_string_view<iter_value_t<It>>;
     template<class R>
-    basic_string_view(R&&)->basic_string_view<ranges::range_value_t<R>>;
+    basic_string_view(R&&)->basic_string_view<typename Internal::StringViewRangeValue<R>::type>;
 
     using string_view = basic_string_view<char>;
     using wstring_view = basic_string_view<wchar_t>;

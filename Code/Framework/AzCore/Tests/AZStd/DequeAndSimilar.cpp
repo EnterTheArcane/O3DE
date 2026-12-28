@@ -16,6 +16,7 @@
 #include <AzCore/std/containers/set.h>
 #include <AzCore/std/containers/span.h>
 #include <AzCore/std/containers/stack.h>
+#include <stack>
 #include <AzCore/std/ranges/transform_view.h>
 
 #define AZ_TEST_VALIDATE_EMPTY_DEQUE(_Deque) \

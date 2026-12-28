@@ -9,6 +9,7 @@
 #pragma once
 
 #include <AzCore/std/createdestroy.h>
+#include <AzCore/std/Macros.h>
 #include <AzCore/std/iterator.h>
 #include <AzCore/std/functional_basic.h>
 #include <AzCore/std/typetraits/common_type.h>
@@ -425,9 +426,6 @@ AZ_EXPORT namespace AZStd
             sc->m_uint = (x >> 24) | ((x << 8) & 0x00FF0000) | ((x >> 8) & 0x0000FF00) | (x << 24);
         }
     };
-
-#   define AZ_UINT64_CONST(_Value) _Value
-#   define AZ_INT64_CONST(_Value) _Value
 
     template<typename T>
     struct endian_swap_impl<T, 8>

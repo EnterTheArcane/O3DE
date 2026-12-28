@@ -8,10 +8,9 @@
 
 #! ly_include_cmake_file_list: includes a cmake file list
 #
-# Includes a .cmake file that contains a variable "FILE" with the list of files
-# The function appends the list of files to the variable ALLFILES. Callers of this
-# function can include multiple cmake file list files and then use ALLFILES as the
-# source for libraries/binaries/etc. Files that need to be excluded from unity builds
+# Each list can define FILES, CXX_MODULES or both. Accumulate ordinary sources
+# in ALLFILES and named module interfaces in ALL_CXX_MODULES so the caller can
+# create a separate CXX_MODULES file set. Files that need to be excluded from unity builds
 # due to possible ODR violations will need to be set in the variable 'SKIP_UNITY_BUILD_INCLUSION_FILES'
 # in the same .cmake file (regardless of whether unity builds are enabled or not)
 #
@@ -23,8 +22,24 @@ function(ly_include_cmake_file_list file)
 
     set(UNITY_AUTO_EXCLUSIONS)
 
+    set(FILES "")
+    set(CXX_MODULES "")
     include(${file})
     get_filename_component(file_path "${file}" PATH)
+    # Resolve module interfaces relative to their owning file list, like FILES.
+    # Keep them out of the ordinary source list, including when modules are disabled.
+    if(CXX_MODULES)
+        cmake_path(ABSOLUTE_PATH file NORMALIZE OUTPUT_VARIABLE list_path)
+        cmake_path(GET list_path PARENT_PATH list_dir)
+        foreach(interface IN LISTS CXX_MODULES)
+            cmake_path(ABSOLUTE_PATH interface BASE_DIRECTORY "${list_dir}" NORMALIZE)
+            if(NOT EXISTS "${interface}")
+                message(SEND_ERROR "Module interface ${interface} referenced in ${file} not found")
+            endif()
+            list(APPEND ALL_CXX_MODULES "${interface}")
+        endforeach()
+        set(ALL_CXX_MODULES "${ALL_CXX_MODULES}" PARENT_SCOPE)
+    endif()
     if(file_path)
         foreach(f ${FILES})
             cmake_path(IS_RELATIVE f is_relative)

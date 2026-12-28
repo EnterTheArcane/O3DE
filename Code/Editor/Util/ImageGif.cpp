@@ -42,13 +42,13 @@ static int BitOffset = 0,       /* Bit Offset of next code */
            XC = 0, YC = 0, /* Output X and Y coords of current pixel */
            Pass = 0,    /* Used by output routine if interlaced pic */
            OutCount = 0, /* Decompressor output 'stack count' */
-           RWidth, RHeight, /* screen dimensions */
+           RWidth [[maybe_unused]], RHeight [[maybe_unused]], /* screen dimensions */
            Width, Height, /* image dimensions */
-           LeftOfs, TopOfs, /* image offset */
-           BitsPerPixel, /* Bits per pixel, read from GIF header */
+           LeftOfs [[maybe_unused]], TopOfs [[maybe_unused]], /* image offset */
+           BitsPerPixel [[maybe_unused]], /* Bits per pixel, read from GIF header */
            BytesPerScanline, /* bytes per scanline in output raster */
            ColorMapSize, /* number of colors */
-           Background,  /* background color */
+           Background [[maybe_unused]],  /* background color */
            CodeSize,    /* Code size, read from GIF header */
            InitCodeSize, /* Starting code size, used during Clear */
            Code,    /* Value returned by ReadCode */
@@ -71,7 +71,7 @@ static uint8* IndexImage;
 static uint8* Raster;           /* The raster data stream, unblocked */
 
 static uint8 used[256];
-static int  numused;
+static int  numused [[maybe_unused]];
 
 const char* id87 = "GIF87a";
 const char* id89 = "GIF89a";

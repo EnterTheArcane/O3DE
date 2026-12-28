@@ -465,6 +465,8 @@ AZ_EXPORT namespace AZ
         }
     };
 
+    extern template AZCORE_API void OnDemandReflection<AZStd::vector<AZ::EntityId>>::Reflect(AZ::ReflectContext*);
+
     /// OnDemand reflection for AZStd::array
     template<class T, AZStd::size_t N>
     struct OnDemandReflection< AZStd::array<T, N> >

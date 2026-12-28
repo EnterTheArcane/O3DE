@@ -510,8 +510,6 @@ namespace DebugDraw
 
         // Draw text elements and remove any that are expired
         float currentOnScreenY = 20.f; // Initial shift down for the 1st line, then recalculate shifts down for next lines accounting for textElement.m_fontScale
-        AZ::EntityId lastTargetEntityId;
-
         for (auto& textElement : m_activeTexts)
         {
             const AZ::Color textColor = needsGammaConversion ? textElement.m_color.GammaToLinear() : textElement.m_color;

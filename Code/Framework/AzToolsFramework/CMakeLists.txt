@@ -63,6 +63,33 @@ ly_add_target(
             AZ::AzQtComponents
 )
 
+if(O3DE_MODULE_MAPS_ENABLED)
+    o3de_module_map(AzToolsFramework FROM_SOURCES
+        TEXTUAL
+            AzToolsFramework/AzToolsFrameworkAPI.h
+            # AssetSelectionModel.h brings AssetBrowser into global scope. Keep its
+            # Utils namespace out of unrelated consumers that also use AZ::Utils.
+            AzToolsFramework/AssetBrowser/Entries/AssetBrowserEntryUtils.h
+        PREINCLUDE
+            "${CMAKE_CURRENT_SOURCE_DIR}/AzToolsFramework/AzToolsFrameworkAPI.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/AzToolsFramework/Macros.h"
+            # Clang cannot merge the QPermission variable template after importing QtWidgets.
+            QtCore/qpermissions.h)
+
+    if(PAL_TRAIT_BUILD_TESTS_SUPPORTED AND NOT LY_DISABLE_TEST_MODULES)
+        ly_add_target(
+            NAME AzToolsFramework.Modules.Tests EXECUTABLE
+            NAMESPACE AZ
+            FILES_CMAKE
+                Tests/module_tests_files.cmake
+            BUILD_DEPENDENCIES
+                PRIVATE
+                    AZ::AzToolsFramework
+        )
+        add_test(NAME AZ::AzToolsFramework.Modules.Tests COMMAND AzToolsFramework.Modules.Tests)
+    endif()
+endif()
+
 ################################################################################
 # Tests
 ################################################################################

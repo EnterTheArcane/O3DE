@@ -24,11 +24,11 @@ namespace AzToolsFramework
     /// @name Reverse URLs.
     /// Used to identify common actions and override them when necessary.
     //@{
-    static const AZ::Crc32 s_backAction = AZ_CRC_CE("org.o3de.action.common.back");
-    static const AZ::Crc32 s_deleteAction = AZ_CRC_CE("org.o3de.action.common.delete");
-    static const AZ::Crc32 s_duplicateAction = AZ_CRC_CE("org.o3de.action.common.duplicate");
-    static const AZ::Crc32 s_nextComponentMode = AZ_CRC_CE("org.o3de.action.common.nextComponentMode");
-    static const AZ::Crc32 s_previousComponentMode = AZ_CRC_CE("org.o3de.action.common.previousComponentMode");
+    inline const AZ::Crc32 s_backAction = AZ_CRC_CE("org.o3de.action.common.back");
+    inline const AZ::Crc32 s_deleteAction = AZ_CRC_CE("org.o3de.action.common.delete");
+    inline const AZ::Crc32 s_duplicateAction = AZ_CRC_CE("org.o3de.action.common.duplicate");
+    inline const AZ::Crc32 s_nextComponentMode = AZ_CRC_CE("org.o3de.action.common.nextComponentMode");
+    inline const AZ::Crc32 s_previousComponentMode = AZ_CRC_CE("org.o3de.action.common.previousComponentMode");
     //@}
 
     /// Specific Action properties to be sent to a type implementing

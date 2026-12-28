@@ -29,7 +29,7 @@ namespace AzToolsFramework
 
     namespace AssetDatabase
     {
-        constexpr AZ::s64 InvalidEntryId = -1;
+        inline constexpr AZ::s64 InvalidEntryId = -1;
 
         //! List all database version changes here with descriptive naming to explain what was changed in
         //! the database

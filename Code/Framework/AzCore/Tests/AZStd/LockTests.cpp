@@ -70,8 +70,8 @@ namespace UnitTest
         bool m_locked{};
     };
 
-    static uint32_t m_nonAtomicAccumulator1{ 0 };
-    static uint32_t m_nonAtomicAccumulator2{ 0 };
+    [[maybe_unused]] static uint32_t m_nonAtomicAccumulator1{ 0 };
+    [[maybe_unused]] static uint32_t m_nonAtomicAccumulator2{ 0 };
 
     template<typename Lockable1, typename Lockable2>
     static void Thread1Test(Lockable1& lockable1, Lockable2& lockable2)

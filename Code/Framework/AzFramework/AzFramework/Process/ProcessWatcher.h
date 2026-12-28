@@ -59,7 +59,7 @@ namespace AzFramework
             bool m_tetherLifetime = false;
         };
 
-        static const AZ::u32 INFINITE_TIMEOUT = (AZ::u32) -1;
+        inline const AZ::u32 INFINITE_TIMEOUT = (AZ::u32) -1;
         AZF_API bool LaunchProcess(const ProcessLaunchInfo& processLaunchInfo, ProcessData& processData);
         AZF_API bool LaunchUnwatchedProcess(const ProcessLaunchInfo& processLaunchInfo);
     }  // namespace ProccessLauncher

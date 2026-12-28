@@ -8,9 +8,7 @@
 
 #pragma once
 
-#include <AzCore/base.h>
-#include <float.h>
+#include <AzCore/Math/MathBase.h>
 #include <math.h>
 #include <AzCore/Math/Internal/MathTypes_Platform.h>
-#include <AzCore/Math/MathUtils.h>
 #include <AzCore/Math/SimdMath.h>

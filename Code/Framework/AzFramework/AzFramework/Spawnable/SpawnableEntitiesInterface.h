@@ -31,11 +31,11 @@ namespace AzFramework
 {
     AZ_TYPE_SAFE_INTEGRAL(SpawnablePriority, uint8_t);
 
-    inline static constexpr SpawnablePriority SpawnablePriority_Highest  { 0 };
-    inline static constexpr SpawnablePriority SpawnablePriority_High     { 32 };
-    inline static constexpr SpawnablePriority SpawnablePriority_Default  { 128 };
-    inline static constexpr SpawnablePriority SpawnablePriority_Low      { 192 };
-    inline static constexpr SpawnablePriority SpawnablePriority_Lowest   { 255 };
+    inline constexpr SpawnablePriority SpawnablePriority_Highest  { 0 };
+    inline constexpr SpawnablePriority SpawnablePriority_High     { 32 };
+    inline constexpr SpawnablePriority SpawnablePriority_Default  { 128 };
+    inline constexpr SpawnablePriority SpawnablePriority_Low      { 192 };
+    inline constexpr SpawnablePriority SpawnablePriority_Lowest   { 255 };
 
     class AZF_API SpawnableEntityContainerView
     {

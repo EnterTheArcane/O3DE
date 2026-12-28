@@ -13,5 +13,5 @@
 namespace AzFramework
 {
     using ViewportId = int;
-    static constexpr ViewportId InvalidViewportId = std::numeric_limits<ViewportId>::max();
+    inline constexpr ViewportId InvalidViewportId = std::numeric_limits<ViewportId>::max();
 } //namespace AzFramework

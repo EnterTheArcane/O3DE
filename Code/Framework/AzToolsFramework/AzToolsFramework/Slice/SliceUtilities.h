@@ -521,12 +521,12 @@ namespace AzToolsFramework
             const AZ::Data::Asset<AZ::SliceAsset>& targetSlice,
             WillPushEntityCallback willPushEntityCallback);
 
-        static constexpr const char* splitterColor = "black";
-        static constexpr const char* detachMenuItemHoverColor = "#4285F4";
-        static constexpr const char* detachMenuItemDefaultColor = "#ffffff";
-        static constexpr const char* detailWidgetBackgroundColor = "#303030";
-        static constexpr const char* unsavableChangesTextColor = "#ff3f3f";
-        static constexpr const char* conflictedChangesTextColor = "red";
+        inline constexpr const char* splitterColor = "black";
+        inline constexpr const char* detachMenuItemHoverColor = "#4285F4";
+        inline constexpr const char* detachMenuItemDefaultColor = "#ffffff";
+        inline constexpr const char* detailWidgetBackgroundColor = "#303030";
+        inline constexpr const char* unsavableChangesTextColor = "#ff3f3f";
+        inline constexpr const char* conflictedChangesTextColor = "red";
 
     } // namespace SliceUtilities
 

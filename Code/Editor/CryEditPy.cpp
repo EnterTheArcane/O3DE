@@ -396,7 +396,7 @@ namespace
 
 namespace
 {
-    bool g_runScriptResult = false; // true -> success, false -> failure
+    [[maybe_unused]] bool g_runScriptResult = false; // true -> success, false -> failure
 }
 
 namespace

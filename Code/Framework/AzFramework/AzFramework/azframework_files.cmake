@@ -6,7 +6,14 @@
 #
 #
 
+if(O3DE_MODULE_MAPS_ENABLED)
+    set(CXX_MODULES Module.ixx)
+endif()
+
 set(FILES
+    Macros.h
+    Components/Macros.h
+    Network/Macros.h
     Asset/AssetSystemComponentHelper.cpp
     AzFrameworkAPI.h
     AzFrameworkModule.h

@@ -6,7 +6,16 @@
 #
 #
 
+if(O3DE_MODULE_MAPS_ENABLED)
+    set(CXX_MODULES Module.ixx)
+endif()
+
 set(FILES
+    Macros.h
+    ToolsComponents/Macros.h
+    Thumbnails/Macros.h
+    Debug/Macros.h
+    PythonTerminal/Macros.h
     ActionManager/ActionManagerRegistrationNotificationBus.cpp
     ActionManager/ActionManagerRegistrationNotificationBus.h
     ActionManager/ActionManagerSystemComponent.cpp

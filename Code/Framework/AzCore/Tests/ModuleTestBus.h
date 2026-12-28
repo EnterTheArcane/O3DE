@@ -6,7 +6,11 @@
  *
  */
 
+#if defined(AZCORE_TEST_IMPORT_MODULES)
+import AzCore;
+#else
 #include <AzCore/EBus/EBus.h>
+#endif
 
 class ModuleTestRequests
     : public AZ::EBusTraits

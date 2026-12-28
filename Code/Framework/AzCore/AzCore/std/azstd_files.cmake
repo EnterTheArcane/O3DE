@@ -43,6 +43,7 @@ set(FILES
     iterator.h
     limits.h
     Macros.h
+    ModuleHeaders.h
     numeric.h
     math.h
     metaprogramming/ratio.h

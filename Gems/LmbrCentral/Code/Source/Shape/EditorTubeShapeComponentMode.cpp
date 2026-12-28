@@ -8,6 +8,8 @@
 
 #include "EditorTubeShapeComponentMode.h"
 
+#include <QKeySequence>
+
 #include <AzToolsFramework/ActionManager/Action/ActionManagerInterface.h>
 #include <AzToolsFramework/ActionManager/Menu/MenuManagerInterface.h>
 #include <AzToolsFramework/ActionManager/HotKey/HotKeyManagerInterface.h>

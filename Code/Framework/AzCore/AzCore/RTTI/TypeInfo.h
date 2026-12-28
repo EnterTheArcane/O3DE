@@ -188,6 +188,11 @@ AZ_EXPORT namespace AZ
             *destination = 0;
         }
 
+        inline void ReportInvalidTemplateUuid([[maybe_unused]] const char* name, [[maybe_unused]] const char* requiredUuid)
+        {
+            AZ_Assert(false, "Call to macro with template name %s, requires either a valid %s", name, requiredUuid);
+        }
+
         inline constexpr AZStd::string_view TypeNameSeparator = ", ";
 
         template<class... Tn>
@@ -468,7 +473,7 @@ AZ_EXPORT namespace AZ
     AZ_TYPE_INFO_SPECIALIZE_WITH_NAME_DECL_API(AZCORE_API, PlatformID);
 }
 
-namespace AZStd
+AZ_EXPORT namespace AZStd
 {
     AZ_TYPE_INFO_SPECIALIZE_WITH_NAME_DECL_API(AZCORE_API, AZStd::monostate);
     AZ_TYPE_INFO_SPECIALIZE_WITH_NAME_DECL_API(AZCORE_API, AZStd::allocator);
@@ -497,7 +502,7 @@ namespace AZStd
     AZ_TYPE_INFO_INTERNAL_SPECIALIZED_TEMPLATE_POSTFIX_UUID(AZStd::fixed_forward_list, "AZStd::fixed_forward_list", "{0D9D2AB2-F0CC-4E30-A209-A33D78717649}", AZ_TYPE_INFO_INTERNAL_TYPENAME, AZ_TYPE_INFO_INTERNAL_AUTO);
     AZ_TYPE_INFO_INTERNAL_SPECIALIZED_TEMPLATE_POSTFIX_UUID(AZStd::bitset, "AZStd::bitset", "{6BAE9836-EC49-466A-85F2-F4B1B70839FB}", AZ_TYPE_INFO_INTERNAL_AUTO);
 
-    static constexpr const char* s_variantTypeId{ "{1E8BB1E5-410A-4367-8FAA-D43A4DE14D4B}" };
+    inline constexpr const char* s_variantTypeId{ "{1E8BB1E5-410A-4367-8FAA-D43A4DE14D4B}" };
     AZ_TYPE_INFO_INTERNAL_SPECIALIZED_TEMPLATE_PREFIX_UUID(AZStd::variant, "AZStd::variant", s_variantTypeId, AZ_TYPE_INFO_INTERNAL_TYPENAME_VARARGS);
 
     // GetO3deTypeName/GetO3deTypeId overload for AZStd::function

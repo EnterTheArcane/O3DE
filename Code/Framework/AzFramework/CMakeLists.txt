@@ -41,6 +41,20 @@ ly_add_target(
             3rdParty::lz4
 )
 
+if(O3DE_MODULE_MAPS_ENABLED)
+    # The module re-exports AzCore to importers.
+    ly_target_link_libraries(AzFramework INTERFACE AZ::AzCore)
+    o3de_module_map(AzFramework FROM_SOURCES
+        EXPORT_DEFINE AZF_EXPORTS
+        TEXTUAL
+            AzFramework/AzFrameworkAPI.h
+            AzFramework/UnitTest/FrameworkTestTypes.h
+            AzFramework/UnitTest/TestDebugDisplayRequests.h
+        PREINCLUDE
+            "${CMAKE_CURRENT_SOURCE_DIR}/AzFramework/AzFrameworkAPI.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/AzFramework/Macros.h")
+endif()
+
 ly_add_target(
     NAME AzFramework.NativeUI ${PAL_TRAIT_MONOLITHIC_DRIVEN_LIBRARY_TYPE}
     NAMESPACE AZ
@@ -74,6 +88,19 @@ ly_add_source_properties(
     VALUES ${LY_SEARCH_MODE_DEFINE})
 
 if(PAL_TRAIT_BUILD_TESTS_SUPPORTED)
+
+    if(O3DE_MODULE_MAPS_ENABLED AND NOT LY_DISABLE_TEST_MODULES)
+        ly_add_target(
+            NAME AzFramework.Modules.Tests EXECUTABLE
+            NAMESPACE AZ
+            FILES_CMAKE
+                Tests/module_tests_files.cmake
+            BUILD_DEPENDENCIES
+                PRIVATE
+                    AZ::AzFramework
+        )
+        add_test(NAME AZ::AzFramework.Modules.Tests COMMAND AzFramework.Modules.Tests)
+    endif()
 
     o3de_pal_dir(test_pal_dir ${CMAKE_CURRENT_LIST_DIR}/Tests/Platform/${PAL_PLATFORM_NAME} ${O3DE_ENGINE_RESTRICTED_PATH} ${LY_ROOT_FOLDER})
 

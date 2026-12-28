@@ -8,6 +8,11 @@
 
 #pragma once
 
+// Class-scope uses require static. The module interface emits namespace-scope traits with external linkage.
+#ifndef AZ_INTERNAL_HAS_MEMBER_LINKAGE
+#   define AZ_INTERNAL_HAS_MEMBER_LINKAGE static
+#endif
+
 /**
 * Helper to create checkers for member function inside a class.
 * Explanation of how checks are done:
@@ -59,7 +64,7 @@
     {                                                                                              \
     };                                                                                             \
     template <class T>                                                                             \
-    inline static constexpr bool Has##_HasName ## _v = Has##_HasName<T>::value;
+    AZ_INTERNAL_HAS_MEMBER_LINKAGE constexpr bool Has##_HasName ## _v = Has##_HasName<T>::value;
 
 #define AZ_HAS_MEMBER(_HasName, _FunctionName, _ResultType, _ParamsSignature) \
     AZ_HAS_MEMBER_QUAL(_HasName, _FunctionName, _ResultType, _ParamsSignature,)
@@ -96,7 +101,7 @@
     {                                                                                            \
     };                                                                                           \
     template <class T>                                                                           \
-    inline static constexpr bool Has##_HasName ## _v = Has##_HasName<T>::value;
+    AZ_INTERNAL_HAS_MEMBER_LINKAGE constexpr bool Has##_HasName ## _v = Has##_HasName<T>::value;
 
 #define AZ_HAS_MEMBER_INCLUDE_BASE(_HasName, _FunctionName, _ResultType, _ParamsSignature) \
     AZ_HAS_MEMBER_INCLUDE_BASE_QUAL(_HasName, _FunctionName, _ResultType, _ParamsSignature,)
@@ -134,4 +139,4 @@
     {                                                                                        \
     };                                                                                       \
     template<class T>                                                                        \
-    inline static constexpr bool Has##_HasName ## _v = Has##_HasName<T>::value;
+    AZ_INTERNAL_HAS_MEMBER_LINKAGE constexpr bool Has##_HasName ## _v = Has##_HasName<T>::value;

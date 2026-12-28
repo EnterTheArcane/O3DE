@@ -8,58 +8,25 @@
 
 #pragma once
 
-#include <AzCore/base.h>
+#include <AzCore/Math/MathBase.h>
 #include <AzCore/std/limits.h>
 #include <AzCore/std/math.h>
 #include <AzCore/std/typetraits/conditional.h>
 #include <AzCore/std/typetraits/is_integral.h>
 #include <AzCore/std/typetraits/is_signed.h>
 #include <AzCore/std/typetraits/is_unsigned.h>
-#include <AzCore/std/utils.h>
+#include <AzCore/std/utility/pair_fwd.h>
+#include <AzCore/std/utility/tuple_fwd.h>
 
-#include <float.h>
 #include <limits>
 #include <math.h>
 #include <utility>
 #include <inttypes.h>
 
-#include <AzCore/Math/Macros.h>
-
 AZ_EXPORT namespace AZ
 {
     class Quaternion;
     class SimpleLcgRandom;
-
-    //! Important constants.
-    namespace Constants
-    {
-        inline constexpr float Pi = 3.14159265358979323846f;
-        inline constexpr float TwoPi = 6.28318530717958647692f;
-        inline constexpr float HalfPi = 1.57079632679489661923f;
-        inline constexpr float QuarterPi = 0.78539816339744830962f;
-        inline constexpr float TwoOverPi = 0.63661977236758134308f;
-        inline constexpr float MaxFloatBeforePrecisionLoss = 100000.f;
-        inline constexpr float Tolerance = 0.001f;
-        inline constexpr float FloatMax = FLT_MAX;
-        inline constexpr float FloatEpsilon = FLT_EPSILON;
-
-        enum class Axis : AZ::u8
-        {
-            XPositive,
-            XNegative,
-            YPositive,
-            YNegative,
-            ZPositive,
-            ZNegative
-        };
-    }
-
-    //! Compile-time test for power of two, useful for static asserts
-    //! usage: IsPowerOfTwo<(thing you're testing)>::Value
-    constexpr bool IsPowerOfTwo(uint32_t testValue)
-    {
-        return (testValue & (testValue - 1)) == 0;
-    }
 
     //! Calculates at compile-time the number of bits required to represent the given max value.
     constexpr uint32_t RequiredBitsForValue(uint64_t maxValue)
@@ -93,14 +60,6 @@ AZ_EXPORT namespace AZ
              : (MAX_VALUE > 0x000000000000FFFF) ? 4
              : (MAX_VALUE > 0x00000000000000FF) ? 2
              : 1;
-    }
-
-    //! Compile-time check of address alignment.
-    template <uint32_t Alignment>
-    AZ_MATH_INLINE bool IsAligned(const void* addr)
-    {
-        static_assert(IsPowerOfTwo(Alignment), "Alignment must be a power of two");
-        return (reinterpret_cast<uintptr_t>(addr) & (Alignment - 1)) == 0;
     }
 
     template <uint32_t BYTE_COUNT, bool IS_SIGNED = false> struct SizeType { };

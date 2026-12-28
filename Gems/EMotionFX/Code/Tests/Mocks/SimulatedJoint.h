@@ -6,10 +6,6 @@
  *
  */
 
-#include <AzTest/AzTest.h>
-#include <AzCore/Memory/SystemAllocator.h>
-#include <AzCore/RTTI/TypeInfo.h>
-
 namespace EMotionFX
 {
     class SimulatedObject;

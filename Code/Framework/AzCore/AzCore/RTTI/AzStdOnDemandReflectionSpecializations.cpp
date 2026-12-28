@@ -16,6 +16,8 @@
 #include <AzCore/RTTI/AzStdOnDemandReflection.inl>
 #include <AzCore/RTTI/AzStdOnDemandReflectionLuaFunctions.inl>
 
+template AZCORE_API void AZ::OnDemandReflection<AZStd::vector<AZ::EntityId>>::Reflect(AZ::ReflectContext*);
+
 namespace AZ::CommonOnDemandReflections
 {
     template<class T>

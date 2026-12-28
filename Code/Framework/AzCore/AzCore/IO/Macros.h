@@ -17,3 +17,11 @@
 // Establish a consistent size that works across platforms. It's actually larger than this
 // on platforms we support, but this is a good least common denominator
 #define AZ_MAX_PATH_LEN 1024
+
+#if !defined(AZ_STREAMER_ADD_EXTRA_PROFILING_INFO)
+#   if defined(_RELEASE)
+#       define AZ_STREAMER_ADD_EXTRA_PROFILING_INFO 0
+#   else
+#       define AZ_STREAMER_ADD_EXTRA_PROFILING_INFO 1
+#   endif
+#endif

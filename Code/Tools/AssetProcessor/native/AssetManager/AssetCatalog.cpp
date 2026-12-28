@@ -1646,7 +1646,7 @@ namespace AssetProcessor
 
         QMutexLocker locker(&m_registriesMutex);
 
-        const AssetRegistry& registryToUse = m_registries[tempPlatformName];
+        const AzFramework::AssetRegistry& registryToUse = m_registries[tempPlatformName];
 
         auto foundIter = registryToUse.m_assetIdToInfo.find(assetId);
         if (foundIter != registryToUse.m_assetIdToInfo.end())

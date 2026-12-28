@@ -9,7 +9,7 @@
 #include <AzCore/Math/Vector3.h>
 #include <AzCore/Math/Vector2.h>
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     AZ_MATH_INLINE Vector4::Vector4(float x)
         : m_value(Simd::Vec4::Splat(x))

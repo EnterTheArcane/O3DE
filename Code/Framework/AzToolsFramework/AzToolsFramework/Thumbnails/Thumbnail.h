@@ -8,6 +8,7 @@
 #pragma once
 
 #include <AzToolsFramework/AzToolsFrameworkAPI.h>
+#include <AzToolsFramework/Thumbnails/Macros.h>
 #include <AzCore/std/smart_ptr/shared_ptr.h>
 #include <AzCore/std/smart_ptr/make_shared.h>
 
@@ -62,7 +63,6 @@ namespace AzToolsFramework
 
         typedef AZStd::shared_ptr<ThumbnailKey> SharedThumbnailKey;
 
-#define MAKE_TKEY(type, ...) AZStd::make_shared<type>(__VA_ARGS__)
 
         //! Thumbnail is the base class in thumbnailer system.
         /*
@@ -185,7 +185,6 @@ namespace AzToolsFramework
             virtual bool IsSupportedThumbnail(SharedThumbnailKey key) const = 0;
         };
 
-        #define MAKE_TCACHE(cacheType, ...) AZStd::make_shared<cacheType>(__VA_ARGS__)
     } // namespace Thumbnailer
 } // namespace AzToolsFramework
 

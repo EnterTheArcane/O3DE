@@ -16,10 +16,10 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QItemSelection>
 #include <QPointer>
 #include <QScopedPointer>
 
-class QItemSelection;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;

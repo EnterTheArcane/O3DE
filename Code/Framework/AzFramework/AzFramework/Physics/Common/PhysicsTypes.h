@@ -25,14 +25,14 @@ namespace Physics
 namespace AzPhysics
 {
     //! Maximum number of scenes, Default Scene Names and Crc32
-    constexpr AZ::u32 MaxNumberOfScenes = 64;
+    inline constexpr AZ::u32 MaxNumberOfScenes = 64;
     constexpr const char* DefaultPhysicsSceneName = "DefaultScene";
     constexpr AZ::Crc32 DefaultPhysicsSceneId = AZ_CRC_CE(DefaultPhysicsSceneName);
     constexpr const char* EditorPhysicsSceneName = "EditorScene";
     constexpr AZ::Crc32 EditorPhysicsSceneId = AZ_CRC_CE(EditorPhysicsSceneName);
 
     //! Default gravity.
-    static const AZ::Vector3 DefaultGravity = AZ::Vector3(0.0f, 0.0f, -9.81f);
+    inline const AZ::Vector3 DefaultGravity = AZ::Vector3(0.0f, 0.0f, -9.81f);
 
     //! Helper for retrieving the values from the SceneHandle tuple.
     //! Example usage
@@ -58,7 +58,7 @@ namespace AzPhysics
     //! A handle to a Scene within the physics simulation.
     //! A SceneHandle is a tuple of a Crc of the scenes name and the index in the Scene list.
     using SceneHandle = AZStd::tuple<AZ::Crc32, SceneIndex>;
-    static constexpr SceneHandle InvalidSceneHandle = { AZ::Crc32(), SceneIndex(-1) };
+    inline constexpr SceneHandle InvalidSceneHandle = { AZ::Crc32(), SceneIndex(-1) };
 
     //! Ease of use type for referencing a List of SceneHandle objects.
     using SceneHandleList = AZStd::vector<SceneHandle>;
@@ -66,13 +66,13 @@ namespace AzPhysics
     //! A handle to a Simulated body within a physics scene.
     //! A SimulatedBodyHandle is a tuple of a Crc of the scene's name and the index in the SimulatedBody list.
     using SimulatedBodyHandle = AZStd::tuple<AZ::Crc32, SimulatedBodyIndex>;
-    static constexpr SimulatedBodyHandle InvalidSimulatedBodyHandle = { AZ::Crc32(), -1 };
+    inline constexpr SimulatedBodyHandle InvalidSimulatedBodyHandle = { AZ::Crc32(), -1 };
     using SimulatedBodyHandleList = AZStd::vector<SimulatedBodyHandle>;
 
     //! A handle to a Joint within a physics scene.
     //! A JointHandle is a tuple of a Crc of the scene's name and the index in the Joint list.
     using JointHandle = AZStd::tuple<AZ::Crc32, JointIndex>;
-    static constexpr JointHandle InvalidJointHandle = { AZ::Crc32(), -1 };
+    inline constexpr JointHandle InvalidJointHandle = { AZ::Crc32(), -1 };
 
     //! Helper used for pairing the ShapeConfiguration and ColliderConfiguration together which is used when creating a Simulated Body.
     using ShapeColliderPair = AZStd::pair<

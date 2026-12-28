@@ -11,7 +11,7 @@
 
 namespace AzToolsFramework
 {
-    static constexpr const char* s_paintBrushSettingsName = "Paint Brush Settings";
+    inline constexpr const char* s_paintBrushSettingsName = "Paint Brush Settings";
 
     AZTF_API void RegisterPaintBrushSettingsWindow();
 } // namespace PaintBrush

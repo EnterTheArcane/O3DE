@@ -25,6 +25,10 @@ ly_add_target(
 )
 
 o3de_enable_exceptions(ShaderCompiler PUBLIC)
+if(WIN32)
+    # The Windows GDI ERROR macro collides with ANTLR's ParseTreeType::ERROR.
+    target_compile_definitions(ShaderCompiler PUBLIC NOGDI)
+endif()
 
 add_subdirectory(Source/Grammar)
 target_sources(ShaderCompiler PRIVATE $<TARGET_OBJECTS:AZ::ShaderCompiler.Grammar>)

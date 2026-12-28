@@ -10,6 +10,7 @@
 
 #include <QApplication>
 #include <QFileIconProvider>
+#include <QFileInfo>
 #include <QStyle>
 #include <QVariant>
 #include <AzCore/Casting/numeric_cast.h>

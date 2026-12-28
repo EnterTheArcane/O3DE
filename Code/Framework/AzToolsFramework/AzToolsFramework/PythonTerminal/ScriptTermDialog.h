@@ -11,6 +11,7 @@
 // Description : Dialog for python script terminal
 
 #include <AzToolsFramework/AzToolsFrameworkAPI.h>
+#include <AzToolsFramework/PythonTerminal/Macros.h>
 
 #include <AzToolsFramework/API/EditorPythonConsoleBus.h>
 #include <AzToolsFramework/PythonTerminal/ScriptTermDialog.h>
@@ -19,9 +20,6 @@
 #include <QWidget>
 #include <QColor>
 #include <QScopedPointer>
-
-
-#define SCRIPT_TERM_WINDOW_NAME "Python Console"
 
 class QStringListModel;
 namespace Ui {

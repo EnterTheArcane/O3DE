@@ -23,6 +23,7 @@
 #include <AzCore/Debug/BudgetMacros.h>
 #include <AzCore/Debug/ProfilerMacros.h>
 #include <AzCore/Debug/MemoryProfilerMacros.h>
+#include <AzCore/Dependency/Macros.h>
 #include <AzCore/EBus/Macros.h>
 #include <AzCore/IO/Macros.h>
 #include <AzCore/Instance/Macros.h>

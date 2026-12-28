@@ -495,7 +495,7 @@
             } \
             else \
             { \
-                AZ_Assert(false, "Call to macro with template name %s, requires either a valid prefix or postfix uuid", #_DisplayName); \
+                AZ::Internal::ReportInvalidTemplateUuid(#_DisplayName, "prefix or postfix uuid"); \
             } \
         } \
         return s_canonicalTypeId; \
@@ -566,7 +566,7 @@
             } \
             else \
             { \
-                AZ_Assert(false, "Call to macro with template name %s, requires either a valid template uuid", #_DisplayName); \
+                AZ::Internal::ReportInvalidTemplateUuid(#_DisplayName, "template uuid"); \
             } \
         } \
         return s_canonicalTypeId; \
@@ -654,7 +654,7 @@
             } \
             else \
             { \
-                AZ_Assert(false, "Call to macro with template name %s, requires either a valid template uuid", #_DisplayName); \
+                AZ::Internal::ReportInvalidTemplateUuid(#_DisplayName, "template uuid"); \
             } \
         } \
         return s_canonicalTypeId; \

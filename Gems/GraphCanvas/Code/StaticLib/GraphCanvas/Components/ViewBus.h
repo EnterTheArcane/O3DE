@@ -12,6 +12,7 @@
 #include <AzCore/EBus/EBus.h>
 #include <AzCore/Component/EntityId.h>
 #include <AzCore/Math/Vector2.h>
+#include <AzQtComponents/Components/ToastNotificationConfiguration.h>
 #include <AzToolsFramework/UI/Notifications/ToastBus.h>
 
 #include <GraphCanvas/Editor/EditorTypes.h>

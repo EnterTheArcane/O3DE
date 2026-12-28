@@ -993,6 +993,7 @@ namespace UnitTest
 
         TransformConfig GetRandomConfig()
         {
+            using AZ::InterpolationMode;
             TransformConfig config;
             config.m_worldTransform = CreateRandomTransform();
             config.m_localTransform = CreateRandomTransform();

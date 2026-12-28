@@ -17,14 +17,14 @@ namespace AzFramework::SurfaceData
 {
     namespace Constants
     {
-        static constexpr const char* UnassignedTagName = "(unassigned)";
-        static constexpr AZ::Crc32 UnassignedTagCrc = AZ::Crc32(Constants::UnassignedTagName);
+        inline constexpr const char* UnassignedTagName = "(unassigned)";
+        inline constexpr AZ::Crc32 UnassignedTagCrc = AZ::Crc32(Constants::UnassignedTagName);
 
         //! The maximum number of surface weights that we can store.
         //! For performance reasons, we want to limit this so that we can preallocate the max size in advance.
         //! The current number is chosen to be higher than expected needs, but small enough to avoid being excessively wasteful.
         //! (Dynamic structures would end up taking more memory than what we're preallocating)
-        static constexpr size_t MaxSurfaceWeights = 16;
+        inline constexpr size_t MaxSurfaceWeights = 16;
     }
 
     struct AZF_API SurfaceTagWeight

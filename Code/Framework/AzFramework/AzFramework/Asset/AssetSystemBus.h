@@ -308,8 +308,8 @@ namespace AzFramework
 
         namespace ConnectionIdentifiers
         {
-            static constexpr const char* Editor = "EDITOR";
-            static constexpr const char* Game = "GAME";
+            inline constexpr const char* Editor = "EDITOR";
+            inline constexpr const char* Game = "GAME";
         }
 
         //! AssetSystemStatusBusTraits

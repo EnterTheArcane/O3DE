@@ -10,11 +10,11 @@ namespace AzToolsFramework
 {
     namespace SliceUIConstants
     {
-        static const float opacity = 0.9f;
-        static const int roundedRectXRadius = 10;
-        static const int roundedRectYRadius = 10;
-        static const int animationDuration = 500;
-        static const int timerStartValue = 5 * 1000;
-        static const float animationEndValue = 0.0;
+        inline const float opacity = 0.9f;
+        inline const int roundedRectXRadius = 10;
+        inline const int roundedRectYRadius = 10;
+        inline const int animationDuration = 500;
+        inline const int timerStartValue = 5 * 1000;
+        inline const float animationEndValue = 0.0;
     }
 }

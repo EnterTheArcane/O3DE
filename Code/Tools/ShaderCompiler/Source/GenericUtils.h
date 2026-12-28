@@ -686,11 +686,6 @@ namespace AZ
         return result;
     }
 
-    inline bool IsPowerOfTwo(uint32_t value)
-    {
-        return (value > 0) && !(value & (value - 1));
-    }
-
     //! Insert rhs at the end of lhs
     template<typename T>
     void AppendVector(vector<T>& lhs, vector<T> const& rhs)

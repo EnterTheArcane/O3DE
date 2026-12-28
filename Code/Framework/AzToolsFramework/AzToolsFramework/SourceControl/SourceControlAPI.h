@@ -16,7 +16,7 @@
 namespace AzToolsFramework
 {
     //! Name of the AZ Trace window for source control messages
-    static constexpr char SCC_WINDOW[] = "Source Control";
+    inline constexpr char SCC_WINDOW[] = "Source Control";
 
     enum SourceControlStatus
     {

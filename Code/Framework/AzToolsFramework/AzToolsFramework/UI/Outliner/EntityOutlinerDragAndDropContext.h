@@ -25,7 +25,7 @@ namespace AzQtComponents
         //! Represents a context where someone is dropping data onto something in the gui that represents
         //! an outliner item (Could be a prefab root, instance, or even the empty space between things).
         //! Contrast this with for example dropping data into 3d space in a 3d viewport.
-        static const AZ::u32 EntityOutliner = AZ_CRC_CE("EntityOutliner");
+        inline const AZ::u32 EntityOutliner = AZ_CRC_CE("EntityOutliner");
     }
 }
 

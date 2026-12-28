@@ -17,9 +17,9 @@ namespace AzFramework
 {
     ////////////////////////////////////////////////////////////////////////////////////////////////
     //! Constant representing any local user id
-    static const LocalUserId LocalUserIdAny(std::numeric_limits<AZ::u32>::max());
+    inline const LocalUserId LocalUserIdAny(std::numeric_limits<AZ::u32>::max());
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
     //! Constant representing no local user id
-    static const LocalUserId LocalUserIdNone(std::numeric_limits<AZ::u32>::max() - 1);
+    inline const LocalUserId LocalUserIdNone(std::numeric_limits<AZ::u32>::max() - 1);
 } // namespace AzFramework

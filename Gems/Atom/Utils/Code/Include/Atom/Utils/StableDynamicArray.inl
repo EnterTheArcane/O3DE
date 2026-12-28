@@ -73,7 +73,7 @@ namespace AZ
             {
                 // pageItem is a valid item that's been reserved, so construct a new T on it.
                 T* item = m_firstAvailablePage->GetItem(pageItem);
-                AZStd::Internal::construct<T*>::single(item, AZStd::forward<Args>(args) ...);
+                AZStd::construct_at(item, AZStd::forward<Args>(args)...);
 
                 ++m_itemCount;
                 return Handle(item, m_firstAvailablePage);
@@ -103,7 +103,7 @@ namespace AZ
 
         size_t pageItem = page->Reserve();
         T* item = m_firstAvailablePage->GetItem(pageItem);
-        AZStd::Internal::construct<T*>::single(item, AZStd::forward<Args>(args) ...);
+        AZStd::construct_at(item, AZStd::forward<Args>(args)...);
         ++m_itemCount;
         return Handle(item, page);
     }

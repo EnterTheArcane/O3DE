@@ -7,7 +7,7 @@
  */
 #pragma once
 
-namespace AZ
+AZ_EXPORT namespace AZ
 {
     inline const PlatformID g_currentPlatform = PlatformID::PLATFORM_WINDOWS_64;
 }

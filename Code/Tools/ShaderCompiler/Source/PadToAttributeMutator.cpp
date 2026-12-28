@@ -9,6 +9,7 @@
 
 #include "PadToAttributeMutator.h"
 #include "AzslcIntermediateRepresentation.h"
+#include <bit>
 
 namespace AZ::ShaderCompiler
 {
@@ -216,7 +217,7 @@ namespace AZ::ShaderCompiler
             if (padToBoundary < nextMemberOffset)
             {
                 // We will only AlignUp if padToBoundary is a power of two.
-                if (!IsPowerOfTwo(padToBoundary))
+                if (!std::has_single_bit(padToBoundary))
                 {
                     //Runtime error.
                     const string errorMsg = FormatString("Offset %u after Member variable %.*s of struct %.*s "

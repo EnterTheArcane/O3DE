@@ -7,6 +7,7 @@
  */
 
 #include <AzCore/Serialization/Json/JsonImporter.h>
+#include <AzCore/JSON/pointer.h>
 #include <AzCore/Serialization/Json/JsonUtils.h>
 #include <Tests/Serialization/Json/JsonSerializationTests.h>
 
